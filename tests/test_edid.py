@@ -846,6 +846,65 @@ def _make_xrandr_output(*entries):
     return b"\n".join(lines)
 
 
+def test_get_edid_from_xrandr_prefers_xrandr_name_and_avoids_prefix_collision(
+    monkeypatch, patch_subprocess
+):
+    """get_edid_from_xrandr() matches xrandr_name in Pass 1 even out of order."""
+    monkeypatch.setattr("DisplayCAL.edid.subprocess", patch_subprocess)
+    monkeypatch.setattr("DisplayCAL.edid.which", lambda x: "xrandr")
+    displays = {
+        0: {"name": b"Monitor 1, Output DP-1", "xrandr_name": b"DP-1"},
+        1: {"name": b"Monitor 2, Output DP-1-1", "xrandr_name": b"DP-1-1"},
+    }
+    monkeypatch.setattr(
+        "DisplayCAL.edid.real_display_size_mm.get_display",
+        lambda n: displays.get(n),
+    )
+    # xrandr lists eDP-1 and DP-1-1 before DP-1; index fallback would pick the
+    # wrong EDID, and substring matching of "DP-1 connected" matches eDP-1.
+    patch_subprocess.output["xrandr--verbose"] = _make_xrandr_output(
+        ("eDP-1", _U28E590_HEX),
+        ("DP-1-1", _U28E590_HEX),
+        ("DP-1", _VP2768A_HEX),
+    )
+
+    assert get_edid_from_xrandr(0) == _VP2768A_EDID
+    assert get_edid_from_xrandr(1) == _U28E590_EDID
+
+
+def test_get_edid_from_xrandr_stops_pass1_at_next_output_without_edid(
+    monkeypatch, patch_subprocess
+):
+    """Output without EDID in Pass 1 must not consume the following output's EDID."""
+    monkeypatch.setattr("DisplayCAL.edid.subprocess", patch_subprocess)
+    monkeypatch.setattr("DisplayCAL.edid.which", lambda x: "xrandr")
+    displays = {
+        0: {"name": b"Monitor 1, Output DP-1", "xrandr_name": b"DP-1"},
+        1: {"name": b"Monitor 2, Output DP-2", "xrandr_name": b"DP-2"},
+    }
+    monkeypatch.setattr(
+        "DisplayCAL.edid.real_display_size_mm.get_display",
+        lambda n: displays.get(n),
+    )
+    # Display 0 (DP-1) has no EDID, while DP-2 below it has U28E590.
+    # Pass 1 must return None for DP-1 instead of bleeding or falling back to DP-2.
+    patch_subprocess.output["xrandr--verbose"] = b"\n".join(
+        [
+            b"Screen 0: minimum 8 x 8, current 2560 x 1440, maximum 32767 x 32767",
+            b"DP-1 connected 2560x1440+0+0",
+            b"\tCONNECTOR_ID: 80",
+            b"DP-2 connected 3840x2160+0+0",
+            b"\tEDID:",
+            *[
+                b"\t\t" + _U28E590_HEX[j : j + 32].encode()
+                for j in range(0, len(_U28E590_HEX), 32)
+            ],
+        ]
+    )
+    assert get_edid_from_xrandr(0) is None
+    assert get_edid_from_xrandr(1) == _U28E590_EDID
+
+
 def test_get_edid_from_xrandr_index_fallback_no_display(monkeypatch, patch_subprocess):
     """get_edid_from_xrandr() falls back to index when get_display() returns None.
 

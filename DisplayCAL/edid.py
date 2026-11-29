@@ -464,7 +464,21 @@ def _system_profiler_display_has_resolution(
     return False
 
 
-def get_edid_from_xrandr(display_no: int) -> bytes:
+def _extract_xrandr_edid(section: bytes) -> tuple[bool, None | bytes]:
+    """Return ``(has_edid_block, edid_bytes)`` for one ``xrandr`` output section."""
+    match = re.search(rb"\n[ \t]*EDID:[^\n]*\n((?:\t\t[^\n]*\n?)+)", section)
+    if not match:
+        return False, None
+    hex_data = re.sub(rb"\s+", b"", match.group(1))
+    if not hex_data:
+        return False, None
+    try:
+        return True, binascii.unhexlify(hex_data)
+    except (binascii.Error, ValueError):
+        return True, None
+
+
+def get_edid_from_xrandr(display_no: int) -> None | bytes:
     """Get EDID using `xrandr` utility.
 
     Tries to find the EDID by matching the xrandr output name stored in the
@@ -478,88 +492,44 @@ def get_edid_from_xrandr(display_no: int) -> bytes:
         display_no (int): The display number (zero-based).
 
     Returns:
-        bytes: The EDID data.
+        None | bytes: The EDID data.
     """
     display = real_display_size_mm.get_display(display_no)
-    if display:
+    if display and (edid := display.get("edid")):
         # EDID already fetched (e.g. via Wayland DBus in get_wayland_display)
-        edid = display.get("edid")
-        if edid:
-            return edid
+        return edid
 
-    p = subprocess.Popen([which("xrandr"), "--verbose"], stdout=subprocess.PIPE)  # noqa: S607
-    stdout, stderr = p.communicate()
+    xrandr_bin = which("xrandr")
+    if not xrandr_bin:
+        return None
 
+    stdout, _ = subprocess.Popen(  # noqa: S607
+        [xrandr_bin, "--verbose"], stdout=subprocess.PIPE
+    ).communicate()
     if not stdout:
         return None
 
-    name = display["name"] if display else None
+    output_name = (display or {}).get("xrandr_name") or (display or {}).get("name")
+    if isinstance(output_name, str):
+        output_name = output_name.encode("utf-8")
 
-    # Pass 1: name-based match (fast path - exits early on success).
-    # ArgyllCMS >= 3.3.0 reports just the xrandr output name (e.g. "DP-2"),
-    # but xrandr may render it as "Monitor 1, Output DP-2 connected".
-    if name is not None:
-        found_display = False
-        found_edid = False
-        edid_data = []
-        for line in stdout.splitlines():
-            if found_edid:
-                if line.startswith(b"\t\t"):
-                    edid_data.append(line.strip())
-                else:
-                    break
-            if found_display and b"EDID" in line:
-                found_edid = True
-            if not found_display and (
-                (name + b" connected") in line
-                or (b", Output " + name + b" connected") in line
-            ):
-                found_display = True
+    # ArgyllCMS >= 3.3.0 reports "Monitor 1, Output DP-2", which
+    # real_display_size_mm parses into display["xrandr_name"] = b"DP-2".
+    edids: list[None | bytes] = []
+    for section in re.split(rb"(?m)^(?=\S)", stdout):
+        header = section.partition(b"\n")[0].rstrip(b"\r")
+        has_edid, edid = _extract_xrandr_edid(section)
+        if output_name and (
+            header.startswith(output_name + b" connected")
+            or b", Output " + output_name + b" connected" in header
+        ):
+            return edid
+        if has_edid:
+            edids.append(edid)
 
-        hex_data = b"".join(edid_data)
-        if hex_data:
-            try:
-                return binascii.unhexlify(hex_data)
-            except Exception:
-                pass
-
-    # Pass 2: index-based fallback.  Collect every EDID block that appears in
-    # xrandr output (in the order xrandr lists them) and return the one at
-    # display_no.  This handles cases where the name match above failed, e.g.
-    # because ArgyllCMS used a generic label ("Monitor 1") that does not appear
-    # as an xrandr output name.  Ordering may not match for multi-display
-    # setups when xrandr and ArgyllCMS enumerate differently, but for single-
-    # display configurations this is always correct.
-    all_edids = []
-    in_edid = False
-    edid_data = []
-    for line in stdout.splitlines():
-        if in_edid:
-            if line.startswith(b"\t\t"):
-                edid_data.append(line.strip())
-            else:
-                hex_data = b"".join(edid_data)
-                if hex_data:
-                    try:
-                        all_edids.append(binascii.unhexlify(hex_data))
-                    except Exception:
-                        all_edids.append(None)
-                edid_data = []
-                in_edid = False
-        if b"EDID" in line and not in_edid:
-            in_edid = True
-            edid_data = []
-    if edid_data:
-        hex_data = b"".join(edid_data)
-        if hex_data:
-            try:
-                all_edids.append(binascii.unhexlify(hex_data))
-            except Exception:
-                all_edids.append(None)
-
-    if 0 <= display_no < len(all_edids) and all_edids[display_no]:
-        return all_edids[display_no]
-    return None
+    # Pass 2: index-based fallback for generic labels with no output name
+    # (or when geometry lookup fails). Assumes single-display or matching order.
+    return edids[display_no] if 0 <= display_no < len(edids) else None
 
 
 def parse_manufacturer_id(block: bytes) -> str:

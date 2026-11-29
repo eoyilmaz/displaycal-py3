@@ -17,6 +17,7 @@ import struct
 import subprocess as sp
 import sys
 import tempfile
+import threading
 import time
 import uuid
 from typing import TYPE_CHECKING, Any, Callable, overload
@@ -538,35 +539,45 @@ def is_superuser() -> bool:
 
 
 def launch_file(filepath: str) -> None | int:
-    """Open a file with its assigned default app.
-
-    Return tuple(returncode, stdout, stderr) or None if functionality not available.
+    """Open a file or URL with its assigned default application.
 
     Args:
-        filepath (str): The path to the file.
+        filepath (str): The path or URL to open.
 
     Returns:
-        None | int: The return code of the launched application.
+        None | int: Exit code (``0`` on detached Linux launch), or ``None`` if
+        no launcher is available.
     """
-    retcode = None
-    kwargs = {"stdin": sp.PIPE, "stdout": sp.PIPE, "stderr": sp.PIPE}
     if sys.platform == "darwin":
-        retcode = sp.call(["open", filepath], **kwargs)  # noqa: S607
-    elif sys.platform == "win32":
+        return sp.call(  # noqa: S607
+            ["open", filepath], stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.PIPE
+        )
+    if sys.platform == "win32":
         # for win32, we could use os.startfile,
         # but then we'd not be able to return exitcode (does it matter?)
         startupinfo = sp.STARTUPINFO()
         startupinfo.dwFlags |= sp.STARTF_USESHOWWINDOW
         startupinfo.wShowWindow = sp.SW_HIDE
-        kwargs = {
-            "startupinfo": startupinfo,
-            "shell": True,
-            "close_fds": True,
-        }
-        retcode = sp.call(f'start "" "{filepath}"', **kwargs)
-    elif which("xdg-open"):
-        retcode = sp.call(["xdg-open", filepath], **kwargs)  # noqa: S607
-    return retcode
+        return sp.call(
+            f'start "" "{filepath}"',
+            startupinfo=startupinfo,
+            shell=True,
+            close_fds=True,
+        )
+    if xdg_open := which("xdg-open"):
+        # xdg-open runs generic handlers (e.g. Wayland/minimal WMs or a new
+        # browser instance) synchronously until exit; detach and reap async so
+        # the GUI event loop never blocks.
+        proc = sp.Popen(
+            [xdg_open, filepath],
+            stdin=sp.DEVNULL,
+            stdout=sp.DEVNULL,
+            stderr=sp.DEVNULL,
+            start_new_session=True,
+        )
+        threading.Thread(target=proc.wait, daemon=True).start()
+        return 0
+    return None
 
 
 def listdir_re(path, rex: None | str = None) -> list[str]:

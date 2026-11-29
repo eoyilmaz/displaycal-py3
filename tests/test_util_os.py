@@ -1,8 +1,11 @@
 """Tests for DisplayCAL.util_os."""
 
+import importlib.util
 import os
 import pathlib
+import subprocess as sp
 import sys
+import threading
 
 import pytest
 
@@ -194,3 +197,65 @@ def test_waccess_probe_uses_o_temporary_when_available(tmp_path, monkeypatch):
     assert len(seen_flags) == 1
     assert seen_flags[0] & fake_o_temporary
     assert seen_flags[0] & os.O_EXCL
+
+
+def _load_unpatched_util_os():
+    """Load an unpatched copy of util_os, bypassing conftest.py's launch_file stub."""
+    spec = importlib.util.spec_from_file_location("_real_util_os", util_os.__file__)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_launch_file_uses_nonblocking_xdg_open_on_linux(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    """launch_file() spawns xdg-open detached without waiting for child exit."""
+    real_util_os = _load_unpatched_util_os()
+    report_path = str(tmp_path / "report.html")
+    popen_calls: list[tuple[list[str], dict]] = []
+    wait_started = threading.Event()
+    allow_exit = threading.Event()
+
+    class _FakeProc:
+        def wait(self) -> int:
+            wait_started.set()
+            allow_exit.wait(timeout=1)
+            return 0
+
+    def fake_popen(cmd: list[str], **kwargs) -> _FakeProc:
+        popen_calls.append((cmd, kwargs))
+        return _FakeProc()
+
+    monkeypatch.setattr(real_util_os.sys, "platform", "linux")
+    monkeypatch.setattr(real_util_os, "which", lambda name: "/usr/bin/xdg-open")
+    monkeypatch.setattr(real_util_os.sp, "Popen", fake_popen)
+
+    retcode = real_util_os.launch_file(report_path)
+
+    assert retcode == 0
+    assert wait_started.wait(timeout=1)
+    allow_exit.set()
+    assert popen_calls == [
+        (
+            ["/usr/bin/xdg-open", report_path],
+            {
+                "stdin": sp.DEVNULL,
+                "stdout": sp.DEVNULL,
+                "stderr": sp.DEVNULL,
+                "start_new_session": True,
+            },
+        )
+    ]
+
+
+def test_launch_file_returns_none_without_xdg_open(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    """launch_file() returns None on Linux when xdg-open is unavailable."""
+    real_util_os = _load_unpatched_util_os()
+    monkeypatch.setattr(real_util_os.sys, "platform", "linux")
+    monkeypatch.setattr(real_util_os, "which", lambda name: None)
+
+    assert real_util_os.launch_file(str(tmp_path / "report.html")) is None

@@ -278,7 +278,7 @@ def get_display(display_no: int = 0) -> None | dict:
         return None
 
     getcfg_displays = getcfg("displays")
-    if len(getcfg_displays) < display_no:
+    if not getcfg_displays or not (0 <= display_no < len(getcfg_displays)):
         return None
 
     argyll_display = getcfg_displays[display_no]

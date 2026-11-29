@@ -1946,3 +1946,23 @@ def test_create_profile_raised_abort_is_not_kept_as_incomplete_run(
     worker.wrapup(False)
 
     assert not (data_home / "incomplete").exists()
+
+
+@pytest.mark.parametrize("xrandr_name", [b"DP-2", "DP-2"], ids=["bytes", "str"])
+def test_get_device_id_decodes_xrandr_name_fallback(
+    monkeypatch: pytest.MonkeyPatch, xrandr_name: bytes | str
+) -> None:
+    """get_device_id() decodes bytes xrandr_name instead of producing b'...'."""
+    worker = Worker()
+    worker.displays = ["Monitor 1 @ 0, 0, 1920x1080"]
+    worker.display_edid = [{}]
+    monkeypatch.setattr("DisplayCAL.worker.config.is_virtual_display", lambda: False)
+    monkeypatch.setattr(
+        "DisplayCAL.worker.getcfg", lambda key: 1 if key == "display.number" else None
+    )
+    monkeypatch.setattr(
+        "DisplayCAL.worker.real_display_size_mm.get_display",
+        lambda n: {"xrandr_name": xrandr_name},
+    )
+
+    assert worker.get_device_id() == "xrandr-DP-2"

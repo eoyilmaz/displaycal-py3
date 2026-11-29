@@ -10083,8 +10083,9 @@ BEGIN_DATA
             if real_display_size_mm:
                 display = real_display_size_mm.get_display(display_no)
                 if display:
-                    xrandr_name = display.get("xrandr_name")
-                    if xrandr_name:
+                    if xrandr_name := display.get("xrandr_name"):
+                        if isinstance(xrandr_name, bytes):
+                            xrandr_name = xrandr_name.decode("utf-8", "replace")
                         edid = {"monitor_name": xrandr_name}
                     elif os.getenv("XDG_SESSION_TYPE") == "wayland":
                         # Preliminary Wayland support under non-GNOME desktops.

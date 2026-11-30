@@ -254,12 +254,10 @@ def setup_profile_loader_task(exe: str, exedir: str, pydir: str) -> None:
                 triggers=[daily],
                 actions=actions,
             )
-        except Exception:
-            if DEBUG:
-                exception = traceback.format_exc()
+        except Exception as exception:
             print(
                 f"Warning - Could not create task {taskname}:",
-                exception,
+                traceback.format_exc() if DEBUG else exception,
             )
             if ts.stdout:
                 print(str(ts.stdout, encoding=ENC, errors="replace"))

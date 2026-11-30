@@ -29,7 +29,12 @@ else:
     cancellable = Gio.Cancellable.new()
 
 from DisplayCAL import localization as lang
-from DisplayCAL.util_dbus import BUSTYPE_SYSTEM, DBusException, DBusObject
+from DisplayCAL.util_dbus import (
+    BUSTYPE_SYSTEM,
+    DBusException,
+    DBusObject,
+    get_dbus_error_name,
+)
 from DisplayCAL.util_os import which
 from DisplayCAL.util_str import safe_str
 
@@ -276,6 +281,8 @@ def device_id_from_edid_hash(edid: dict, query: bool = False) -> None | str:
         try:
             device = Device(find("device-by-property", ["OutputEdidMd5", edid["hash"]]))
             device_id = device.properties.get("DeviceId")
+        except CDObjectNotFoundError:
+            pass
         except CDError as exception:
             warnings.warn(safe_str(exception), Warning, stacklevel=2)
         else:
@@ -310,8 +317,8 @@ def find(what: str, search: str | list) -> str:
     try:
         return getattr(Colord, "find_" + method_name)(*search)
     except Exception as exception:
-        if hasattr(exception, "get_dbus_name"):
-            if exception.get_dbus_name() == "org.freedesktop.ColorManager.NotFound":
+        if dbus_name := get_dbus_error_name(exception):
+            if dbus_name == "org.freedesktop.ColorManager.NotFound":
                 raise CDObjectNotFoundError(safe_str(exception)) from exception
             raise CDObjectQueryError(safe_str(exception)) from exception
         raise CDError(safe_str(exception)) from exception

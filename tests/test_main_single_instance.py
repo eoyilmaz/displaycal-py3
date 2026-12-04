@@ -6,6 +6,7 @@ named ``displaycal.exe``. The check used to take that launcher for another
 running instance and refused to start ("already running").
 """
 
+import json
 import os
 import subprocess
 import sys
@@ -19,7 +20,7 @@ def test_get_ancestor_pids_contains_parent_of_child_process():
     """A child process sees the test process among its ancestors."""
     code = (
         "from DisplayCAL.util_win import get_ancestor_pids; "
-        "print(sorted(get_ancestor_pids()))"
+        "import json; print(json.dumps(sorted(get_ancestor_pids())))"
     )
     output = subprocess.run(
         [sys.executable, "-c", code],
@@ -29,7 +30,7 @@ def test_get_ancestor_pids_contains_parent_of_child_process():
         timeout=60,
     ).stdout
 
-    ancestors = eval(output)  # list of ints printed by the child
+    ancestors = json.loads(output)
     assert os.getpid() in ancestors
 
 
@@ -84,6 +85,8 @@ def test_a_reused_pid_of_a_dead_ancestor_is_not_an_ancestor(monkeypatch):
 
 
 def test_ancestors_with_unknown_creation_time_end_the_walk(monkeypatch):
+    """A parent whose creation time can't be read ends the walk, as it can't be
+    told apart from a process that reused the PID of a dead ancestor."""
     from DisplayCAL import util_win
 
     monkeypatch.setattr(util_win, "_get_parent_pids", lambda: {100: 50, 50: 20})

@@ -270,3 +270,24 @@ def test_default_size_follows_x_screen(qapp, monkeypatch):
         assert frame._default_measureframe_size() == 378.0
     finally:
         frame.deleteLater()
+
+
+def test_current_screen_from_the_window_handle_on_native_wayland(qapp, monkeypatch):
+    """Wayland ignores the position Qt asks for, the screen under it is a guess."""
+    from qtpy.QtWidgets import QApplication
+
+    from DisplayCAL.ui import measure_frame
+
+    monkeypatch.setattr(measure_frame.config, "is_ui_native_wayland", lambda: True)
+
+    def screen_at(point):
+        raise AssertionError("screenAt() used on native Wayland")
+
+    monkeypatch.setattr(QApplication, "screenAt", screen_at)
+    frame = MeasureFrame()
+    try:
+        frame.show()
+
+        assert frame._current_screen() == frame.windowHandle().screen()
+    finally:
+        frame.deleteLater()

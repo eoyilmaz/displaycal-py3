@@ -3136,6 +3136,11 @@
 "profiling.incomplete": |-
   配置尚未完成。
 
+"profiling.incomplete.files_kept": |-
+  本次运行的文件（包括测量数据）已保存在：
+  %s
+  如需在不重新测量的情况下创建配置文件，请使用“%s”。
+
 "projection_television": |-
   投影电视
 

@@ -86,6 +86,84 @@ if TYPE_CHECKING:
 #    get_dimensions so it can be unit-tested without a screen) ----------------
 
 
+def _split_argyll_display(display: str) -> tuple[str, tuple[int, int] | None]:
+    """Split an Argyll display entry into its name and top-left corner.
+
+    Args:
+        display (str): Argyll's entry, e.g.
+            ``"Mi Monitor @ 3840, 718, 2560x1440 [PRIMARY]"``.
+
+    Returns:
+        tuple[str, tuple[int, int] | None]: The lower-cased name and the
+        ``(x, y)`` corner, or ``None`` for an entry without one (a virtual
+        display such as ``"Web @ localhost"``).
+    """
+    name, sep, where = display.rpartition(" @ ")
+    if not sep:
+        return display.strip().lower(), None
+    try:
+        x, y = (int(v) for v in where.split(",")[:2])
+    except ValueError:
+        return name.strip().lower(), None
+    return name.strip().lower(), (x, y)
+
+
+def screen_for_argyll_display(display: str, screens: list[QScreen]) -> QScreen | None:
+    """Return the Qt screen of an Argyll display entry, None if none matches.
+
+    The top-left corner decides: Qt scales a screen's size under display
+    scaling (a 3840x2160 display at 150 % is 2560x1440 to Qt) but keeps its
+    corner where the OS, and so Argyll, puts it. The name only breaks a tie
+    or stands in when no corner matches; Argyll's name is often not Qt's
+    (a Mac's model id ``"MacBookPro17,1"`` against Qt's
+    ``"Built-in Retina Display"``, an X11 output against an EDID model).
+
+    Args:
+        display (str): Argyll's entry, e.g.
+            ``"Mi Monitor @ 3840, 718, 2560x1440"``.
+        screens (list[QScreen]): The Qt screens.
+
+    Returns:
+        QScreen | None: The matching screen, ``None`` for a virtual display
+        or a display no screen matches.
+    """
+    name, origin = _split_argyll_display(display)
+    if origin is None:
+        return None
+    at_origin = [s for s in screens if (s.geometry().x(), s.geometry().y()) == origin]
+    if len(at_origin) == 1:
+        return at_origin[0]
+    named = [s for s in at_origin or screens if s.name().strip().lower() == name]
+    if len(named) == 1:
+        return named[0]
+    return at_origin[0] if at_origin else None
+
+
+def argyll_display_for_screen(
+    screen: QScreen | None, displays: list[str], screens: list[QScreen]
+) -> int | None:
+    """Return the index of ``screen`` in Argyll's display list.
+
+    The reverse of :func:`screen_for_argyll_display`, so a scaled display
+    is found too (an exact geometry match, as
+    :func:`~DisplayCAL.config.get_argyll_display_number` does, misses it).
+
+    Args:
+        screen (QScreen | None): The Qt screen.
+        displays (list[str]): Argyll's display entries.
+        screens (list[QScreen]): The Qt screens.
+
+    Returns:
+        int | None: The index, ``None`` if no entry is on ``screen``.
+    """
+    if screen is None:
+        return None
+    for index, display in enumerate(displays):
+        if screen_for_argyll_display(display, screens) == screen:
+            return index
+    return None
+
+
 def default_measureframe_size(
     display_size_px: tuple[int, int], display_size_mm: tuple[float, float]
 ) -> int:
@@ -547,11 +625,25 @@ class MeasureFrame(BaseWindow):
     def _current_screen(self) -> QScreen | None:
         """Return the screen the window is on, falling back to the primary.
 
+        The screen under the window's centre, which follows :meth:`move`
+        before the window is shown too: placed onto another display before
+        showing (see :meth:`move_to_screen`), a window not shown yet has no
+        ``windowHandle()`` to tell its screen, which put the area back on
+        the primary display.
+
+        Not on native Wayland: the compositor places windows and Qt only
+        keeps the position asked for, so the screen under it isn't where
+        the window is. The window handle's screen is, there.
+
         Returns:
             QScreen | None: The resolved screen.
         """
-        handle = self.windowHandle()
-        screen = handle.screen() if handle is not None else None
+        screen = None
+        if not config.is_ui_native_wayland():
+            screen = QApplication.screenAt(self.frameGeometry().center())
+        if screen is None:  # Off every screen, or native Wayland
+            handle = self.windowHandle()
+            screen = handle.screen() if handle is not None else None
         return screen or QApplication.primaryScreen()
 
     def _get_display(
@@ -659,6 +751,26 @@ class MeasureFrame(BaseWindow):
         self.setFixedSize(side, side)
         setcfg("dimensions.measureframe", ",".join(strlist((x, y, saved_scale))))
         self.move(*pos)
+
+    def move_to_screen(self, screen: QScreen | None) -> None:
+        """Put the window on ``screen``, at the same relative place and size.
+
+        Used when the display to measure changes (e.g. the next display of a
+        chain), so the measurement area doesn't stay on the previous one.
+
+        Args:
+            screen (QScreen | None): The screen, ``None`` to stay put.
+        """
+        if screen is None or self._current_screen() == screen:
+            return
+        relative = (
+            getcfg("dimensions.measureframe") or DEFAULTS["dimensions.measureframe"]
+        )
+        x, y, scale = (float(v) for v in relative.split(","))
+        # Onto the screen first: placement is relative to the current screen
+        centre = screen.geometry().center()
+        self.move(centre.x() - self.width() // 2, centre.y() - self.height() // 2)
+        self.place_n_zoom(x, y, scale)
 
     def get_dimensions(self) -> str:
         """Return the current geometry in Argyll relative coordinates.
@@ -828,7 +940,9 @@ class MeasureFrame(BaseWindow):
         if geometry == self._current_geometry:
             return
         self._current_geometry = geometry
-        display_no = get_argyll_display_number(geometry)
+        display_no = argyll_display_for_screen(
+            self._current_screen(), getcfg("displays"), QApplication.screens()
+        )
         if display_no is not None:
             setcfg("display.number", display_no + 1)
 

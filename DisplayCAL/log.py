@@ -190,7 +190,6 @@ class Log:
                 it will use logging.info if available, otherwise it will
                 default to a dummy logger.
         """
-        global LOGGER
         if isinstance(msg, bytes):
             msg = msg.decode("utf-8", "replace")
 
@@ -371,8 +370,31 @@ class StdoutLogger:
                 finally:
                     local.logging = False
         if self.stream is not None:
-            self.stream.write(text)
+            self._write_to_stream(text)
         return len(text)
+
+    def _write_to_stream(self, text: str) -> None:
+        """Write text to the wrapped stream, replacing unencodable characters.
+
+        A console or redirected stdout with a legacy encoding (e.g. cp1252 on
+        Windows) can't encode every character DisplayCAL prints, e.g. the "≈"
+        in the calibration transfer function message. The raised
+        UnicodeEncodeError used to abort whatever printed it, like profile
+        creation. The complete text has already been logged at this point.
+
+        Args:
+            text (str): The text to write.
+        """
+        try:
+            self.stream.write(text)
+        except UnicodeEncodeError:
+            encoding = getattr(self.stream, "encoding", None) or "ascii"
+            try:
+                text = text.encode(encoding, "replace").decode(encoding, "replace")
+            except LookupError:
+                # The stream reports a codec Python doesn't know
+                text = text.encode("ascii", "replace").decode("ascii")
+            self.stream.write(text)
 
     def flush(self) -> None:
         """Flush the wrapped stream."""
@@ -415,11 +437,10 @@ def get_file_logger(
     Returns:
         logging.Logger: The logger object.
     """
-    global _LOGDIR
-    global LOGGER
+    # Only setup_logging() sets the module-wide LOGGER.
     if logdir is None:
         logdir = _LOGDIR
-    LOGGER = logging.getLogger(name)
+    logger = logging.getLogger(name)
     if not filename:
         filename = name
     mode = "a"
@@ -432,13 +453,13 @@ def get_file_logger(
             mode,
         )
     logfile = os.path.join(logdir, filename + ".log")
-    for handler in LOGGER.handlers:
+    for handler in logger.handlers:
         if isinstance(
             handler, logging.FileHandler
         ) and handler.baseFilename == os.path.abspath(logfile):
-            return LOGGER
-    LOGGER.propagate = 0
-    LOGGER.setLevel(level)
+            return logger
+    logger.propagate = 0
+    logger.setLevel(level)
     if not os.path.exists(logdir):
         try:
             os.makedirs(logdir)
@@ -458,10 +479,10 @@ def get_file_logger(
                 filehandler = logging.FileHandler(logfile, mode)
             fileformatter = logging.Formatter("%(asctime)s %(message)s")
             filehandler.setFormatter(fileformatter)
-            LOGGER.addHandler(filehandler)
+            logger.addHandler(filehandler)
         except Exception as exception:
             print(f"Warning - logging to file '{logfile}' not possible: {exception}")
-    return LOGGER
+    return logger
 
 
 def update_filename_for_confighome(

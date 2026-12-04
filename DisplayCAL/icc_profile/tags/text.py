@@ -189,6 +189,25 @@ def SignatureType(tagData: bytes, tagSignature: str) -> Text:  # noqa: N802, N80
     return tag
 
 
+def _decode_mac_description(mac_bytes: bytes, script_code: int) -> str:
+    """Decode the Macintosh ScriptCode part of a textDescriptionType tag.
+
+    Some writers (an earlier Python 3 DisplayCAL among them) put UTF-16 there,
+    byte order mark first, so that is decoded as UTF-16. Anything else is
+    decoded with the script code's encoding.
+
+    Args:
+        mac_bytes (bytes): The raw ScriptCode description bytes.
+        script_code (int): The Macintosh script code.
+
+    Returns:
+        str: The decoded description.
+    """
+    if mac_bytes[:2] in (b"\xfe\xff", b"\xff\xfe"):
+        return mac_bytes.decode("utf-16", errors="replace")
+    return str(mac_bytes, "mac-" + ENCODINGS["mac"][script_code], errors="replace")
+
+
 class TextDescriptionType(ICCProfileTag, ADict):  # ICC v2
     """ICC textDescriptionType tag.
 
@@ -331,13 +350,12 @@ class TextDescriptionType(ICCProfileTag, ADict):  # ICC v2
             self.macScriptCode = uInt16Number(tagData[mac_offset : mac_offset + 2])
             mac_description_length = ord(tagData[mac_offset + 2 : mac_offset + 3])
             if mac_description_length:
+                mac_bytes = tagData[
+                    mac_offset + 3 : mac_offset + 3 + mac_description_length
+                ]
                 try:
-                    mac_description = str(
-                        tagData[
-                            mac_offset + 3 : mac_offset + 3 + mac_description_length
-                        ],
-                        "mac-" + ENCODINGS["mac"][self.macScriptCode],
-                        errors="replace",
+                    mac_description = _decode_mac_description(
+                        mac_bytes, self.macScriptCode
                     ).strip("\0\n\r ")
                     if mac_description:
                         self.Macintosh = mac_description

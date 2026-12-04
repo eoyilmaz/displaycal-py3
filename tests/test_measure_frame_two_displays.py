@@ -3,7 +3,8 @@
 With two displays, the chosen one (the one picked in the main window) isn't
 where Qt opens a new window. Run in a process of its own: Qt's offscreen
 platform gets two screens there, laid out like a laptop with an external
-display on its right.
+display on its right. The external one is a 3840x2160 display at 150 %
+scaling, which Qt sees as 2560x1440 while Argyll lists it at full size.
 """
 
 import json
@@ -31,9 +32,9 @@ SCREENS = {
             "name": "TYPE-C",
             "x": 1680,
             "y": 0,
-            "width": 1920,
-            "height": 1080,
-            "logicalDpi": 96,
+            "width": 3840,
+            "height": 2160,
+            "logicalDpi": 144,
             "dpr": 1,
         },
     ]
@@ -55,7 +56,7 @@ CHILD = textwrap.dedent(
 
     DISPLAYS = [
         "MacBookPro17,1 @ 0, 0, 1680x1050 [PRIMARY]",
-        "TYPE-C @ 1680, 0, 1920x1080",
+        "TYPE-C @ 1680, 0, 3840x2160",
         "Web @ localhost",
     ]
 
@@ -76,6 +77,16 @@ CHILD = textwrap.dedent(
     app.processEvents()
 
     frame = window.measureframe
+    if "--drag" in sys.argv:
+        # Drag it onto the other display, as the user would
+        other = next(
+            s
+            for s in QApplication.screens()
+            if s != QApplication.screenAt(frame.frameGeometry().center())
+        )
+        target = other.geometry().center()
+        frame.move(target.x() - frame.width() // 2, target.y() - frame.height() // 2)
+        app.processEvents()
     centre = frame.frameGeometry().center()
     print(QApplication.screenAt(centre).name(), getcfg("display.number"))
     """
@@ -86,13 +97,19 @@ def _present(tmp_path, display_number, *flags):
     """Show the measurement area for a display, return its screen and display."""
     screens = tmp_path / "screens.json"
     screens.write_text(json.dumps(SCREENS))
+    home = tmp_path / "home"
     env = dict(
         os.environ,
         QT_QPA_PLATFORM=f"offscreen:configfile={screens}",
         # Settings in a folder of its own, not the user's
-        DISPLAYCAL_PORTABLE=str(tmp_path),
+        HOME=str(home),
+        USERPROFILE=str(home),
+        APPDATA=str(home / "AppData" / "Roaming"),
+        LOCALAPPDATA=str(home / "AppData" / "Local"),
+        XDG_CACHE_HOME=str(home / ".cache"),
+        XDG_CONFIG_HOME=str(home / ".config"),
+        XDG_DATA_HOME=str(home / ".local" / "share"),
     )
-    os.makedirs(tmp_path / "data", exist_ok=True)
     result = subprocess.run(
         [sys.executable, "-c", CHILD, str(display_number), *flags],
         capture_output=True,
@@ -112,3 +129,12 @@ def test_measurement_area_opens_on_the_chosen_display(tmp_path):
 
 def test_measurement_area_on_the_first_display(tmp_path):
     assert _present(tmp_path, 1) == ("Built-in Retina Display", 1)
+
+
+def test_dragging_onto_a_scaled_display_chooses_it(tmp_path):
+    """Its Qt geometry isn't Argyll's, its top-left corner is."""
+    assert _present(tmp_path, 1, "--drag") == ("TYPE-C", 2)
+
+
+def test_dragging_off_a_scaled_display_chooses_the_other(tmp_path):
+    assert _present(tmp_path, 2, "--drag") == ("Built-in Retina Display", 1)

@@ -238,6 +238,7 @@ from DisplayCAL.ui.measure_frame import (
     MeasureFrame,
     default_measureframe_size,
     resolve_screen_size_mm,
+    screen_for_argyll_display,
 )
 from DisplayCAL.ui.measurement_flow import (
     MeasurementFlow,
@@ -294,7 +295,7 @@ from DisplayCAL.worker import (
 )
 
 if TYPE_CHECKING:
-    from qtpy.QtGui import QPaintEvent, QShowEvent
+    from qtpy.QtGui import QPaintEvent, QScreen, QShowEvent
 
 
 #: The settings tabs, in order: ``(config-ish key, icon name, label key)``.
@@ -9585,8 +9586,36 @@ class MainWindow(BaseWindow):
         """Show the measure frame and route its Measure button to the flow."""
         self._ensure_measureframe()
         self.measureframe.show_controls(True)
+        # On the display being measured, not
+        # wherever it was last time. Before showing it: shown, the area takes
+        # the display it opens on as the one to measure (as when dragged
+        # there), which would lose the chosen one
+        self.measureframe.move_to_screen(
+            self._screen_for_display(getcfg("display.number") - 1)
+        )
         self.measureframe.show()
         self.measureframe.raise_()
+
+    def _screen_for_display(self, display_index: int) -> QScreen | None:
+        """Return the Qt screen of an Argyll display (index into its list).
+
+        Matched by the display's top-left corner, which display scaling
+        doesn't move (Qt sees a 3840x2160 display at 150 % as 2560x1440),
+        see :func:`~DisplayCAL.ui.measure_frame.screen_for_argyll_display`.
+
+        Args:
+            display_index (int): The index into Argyll's display list.
+
+        Returns:
+            QScreen | None: The screen, ``None`` for a virtual display or an
+            index out of range.
+        """
+        displays = self.worker.displays
+        if not 0 <= display_index < len(displays):
+            return None
+        return screen_for_argyll_display(
+            displays[display_index], QApplication.screens()
+        )
 
     def _ensure_measureframe(self) -> None:
         """Create the child measure frame once, wiring its signals."""

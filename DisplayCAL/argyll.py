@@ -225,6 +225,21 @@ def get_homebrew_argyll_bin() -> None | str:
     return None
 
 
+def get_argyll_notfound_choice_message(width: int = 70) -> str:
+    """Return the message of the "ArgyllCMS not found" choice dialog.
+
+    wx.SingleChoiceDialog doesn't wrap its message, one long line makes a
+    very wide and flat dialog, so the message is wrapped here.
+
+    Args:
+        width (int): The maximum line length.
+
+    Returns:
+        str: The wrapped message.
+    """
+    return wrap(lang.getstr("dialog.argyll.notfound.choice"), width)
+
+
 def set_argyll_bin(
     parent: wx.Window = None,
     silent: bool = False,
@@ -274,9 +289,7 @@ def set_argyll_bin(
             )
         dlg = wx.SingleChoiceDialog(
             parent,
-            # SingleChoiceDialog doesn't wrap its message, one long line
-            # makes a very wide and flat dialog
-            wrap(lang.getstr("dialog.argyll.notfound.choice"), 70),
+            get_argyll_notfound_choice_message(),
             APPNAME,
             [label for _, label in choices],
             style=wx.CHOICEDLG_STYLE,

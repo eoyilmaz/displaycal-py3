@@ -98,9 +98,19 @@ def _present(tmp_path, display_number, *flags):
     screens = tmp_path / "screens.json"
     screens.write_text(json.dumps(SCREENS))
     home = tmp_path / "home"
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     env = dict(
         os.environ,
-        QT_QPA_PLATFORM=f"offscreen:configfile={screens}",
+        # Relative to the child's working directory: Qt splits the platform
+        # options at ":", which a Windows drive letter would break
+        QT_QPA_PLATFORM=f"offscreen:configfile={screens.name}",
+        # Qt's messages, a fatal one included, to stderr (on Windows they
+        # otherwise go to the debugger only)
+        QT_FORCE_STDERR_LOGGING="1",
+        # The same DisplayCAL as the tests, from the other working directory
+        PYTHONPATH=os.pathsep.join(
+            p for p in (repo, os.environ.get("PYTHONPATH")) if p
+        ),
         # Settings in a folder of its own, not the user's
         HOME=str(home),
         USERPROFILE=str(home),
@@ -110,15 +120,25 @@ def _present(tmp_path, display_number, *flags):
         XDG_CONFIG_HOME=str(home / ".config"),
         XDG_DATA_HOME=str(home / ".local" / "share"),
     )
+    for key in (
+        "HOME",
+        "APPDATA",
+        "LOCALAPPDATA",
+        "XDG_CACHE_HOME",
+        "XDG_CONFIG_HOME",
+        "XDG_DATA_HOME",
+    ):
+        os.makedirs(env[key], exist_ok=True)
     result = subprocess.run(
         [sys.executable, "-c", CHILD, str(display_number), *flags],
         capture_output=True,
         text=True,
         env=env,
+        cwd=tmp_path,
         timeout=120,
         check=False,
     )
-    assert result.returncode == 0, result.stderr[-3000:]
+    assert result.returncode == 0, (result.returncode, result.stderr[-3000:])
     screen, number = result.stdout.strip().splitlines()[-1].rsplit(" ", 1)
     return screen, int(number)
 

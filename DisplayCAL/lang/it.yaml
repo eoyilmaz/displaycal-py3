@@ -2111,6 +2111,10 @@
   Creazione del profilo completa!
 "profiling.incomplete": |-
   La creazione del profilo non è stata completata.
+"profiling.incomplete.files_kept": |-
+  I file di questa esecuzione, incluse le misurazioni, sono stati conservati in:
+  %s
+  Per creare il profilo senza misurare di nuovo, usa "%s".
 "projection_television": |-
   Televisore a proiezione
 "projector": |-

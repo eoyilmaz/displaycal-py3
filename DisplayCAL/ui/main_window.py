@@ -123,6 +123,7 @@ import re
 import sys
 from decimal import Decimal
 from hashlib import md5
+from io import StringIO
 from typing import TYPE_CHECKING, Callable
 
 from qtpy.QtCore import QEvent, QSize, Qt, QThread, QTimer, Signal
@@ -178,18 +179,14 @@ from DisplayCAL.argyll import (
     get_argyll_instrument_config,
     get_argyll_latest_version,
     get_argyll_util,
-    get_homebrew_argyll_bin,
     make_argyll_compatible_path,
+    set_missing_argyll_prompt,
 )
 from DisplayCAL.argyll_instruments import get_canonical_instrument_name
-from DisplayCAL.argyll_names import ALTNAMES as ARGYLL_ALTNAMES
-from DisplayCAL.argyll_names import NAMES as ARGYLL_NAMES
-from DisplayCAL.argyll_names import OPTIONAL as ARGYLL_OPTIONAL
 from DisplayCAL.cgats import CGATS, CGATSError
 from DisplayCAL.colorimeter_correction import ColorimeterCorrectionCatalog
 from DisplayCAL.config import (
     DEFAULTS,
-    EXE_EXT,
     PROFILE_EXT,
     get_data_path,
     get_ui_toolkit,
@@ -212,7 +209,7 @@ from DisplayCAL.log import LOGBUFFER
 from DisplayCAL.meta import DEVELOPMENT_HOME_PAGE, DOMAIN, VERSION_STRING
 from DisplayCAL.meta import NAME as APPNAME
 from DisplayCAL.options import TEST
-from DisplayCAL.ui import file_dialog, message_box
+from DisplayCAL.ui import argyll_prompt, file_dialog, message_box
 from DisplayCAL.ui.about_window import AboutWindow
 from DisplayCAL.ui.application import Application
 from DisplayCAL.ui.assets import (
@@ -288,6 +285,7 @@ from DisplayCAL.util_decimal import stripzeros
 from DisplayCAL.util_dict import dict_sort
 from DisplayCAL.util_os import get_program_file, launch_file, waccess, which
 from DisplayCAL.worker import (
+    FilteredStream,
     Worker,
     check_file_isfile,
     get_options_from_cal,
@@ -1357,6 +1355,9 @@ class MainWindow(BaseWindow):
         #: dialog (:class:`~DisplayCAL.ui.profile_finish_dialog.ProfileFinishDialog`),
         #: as opposed to :attr:`_install_profile_window`'s standalone flow.
         self._profile_install_thread: _ProfileInstallThread | None = None
+        # check_set_argyll_bin() (used all over the Qt UI) would otherwise
+        # open wx dialogs inside this Qt application when Argyll is missing
+        set_missing_argyll_prompt(self._prompt_missing_argyll)
         self._profile_install_progress: QProgressDialog | None = None
         #: Background ArgyllCMS download+extract driven by the missing-Argyll
         #: startup prompt (:meth:`_prompt_missing_argyll`).
@@ -1944,37 +1945,19 @@ class MainWindow(BaseWindow):
         Qt port of the ``wx.SingleChoiceDialog`` half of wx's
         ``argyll.set_argyll_bin()``, shown from
         ``_run_instrument_setup_and_donation_check`` when
-        ``check_argyll_bin()`` fails. "Download" drives a real in-app
-        download + extract (see :meth:`_download_and_install_argyll`),
-        matching wx; cancelling just dismisses the prompt (Argyll stays
-        unconfigured until the user acts again, matching wx's own cancel
-        behaviour).
+        ``check_argyll_bin()`` fails, and registered with
+        :func:`~DisplayCAL.argyll.set_missing_argyll_prompt` so
+        :func:`~DisplayCAL.argyll.check_set_argyll_bin` shows it too.
+        "Download" drives a real in-app download + extract (see
+        :meth:`_download_and_install_argyll`), matching wx; cancelling just
+        dismisses the prompt (Argyll stays unconfigured until the user acts
+        again, matching wx's own cancel behaviour).
         """
-        box = QMessageBox(self)
-        box.setWindowTitle(APPNAME)
-        box.setIcon(QMessageBox.Warning)
-        box.setText(lang.getstr("dialog.argyll.notfound.choice"))
-        download_button = box.addButton(
-            lang.getstr("download"), QMessageBox.AcceptRole
-        )
-        browse_button = box.addButton(lang.getstr("browse"), QMessageBox.ActionRole)
-        brew_argyll_bin = get_homebrew_argyll_bin()
-        homebrew_button = None
-        if brew_argyll_bin:
-            homebrew_button = box.addButton(
-                lang.getstr("argyll.use_homebrew", brew_argyll_bin),
-                QMessageBox.ActionRole,
-            )
-        box.addButton(lang.getstr("cancel"), QMessageBox.RejectRole)
-        message_box.exec_box(box)
-        clicked = box.clickedButton()
-        if clicked is download_button:
+        action = argyll_prompt.ask_missing_argyll_action(self)
+        if action == argyll_prompt.DOWNLOAD:
             self._download_and_install_argyll()
-        elif clicked is browse_button:
+        elif action == argyll_prompt.BROWSE:
             self._set_argyll_bin_handler()
-        elif homebrew_button is not None and clicked is homebrew_button:
-            setcfg("argyll.dir", brew_argyll_bin)
-            writecfg()
 
     def _download_and_install_argyll(self) -> None:
         """Download the latest ArgyllCMS release and configure ``argyll.dir``.
@@ -2028,45 +2011,11 @@ class MainWindow(BaseWindow):
     def _set_argyll_bin_handler(self) -> None:
         """File menu "Locate ArgyllCMS executables..." handler.
 
-        Qt port of the directory-picker half of ``argyll.set_argyll_bin``: on
-        an invalid selection, re-prompts with the same missing-executables
-        message wx shows rather than looping a native ``wx.DirDialog``. Not
-        reproduced: wx's "ArgyllCMS not found" chooser dialog with its
-        download/browse/homebrew options, only reachable when this is invoked
-        indirectly via :func:`~DisplayCAL.argyll.check_set_argyll_bin` (still
-        used, unchanged, everywhere this Qt port needs Argyll and doesn't have
-        it yet) -- this menu action is the explicit "browse for it manually"
-        path, so that chooser has no role here.
+        Qt port of the directory-picker half of ``argyll.set_argyll_bin``
+        (see :func:`~DisplayCAL.ui.argyll_prompt.choose_argyll_bin_dir`). Also
+        the "Browse" choice of :meth:`_prompt_missing_argyll`.
         """
-        default_dir = os.path.join(*get_verified_path("argyll.dir"))
-        while True:
-            path = file_dialog.get_existing_directory(
-                self, lang.getstr("dialog.set_argyll_bin"), default_dir
-            )
-            if not path:
-                return
-            path = path.rstrip(os.path.sep)
-            if os.path.basename(path) != "bin":
-                path = os.path.join(path, "bin")
-            if check_argyll_bin([path]):
-                setcfg("argyll.dir", path)
-                writecfg()
-                return
-            missing = [
-                f" {lang.getstr('or')} ".join(
-                    altname + EXE_EXT
-                    for altname in ARGYLL_ALTNAMES.get(name, [])
-                    if "argyll" not in altname
-                )
-                for name in ARGYLL_NAMES
-                if not get_argyll_util(name, [path]) and name not in ARGYLL_OPTIONAL
-            ]
-            message_box.critical(
-                self,
-                APPNAME,
-                f"{path}\n\n{lang.getstr('argyll.dir.invalid', ', '.join(missing))}",
-            )
-            default_dir = path
+        argyll_prompt.choose_argyll_bin_dir(self)
 
     def _profile_share_action_handler(self) -> None:
         """File menu "Upload profile..." handler.
@@ -2922,7 +2871,18 @@ class MainWindow(BaseWindow):
         if isinstance(result, Exception):
             message_box.critical(self, APPNAME, str(result))
             return
-        text = "\n".join(line for line in self.worker.output if line.strip())
+        stream = FilteredStream(
+            StringIO(),
+            discard=self.worker.recent.discard,
+            triggers=FilteredStream.triggers,
+            prestrip=self.worker.recent.prestrip,
+        )
+        for line in self.worker.output:
+            # Worker stores complete lines without their terminators.
+            stream.write(line + "\r\n")
+        text = "\n".join(
+            line for line in stream.getvalue().splitlines() if line.strip()
+        )
         window = LogWindow(self, title=self.report_title)
         window.Log(text)
         window.show()

@@ -1325,6 +1325,27 @@ def test_visual_whitepoint_editor_prisma_disable_processing_error_shows_critical
     assert window._visual_whitepoint_editor_window is None
 
 
+@pytest.fixture
+def daylight_measure_consumer(monkeypatch):
+    """Pin the state the "Daylight temperature" consumer tests rely on.
+
+    The consumer only reads "Daylight temperature" while the locus is "t"; a
+    "T" (Planckian) locus leaked from another test sends it to an error path.
+    ``message_box.critical`` is made to raise so such a path fails the test
+    instead of opening a modal box that hangs the xdist worker.
+    """
+    orig_locus = getcfg("whitepoint.colortemp.locus")
+    setcfg("whitepoint.colortemp.locus", "t")
+
+    def _critical(*args, **kwargs):
+        raise AssertionError(f"unexpected message_box.critical(): {args[2:]!r}")
+
+    monkeypatch.setattr(mw.message_box, "critical", _critical)
+    yield
+    setcfg("whitepoint.colortemp.locus", orig_locus)
+
+
+@pytest.mark.usefixtures("daylight_measure_consumer")
 def test_visual_whitepoint_editor_measure_consumer_sets_colortemp_whitepoint(window):
     window._visual_whitepoint_editor_btn_handler()
     editor = window._visual_whitepoint_editor_window
@@ -1335,10 +1356,6 @@ def test_visual_whitepoint_editor_measure_consumer_sets_colortemp_whitepoint(win
     # config leaked from an earlier test elsewhere in the suite can leave a
     # new MainWindow's whitepoint_ctrl pre-set to index 2.
     window.whitepoint_ctrl.setCurrentIndex(0)
-    # Likewise the locus: tests/test_main_settings.py leaves it at "T"
-    # (Planckian), then the "Daylight temperature" output doesn't match and
-    # the consumer opens a modal error box that hangs the test run.
-    setcfg("whitepoint.colortemp.locus", "t")
     window.worker.output = ["Daylight temperature = 6504K"]
     window._visual_whitepoint_editor_measure_consumer("ok")
     assert editor.measure_btn.isEnabled() is True
@@ -1354,6 +1371,7 @@ def test_visual_whitepoint_editor_measure_consumer_sets_yxy_whitepoint(window):
     assert window.whitepoint_y_ctrl.value() == 0.329
 
 
+@pytest.mark.usefixtures("daylight_measure_consumer")
 def test_visual_whitepoint_editor_measure_consumer_dims_luminance_for_non_white_patch(
     window,
 ):
@@ -1371,6 +1389,7 @@ def test_visual_whitepoint_editor_measure_consumer_dims_luminance_for_non_white_
         setcfg("whitepoint.visual_editor.b", 255)
 
 
+@pytest.mark.usefixtures("daylight_measure_consumer")
 def test_visual_whitepoint_editor_measure_consumer_full_white_patch_uses_as_measured(
     window,
 ):

@@ -14,9 +14,14 @@ from DisplayCAL.config import getcfg, setcfg
 
 @pytest.fixture(autouse=True)
 def _init_config():
-    """Ensure config is initialised (default values) before each test."""
+    """Reset config to defaults before and after each test.
+
+    The teardown reset keeps values these tests set (e.g. the "T" colour
+    temperature locus) from leaking into later tests on the same xdist worker.
+    """
     config.initcfg()
     yield
+    config.initcfg()
 
 
 def test_set_profile_quality():

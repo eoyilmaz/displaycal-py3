@@ -42,6 +42,7 @@ from DisplayCAL.util_str import make_filename_safe, wrap
 
 if TYPE_CHECKING:
     import wx  # noqa: TC004
+    from qtpy.QtWidgets import QApplication
 
 ARGYLL_UTILS = {}
 
@@ -382,36 +383,64 @@ def set_argyll_bin(
     return result
 
 
-# The "ArgyllCMS not found" prompt of the running Qt UI, as a weak reference
-# so a closed window isn't kept alive (see set_missing_argyll_prompt)
-_missing_argyll_prompt: None | weakref.WeakMethod | Callable[[], Callable] = None
+def _no_missing_argyll_prompt() -> None:
+    """Stand for "no prompt registered" in :data:`_missing_argyll_prompt`."""
+
+
+#: Returns the prompt registered with :func:`set_missing_argyll_prompt`, or
+#: None if there is none or its window is gone (a method is kept weakly, so a
+#: closed window isn't kept alive).
+_missing_argyll_prompt: Callable[[], None | Callable[[], None]] = (
+    _no_missing_argyll_prompt
+)
 
 
 def set_missing_argyll_prompt(prompt: None | Callable[[], None]) -> None:
-    """Register the running UI's own "ArgyllCMS not found" prompt.
+    """Register the Qt main window's "ArgyllCMS not found" prompt.
 
-    The Qt UI registers its prompt so :func:`check_set_argyll_bin` never opens
-    the wx dialogs of :func:`set_argyll_bin` inside the Qt application: wx and
-    Qt in one process crash with an access violation on Windows.
+    :func:`check_set_argyll_bin` shows it instead of the wx dialogs of
+    :func:`set_argyll_bin` while a Qt application runs: wx and Qt in one
+    process crash with an access violation on Windows.
+
+    The prompt runs on the GUI thread. It may return before ArgyllCMS is
+    installed (the main window's "Download" runs in the background), in which
+    case :func:`check_set_argyll_bin` returns False and the user retries the
+    action once the download is done.
 
     Args:
-        prompt (None | Callable[[], None]): Shows the prompt and returns once
-            the user has dealt with it, or None to unregister.
+        prompt (None | Callable[[], None]): Shows the prompt, or None to
+            unregister. A bound method is kept as a weak reference.
     """
     global _missing_argyll_prompt
     if prompt is None:
-        _missing_argyll_prompt = None
+        _missing_argyll_prompt = _no_missing_argyll_prompt
     elif hasattr(prompt, "__self__"):
         _missing_argyll_prompt = weakref.WeakMethod(prompt)
     else:
-        _missing_argyll_prompt = lambda: prompt  # noqa: E731
+
+        def registered_prompt() -> Callable[[], None]:
+            return prompt
+
+        _missing_argyll_prompt = registered_prompt
 
 
-def _get_missing_argyll_prompt() -> None | Callable[[], None]:
-    """Return the registered prompt if the Qt UI is running and still alive."""
-    if _missing_argyll_prompt is None or config.get_ui_toolkit() != "qt":
+def _running_qt_application() -> None | QApplication:
+    """Return the running ``QApplication``, or None.
+
+    Looks at the running process rather than the ``ui.toolkit`` setting, which
+    the Qt UI can change before it restarts. Doesn't import Qt.
+    """
+    qt_widgets = sys.modules.get("qtpy.QtWidgets")
+    if qt_widgets is None:
         return None
-    return _missing_argyll_prompt()
+    return qt_widgets.QApplication.instance()
+
+
+def _is_gui_thread(app: QApplication) -> bool:
+    """Return True if called on the GUI thread of app."""
+    from qtpy.QtCore import QThread
+
+    return QThread.currentThread() == app.thread()
 
 
 def check_set_argyll_bin(paths: None | list[str] = None) -> bool:
@@ -422,11 +451,21 @@ def check_set_argyll_bin(paths: None | list[str] = None) -> bool:
     """
     if check_argyll_bin(paths):
         return True
-    prompt = _get_missing_argyll_prompt()
-    if prompt is not None:
-        prompt()
-        return check_argyll_bin(paths)
-    return set_argyll_bin()
+    app = _running_qt_application()
+    if app is None:
+        return set_argyll_bin()
+    # Never the wx dialogs inside a Qt application
+    if not _is_gui_thread(app):
+        # Qt widgets can't be shown from another thread
+        print("Warning: ArgyllCMS not found, can't prompt outside the GUI thread.")
+        return False
+    prompt = _missing_argyll_prompt()
+    if prompt is None:
+        from DisplayCAL.ui.argyll_prompt import prompt_missing_argyll
+
+        prompt = prompt_missing_argyll
+    prompt()
+    return check_argyll_bin(paths)
 
 
 def validate_search_paths(paths: None | list[str] = None) -> list[str]:

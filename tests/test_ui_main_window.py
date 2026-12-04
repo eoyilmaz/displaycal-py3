@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from DisplayCAL import audio, config, gamap_settings, report
+from DisplayCAL import argyll, audio, config, gamap_settings, report
 from DisplayCAL import localization as lang
 from DisplayCAL import lut3d_settings as l3d
 from DisplayCAL.config import getcfg, setcfg
@@ -29,7 +29,7 @@ pytest.importorskip("qtpy")
 
 from qtpy.QtCore import QThread  # noqa: E402
 
-from DisplayCAL.ui import file_dialog  # noqa: E402
+from DisplayCAL.ui import argyll_prompt, file_dialog  # noqa: E402
 from DisplayCAL.ui import main_window as mw  # noqa: E402
 from DisplayCAL.ui import measurement_flow as mf  # noqa: E402
 
@@ -7603,8 +7603,8 @@ class _FakeArgyllChoiceMessageBox:
 
 
 def test_prompt_missing_argyll_download_triggers_in_app_download(window, monkeypatch):
-    monkeypatch.setattr(mw, "QMessageBox", _FakeArgyllChoiceMessageBox)
-    monkeypatch.setattr(mw, "get_homebrew_argyll_bin", lambda: None)
+    monkeypatch.setattr(argyll_prompt, "QMessageBox", _FakeArgyllChoiceMessageBox)
+    monkeypatch.setattr(argyll_prompt, "get_homebrew_argyll_bin", lambda: None)
     _FakeArgyllChoiceMessageBox.clicked_text = lang.getstr("download")
     calls = []
     monkeypatch.setattr(
@@ -7617,8 +7617,8 @@ def test_prompt_missing_argyll_download_triggers_in_app_download(window, monkeyp
 def test_prompt_missing_argyll_browse_calls_set_argyll_bin_handler(
     window, monkeypatch
 ):
-    monkeypatch.setattr(mw, "QMessageBox", _FakeArgyllChoiceMessageBox)
-    monkeypatch.setattr(mw, "get_homebrew_argyll_bin", lambda: None)
+    monkeypatch.setattr(argyll_prompt, "QMessageBox", _FakeArgyllChoiceMessageBox)
+    monkeypatch.setattr(argyll_prompt, "get_homebrew_argyll_bin", lambda: None)
     _FakeArgyllChoiceMessageBox.clicked_text = lang.getstr("browse")
     calls = []
     monkeypatch.setattr(
@@ -7630,17 +7630,21 @@ def test_prompt_missing_argyll_browse_calls_set_argyll_bin_handler(
 
 def test_prompt_missing_argyll_homebrew_sets_argyll_dir(window, monkeypatch):
     brew_path = "/opt/homebrew/bin"
-    monkeypatch.setattr(mw, "QMessageBox", _FakeArgyllChoiceMessageBox)
-    monkeypatch.setattr(mw, "get_homebrew_argyll_bin", lambda: brew_path)
+    monkeypatch.setattr(argyll_prompt, "QMessageBox", _FakeArgyllChoiceMessageBox)
+    monkeypatch.setattr(argyll_prompt, "get_homebrew_argyll_bin", lambda: brew_path)
     _FakeArgyllChoiceMessageBox.clicked_text = lang.getstr(
         "argyll.use_homebrew", brew_path
     )
     setcfg_calls = []
     writecfg_calls = []
     monkeypatch.setattr(
-        mw, "setcfg", lambda key, value: setcfg_calls.append((key, value))
+        argyll_prompt,
+        "setcfg",
+        lambda key, value: setcfg_calls.append((key, value)),
     )
-    monkeypatch.setattr(mw, "writecfg", lambda: writecfg_calls.append(True))
+    monkeypatch.setattr(
+        argyll_prompt, "writecfg", lambda: writecfg_calls.append(True)
+    )
     window._prompt_missing_argyll()
     assert setcfg_calls == [("argyll.dir", brew_path)]
     assert writecfg_calls == [True]
@@ -7649,8 +7653,8 @@ def test_prompt_missing_argyll_homebrew_sets_argyll_dir(window, monkeypatch):
 def test_prompt_missing_argyll_no_homebrew_button_when_unavailable(
     window, monkeypatch
 ):
-    monkeypatch.setattr(mw, "QMessageBox", _FakeArgyllChoiceMessageBox)
-    monkeypatch.setattr(mw, "get_homebrew_argyll_bin", lambda: None)
+    monkeypatch.setattr(argyll_prompt, "QMessageBox", _FakeArgyllChoiceMessageBox)
+    monkeypatch.setattr(argyll_prompt, "get_homebrew_argyll_bin", lambda: None)
     _FakeArgyllChoiceMessageBox.clicked_text = lang.getstr("cancel")
     boxes = []
     real_init = _FakeArgyllChoiceMessageBox.__init__
@@ -7666,8 +7670,8 @@ def test_prompt_missing_argyll_no_homebrew_button_when_unavailable(
 
 
 def test_prompt_missing_argyll_cancel_does_nothing(window, monkeypatch):
-    monkeypatch.setattr(mw, "QMessageBox", _FakeArgyllChoiceMessageBox)
-    monkeypatch.setattr(mw, "get_homebrew_argyll_bin", lambda: None)
+    monkeypatch.setattr(argyll_prompt, "QMessageBox", _FakeArgyllChoiceMessageBox)
+    monkeypatch.setattr(argyll_prompt, "get_homebrew_argyll_bin", lambda: None)
     _FakeArgyllChoiceMessageBox.clicked_text = lang.getstr("cancel")
     monkeypatch.setattr(
         window,
@@ -7680,6 +7684,22 @@ def test_prompt_missing_argyll_cancel_does_nothing(window, monkeypatch):
         lambda: pytest.fail("should not be called"),
     )
     window._prompt_missing_argyll()  # should not raise
+
+
+def test_main_window_registers_its_missing_argyll_prompt(window, monkeypatch):
+    """check_set_argyll_bin() shows this window's prompt, not the wx dialogs."""
+    monkeypatch.setattr(argyll, "check_argyll_bin", lambda paths=None: False)
+    monkeypatch.setattr(
+        argyll, "set_argyll_bin", lambda: pytest.fail("wx dialogs opened")
+    )
+    parents = []
+
+    def ask(parent):
+        parents.append(parent)
+
+    monkeypatch.setattr(argyll_prompt, "ask_missing_argyll_action", ask)
+    assert argyll.check_set_argyll_bin() is False
+    assert parents == [window]
 
 
 def _fake_argyll_download_start(self):

@@ -10595,7 +10595,8 @@ class MainFrame(ReportFrame, BaseFrame, LUT3DMixin):
                 prestrip=self.worker.recent.prestrip,
             )
             for line in self.worker.output:
-                stream.write(line)
+                # Worker stores complete lines without their terminators.
+                stream.write(line + "\r\n")
             stream.seek(0)
             wx.CallAfter(
                 self.show_additional_infoframe,

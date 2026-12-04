@@ -51,8 +51,11 @@ jobs:
     - uses: actions/checkout@v5
 
     - name: Setup xvfb
-      timeout-minutes: 2
+      timeout-minutes: 3
       run: |
+        # The runner's package index can be stale or missing, refresh it
+        # before the first install (also used by "Setup libnotify4")
+        sudo apt-get update -y
         sudo apt-get install -y xvfb \
             libxkbcommon-x11-0 \
             libxcb-icccm4 \

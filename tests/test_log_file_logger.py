@@ -42,11 +42,15 @@ def app_log(tmp_path, monkeypatch):
         if handler not in handlers:
             handler.close()
             root.removeHandler(handler)
-    for name in ("interact", "adjust"):
-        logger = logging.getLogger(name)
-        for handler in list(logger.handlers):
-            handler.close()
-            logger.removeHandler(handler)
+    # Close the file loggers the test opened in tmp_path ("interact", session
+    # logs), also when an assert failed before the test could close them.
+    for logger in list(logging.root.manager.loggerDict.values()):
+        for handler in list(getattr(logger, "handlers", [])):
+            if isinstance(
+                handler, logging.FileHandler
+            ) and handler.baseFilename.startswith(str(tmp_path)):
+                handler.close()
+                logger.removeHandler(handler)
 
 
 def _flush_all():
@@ -66,22 +70,17 @@ def test_other_file_loggers_do_not_take_over_the_application_log(app_log, tmp_pa
     main_logger = log.LOGGER
 
     log.get_file_logger("interact", logdir=str(tmp_path))
-    session = log.LogFile("session", str(tmp_path))
+    log.LogFile("session", str(tmp_path))
     print("Enumerating display devices and communication ports...")
     _flush_all()
 
     assert log.LOGGER is main_logger
-    assert "Enumerating display devices and communication ports..." in _lines(
-        app_log
-    )
+    assert "Enumerating display devices and communication ports..." in _lines(app_log)
     assert _lines(tmp_path / "interact.log") == []
     assert _lines(tmp_path / "session.log") == []
-    session.close()
 
 
-def test_application_log_keeps_working_after_a_session_log_is_closed(
-    app_log, tmp_path
-):
+def test_application_log_keeps_working_after_a_session_log_is_closed(app_log, tmp_path):
     app_log = app_log()
     session = log.LogFile("session", str(tmp_path))
     session.write("Patch 64 of 64")
@@ -103,4 +102,3 @@ def test_session_log_lines_are_written_once(app_log, tmp_path):
     _flush_all()
 
     assert _lines(tmp_path / "session.log") == ["Patch 63 of 64 DE 0.307134"]
-    session.close()

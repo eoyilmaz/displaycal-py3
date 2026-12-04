@@ -190,7 +190,6 @@ class Log:
                 it will use logging.info if available, otherwise it will
                 default to a dummy logger.
         """
-        global LOGGER
         if isinstance(msg, bytes):
             msg = msg.decode("utf-8", "replace")
 
@@ -438,10 +437,7 @@ def get_file_logger(
     Returns:
         logging.Logger: The logger object.
     """
-    # Don't touch the module-wide LOGGER here, only setup_logging() may set
-    # it. Rebinding it made every print() go to whichever file logger was
-    # created last (e.g. "interact" or a session log), and nowhere once that
-    # one was closed.
+    # Only setup_logging() sets the module-wide LOGGER.
     if logdir is None:
         logdir = _LOGDIR
     logger = logging.getLogger(name)

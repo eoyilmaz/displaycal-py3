@@ -6,7 +6,8 @@ import sys
 
 import pytest
 
-from DisplayCAL.util_os import make_win32_compatible_long_path
+from DisplayCAL import util_os
+from DisplayCAL.util_os import make_win32_compatible_long_path, waccess
 
 PREFIX = "\\\\?\\"
 UNC_PREFIX = "\\\\?\\UNC\\"
@@ -131,3 +132,65 @@ def test_pathlib_is_file_on_long_missing_path_does_not_raise_type_error(tmp_path
         assert not path.is_file()
     except OSError:
         pass  # a file name this long may be rejected, which callers handle
+
+
+@pytest.fixture
+def no_tempfile(monkeypatch):
+    """Fail if tempfile is used, it retries 10000 names on Windows, see #1060."""
+
+    def fail(*args, **kwargs):
+        raise AssertionError("waccess() must not use tempfile")
+
+    for name in ("TemporaryFile", "NamedTemporaryFile", "mkstemp"):
+        monkeypatch.setattr(util_os.tempfile, name, fail)
+
+
+def test_waccess_on_folder_refusing_files_gives_up_after_one_try(
+    tmp_path, monkeypatch, no_tempfile
+):
+    """A folder refusing new files is reported at once, see #1060."""
+    calls = []
+    real_open = os.open
+
+    def refusing_open(path, flags, *args, **kwargs):
+        if os.path.dirname(path) == str(tmp_path):
+            calls.append(path)
+            raise PermissionError(13, "Access is denied", path)
+        return real_open(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr(util_os.os, "open", refusing_open)
+
+    assert waccess(str(tmp_path), os.W_OK) is False
+    assert len(calls) == 1
+
+
+def test_waccess_on_writable_folder_leaves_nothing_behind(tmp_path, no_tempfile):
+    """The probe file is removed again."""
+    assert waccess(str(tmp_path), os.W_OK) is True
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_waccess_on_missing_folder_is_false(tmp_path, no_tempfile):
+    """A folder that doesn't exist is not writable."""
+    assert waccess(str(tmp_path / "missing" / "deeper"), os.W_OK) is False
+
+
+def test_waccess_probe_uses_o_temporary_when_available(tmp_path, monkeypatch):
+    """On Windows the probe is deleted on close, even if removing is refused."""
+    fake_o_temporary = 0x40000000
+    monkeypatch.setattr(os, "O_TEMPORARY", fake_o_temporary, raising=False)
+    seen_flags = []
+    real_open = os.open
+
+    def recording_open(path, flags, *args, **kwargs):
+        if os.path.dirname(path) == str(tmp_path):
+            seen_flags.append(flags)
+            flags &= ~fake_o_temporary
+        return real_open(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr(util_os.os, "open", recording_open)
+
+    assert waccess(str(tmp_path), os.W_OK) is True
+    assert len(seen_flags) == 1
+    assert seen_flags[0] & fake_o_temporary
+    assert seen_flags[0] & os.O_EXCL

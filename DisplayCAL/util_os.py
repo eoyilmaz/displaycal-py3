@@ -1052,18 +1052,26 @@ def safe_translate(pat: str) -> str:
 
 
 def _probe_write_access(directory: str) -> None:
-    """Create and remove a uniquely named file in directory, trying once.
+    r"""Create and remove a uniquely named file in directory, trying once.
 
-    Not tempfile: on Windows it retries up to 10000 names when creating a
-    file is refused but os.access() reports the folder as writable (it only
-    looks at the read-only attribute), so checking e.g. a protected folder
-    took minutes.
+    ``tempfile`` is not used here, because on Windows it retries up to
+    ``tempfile.TMP_MAX`` (10000) names whenever creating a file is refused in
+    an existing directory, so checking a protected folder (e.g.
+    ``C:\Windows\System32``) took minutes.
+
+    On Windows the file is opened with ``O_TEMPORARY``, so it is deleted when
+    its handle is closed even if the directory doesn't allow removing it
+    afterwards.
+
+    Args:
+        directory (str): The directory to test.
 
     Raises:
         OSError: If the file can't be created.
     """
     probe = os.path.join(directory, f".write-test-{uuid.uuid4().hex}.tmp")
-    fd = os.open(probe, os.O_WRONLY | os.O_CREAT | os.O_EXCL)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_TEMPORARY", 0)
+    fd = os.open(probe, flags)
     os.close(fd)
     with contextlib.suppress(OSError):
         os.remove(probe)

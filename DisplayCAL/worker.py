@@ -12245,11 +12245,9 @@ BEGIN_DATA
     ):
         """Create an ICC profile and process the generated file.
 
-        Files of a failed run are moved to the "incomplete" folder, whether the
-        failure is returned or raised. A raised exception used to skip that, and
-        the caller's cleanup (``wrapup(False)``) then deleted the temporary
-        directory, and with it the measurements of the whole run. When files
-        were kept, the error says where (a raised one comes back as an
+        Files of a failed run, including the measurements, are moved to the
+        "incomplete" folder, whether the failure is returned or raised. When
+        files were kept, the error says where (a raised one comes back as an
         ``Error`` chained to the original exception).
 
         Args:
@@ -12274,10 +12272,8 @@ BEGIN_DATA
         except Exception as exception:
             if _is_abort(exception):
                 raise
-            # wrapup only keeps the files if something changed since the
-            # snapshot exec_cmd takes before each command, which isn't the
-            # case if the error happened after the last command. Keep them
-            # anyway, they include the measurements of the whole run.
+            # Keep the files even if nothing changed since the last snapshot,
+            # see _create_profile
             self.tmpfiles.clear()
             try:
                 self.wrapup(exception, dst_path=dst_path)
@@ -13274,6 +13270,12 @@ BEGIN_DATA
                 gamut_coverage,
                 quality=getcfg("profile.quality"),
             )
+        if isinstance(result, Exception):
+            # wrapup only keeps the files of a failed run if something changed
+            # since the snapshot exec_cmd takes before each command, which
+            # isn't the case if e.g. colprof failed without writing anything.
+            # Keep them anyway, they include the measurements of the whole run.
+            self.tmpfiles.clear()
         result2 = self.wrapup(
             not isinstance(result, UnloggedInfo) and result, dst_path=dst_path
         )

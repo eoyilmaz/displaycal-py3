@@ -1831,7 +1831,12 @@ def test_create_profile_raised_error_tells_where_measurements_were_kept(
 def test_create_profile_returned_error_tells_where_measurements_were_kept(
     tmp_path, monkeypatch
 ):
-    """A returned error keeps its type and gains the folder of the kept run."""
+    """A returned error keeps its type and gains the folder of the kept run.
+
+    The measurements are kept even if nothing changed since the snapshot
+    ``exec_cmd`` takes before each command, e.g. when colprof fails without
+    writing anything.
+    """
     lang.init()
     data_home = tmp_path / "data"
     monkeypatch.setattr(config, "DATA_HOME", str(data_home))
@@ -1839,7 +1844,10 @@ def test_create_profile_returned_error_tells_where_measurements_were_kept(
     dst_path = tmp_path / "out" / name / f"{name}.icc"
     worker = Worker()
     worker.create_tempdir()
-    (pathlib.Path(worker.tempdir) / f"{name}.ti3").write_text("CTI3\n")
+    ti3_path = pathlib.Path(worker.tempdir) / f"{name}.ti3"
+    ti3_path.write_text("CTI3\n")
+    # What exec_cmd records before running colprof
+    worker.tmpfiles[ti3_path.name] = os.stat(ti3_path).st_mtime
 
     def fail_preparing_colprof(*args, **kwargs):
         return UnloggedError("colprof could not be prepared"), None

@@ -7,6 +7,7 @@ import ctypes
 import errno
 import fnmatch
 import glob
+import ntpath
 import os
 import pathlib
 import re
@@ -16,7 +17,7 @@ import subprocess as sp
 import sys
 import tempfile
 import time
-from typing import TYPE_CHECKING, Any, Callable
+from typing import TYPE_CHECKING, Any, Callable, overload
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -583,30 +584,87 @@ def listdir_re(path, rex: None | str = None) -> list[str]:
     return files
 
 
-def make_win32_compatible_long_path(path, maxpath: int = 259):
-    """Make a path compatible with Windows long path limitations.
+# Win32 long path prefixes, see
+# https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file
+_WIN32_LONG_PATH_PREFIX = "\\\\?\\"
+_WIN32_LONG_UNC_PATH_PREFIX = "\\\\?\\UNC\\"
+_WIN32_DEVICE_PATH_PREFIX = "\\\\.\\"
+
+
+@overload
+def make_win32_compatible_long_path(path: str, maxpath: int = 259) -> str: ...
+
+
+@overload
+def make_win32_compatible_long_path(path: bytes, maxpath: int = 259) -> bytes: ...
+
+
+@overload
+def make_win32_compatible_long_path(
+    path: os.PathLike[str], maxpath: int = 259
+) -> str | os.PathLike[str]: ...
+
+
+@overload
+def make_win32_compatible_long_path(path: int, maxpath: int = 259) -> int: ...
+
+
+def make_win32_compatible_long_path(
+    path: str | bytes | os.PathLike[str] | os.PathLike[bytes] | int,
+    maxpath: int = 259,
+) -> str | bytes | os.PathLike[str] | os.PathLike[bytes] | int:
+    r"""Make a path compatible with Windows long path limitations.
+
+    A fully qualified path longer than ``maxpath`` is normalized and gets the
+    ``\\?\`` prefix, or ``\\?\UNC\`` for a UNC path. Windows doesn't
+    normalize prefixed paths, so forward slashes and ``.``/``..`` components are
+    resolved first. Short, relative, drive-relative and already prefixed paths
+    are returned unchanged, as is everything on other platforms.
 
     Args:
         path (str | bytes | os.PathLike | int): The path to make compatible.
-            pathlib passes ``Path`` objects to the wrapped ``os.stat``; file
+            pathlib passes ``Path`` objects to the wrapped ``os.stat()``, file
             descriptors are passed through unchanged.
         maxpath (int): The maximum path length. Defaults to 259.
 
     Returns:
-        The path, as ``str``/``bytes`` with the ``\\\\?\\`` prefix if it was
-        long, otherwise unchanged.
+        str | bytes | os.PathLike | int: The prefixed path if it was long, as
+            ``bytes`` for a ``bytes`` path and as ``str`` otherwise, or ``path``
+            itself.
     """
     if sys.platform != "win32" or not isinstance(path, (str, bytes, os.PathLike)):
         return path
     fspath = os.fspath(path)
-    prefix = b"\\\\?\\" if isinstance(fspath, bytes) else "\\\\?\\"
-    if (
-        len(fspath) > maxpath
-        and os.path.isabs(fspath)
-        and not fspath.startswith(prefix)
-    ):
-        return prefix + fspath
-    return path
+    if isinstance(fspath, bytes):
+        long_path = _make_win32_long_path(os.fsdecode(fspath), maxpath)
+        return path if long_path is None else os.fsencode(long_path)
+    long_path = _make_win32_long_path(fspath, maxpath)
+    return path if long_path is None else long_path
+
+
+def _make_win32_long_path(path: str, maxpath: int) -> str | None:
+    """Return the prefixed form of a long, fully qualified Windows path.
+
+    ``ntpath`` is used explicitly so the logic doesn't depend on the platform.
+
+    Args:
+        path (str): The path.
+        maxpath (int): The maximum path length.
+
+    Returns:
+        None | str: The prefixed path, or None if ``path`` needs no prefix.
+    """
+    if path.startswith((_WIN32_LONG_PATH_PREFIX, _WIN32_DEVICE_PATH_PREFIX)):
+        return None
+    if not ntpath.isabs(path) or not ntpath.splitdrive(path)[0]:
+        # Relative, drive-relative ("C:foo") or rooted without a drive ("\foo")
+        return None
+    path = ntpath.normpath(path)
+    if len(path) <= maxpath:
+        return None
+    if path.startswith("\\\\"):
+        return _WIN32_LONG_UNC_PATH_PREFIX + path[2:]
+    return _WIN32_LONG_PATH_PREFIX + path
 
 
 def mkstemp_bypath(path: str, dirname: None | str = None, text: bool = False):

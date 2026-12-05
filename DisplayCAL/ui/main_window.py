@@ -123,6 +123,7 @@ import re
 import sys
 from decimal import Decimal
 from hashlib import md5
+from io import StringIO
 from typing import TYPE_CHECKING, Callable
 
 from qtpy.QtCore import QEvent, QSize, Qt, QThread, QTimer, Signal
@@ -135,7 +136,6 @@ from qtpy.QtWidgets import (
     QDialog,
     QDialogButtonBox,
     QDoubleSpinBox,
-    QFileDialog,
     QFormLayout,
     QFrame,
     QGridLayout,
@@ -179,18 +179,14 @@ from DisplayCAL.argyll import (
     get_argyll_instrument_config,
     get_argyll_latest_version,
     get_argyll_util,
-    get_homebrew_argyll_bin,
     make_argyll_compatible_path,
+    set_missing_argyll_prompt,
 )
 from DisplayCAL.argyll_instruments import get_canonical_instrument_name
-from DisplayCAL.argyll_names import ALTNAMES as ARGYLL_ALTNAMES
-from DisplayCAL.argyll_names import NAMES as ARGYLL_NAMES
-from DisplayCAL.argyll_names import OPTIONAL as ARGYLL_OPTIONAL
 from DisplayCAL.cgats import CGATS, CGATSError
 from DisplayCAL.colorimeter_correction import ColorimeterCorrectionCatalog
 from DisplayCAL.config import (
     DEFAULTS,
-    EXE_EXT,
     PROFILE_EXT,
     get_data_path,
     get_ui_toolkit,
@@ -213,7 +209,7 @@ from DisplayCAL.log import LOGBUFFER
 from DisplayCAL.meta import DEVELOPMENT_HOME_PAGE, DOMAIN, VERSION_STRING
 from DisplayCAL.meta import NAME as APPNAME
 from DisplayCAL.options import TEST
-from DisplayCAL.ui import message_box
+from DisplayCAL.ui import argyll_prompt, file_dialog, message_box
 from DisplayCAL.ui.about_window import AboutWindow
 from DisplayCAL.ui.application import Application
 from DisplayCAL.ui.assets import (
@@ -242,6 +238,7 @@ from DisplayCAL.ui.measure_frame import (
     MeasureFrame,
     default_measureframe_size,
     resolve_screen_size_mm,
+    screen_for_argyll_display,
 )
 from DisplayCAL.ui.measurement_flow import (
     MeasurementFlow,
@@ -289,6 +286,7 @@ from DisplayCAL.util_decimal import stripzeros
 from DisplayCAL.util_dict import dict_sort
 from DisplayCAL.util_os import get_program_file, launch_file, waccess, which
 from DisplayCAL.worker import (
+    FilteredStream,
     Worker,
     check_file_isfile,
     get_options_from_cal,
@@ -297,7 +295,7 @@ from DisplayCAL.worker import (
 )
 
 if TYPE_CHECKING:
-    from qtpy.QtGui import QPaintEvent, QShowEvent
+    from qtpy.QtGui import QPaintEvent, QScreen, QShowEvent
 
 
 #: The settings tabs, in order: ``(config-ish key, icon name, label key)``.
@@ -1358,6 +1356,9 @@ class MainWindow(BaseWindow):
         #: dialog (:class:`~DisplayCAL.ui.profile_finish_dialog.ProfileFinishDialog`),
         #: as opposed to :attr:`_install_profile_window`'s standalone flow.
         self._profile_install_thread: _ProfileInstallThread | None = None
+        # check_set_argyll_bin() (used all over the Qt UI) would otherwise
+        # open wx dialogs inside this Qt application when Argyll is missing
+        set_missing_argyll_prompt(self._prompt_missing_argyll)
         self._profile_install_progress: QProgressDialog | None = None
         #: Background ArgyllCMS download+extract driven by the missing-Argyll
         #: startup prompt (:meth:`_prompt_missing_argyll`).
@@ -1446,6 +1447,13 @@ class MainWindow(BaseWindow):
         self._lut3d_init_input_profiles()
         self.update_controls()
         self._apply_initial_geometry()
+        #: Re-expands the profile name every second, Qt port of wx's
+        #: ``update_profile_name_timer``, so placeholders like ``%dns`` and the
+        #: date/time ones follow the selected display and the clock.
+        self._profile_name_timer = QTimer(self)
+        self._profile_name_timer.setInterval(1000)
+        self._profile_name_timer.timeout.connect(self._on_profile_name_timer)
+        self._profile_name_timer.start()
 
     # -- UI construction ---------------------------------------------------
 
@@ -1634,7 +1642,7 @@ class MainWindow(BaseWindow):
         if self._check_show_macos_bugs_warning(cal=False) is False:
             return
         default_dir, default_file = get_verified_path("last_ti3_path")
-        paths, _filter = QFileDialog.getOpenFileNames(
+        paths, _filter = file_dialog.get_open_file_names(
             self,
             lang.getstr("create_profile"),
             os.path.join(default_dir, default_file or ""),
@@ -1697,7 +1705,7 @@ class MainWindow(BaseWindow):
             default_dir, default_file = os.path.split(first_path)
             setcfg("last_ti3_path", first_path)
 
-        save_path, _filter = QFileDialog.getSaveFileName(
+        save_path, _filter = file_dialog.get_save_file_name(
             self,
             lang.getstr("save_as"),
             os.path.join(default_dir, os.path.basename(source_filename) + PROFILE_EXT),
@@ -1833,7 +1841,7 @@ class MainWindow(BaseWindow):
         default_dir = get_verified_path(
             None, os.path.join(getcfg("profile.save_path"), default_file)
         )[0]
-        path, _filter = QFileDialog.getSaveFileName(
+        path, _filter = file_dialog.get_save_file_name(
             self,
             lang.getstr("save_as"),
             os.path.join(default_dir, default_file),
@@ -1915,7 +1923,7 @@ class MainWindow(BaseWindow):
         :meth:`install_profile_btn_handler`'s current-profile shortcut.
         """
         default_dir, default_file = get_verified_path("last_icc_path")
-        path, _filter = QFileDialog.getOpenFileName(
+        path, _filter = file_dialog.get_open_file_name(
             self,
             lang.getstr("install_display_profile"),
             os.path.join(default_dir, default_file or ""),
@@ -1938,37 +1946,19 @@ class MainWindow(BaseWindow):
         Qt port of the ``wx.SingleChoiceDialog`` half of wx's
         ``argyll.set_argyll_bin()``, shown from
         ``_run_instrument_setup_and_donation_check`` when
-        ``check_argyll_bin()`` fails. "Download" drives a real in-app
-        download + extract (see :meth:`_download_and_install_argyll`),
-        matching wx; cancelling just dismisses the prompt (Argyll stays
-        unconfigured until the user acts again, matching wx's own cancel
-        behaviour).
+        ``check_argyll_bin()`` fails, and registered with
+        :func:`~DisplayCAL.argyll.set_missing_argyll_prompt` so
+        :func:`~DisplayCAL.argyll.check_set_argyll_bin` shows it too.
+        "Download" drives a real in-app download + extract (see
+        :meth:`_download_and_install_argyll`), matching wx; cancelling just
+        dismisses the prompt (Argyll stays unconfigured until the user acts
+        again, matching wx's own cancel behaviour).
         """
-        box = QMessageBox(self)
-        box.setWindowTitle(APPNAME)
-        box.setIcon(QMessageBox.Warning)
-        box.setText(lang.getstr("dialog.argyll.notfound.choice"))
-        download_button = box.addButton(
-            lang.getstr("download"), QMessageBox.AcceptRole
-        )
-        browse_button = box.addButton(lang.getstr("browse"), QMessageBox.ActionRole)
-        brew_argyll_bin = get_homebrew_argyll_bin()
-        homebrew_button = None
-        if brew_argyll_bin:
-            homebrew_button = box.addButton(
-                lang.getstr("argyll.use_homebrew", brew_argyll_bin),
-                QMessageBox.ActionRole,
-            )
-        box.addButton(lang.getstr("cancel"), QMessageBox.RejectRole)
-        message_box.exec_box(box)
-        clicked = box.clickedButton()
-        if clicked is download_button:
+        action = argyll_prompt.ask_missing_argyll_action(self)
+        if action == argyll_prompt.DOWNLOAD:
             self._download_and_install_argyll()
-        elif clicked is browse_button:
+        elif action == argyll_prompt.BROWSE:
             self._set_argyll_bin_handler()
-        elif homebrew_button is not None and clicked is homebrew_button:
-            setcfg("argyll.dir", brew_argyll_bin)
-            writecfg()
 
     def _download_and_install_argyll(self) -> None:
         """Download the latest ArgyllCMS release and configure ``argyll.dir``.
@@ -2022,45 +2012,11 @@ class MainWindow(BaseWindow):
     def _set_argyll_bin_handler(self) -> None:
         """File menu "Locate ArgyllCMS executables..." handler.
 
-        Qt port of the directory-picker half of ``argyll.set_argyll_bin``: on
-        an invalid selection, re-prompts with the same missing-executables
-        message wx shows rather than looping a native ``wx.DirDialog``. Not
-        reproduced: wx's "ArgyllCMS not found" chooser dialog with its
-        download/browse/homebrew options, only reachable when this is invoked
-        indirectly via :func:`~DisplayCAL.argyll.check_set_argyll_bin` (still
-        used, unchanged, everywhere this Qt port needs Argyll and doesn't have
-        it yet) -- this menu action is the explicit "browse for it manually"
-        path, so that chooser has no role here.
+        Qt port of the directory-picker half of ``argyll.set_argyll_bin``
+        (see :func:`~DisplayCAL.ui.argyll_prompt.choose_argyll_bin_dir`). Also
+        the "Browse" choice of :meth:`_prompt_missing_argyll`.
         """
-        default_dir = os.path.join(*get_verified_path("argyll.dir"))
-        while True:
-            path = QFileDialog.getExistingDirectory(
-                self, lang.getstr("dialog.set_argyll_bin"), default_dir
-            )
-            if not path:
-                return
-            path = path.rstrip(os.path.sep)
-            if os.path.basename(path) != "bin":
-                path = os.path.join(path, "bin")
-            if check_argyll_bin([path]):
-                setcfg("argyll.dir", path)
-                writecfg()
-                return
-            missing = [
-                f" {lang.getstr('or')} ".join(
-                    altname + EXE_EXT
-                    for altname in ARGYLL_ALTNAMES.get(name, [])
-                    if "argyll" not in altname
-                )
-                for name in ARGYLL_NAMES
-                if not get_argyll_util(name, [path]) and name not in ARGYLL_OPTIONAL
-            ]
-            message_box.critical(
-                self,
-                APPNAME,
-                f"{path}\n\n{lang.getstr('argyll.dir.invalid', ', '.join(missing))}",
-            )
-            default_dir = path
+        argyll_prompt.choose_argyll_bin_dir(self)
 
     def _profile_share_action_handler(self) -> None:
         """File menu "Upload profile..." handler.
@@ -2808,7 +2764,7 @@ class MainWindow(BaseWindow):
         open it.
         """
         default_dir, default_file = get_verified_path("last_filedialog_path")
-        path, _filter = QFileDialog.getOpenFileName(
+        path, _filter = file_dialog.get_open_file_name(
             self,
             lang.getstr("measurement_report.update"),
             default_dir if default_file else "",
@@ -2916,7 +2872,18 @@ class MainWindow(BaseWindow):
         if isinstance(result, Exception):
             message_box.critical(self, APPNAME, str(result))
             return
-        text = "\n".join(line for line in self.worker.output if line.strip())
+        stream = FilteredStream(
+            StringIO(),
+            discard=self.worker.recent.discard,
+            triggers=FilteredStream.triggers,
+            prestrip=self.worker.recent.prestrip,
+        )
+        for line in self.worker.output:
+            # Worker stores complete lines without their terminators.
+            stream.write(line + "\r\n")
+        text = "\n".join(
+            line for line in stream.getvalue().splitlines() if line.strip()
+        )
         window = LogWindow(self, title=self.report_title)
         window.Log(text)
         window.show()
@@ -5998,6 +5965,7 @@ class MainWindow(BaseWindow):
         if self.display_lut_link_ctrl.isVisibleTo(self):
             self.display_lut_link_ctrl_handler(self.display_lut_link_ctrl.isChecked())
         self._update_edid_menu_state()
+        self.update_profile_name()
 
     def comport_ctrl_handler(self, index: int) -> None:
         """Persist the selected instrument (comport) number.
@@ -6390,7 +6358,7 @@ class MainWindow(BaseWindow):
         default_dir, default_file = config.get_verified_path(
             None, ccmx[-1] if ccmx else ""
         )
-        path, _filter = QFileDialog.getOpenFileName(
+        path, _filter = file_dialog.get_open_file_name(
             self,
             lang.getstr("colorimeter_correction_matrix_file.choose"),
             default_dir if default_file else config.get_argyll_data_dir(),
@@ -7607,7 +7575,7 @@ class MainWindow(BaseWindow):
         default_dir, _default_file = get_verified_path(
             None, os.path.join(getcfg("profile.save_path"), context.default_file)
         )
-        path, _selected_filter = QFileDialog.getSaveFileName(
+        path, _selected_filter = file_dialog.get_save_file_name(
             self,
             lang.getstr("save_as"),
             os.path.join(default_dir, context.default_file),
@@ -7701,7 +7669,7 @@ class MainWindow(BaseWindow):
         profile_save_path = profile.filename
         if not profile_save_path or not os.path.isfile(profile_save_path):
             default_dir, default_file = os.path.split(profile_save_path or "")
-            path, _filter = QFileDialog.getSaveFileName(
+            path, _filter = file_dialog.get_save_file_name(
                 self,
                 lang.getstr("save_as"),
                 os.path.join(default_dir, default_file),
@@ -7853,7 +7821,7 @@ class MainWindow(BaseWindow):
             if clicked is not browse_button:
                 return None
         default_dir, default_file = get_verified_path("last_icc_path")
-        path, _filter = QFileDialog.getOpenFileName(
+        path, _filter = file_dialog.get_open_file_name(
             self,
             lang.getstr("profile.choose"),
             os.path.join(default_dir, default_file or ""),
@@ -7875,7 +7843,7 @@ class MainWindow(BaseWindow):
         if not check_set_argyll_bin():
             return
         default_dir, default_file = get_verified_path("last_specplot_path")
-        path, _filter = QFileDialog.getOpenFileName(
+        path, _filter = file_dialog.get_open_file_name(
             self,
             lang.getstr("specplot.choose"),
             os.path.join(default_dir, default_file or ""),
@@ -7934,6 +7902,7 @@ class MainWindow(BaseWindow):
         if not self._setup_ccxx_measurement():
             self._restore_measurement_mode_and_testchart()
             return
+        self.update_profile_name()
         if not check_set_argyll_bin() or not self._check_overwrite(".ti3"):
             self._restore_measurement_mode_and_testchart()
             return
@@ -8168,7 +8137,7 @@ class MainWindow(BaseWindow):
         pipeline the File menu's ``create_profile`` action uses.
         """
         default_dir, default_file = get_verified_path("last_ti3_path")
-        path, _filter = QFileDialog.getOpenFileName(
+        path, _filter = file_dialog.get_open_file_name(
             self,
             lang.getstr("measurement_file.choose"),
             os.path.join(default_dir, default_file or ""),
@@ -8220,7 +8189,7 @@ class MainWindow(BaseWindow):
             self._run_create_profile([tmp_path], skip_ti3_check=True)
             return
 
-        save_path, _filter = QFileDialog.getSaveFileName(
+        save_path, _filter = file_dialog.get_save_file_name(
             self,
             lang.getstr("save_as"),
             os.path.join(os.path.dirname(path), os.path.basename(path)),
@@ -8469,7 +8438,7 @@ class MainWindow(BaseWindow):
     def _testchart_btn_handler(self) -> None:
         """Browse for a testchart/profile file and load it as the testchart."""
         default_dir, default_file = get_verified_path("testchart.file")
-        path, _filter = QFileDialog.getOpenFileName(
+        path, _filter = file_dialog.get_open_file_name(
             self,
             lang.getstr("dialog.set_testchart"),
             os.path.join(default_dir, default_file),
@@ -8524,6 +8493,10 @@ class MainWindow(BaseWindow):
         """
         if path is None:
             path = getcfg("testchart.file")
+        if path != "auto":
+            # Earlier Qt builds stored forward slash paths from QFileDialog on
+            # Windows, which never match the testchart list (issue 1028)
+            path = os.path.normpath(path)
         filename, ext = os.path.splitext(path)
         ti1_path = f"{filename}.ti1"
         if (
@@ -8669,7 +8642,7 @@ class MainWindow(BaseWindow):
         """Choose the directory profiles/calibrations are saved under."""
         default_path = os.path.join(*get_verified_path("profile.save_path"))
         profile_name = getcfg("profile.name.expanded")
-        path = QFileDialog.getExistingDirectory(
+        path = file_dialog.get_existing_directory(
             self,
             lang.getstr("dialog.set_profile_save_path", profile_name),
             default_path,
@@ -8740,6 +8713,18 @@ class MainWindow(BaseWindow):
             self.profile_name_label.setToolTip(profile_name)
             self.profile_name_label.setText(profile_name.replace("&", "&&"))
             setcfg("profile.name.expanded", profile_name)
+
+    def _on_profile_name_timer(self) -> None:
+        """Refresh the profile name, unless a run is using it.
+
+        wx stops its timer while a run is in progress (``stop_timers()``), as
+        the run's files are named after ``profile.name.expanded``. The main
+        window is hidden for the whole run, so skip while it's hidden or the
+        worker is busy.
+        """
+        if not self.isVisible() or self.worker.is_working():
+            return
+        self.update_profile_name()
 
     def _profile_name_context(self) -> profile_name_mod.ProfileNameContext:
         """Resolve the current widget/worker state into a :class:`ProfileNameContext`."""
@@ -8857,6 +8842,7 @@ class MainWindow(BaseWindow):
         existing ``profile.update``) will also build a profile.
         """
         self.worker.dispcal_create_fast_matrix_shaper = False
+        self.update_profile_name()
         if self._check_show_macos_bugs_warning(profile=False) is False:
             return
         info = preflight_checks.resolve_fast_matrix_shaper_choice_info()
@@ -8912,6 +8898,7 @@ class MainWindow(BaseWindow):
 
         Qt port of ``calibrate_and_profile_btn_handler``'s guard chain.
         """
+        self.update_profile_name()
         if self._check_show_macos_bugs_warning() is False:
             return
         if not check_set_argyll_bin():
@@ -8936,6 +8923,7 @@ class MainWindow(BaseWindow):
         wx call path only fires from an auto-retry event this Qt port doesn't
         have yet.
         """
+        self.update_profile_name()
         if self._check_show_macos_bugs_warning(cal=False) is False:
             return
         if not check_set_argyll_bin():
@@ -9236,7 +9224,7 @@ class MainWindow(BaseWindow):
         """
         default_dir, _default_file = get_verified_path("last_3dlut_path")
         if file_format == "ReShade":
-            directory = QFileDialog.getExistingDirectory(
+            directory = file_dialog.get_existing_directory(
                 self, lang.getstr("3dlut.install"), default_dir
             )
             if not directory:
@@ -9246,7 +9234,7 @@ class MainWindow(BaseWindow):
             file_format, file_format.lower()
         )
         default_file = os.path.splitext(os.path.basename(lut3d_path))[0] + "." + ext
-        path, _filter = QFileDialog.getSaveFileName(
+        path, _filter = file_dialog.get_save_file_name(
             self,
             lang.getstr("3dlut.save_as"),
             os.path.join(default_dir, default_file),
@@ -9481,7 +9469,7 @@ class MainWindow(BaseWindow):
         if not check_set_argyll_bin():
             return
         default_dir, default_file = get_verified_path("last_cal_or_icc_path")
-        path, _filter = QFileDialog.getOpenFileName(
+        path, _filter = file_dialog.get_open_file_name(
             self,
             lang.getstr("calibration.load_from_cal_or_profile"),
             os.path.join(default_dir, default_file or ""),
@@ -9598,8 +9586,36 @@ class MainWindow(BaseWindow):
         """Show the measure frame and route its Measure button to the flow."""
         self._ensure_measureframe()
         self.measureframe.show_controls(True)
+        # On the display being measured, not
+        # wherever it was last time. Before showing it: shown, the area takes
+        # the display it opens on as the one to measure (as when dragged
+        # there), which would lose the chosen one
+        self.measureframe.move_to_screen(
+            self._screen_for_display(getcfg("display.number") - 1)
+        )
         self.measureframe.show()
         self.measureframe.raise_()
+
+    def _screen_for_display(self, display_index: int) -> QScreen | None:
+        """Return the Qt screen of an Argyll display (index into its list).
+
+        Matched by the display's top-left corner, which display scaling
+        doesn't move (Qt sees a 3840x2160 display at 150 % as 2560x1440),
+        see :func:`~DisplayCAL.ui.measure_frame.screen_for_argyll_display`.
+
+        Args:
+            display_index (int): The index into Argyll's display list.
+
+        Returns:
+            QScreen | None: The screen, ``None`` for a virtual display or an
+            index out of range.
+        """
+        displays = self.worker.displays
+        if not 0 <= display_index < len(displays):
+            return None
+        return screen_for_argyll_display(
+            displays[display_index], QApplication.screens()
+        )
 
     def _ensure_measureframe(self) -> None:
         """Create the child measure frame once, wiring its signals."""
@@ -10328,7 +10344,7 @@ class MainWindow(BaseWindow):
     def load_cal_btn_handler(self) -> None:
         """Prompt for a calibration/profile file and load it."""
         default_dir, default_file = get_verified_path("last_cal_or_icc_path")
-        path, _selected_filter = QFileDialog.getOpenFileName(
+        path, _selected_filter = file_dialog.get_open_file_name(
             self,
             lang.getstr("calibration.load_from_cal_or_profile"),
             f"{default_dir}/{default_file}" if default_file else default_dir,
@@ -10628,7 +10644,7 @@ class MainWindow(BaseWindow):
         sevenzip = get_program_file("7z", "7-zip")
         file_format = "7z" if sevenzip else "zip"
         default_dir, _default_file = get_verified_path("last_archive_save_path")
-        archive_path, selected_filter = QFileDialog.getSaveFileName(
+        archive_path, selected_filter = file_dialog.get_save_file_name(
             self,
             lang.getstr("archive.create"),
             os.path.join(default_dir, f"{os.path.basename(path_name)}.{file_format}"),

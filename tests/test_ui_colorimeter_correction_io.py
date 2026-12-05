@@ -22,6 +22,7 @@ pytest.importorskip("qtpy")
 from DisplayCAL import config  # noqa: E402
 from DisplayCAL import localization as lang  # noqa: E402
 from DisplayCAL.ui import colorimeter_correction_io as ccio  # noqa: E402
+from DisplayCAL.ui import file_dialog  # noqa: E402
 from DisplayCAL.worker import Worker  # noqa: E402
 
 
@@ -65,6 +66,20 @@ def _spin_until(qapp, predicate, timeout_s=30.0):
         qapp.processEvents()
         time.sleep(0.005)
     return predicate()
+
+
+def _record_threads(monkeypatch, module, name):
+    """Replace ``module.<name>`` with a subclass recording every instance."""
+    created = []
+    base = getattr(module, name)
+
+    class _RecordingThread(base):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            created.append(self)
+
+    monkeypatch.setattr(module, name, _RecordingThread)
+    return created
 
 
 _ROW = {
@@ -207,6 +222,22 @@ class TestWebCheckController:
         assert len(saved) == 1
 
 
+    def test_thread_is_parented_to_controller(self, qapp, worker, monkeypatch):
+        # An unparented QThread destroyed while still running aborts the whole
+        # application (#1062)
+        monkeypatch.setattr(ccio, "http_request", lambda *a, **k: False)
+        monkeypatch.setattr(ccio.QMessageBox, "information", lambda *a, **k: None)
+        threads = _record_threads(monkeypatch, ccio, "_CallThread")
+        controller = ccio.WebCheckController(worker, None)
+        finished = []
+        controller.finished.connect(lambda: finished.append(True))
+        controller.run()
+        assert _spin_until(qapp, lambda: finished)
+        assert len(threads) == 1
+        assert threads[0].parent() is controller
+        threads[0].wait()
+
+
 class _NullProgress:
     def close(self):
         pass
@@ -270,7 +301,7 @@ class TestImportController:
 
         monkeypatch.setattr(ccio._ImportOptionsDialog, "exec_", _fake_exec)
         monkeypatch.setattr(
-            ccio.QFileDialog,
+            file_dialog.QFileDialog,
             "getOpenFileNames",
             lambda *a, **k: (["/tmp/DeviceCorrections.txt"], ""),
         )
@@ -337,6 +368,43 @@ class TestImportController:
         assert seen_asroot == [True]
 
 
+    def test_thread_is_parented_to_controller(self, qapp, worker, monkeypatch):
+        # An unparented QThread destroyed while still running aborts the whole
+        # application (#1062)
+        def _fake_exec(self):
+            self._checkboxes["icd"].setChecked(True)
+            self._choose_files()
+            return ccio.QDialog.Accepted
+
+        monkeypatch.setattr(ccio._ImportOptionsDialog, "exec_", _fake_exec)
+        monkeypatch.setattr(
+            file_dialog.QFileDialog,
+            "getOpenFileNames",
+            lambda *a, **k: (["/tmp/DeviceCorrections.txt"], ""),
+        )
+        monkeypatch.setattr(
+            ccio.ccxx_helpers,
+            "detect_import_kind",
+            lambda worker_, result, i1d3, i1d3ccss, spyd4, *a: (
+                True,
+                i1d3,
+                spyd4,
+                True,
+            ),
+        )
+        monkeypatch.setattr(ccio.QMessageBox, "information", lambda *a, **k: None)
+        monkeypatch.setattr(ccio.QMessageBox, "critical", lambda *a, **k: None)
+        threads = _record_threads(monkeypatch, ccio, "_CallThread")
+        controller = ccio.ImportController(worker, None)
+        finished = []
+        controller.finished.connect(lambda: finished.append(True))
+        controller.run()
+        assert _spin_until(qapp, lambda: finished)
+        assert len(threads) == 1
+        assert threads[0].parent() is controller
+        threads[0].wait()
+
+
 class TestUploadController:
     def test_non_argyll_originator_is_rejected(
         self, qapp, worker, tmp_path, monkeypatch
@@ -398,3 +466,34 @@ class TestUploadController:
         controller.run(str(path))
         assert _spin_until(qapp, lambda: finished)
         assert infos
+
+    def test_thread_is_parented_to_controller(
+        self, qapp, worker, tmp_path, monkeypatch
+    ):
+        # An unparented QThread destroyed while still running aborts the whole
+        # application (#1062)
+        path = tmp_path / "correction.ccmx"
+        path.write_bytes(b'CCMX\n\nORIGINATOR "Argyll dispcal"\nDISPLAY "x"\n')
+        monkeypatch.setattr(
+            ccio.QMessageBox, "question", lambda *a, **k: ccio.QMessageBox.Yes
+        )
+        monkeypatch.setattr(ccio.QMessageBox, "information", lambda *a, **k: None)
+
+        class _DupResp:
+            def read(self):
+                return b"NOTFOUND"
+
+        class _PostResp:
+            status = 201
+
+        responses = [_DupResp(), _PostResp()]
+        monkeypatch.setattr(ccio, "http_request", lambda *a, **k: responses.pop(0))
+        threads = _record_threads(monkeypatch, ccio, "_CallThread")
+        controller = ccio.UploadController(worker, None)
+        finished = []
+        controller.finished.connect(lambda: finished.append(True))
+        controller.run(str(path))
+        assert _spin_until(qapp, lambda: finished)
+        assert len(threads) == 1
+        assert threads[0].parent() is controller
+        threads[0].wait()

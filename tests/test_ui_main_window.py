@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from DisplayCAL import audio, config, gamap_settings, report
+from DisplayCAL import argyll, audio, config, gamap_settings, report
 from DisplayCAL import localization as lang
 from DisplayCAL import lut3d_settings as l3d
 from DisplayCAL.config import getcfg, setcfg
@@ -29,6 +29,7 @@ pytest.importorskip("qtpy")
 
 from qtpy.QtCore import QThread  # noqa: E402
 
+from DisplayCAL.ui import argyll_prompt, file_dialog  # noqa: E402
 from DisplayCAL.ui import main_window as mw  # noqa: E402
 from DisplayCAL.ui import measurement_flow as mf  # noqa: E402
 
@@ -714,7 +715,7 @@ def test_colorimeter_correction_matrix_btn_handler_cancelled_is_noop(
     window, monkeypatch
 ):
     monkeypatch.setattr(
-        mw.QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: ("", ""))
+        file_dialog.QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: ("", ""))
     )
     before = getcfg("colorimeter_correction_matrix_file")
     window.colorimeter_correction_matrix_btn_handler()
@@ -1324,6 +1325,27 @@ def test_visual_whitepoint_editor_prisma_disable_processing_error_shows_critical
     assert window._visual_whitepoint_editor_window is None
 
 
+@pytest.fixture
+def daylight_measure_consumer(monkeypatch):
+    """Pin the state the "Daylight temperature" consumer tests rely on.
+
+    The consumer only reads "Daylight temperature" while the locus is "t"; a
+    "T" (Planckian) locus leaked from another test sends it to an error path.
+    ``message_box.critical`` is made to raise so such a path fails the test
+    instead of opening a modal box that hangs the xdist worker.
+    """
+    orig_locus = getcfg("whitepoint.colortemp.locus")
+    setcfg("whitepoint.colortemp.locus", "t")
+
+    def _critical(*args, **kwargs):
+        raise AssertionError(f"unexpected message_box.critical(): {args[2:]!r}")
+
+    monkeypatch.setattr(mw.message_box, "critical", _critical)
+    yield
+    setcfg("whitepoint.colortemp.locus", orig_locus)
+
+
+@pytest.mark.usefixtures("daylight_measure_consumer")
 def test_visual_whitepoint_editor_measure_consumer_sets_colortemp_whitepoint(window):
     window._visual_whitepoint_editor_btn_handler()
     editor = window._visual_whitepoint_editor_window
@@ -1349,6 +1371,7 @@ def test_visual_whitepoint_editor_measure_consumer_sets_yxy_whitepoint(window):
     assert window.whitepoint_y_ctrl.value() == 0.329
 
 
+@pytest.mark.usefixtures("daylight_measure_consumer")
 def test_visual_whitepoint_editor_measure_consumer_dims_luminance_for_non_white_patch(
     window,
 ):
@@ -1366,6 +1389,7 @@ def test_visual_whitepoint_editor_measure_consumer_dims_luminance_for_non_white_
         setcfg("whitepoint.visual_editor.b", 255)
 
 
+@pytest.mark.usefixtures("daylight_measure_consumer")
 def test_visual_whitepoint_editor_measure_consumer_full_white_patch_uses_as_measured(
     window,
 ):
@@ -1545,6 +1569,19 @@ def test_profile_type_ctrl_resets_testchart_within_same_category_too(
     assert getcfg("testchart.file") != "auto"
     window.profile_type_ctrl.setCurrentIndex(4)  # 1xCurve+MTX ("S"), same category
     assert getcfg("testchart.file") == "auto"
+
+
+def test_set_testchart_accepts_non_normalized_path(window, tmp_path):
+    # Issue 1028: on Windows QFileDialog returns forward slash paths while
+    # get_testchart_names() rebuilds the list with os.path.join(), so the
+    # chosen path was never found in the list ("... is not in list"). A
+    # doubled separator reproduces the same mismatch on any platform.
+    source = os.path.join(os.path.dirname(mw.__file__), "..", "ti1", "ccxx.ti1")
+    shutil.copy(source, tmp_path / "custom.ti1")
+    window._set_testchart(f"{tmp_path}{os.sep}{os.sep}custom.ti1")
+    expected = str(tmp_path / "custom.ti1")
+    assert getcfg("testchart.file") == expected
+    assert window._testchart_paths[window.testchart_ctrl.currentIndex()] == expected
 
 
 def test_profile_type_ctrl_offers_testchart_recommendation(window, monkeypatch):
@@ -1983,7 +2020,7 @@ def test_report_measure_requested_cancelled_save_dialog_is_noop(
         lambda *a, **k: _fake_report_context(),
     )
     monkeypatch.setattr(
-        mw.QFileDialog, "getSaveFileName", staticmethod(lambda *a, **k: ("", ""))
+        file_dialog.QFileDialog, "getSaveFileName", staticmethod(lambda *a, **k: ("", ""))
     )
     began = []
     monkeypatch.setattr(window, "_begin_report_measurement", lambda: began.append(True))
@@ -2007,7 +2044,7 @@ def test_report_measure_requested_overwrite_declined_is_noop(
     existing = tmp_path / "report.html"
     existing.write_text("existing")
     monkeypatch.setattr(
-        mw.QFileDialog,
+        file_dialog.QFileDialog,
         "getSaveFileName",
         staticmethod(lambda *a, **k: (str(existing), "")),
     )
@@ -2037,7 +2074,7 @@ def test_report_measure_requested_success_stages_and_begins(
     )
     target = tmp_path / "My Report.html"
     monkeypatch.setattr(
-        mw.QFileDialog,
+        file_dialog.QFileDialog,
         "getSaveFileName",
         staticmethod(lambda *a, **k: (str(target), "")),
     )
@@ -2064,7 +2101,7 @@ def test_report_measure_requested_write_access_denied_shows_error(
     )
     target = tmp_path / "My Report.html"
     monkeypatch.setattr(
-        mw.QFileDialog,
+        file_dialog.QFileDialog,
         "getSaveFileName",
         staticmethod(lambda *a, **k: (str(target), "")),
     )
@@ -2252,7 +2289,7 @@ def test_report_measurement_finished_finalize_error_shows_dialog(
 
 def test_testchart_btn_handler_cancelled_is_noop(window, monkeypatch):
     monkeypatch.setattr(
-        mw.QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: ("", ""))
+        file_dialog.QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: ("", ""))
     )
     before = getcfg("testchart.file")
     window._testchart_btn_handler()
@@ -2262,7 +2299,7 @@ def test_testchart_btn_handler_cancelled_is_noop(window, monkeypatch):
 def test_testchart_btn_handler_missing_file_shows_error(window, monkeypatch, tmp_path):
     missing = str(tmp_path / "nope.ti1")
     monkeypatch.setattr(
-        mw.QFileDialog,
+        file_dialog.QFileDialog,
         "getOpenFileName",
         staticmethod(lambda *a, **k: (missing, "")),
     )
@@ -2283,7 +2320,7 @@ def test_testchart_btn_handler_loads_bundled_ti1(window, monkeypatch):
         os.path.dirname(config.__file__), "ti1", "d3-e4-s2-g28-m0-b0-f0.ti1"
     )
     monkeypatch.setattr(
-        mw.QFileDialog,
+        file_dialog.QFileDialog,
         "getOpenFileName",
         staticmethod(lambda *a, **k: (path, "")),
     )
@@ -2309,7 +2346,7 @@ def test_profile_name_info_btn_shows_placeholders(window, monkeypatch):
 
 def test_profile_save_path_btn_cancelled_is_noop(window, monkeypatch):
     monkeypatch.setattr(
-        mw.QFileDialog, "getExistingDirectory", staticmethod(lambda *a, **k: "")
+        file_dialog.QFileDialog, "getExistingDirectory", staticmethod(lambda *a, **k: "")
     )
     before = getcfg("profile.save_path")
     window._profile_save_path_btn_handler()
@@ -2318,7 +2355,7 @@ def test_profile_save_path_btn_cancelled_is_noop(window, monkeypatch):
 
 def test_profile_save_path_btn_persists_and_updates_name(window, monkeypatch, tmp_path):
     monkeypatch.setattr(
-        mw.QFileDialog,
+        file_dialog.QFileDialog,
         "getExistingDirectory",
         staticmethod(lambda *a, **k: str(tmp_path)),
     )
@@ -2339,6 +2376,46 @@ def test_update_profile_name_reflects_display_selection(window):
     window.display_ctrl.setCurrentIndex(1)
     window.update_profile_name()
     assert window.profile_name_label.text() != first
+
+
+def test_display_ctrl_handler_refreshes_profile_name(window):
+    # Selecting another display updates the %dns-based name right away,
+    # without waiting for the profile name timer (issue #1032).
+    setcfg("profile.name", "%dns")
+    window.profile_name_textctrl.setText("%dns")
+    window.display_ctrl.setCurrentIndex(0)
+    window.update_profile_name()
+    first = window.profile_name_label.text()
+    assert window.display_ctrl.count() > 1
+    window.display_ctrl.setCurrentIndex(1)
+    assert window.profile_name_label.text() != first
+    assert getcfg("profile.name.expanded") == window.profile_name_label.text()
+
+
+def test_profile_name_timer_runs_every_second(window):
+    assert window._profile_name_timer.isActive()
+    assert window._profile_name_timer.interval() == 1000
+
+
+def test_profile_name_timer_skips_while_hidden_or_working(window, monkeypatch):
+    # Like wx stopping its timer during a run, the name isn't touched while
+    # the run uses it (the main window is hidden and the worker is busy).
+    calls = []
+    monkeypatch.setattr(window, "update_profile_name", lambda: calls.append(1))
+    working = [False]
+    monkeypatch.setattr(window.worker, "is_working", lambda: working[0], raising=False)
+
+    window.hide()
+    window._on_profile_name_timer()
+    assert calls == []
+
+    window.show()
+    window._on_profile_name_timer()
+    assert calls == [1]
+
+    working[0] = True
+    window._on_profile_name_timer()
+    assert calls == [1]
 
 
 # --- 3D LUT tab wiring -----------------------------------------------------
@@ -2919,6 +2996,32 @@ def test_macos_bugs_cal_warning_cancel_aborts(window, monkeypatch):
     assert window._check_show_macos_bugs_warning(profile=False) is False
 
 
+def test_macos_bugs_profile_warning_catches_an_xyz_lut_profile(window, monkeypatch):
+    """A larger testchart switches to an XYZ LUT profile without a word.
+
+    The Apple CMM shows such a profile washed out: on a Mac the warning
+    must come before profiling, and Yes switches to curve + matrix with BPC.
+    """
+    monkeypatch.setattr(
+        mw.preflight_checks, "macos_bugs_warning_applicable", lambda: True
+    )
+    warned = []
+
+    def _warning(*args, **kwargs):
+        warned.append(args[2])
+        return mw.QMessageBox.Yes
+
+    monkeypatch.setattr(mw.QMessageBox, "warning", _warning)
+    setcfg("profile.type", "X")
+    setcfg("profile.black_point_compensation", 0)
+
+    assert window._check_show_macos_bugs_warning(cal=False) is None
+
+    assert warned == [lang.getstr("macos.bugs.profile.warning")]
+    assert getcfg("profile.type") == "S"
+    assert getcfg("profile.black_point_compensation") == 1
+
+
 def test_macos_bugs_profile_warning_yes_updates_profile_controls(window, monkeypatch):
     monkeypatch.setattr(
         mw.preflight_checks, "macos_bugs_warning_applicable", lambda: True
@@ -3366,6 +3469,40 @@ def test_calibrate_and_profile_btn_handler_runs_all_overwrite_checks(
 
     assert exts == [".cal", ".ti3", mw.PROFILE_EXT]
     assert begin_calls == [mw.MeasurementAction.CALIBRATE_AND_PROFILE]
+
+
+@pytest.mark.parametrize(
+    "handler",
+    ["calibrate_btn_handler", "calibrate_and_profile_btn_handler", "profile_btn_handler"],
+)
+def test_run_handlers_refresh_profile_name_before_overwrite_check(
+    window, monkeypatch, handler
+):
+    # A stale name (e.g. the previously profiled display's) made the
+    # overwrite check warn about, and the run reuse, that profile's files
+    # (issue #1032). The name is refreshed before any overwrite check.
+    monkeypatch.setattr(mw, "check_set_argyll_bin", lambda: True)
+    monkeypatch.setattr(window, "_check_show_macos_bugs_warning", lambda *a, **k: None)
+    monkeypatch.setattr(
+        mw.preflight_checks,
+        "resolve_fast_matrix_shaper_choice_info",
+        lambda: SimpleNamespace(show_dialog=False),
+    )
+    monkeypatch.setattr(window, "_current_cal_choice", lambda: True)
+    monkeypatch.setattr(window, "begin_measurement", lambda action, **k: None)
+    order = []
+    monkeypatch.setattr(window, "update_profile_name", lambda: order.append("update"))
+
+    def fake_overwrite(ext="", filename=None):
+        order.append(ext)
+        return True
+
+    monkeypatch.setattr(window, "_check_overwrite", fake_overwrite)
+
+    getattr(window, handler)()
+
+    assert order[0] == "update"
+    assert len(order) > 1
 
 
 # --- worker execution wiring (Stage 5) -------------------------------------
@@ -4380,7 +4517,7 @@ def test_prompt_3dlut_copy_destination_reshade_uses_folder_dialog(
     window, monkeypatch, tmp_path
 ):
     monkeypatch.setattr(
-        mw.QFileDialog, "getExistingDirectory", lambda *a, **k: str(tmp_path)
+        file_dialog.QFileDialog, "getExistingDirectory", lambda *a, **k: str(tmp_path)
     )
 
     result = window._prompt_3dlut_copy_destination("ReShade", "/tmp/x.png")
@@ -4391,7 +4528,7 @@ def test_prompt_3dlut_copy_destination_reshade_uses_folder_dialog(
 def test_prompt_3dlut_copy_destination_reshade_cancel_returns_empty(
     window, monkeypatch
 ):
-    monkeypatch.setattr(mw.QFileDialog, "getExistingDirectory", lambda *a, **k: "")
+    monkeypatch.setattr(file_dialog.QFileDialog, "getExistingDirectory", lambda *a, **k: "")
 
     result = window._prompt_3dlut_copy_destination("ReShade", "/tmp/x.png")
 
@@ -4402,7 +4539,7 @@ def test_prompt_3dlut_copy_destination_plain_uses_save_dialog_with_extension(
     window, monkeypatch, tmp_path
 ):
     chosen = str(tmp_path / "installed")
-    monkeypatch.setattr(mw.QFileDialog, "getSaveFileName", lambda *a, **k: (chosen, ""))
+    monkeypatch.setattr(file_dialog.QFileDialog, "getSaveFileName", lambda *a, **k: (chosen, ""))
 
     result = window._prompt_3dlut_copy_destination("eeColor", "/tmp/lut-3d.txt")
 
@@ -4410,7 +4547,7 @@ def test_prompt_3dlut_copy_destination_plain_uses_save_dialog_with_extension(
 
 
 def test_prompt_3dlut_copy_destination_cancel_returns_empty(window, monkeypatch):
-    monkeypatch.setattr(mw.QFileDialog, "getSaveFileName", lambda *a, **k: ("", ""))
+    monkeypatch.setattr(file_dialog.QFileDialog, "getSaveFileName", lambda *a, **k: ("", ""))
 
     result = window._prompt_3dlut_copy_destination("cube", "/tmp/lut.cube")
 
@@ -4423,7 +4560,7 @@ def test_prompt_3dlut_copy_destination_overwrite_declined_returns_empty(
     existing = tmp_path / "installed.cube"
     existing.write_bytes(b"already there")
     monkeypatch.setattr(
-        mw.QFileDialog, "getSaveFileName", lambda *a, **k: (str(existing), "")
+        file_dialog.QFileDialog, "getSaveFileName", lambda *a, **k: (str(existing), "")
     )
     monkeypatch.setattr(window, "_check_overwrite", lambda **k: False)
 
@@ -4999,7 +5136,7 @@ def test_import_session_archive_rejects_non_archive_zip(
 def test_load_cal_btn_handler_uses_file_dialog(window, monkeypatch):
     path = _srgb_preset_path(window)
     monkeypatch.setattr(
-        mw.QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: (path, ""))
+        file_dialog.QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: (path, ""))
     )
 
     window.load_cal_btn_handler()
@@ -5011,7 +5148,7 @@ def test_load_cal_btn_handler_uses_file_dialog(window, monkeypatch):
 def test_load_cal_btn_handler_cancelled_is_noop(window, monkeypatch):
     before = getcfg("calibration.file", False)
     monkeypatch.setattr(
-        mw.QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: ("", ""))
+        file_dialog.QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: ("", ""))
     )
 
     window.load_cal_btn_handler()
@@ -5090,7 +5227,7 @@ def test_create_session_archive_handler_cancelled_is_noop(window, monkeypatch):
     path = _srgb_preset_path(window)
     setcfg("calibration.file", path)
     monkeypatch.setattr(
-        mw.QFileDialog, "getSaveFileName", staticmethod(lambda *a, **k: ("", ""))
+        file_dialog.QFileDialog, "getSaveFileName", staticmethod(lambda *a, **k: ("", ""))
     )
 
     window.create_session_archive_handler()
@@ -5116,7 +5253,7 @@ def test_create_session_archive_handler_runs_and_completes(
     setcfg("calibration.file", str(cal_file))
     archive_path = tmp_path / "test.zip"
     monkeypatch.setattr(
-        mw.QFileDialog,
+        file_dialog.QFileDialog,
         "getSaveFileName",
         staticmethod(lambda *a, **k: (str(archive_path), "*.zip")),
     )
@@ -5526,7 +5663,7 @@ class _FakeTi3:
 
 def test_measurement_file_check_action_handler_cancelled_is_noop(window, monkeypatch):
     monkeypatch.setattr(
-        mw.QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: ("", ""))
+        file_dialog.QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: ("", ""))
     )
     calls = []
     monkeypatch.setattr(
@@ -5543,7 +5680,7 @@ def test_measurement_file_check_action_handler_missing_file_shows_error(
 ):
     missing = str(tmp_path / "nope.ti3")
     monkeypatch.setattr(
-        mw.QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: (missing, ""))
+        file_dialog.QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: (missing, ""))
     )
     errors = []
     monkeypatch.setattr(mw.QMessageBox, "critical", lambda *a, **k: errors.append(a))
@@ -5557,7 +5694,7 @@ def test_measurement_file_check_action_handler_load_error_shows_dialog(
     bogus = tmp_path / "bogus.icc"
     bogus.write_bytes(b"not an icc profile")
     monkeypatch.setattr(
-        mw.QFileDialog,
+        file_dialog.QFileDialog,
         "getOpenFileName",
         staticmethod(lambda *a, **k: (str(bogus), "")),
     )
@@ -5576,7 +5713,7 @@ def test_measurement_file_check_action_handler_sanity_declined_is_noop(
         ti3=_FakeTi3(), profile=None
     )
     monkeypatch.setattr(
-        mw.QFileDialog,
+        file_dialog.QFileDialog,
         "getOpenFileName",
         staticmethod(lambda *a, **k: (str(ti3_path), "")),
     )
@@ -5602,7 +5739,7 @@ def test_measurement_file_check_action_handler_no_suspicious_shows_info(
         ti3=_FakeTi3(modified=False), profile=None
     )
     monkeypatch.setattr(
-        mw.QFileDialog,
+        file_dialog.QFileDialog,
         "getOpenFileName",
         staticmethod(lambda *a, **k: (str(ti3_path), "")),
     )
@@ -5640,7 +5777,7 @@ def test_measurement_file_check_action_handler_profile_regenerate_cancelled_is_n
         ti3=_FakeTi3(modified=True), profile=fake_profile
     )
     monkeypatch.setattr(
-        mw.QFileDialog,
+        file_dialog.QFileDialog,
         "getOpenFileName",
         staticmethod(lambda *a, **k: (str(icc_path), "")),
     )
@@ -5672,7 +5809,7 @@ def test_measurement_file_check_action_handler_profile_regenerate_confirmed_reru
         ti3=_FakeTi3(modified=True), profile=fake_profile
     )
     monkeypatch.setattr(
-        mw.QFileDialog,
+        file_dialog.QFileDialog,
         "getOpenFileName",
         staticmethod(lambda *a, **k: (str(icc_path), "")),
     )
@@ -5711,7 +5848,7 @@ def test_measurement_file_check_action_handler_saves_ti3(window, monkeypatch, tm
         ti3=fake_ti3, profile=None
     )
     monkeypatch.setattr(
-        mw.QFileDialog,
+        file_dialog.QFileDialog,
         "getOpenFileName",
         staticmethod(lambda *a, **k: (str(ti3_path), "")),
     )
@@ -5722,7 +5859,7 @@ def test_measurement_file_check_action_handler_saves_ti3(window, monkeypatch, tm
         window, "_check_measurement_sanity", lambda ti3, force=False: (True, [])
     )
     monkeypatch.setattr(
-        mw.QFileDialog,
+        file_dialog.QFileDialog,
         "getSaveFileName",
         staticmethod(lambda *a, **k: (save_path, "")),
     )
@@ -5741,7 +5878,7 @@ def test_measurement_file_check_action_handler_save_denied_shows_error(
         ti3=fake_ti3, profile=None
     )
     monkeypatch.setattr(
-        mw.QFileDialog,
+        file_dialog.QFileDialog,
         "getOpenFileName",
         staticmethod(lambda *a, **k: (str(ti3_path), "")),
     )
@@ -5752,7 +5889,7 @@ def test_measurement_file_check_action_handler_save_denied_shows_error(
         window, "_check_measurement_sanity", lambda ti3, force=False: (True, [])
     )
     monkeypatch.setattr(
-        mw.QFileDialog,
+        file_dialog.QFileDialog,
         "getSaveFileName",
         staticmethod(lambda *a, **k: (str(tmp_path / "out.ti3"), "")),
     )
@@ -5884,7 +6021,7 @@ def test_create_profile_action_handler_cancelled_open_dialog_is_noop(
     monkeypatch.setattr(mw, "check_set_argyll_bin", lambda: True)
     monkeypatch.setattr(window, "_check_show_macos_bugs_warning", lambda *a, **k: None)
     monkeypatch.setattr(
-        mw.QFileDialog, "getOpenFileNames", staticmethod(lambda *a, **k: ([], ""))
+        file_dialog.QFileDialog, "getOpenFileNames", staticmethod(lambda *a, **k: ([], ""))
     )
     run_calls = []
     monkeypatch.setattr(
@@ -5898,7 +6035,7 @@ def test_create_profile_action_handler_runs_with_selected_paths(window, monkeypa
     monkeypatch.setattr(mw, "check_set_argyll_bin", lambda: True)
     monkeypatch.setattr(window, "_check_show_macos_bugs_warning", lambda *a, **k: None)
     monkeypatch.setattr(
-        mw.QFileDialog,
+        file_dialog.QFileDialog,
         "getOpenFileNames",
         staticmethod(lambda *a, **k: (["/a.ti3", "/b.ti3"], "")),
     )
@@ -5907,7 +6044,8 @@ def test_create_profile_action_handler_runs_with_selected_paths(window, monkeypa
         window, "_run_create_profile", lambda paths: run_calls.append(paths)
     )
     window._create_profile_action_handler()
-    assert run_calls == [["/a.ti3", "/b.ti3"]]
+    # The file_dialog wrapper normalizes the separators (backslashes on Windows)
+    assert run_calls == [[os.path.normpath("/a.ti3"), os.path.normpath("/b.ti3")]]
 
 
 def test_build_file_menu_matches_wx_xrc_order(window):
@@ -5941,7 +6079,7 @@ def test_select_install_profile_action_handler_cancelled_dialog_is_noop(
     window, monkeypatch
 ):
     monkeypatch.setattr(
-        mw.QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: ("", ""))
+        file_dialog.QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: ("", ""))
     )
     load_calls = []
     monkeypatch.setattr(
@@ -5957,7 +6095,7 @@ def test_select_install_profile_action_handler_loads_and_shows_window(
     window, monkeypatch, srgb_profile_path
 ):
     monkeypatch.setattr(
-        mw.QFileDialog,
+        file_dialog.QFileDialog,
         "getOpenFileName",
         staticmethod(lambda *a, **k: (srgb_profile_path, "")),
     )
@@ -6029,7 +6167,7 @@ def test_create_profile_from_edid_action_handler_cancelled_save_dialog_is_noop(
         lambda: {"monitor_name": "Foo", "product_id": 1},
     )
     monkeypatch.setattr(
-        mw.QFileDialog, "getSaveFileName", staticmethod(lambda *a, **k: ("", ""))
+        file_dialog.QFileDialog, "getSaveFileName", staticmethod(lambda *a, **k: ("", ""))
     )
     from_edid_calls = []
     monkeypatch.setattr(
@@ -6051,7 +6189,7 @@ def test_create_profile_from_edid_action_handler_write_access_denied_shows_error
         lambda: {"monitor_name": "Foo", "product_id": 1},
     )
     monkeypatch.setattr(
-        mw.QFileDialog,
+        file_dialog.QFileDialog,
         "getSaveFileName",
         staticmethod(lambda *a, **k: (save_path, "")),
     )
@@ -6078,7 +6216,7 @@ def test_create_profile_from_edid_action_handler_writes_and_finishes_directly(
     edid = {"monitor_name": "Foo", "product_id": 1}
     monkeypatch.setattr(window.worker, "get_display_edid", lambda: edid)
     monkeypatch.setattr(
-        mw.QFileDialog,
+        file_dialog.QFileDialog,
         "getSaveFileName",
         staticmethod(lambda *a, **k: (save_path, "")),
     )
@@ -6106,7 +6244,7 @@ def test_create_profile_from_edid_action_handler_runs_gamut_calculation(
     edid = {"monitor_name": "Foo", "product_id": 1}
     monkeypatch.setattr(window.worker, "get_display_edid", lambda: edid)
     monkeypatch.setattr(
-        mw.QFileDialog,
+        file_dialog.QFileDialog,
         "getSaveFileName",
         staticmethod(lambda *a, **k: (save_path, "")),
     )
@@ -6232,7 +6370,7 @@ def test_run_create_profile_no_cal_info_declined_aborts(window, monkeypatch, tmp
     monkeypatch.setattr(window, "_confirm_ti3_no_cal_info", lambda: False)
     save_calls = []
     monkeypatch.setattr(
-        mw.QFileDialog,
+        file_dialog.QFileDialog,
         "getSaveFileName",
         staticmethod(lambda *a, **k: save_calls.append(True) or ("", "")),
     )
@@ -6244,7 +6382,7 @@ def test_run_create_profile_save_dialog_cancelled_is_noop(
     window, monkeypatch, cp_ti3_path
 ):
     monkeypatch.setattr(
-        mw.QFileDialog, "getSaveFileName", staticmethod(lambda *a, **k: ("", ""))
+        file_dialog.QFileDialog, "getSaveFileName", staticmethod(lambda *a, **k: ("", ""))
     )
     controller_calls = []
     monkeypatch.setattr(
@@ -6259,7 +6397,7 @@ def test_run_create_profile_write_access_denied_shows_error(
 ):
     save_path = str(tmp_path / "out.icc")
     monkeypatch.setattr(
-        mw.QFileDialog,
+        file_dialog.QFileDialog,
         "getSaveFileName",
         staticmethod(lambda *a, **k: (save_path, "")),
     )
@@ -6281,7 +6419,7 @@ def test_run_create_profile_overwrite_declined_aborts(
     existing_final.write_bytes(b"existing")
     typed_path = str(tmp_path / "out")
     monkeypatch.setattr(
-        mw.QFileDialog,
+        file_dialog.QFileDialog,
         "getSaveFileName",
         staticmethod(lambda *a, **k: (typed_path, "")),
     )
@@ -6300,7 +6438,7 @@ def test_run_create_profile_single_file_runs_controller(
 ):
     save_path = str(tmp_path / "out.icc")
     monkeypatch.setattr(
-        mw.QFileDialog,
+        file_dialog.QFileDialog,
         "getSaveFileName",
         staticmethod(lambda *a, **k: (save_path, "")),
     )
@@ -6329,7 +6467,7 @@ def test_run_create_profile_sanity_declined_aborts(
 ):
     save_path = str(tmp_path / "out.icc")
     monkeypatch.setattr(
-        mw.QFileDialog,
+        file_dialog.QFileDialog,
         "getSaveFileName",
         staticmethod(lambda *a, **k: (save_path, "")),
     )
@@ -6348,7 +6486,7 @@ def test_run_create_profile_skip_ti3_check_bypasses_sanity(
 ):
     save_path = str(tmp_path / "out.icc")
     monkeypatch.setattr(
-        mw.QFileDialog,
+        file_dialog.QFileDialog,
         "getSaveFileName",
         staticmethod(lambda *a, **k: (save_path, "")),
     )
@@ -6378,7 +6516,7 @@ def test_run_create_profile_multi_file_merges_via_average(
     shutil.copyfile(cp_ti3_path, second_path)
     save_path = str(tmp_path / "out.icc")
     monkeypatch.setattr(
-        mw.QFileDialog,
+        file_dialog.QFileDialog,
         "getSaveFileName",
         staticmethod(lambda *a, **k: (save_path, "")),
     )
@@ -6409,7 +6547,7 @@ def test_run_create_profile_merge_failure_shows_error(
     shutil.copyfile(cp_ti3_path, second_path)
     save_path = str(tmp_path / "out.icc")
     monkeypatch.setattr(
-        mw.QFileDialog,
+        file_dialog.QFileDialog,
         "getSaveFileName",
         staticmethod(lambda *a, **k: (save_path, "")),
     )
@@ -6473,7 +6611,7 @@ def test_select_profile_for_hires_b2a_no_current_profile_browses(
 ):
     monkeypatch.setattr(mw.config, "get_current_profile", lambda *a, **k: None)
     monkeypatch.setattr(
-        mw.QFileDialog,
+        file_dialog.QFileDialog,
         "getOpenFileName",
         staticmethod(lambda *a, **k: (hires_b2a_profile_path, "")),
     )
@@ -6486,7 +6624,7 @@ def test_select_profile_for_hires_b2a_no_current_profile_cancelled_browse(
 ):
     monkeypatch.setattr(mw.config, "get_current_profile", lambda *a, **k: None)
     monkeypatch.setattr(
-        mw.QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: ("", ""))
+        file_dialog.QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: ("", ""))
     )
     assert window._select_profile_for_hires_b2a() is None
 
@@ -6498,7 +6636,7 @@ def test_select_profile_for_hires_b2a_invalid_profile_shows_error(
     bogus = tmp_path / "bogus.icc"
     bogus.write_bytes(b"nope")
     monkeypatch.setattr(
-        mw.QFileDialog,
+        file_dialog.QFileDialog,
         "getOpenFileName",
         staticmethod(lambda *a, **k: (str(bogus), "")),
     )
@@ -6526,7 +6664,7 @@ def test_select_profile_for_hires_b2a_browse_from_current_choice(
     monkeypatch.setattr(mw, "QMessageBox", _FakeProfileChoiceMessageBox)
     _FakeProfileChoiceMessageBox.clicked_role = "browse"
     monkeypatch.setattr(
-        mw.QFileDialog,
+        file_dialog.QFileDialog,
         "getOpenFileName",
         staticmethod(lambda *a, **k: (hires_b2a_profile_path, "")),
     )
@@ -6649,7 +6787,7 @@ def test_specplot_action_handler_no_argyll_bin_is_noop(window, monkeypatch):
     monkeypatch.setattr(mw, "check_set_argyll_bin", lambda: False)
     calls = []
     monkeypatch.setattr(
-        mw.QFileDialog,
+        file_dialog.QFileDialog,
         "getOpenFileName",
         staticmethod(lambda *a, **k: calls.append(True) or ("", "")),
     )
@@ -6660,7 +6798,7 @@ def test_specplot_action_handler_no_argyll_bin_is_noop(window, monkeypatch):
 def test_specplot_action_handler_cancelled_dialog_is_noop(window, monkeypatch):
     monkeypatch.setattr(mw, "check_set_argyll_bin", lambda: True)
     monkeypatch.setattr(
-        mw.QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: ("", ""))
+        file_dialog.QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: ("", ""))
     )
     ran = []
     monkeypatch.setattr(mw.WorkerRunController, "run", lambda *a, **k: ran.append(True))
@@ -6674,7 +6812,7 @@ def test_specplot_action_handler_missing_util_shows_error(
     monkeypatch.setattr(mw, "check_set_argyll_bin", lambda: True)
     path = str(tmp_path / "sample.sp")
     monkeypatch.setattr(
-        mw.QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: (path, ""))
+        file_dialog.QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: (path, ""))
     )
     monkeypatch.setattr(mw, "get_argyll_util", lambda name: None)
     errors = []
@@ -6688,7 +6826,7 @@ def test_specplot_action_handler_runs_worker(window, monkeypatch, tmp_path):
     monkeypatch.setattr(mw, "check_set_argyll_bin", lambda: True)
     path = str(tmp_path / "sample.sp")
     monkeypatch.setattr(
-        mw.QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: (path, ""))
+        file_dialog.QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: (path, ""))
     )
     monkeypatch.setattr(mw, "get_argyll_util", lambda name: "/usr/bin/specplot")
     setcfg("extra_args.specplot", "")
@@ -6715,7 +6853,7 @@ def test_specplot_action_handler_appends_extra_args(window, monkeypatch, tmp_pat
     monkeypatch.setattr(mw, "check_set_argyll_bin", lambda: True)
     path = str(tmp_path / "sample.sp")
     monkeypatch.setattr(
-        mw.QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: (path, ""))
+        file_dialog.QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: (path, ""))
     )
     monkeypatch.setattr(mw, "get_argyll_util", lambda name: "/usr/bin/specplot")
     setcfg("extra_args.specplot", "-foo bar")
@@ -7514,8 +7652,8 @@ class _FakeArgyllChoiceMessageBox:
 
 
 def test_prompt_missing_argyll_download_triggers_in_app_download(window, monkeypatch):
-    monkeypatch.setattr(mw, "QMessageBox", _FakeArgyllChoiceMessageBox)
-    monkeypatch.setattr(mw, "get_homebrew_argyll_bin", lambda: None)
+    monkeypatch.setattr(argyll_prompt, "QMessageBox", _FakeArgyllChoiceMessageBox)
+    monkeypatch.setattr(argyll_prompt, "get_homebrew_argyll_bin", lambda: None)
     _FakeArgyllChoiceMessageBox.clicked_text = lang.getstr("download")
     calls = []
     monkeypatch.setattr(
@@ -7528,8 +7666,8 @@ def test_prompt_missing_argyll_download_triggers_in_app_download(window, monkeyp
 def test_prompt_missing_argyll_browse_calls_set_argyll_bin_handler(
     window, monkeypatch
 ):
-    monkeypatch.setattr(mw, "QMessageBox", _FakeArgyllChoiceMessageBox)
-    monkeypatch.setattr(mw, "get_homebrew_argyll_bin", lambda: None)
+    monkeypatch.setattr(argyll_prompt, "QMessageBox", _FakeArgyllChoiceMessageBox)
+    monkeypatch.setattr(argyll_prompt, "get_homebrew_argyll_bin", lambda: None)
     _FakeArgyllChoiceMessageBox.clicked_text = lang.getstr("browse")
     calls = []
     monkeypatch.setattr(
@@ -7541,17 +7679,21 @@ def test_prompt_missing_argyll_browse_calls_set_argyll_bin_handler(
 
 def test_prompt_missing_argyll_homebrew_sets_argyll_dir(window, monkeypatch):
     brew_path = "/opt/homebrew/bin"
-    monkeypatch.setattr(mw, "QMessageBox", _FakeArgyllChoiceMessageBox)
-    monkeypatch.setattr(mw, "get_homebrew_argyll_bin", lambda: brew_path)
+    monkeypatch.setattr(argyll_prompt, "QMessageBox", _FakeArgyllChoiceMessageBox)
+    monkeypatch.setattr(argyll_prompt, "get_homebrew_argyll_bin", lambda: brew_path)
     _FakeArgyllChoiceMessageBox.clicked_text = lang.getstr(
         "argyll.use_homebrew", brew_path
     )
     setcfg_calls = []
     writecfg_calls = []
     monkeypatch.setattr(
-        mw, "setcfg", lambda key, value: setcfg_calls.append((key, value))
+        argyll_prompt,
+        "setcfg",
+        lambda key, value: setcfg_calls.append((key, value)),
     )
-    monkeypatch.setattr(mw, "writecfg", lambda: writecfg_calls.append(True))
+    monkeypatch.setattr(
+        argyll_prompt, "writecfg", lambda: writecfg_calls.append(True)
+    )
     window._prompt_missing_argyll()
     assert setcfg_calls == [("argyll.dir", brew_path)]
     assert writecfg_calls == [True]
@@ -7560,8 +7702,8 @@ def test_prompt_missing_argyll_homebrew_sets_argyll_dir(window, monkeypatch):
 def test_prompt_missing_argyll_no_homebrew_button_when_unavailable(
     window, monkeypatch
 ):
-    monkeypatch.setattr(mw, "QMessageBox", _FakeArgyllChoiceMessageBox)
-    monkeypatch.setattr(mw, "get_homebrew_argyll_bin", lambda: None)
+    monkeypatch.setattr(argyll_prompt, "QMessageBox", _FakeArgyllChoiceMessageBox)
+    monkeypatch.setattr(argyll_prompt, "get_homebrew_argyll_bin", lambda: None)
     _FakeArgyllChoiceMessageBox.clicked_text = lang.getstr("cancel")
     boxes = []
     real_init = _FakeArgyllChoiceMessageBox.__init__
@@ -7577,8 +7719,8 @@ def test_prompt_missing_argyll_no_homebrew_button_when_unavailable(
 
 
 def test_prompt_missing_argyll_cancel_does_nothing(window, monkeypatch):
-    monkeypatch.setattr(mw, "QMessageBox", _FakeArgyllChoiceMessageBox)
-    monkeypatch.setattr(mw, "get_homebrew_argyll_bin", lambda: None)
+    monkeypatch.setattr(argyll_prompt, "QMessageBox", _FakeArgyllChoiceMessageBox)
+    monkeypatch.setattr(argyll_prompt, "get_homebrew_argyll_bin", lambda: None)
     _FakeArgyllChoiceMessageBox.clicked_text = lang.getstr("cancel")
     monkeypatch.setattr(
         window,
@@ -7591,6 +7733,22 @@ def test_prompt_missing_argyll_cancel_does_nothing(window, monkeypatch):
         lambda: pytest.fail("should not be called"),
     )
     window._prompt_missing_argyll()  # should not raise
+
+
+def test_main_window_registers_its_missing_argyll_prompt(window, monkeypatch):
+    """check_set_argyll_bin() shows this window's prompt, not the wx dialogs."""
+    monkeypatch.setattr(argyll, "check_argyll_bin", lambda paths=None: False)
+    monkeypatch.setattr(
+        argyll, "set_argyll_bin", lambda: pytest.fail("wx dialogs opened")
+    )
+    parents = []
+
+    def ask(parent):
+        parents.append(parent)
+
+    monkeypatch.setattr(argyll_prompt, "ask_missing_argyll_action", ask)
+    assert argyll.check_set_argyll_bin() is False
+    assert parents == [window]
 
 
 def _fake_argyll_download_start(self):
@@ -8785,7 +8943,26 @@ def test_on_report_finished_shows_error_on_exception(window, monkeypatch):
     assert opened == []
 
 
-def test_on_report_finished_shows_output_text(window, monkeypatch):
+@pytest.mark.parametrize(
+    "progress_lines",
+    [
+        [],
+        [
+            "Display type is LCD",
+            "Doing some initial measurements",
+            "patch 1 of 12",
+            "point 7",
+            "Current RGB 0.1 0.2 0.3",
+            "***",
+            "...",
+            "50%",
+            "Hit any key to continue",
+            "Nov 26 16:28:16 dispcal[1006] <Warning>: driver diagnostic",
+        ],
+    ],
+    ids=["plain", "progress-and-prompts"],
+)
+def test_on_report_finished_shows_output_text(window, monkeypatch, progress_lines):
     logged = []
     shown = []
     monkeypatch.setattr(
@@ -8796,15 +8973,17 @@ def test_on_report_finished_shows_output_text(window, monkeypatch):
     monkeypatch.setattr(mw.LogWindow, "Log", lambda self, txt: logged.append(txt))
     monkeypatch.setattr(mw.LogWindow, "show", lambda self: shown.append(True))
     window.report_title = "Some report"
-    window.worker.output = ["line one", "", "line two"]
+    output = ["line one", "", *progress_lines, "White point ΔE: 0.42"]
+    window.worker.output = output.copy()
     window._on_report_finished("ok")
-    assert logged == ["line one\nline two"]
+    assert logged == ["line one\nWhite point ΔE: 0.42"]
     assert shown == [True]
+    assert window.worker.output == output
 
 
 def test_update_measurement_report_action_cancelled_dialog_is_noop(window, monkeypatch):
     monkeypatch.setattr(
-        mw.QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: ("", ""))
+        file_dialog.QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: ("", ""))
     )
     update_calls = []
     monkeypatch.setattr(report, "update", lambda *a, **k: update_calls.append(True))
@@ -8817,7 +8996,7 @@ def test_update_measurement_report_action_updates_and_launches(
 ):
     report_path = str(tmp_path / "report.html")
     monkeypatch.setattr(
-        mw.QFileDialog,
+        file_dialog.QFileDialog,
         "getOpenFileName",
         staticmethod(lambda *a, **k: (report_path, "")),
     )
@@ -8837,7 +9016,7 @@ def test_update_measurement_report_action_shows_error_on_failure(
 ):
     report_path = str(tmp_path / "report.html")
     monkeypatch.setattr(
-        mw.QFileDialog,
+        file_dialog.QFileDialog,
         "getOpenFileName",
         staticmethod(lambda *a, **k: (report_path, "")),
     )

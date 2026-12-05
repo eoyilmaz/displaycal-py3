@@ -5,7 +5,10 @@ both by the in-session calibration flow (worker.install_profile) and by the
 profile loader's macOS watch.
 """
 
+import sys
 from unittest import mock
+
+import pytest
 
 from DisplayCAL import config
 from DisplayCAL.profile_loader import ProfileLoader
@@ -142,11 +145,11 @@ def test_reload_black_videoluts_reloads_only_black_displays():
             "dispwin",
             retries=4,
             _maxima_fn=lambda: next(maxima_seq),
-            _run=runs.append,
+            _reload=runs.append,
             _sleep=lambda s: None,
         )
     assert reloaded == [1]
-    assert runs == [["dispwin", "-v", "-d2", "-L"]]
+    assert runs == [[1]]
 
 
 def test_reload_black_videoluts_retries_until_sticks():
@@ -159,11 +162,11 @@ def test_reload_black_videoluts_retries_until_sticks():
             "dispwin",
             retries=5,
             _maxima_fn=lambda: next(maxima_seq),
-            _run=runs.append,
+            _reload=runs.append,
             _sleep=lambda s: None,
         )
     assert reloaded == [0]
-    assert runs == [["dispwin", "-v", "-d1", "-L"], ["dispwin", "-v", "-d1", "-L"]]
+    assert runs == [[0], [0]]
 
 
 def test_reload_black_videoluts_noop_when_all_fine():
@@ -173,7 +176,7 @@ def test_reload_black_videoluts_noop_when_all_fine():
         reloaded = reload_black_videoluts(
             "dispwin",
             _maxima_fn=lambda: [1.0, 0.98],
-            _run=runs.append,
+            _reload=runs.append,
             _sleep=lambda s: None,
         )
     assert reloaded == []
@@ -187,11 +190,50 @@ def test_reload_black_videoluts_ignores_unreadable_displays():
         reloaded = reload_black_videoluts(
             "dispwin",
             _maxima_fn=lambda: [None, 1.0],
-            _run=runs.append,
+            _reload=runs.append,
             _sleep=lambda s: None,
         )
     assert reloaded == []
     assert runs == []
+
+
+def test_reload_black_videoluts_reloads_all_black_displays_in_one_call():
+    """All black displays are re-loaded together, not one process per display.
+
+    Reloading one display per dispwin process exit blacks out the other one on
+    macOS, making both flicker (issue #991).
+    """
+    runs = []
+    maxima_seq = iter([[0.0, 0.0], [1.0, 1.0]])
+    with mock.patch("DisplayCAL.worker.sys.platform", "darwin"):
+        reloaded = reload_black_videoluts(
+            "dispwin",
+            _maxima_fn=lambda: next(maxima_seq),
+            _reload=runs.append,
+            _sleep=lambda s: None,
+        )
+    assert reloaded == [0, 1]
+    assert runs == [[0, 1]]
+
+
+def test_reload_black_videoluts_doesnt_run_dispwin():
+    """The default re-load never runs a dispwin process."""
+    maxima_seq = iter([[1.0, 0.0], [1.0, 1.0]])
+    with (
+        mock.patch("DisplayCAL.worker.sys.platform", "darwin"),
+        mock.patch(
+            "DisplayCAL.worker.reload_macos_calibration", return_value=[1]
+        ) as reload_mock,
+        mock.patch("DisplayCAL.worker.sp.call") as call_mock,
+    ):
+        reloaded = reload_black_videoluts(
+            "dispwin",
+            _maxima_fn=lambda: next(maxima_seq),
+            _sleep=lambda s: None,
+        )
+    assert reloaded == [1]
+    reload_mock.assert_called_once_with([1], log=None)
+    call_mock.assert_not_called()
 
 
 def _maxima_from_clobbered(ndisplays, clobbered):
@@ -238,7 +280,9 @@ def test_reload_clobbered_displays_batches_simultaneous_clobbers_in_one_pass():
             "DisplayCAL.worker.get_macos_videolut_maxima",
             side_effect=lambda: _maxima_from_clobbered(2, clobbered),
         ),
-        mock.patch("DisplayCAL.worker.reload_macos_videoluts", side_effect=fake_reload),
+        mock.patch(
+            "DisplayCAL.worker.reload_macos_calibration", side_effect=fake_reload
+        ),
         mock.patch("DisplayCAL.profile_loader.time.sleep"),
     ):
         converged = pl._reload_clobbered_displays(
@@ -285,7 +329,9 @@ def test_reload_clobbered_displays_converges_after_a_reload_not_sticking():
             "DisplayCAL.worker.get_macos_videolut_maxima",
             side_effect=lambda: _maxima_from_clobbered(2, clobbered),
         ),
-        mock.patch("DisplayCAL.worker.reload_macos_videoluts", side_effect=fake_reload),
+        mock.patch(
+            "DisplayCAL.worker.reload_macos_calibration", side_effect=fake_reload
+        ),
         mock.patch("DisplayCAL.profile_loader.time.sleep", side_effect=fake_sleep),
     ):
         converged = pl._reload_clobbered_displays(
@@ -317,7 +363,9 @@ def test_reload_clobbered_displays_stops_after_max_passes_without_hanging():
             "DisplayCAL.worker.get_macos_videolut_maxima",
             side_effect=lambda: _maxima_from_clobbered(2, clobbered),
         ),
-        mock.patch("DisplayCAL.worker.reload_macos_videoluts", side_effect=fake_reload),
+        mock.patch(
+            "DisplayCAL.worker.reload_macos_calibration", side_effect=fake_reload
+        ),
         mock.patch("DisplayCAL.profile_loader.time.sleep"),
     ):
         converged = pl._reload_clobbered_displays(
@@ -350,7 +398,9 @@ def test_reload_clobbered_displays_stops_on_shutdown():
             "DisplayCAL.worker.get_macos_videolut_maxima",
             side_effect=lambda: _maxima_from_clobbered(1, clobbered),
         ),
-        mock.patch("DisplayCAL.worker.reload_macos_videoluts", side_effect=fake_reload),
+        mock.patch(
+            "DisplayCAL.worker.reload_macos_calibration", side_effect=fake_reload
+        ),
         mock.patch("DisplayCAL.profile_loader.time.sleep"),
     ):
         converged = pl._reload_clobbered_displays(
@@ -405,3 +455,28 @@ def test_macos_watch_backs_off_after_repeated_non_convergence():
         config.setcfg("profile_loader.macos_reapply_watch_interval", 5)
         config.setcfg("profile_loader.macos_reapply_watch_unstable_threshold", 3)
         config.setcfg("profile_loader.macos_reapply_watch_backoff_seconds", 300)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="requires Windows")
+@pytest.mark.parametrize("debug", [False, True])
+def test_setup_profile_loader_task_reports_task_creation_failure(
+    debug: bool, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """setup_profile_loader_task() reports the scheduler error with and without DEBUG."""
+    from DisplayCAL import profile_loader, taskscheduler
+
+    scheduler = mock.Mock(stdout=b"")
+    scheduler.query_task.return_value = False
+    scheduler.create_task.side_effect = RuntimeError("Task creation failed")
+    monkeypatch.setattr(taskscheduler, "TaskScheduler", lambda: scheduler)
+    monkeypatch.setattr(profile_loader, "DEBUG", debug)
+    monkeypatch.setattr(profile_loader, "is_superuser", lambda: True)
+    monkeypatch.setattr(profile_loader, "win_ver", lambda: ("Windows 11", "", ""))
+    monkeypatch.setattr(sys, "argv", ["DisplayCAL-apply-profiles.exe"])
+
+    profile_loader.setup_profile_loader_task("DisplayCAL-apply-profiles.exe", ".", ".")
+
+    output = capsys.readouterr().out
+    assert "Could not create task" in output
+    assert "Task creation failed" in output
+    assert ("Traceback (most recent call last):" in output) is debug

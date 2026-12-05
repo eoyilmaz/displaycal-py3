@@ -231,6 +231,24 @@ def test_get_display(clear_displays):
     assert isinstance(display, dict)
 
 
+@pytest.mark.parametrize(
+    "display_no", [-1, len(DisplayData.CFG_DATA("displays"))]
+)
+def test_get_display_out_of_bounds_returns_none(
+    clear_displays, display_no: int
+) -> None:
+    """get_display() returns None for negative or len(displays) indices."""
+    with (
+        check_call(
+            real_display_size_mm,
+            "_enumerate_displays",
+            DisplayData.enumerate_displays(),
+        ),
+        check_call(config, "getcfg", DisplayData.CFG_DATA, call_count=2),
+    ):
+        assert real_display_size_mm.get_display(display_no) is None
+
+
 def test_get_x_display(clear_displays):
     """Test DisplayCAL.real_display_size_mm.get_x_display() function."""
     with (

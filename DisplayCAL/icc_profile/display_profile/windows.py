@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ctypes
+import ntpath
 import os
 import sys
 from typing import TYPE_CHECKING
@@ -381,8 +382,44 @@ def _wcs_set_display_profile(
         bool: True if the profile was set successfully, False otherwise.
     """
     mscms.associate_color_profile_with_device(scope, profile_name, str(devicekey))
+    if not _wcs_is_default_display_profile(str(devicekey), profile_name, scope):
+        # Associating an already associated profile used to move it to the end
+        # of the association list, which made it the default. Windows 11 25H2
+        # still reports success but leaves the list untouched, so re-associate
+        # it from scratch, which does append it as the new default (#1077).
+        mscms.disassociate_color_profile_from_device(
+            scope, profile_name, str(devicekey)
+        )
+        mscms.associate_color_profile_with_device(scope, profile_name, str(devicekey))
     profiles = mscms.get_device_color_profile_list(scope, str(devicekey))
     return profile_name in profiles
+
+
+def _wcs_is_default_display_profile(
+    devicekey: str,
+    profile_name: str,
+    scope: int,
+) -> bool:
+    """Return whether the given profile is the default WCS profile of a device.
+
+    Args:
+        devicekey (str): The device key of the display.
+        profile_name (str): The file name of the profile.
+        scope (int): The scope of the profile management, either
+            WCS_PROFILE_MANAGEMENT_SCOPE["CURRENT_USER"] or
+            WCS_PROFILE_MANAGEMENT_SCOPE["SYSTEM_WIDE"].
+
+    Returns:
+        bool: True if the profile is the default, or if the default can't be
+            determined (e.g. the display is in HDR mode), False otherwise.
+    """
+    try:
+        default = mscms.get_default_color_profile(scope, devicekey)
+    except OSError:
+        return True
+    if not default:
+        return True
+    return ntpath.basename(default).lower() == ntpath.basename(profile_name).lower()
 
 
 def _wcs_unset_display_profile(

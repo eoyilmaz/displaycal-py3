@@ -5,7 +5,10 @@ both by the in-session calibration flow (worker.install_profile) and by the
 profile loader's macOS watch.
 """
 
+import sys
 from unittest import mock
+
+import pytest
 
 from DisplayCAL import config
 from DisplayCAL.profile_loader import ProfileLoader
@@ -452,3 +455,28 @@ def test_macos_watch_backs_off_after_repeated_non_convergence():
         config.setcfg("profile_loader.macos_reapply_watch_interval", 5)
         config.setcfg("profile_loader.macos_reapply_watch_unstable_threshold", 3)
         config.setcfg("profile_loader.macos_reapply_watch_backoff_seconds", 300)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="requires Windows")
+@pytest.mark.parametrize("debug", [False, True])
+def test_setup_profile_loader_task_reports_task_creation_failure(
+    debug: bool, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """setup_profile_loader_task() reports the scheduler error with and without DEBUG."""
+    from DisplayCAL import profile_loader, taskscheduler
+
+    scheduler = mock.Mock(stdout=b"")
+    scheduler.query_task.return_value = False
+    scheduler.create_task.side_effect = RuntimeError("Task creation failed")
+    monkeypatch.setattr(taskscheduler, "TaskScheduler", lambda: scheduler)
+    monkeypatch.setattr(profile_loader, "DEBUG", debug)
+    monkeypatch.setattr(profile_loader, "is_superuser", lambda: True)
+    monkeypatch.setattr(profile_loader, "win_ver", lambda: ("Windows 11", "", ""))
+    monkeypatch.setattr(sys, "argv", ["DisplayCAL-apply-profiles.exe"])
+
+    profile_loader.setup_profile_loader_task("DisplayCAL-apply-profiles.exe", ".", ".")
+
+    output = capsys.readouterr().out
+    assert "Could not create task" in output
+    assert "Task creation failed" in output
+    assert ("Traceback (most recent call last):" in output) is debug

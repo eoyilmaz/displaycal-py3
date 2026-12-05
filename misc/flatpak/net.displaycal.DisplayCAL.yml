@@ -30,10 +30,15 @@ cleanup:
   - /share/man
 
 modules:
+  # The Jammy .debs below are fetched from the Launchpad librarian rather
+  # than archive.ubuntu.com's pool: the pool drops a package version as soon
+  # as a security update supersedes it (which 404'd libtiff5 0ubuntu0.13,
+  # issue #1106), while Launchpad keeps every published build forever under
+  # the same URL, so the pinned version and sha256 stay valid.
   - name: libjpeg8
     sources:
       - type: file
-        url: http://archive.ubuntu.com/ubuntu/pool/main/libj/libjpeg-turbo/libjpeg-turbo8_2.1.2-0ubuntu1_amd64.deb
+        url: https://launchpad.net/ubuntu/+archive/primary/+files/libjpeg-turbo8_2.1.2-0ubuntu1_amd64.deb
         sha256: bb9538fa94f06bf6b7907105439f0a0a30e3ec27030832820a6c2cc2dc6578a8
     buildsystem: simple
     build-commands:
@@ -45,7 +50,7 @@ modules:
   - name: libtiff5
     sources:
       - type: file
-        url: http://archive.ubuntu.com/ubuntu/pool/main/t/tiff/libtiff5_4.3.0-6ubuntu0.13_amd64.deb
+        url: https://launchpad.net/ubuntu/+archive/primary/+files/libtiff5_4.3.0-6ubuntu0.13_amd64.deb
         sha256: 298a778a6a579a556f6bb4e32512cd76e0483b57b4a379ee85397f62fe21f225
     buildsystem: simple
     build-commands:
@@ -57,7 +62,7 @@ modules:
   - name: libjbig0
     sources:
       - type: file
-        url: http://archive.ubuntu.com/ubuntu/pool/main/j/jbigkit/libjbig0_2.1-3.1ubuntu0.22.04.1_amd64.deb
+        url: https://launchpad.net/ubuntu/+archive/primary/+files/libjbig0_2.1-3.1ubuntu0.22.04.1_amd64.deb
         sha256: 4666c37d8620b6d17a2d4acf2cb1459f071e74881dc490a159e90244d7a98cc6
     buildsystem: simple
     build-commands:
@@ -72,7 +77,7 @@ modules:
   - name: libdeflate0
     sources:
       - type: file
-        url: http://archive.ubuntu.com/ubuntu/pool/main/libd/libdeflate/libdeflate0_1.10-2_amd64.deb
+        url: https://launchpad.net/ubuntu/+archive/primary/+files/libdeflate0_1.10-2_amd64.deb
         sha256: a64f7f93a487e57e1a01404d378a8ef1428b1c6b0ecf24fc484c89b681a051c9
     buildsystem: simple
     build-commands:
@@ -104,7 +109,7 @@ modules:
       # older CI image: this build runs sandboxed inside org.freedesktop.
       # Platform//25.08 (see runtime-version above), not the raw Ubuntu CI
       # host, so there's no "match the wheel to the runner's Ubuntu version"
-      # fix to make here even though the runner itself is 24.04. The 22.04
+      # fix to make here, whichever Ubuntu the runner itself is. The 22.04
       # wheel needs old-ABI libs the Freedesktop runtime doesn't ship
       # (libjpeg.so.8/libtiff.so.5/libjbig.so.0/libdeflate.so.0, see the
       # libjpeg8/libtiff5/libjbig0/libdeflate0 modules below), extracted by

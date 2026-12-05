@@ -945,6 +945,15 @@ def main() -> int:
         print(f"{sys.argv[0]} {VERSION_STRING}")
         return 0
 
+    if sys.platform == "win32":
+        # Same as the wx loader, create the "Profile Loader Launcher"
+        # scheduled task when running elevated (e.g. the ``--skip`` relaunch
+        # with ``runas`` done by ``Worker`` for a system scope install), so
+        # the loader can start elevated at login without a UAC prompt.
+        profile_loader.setup_profile_loader_task(
+            profile_loader.EXE, profile_loader.EXEDIR, profile_loader.PYDIR
+        )
+
     config.initcfg("apply-profiles")
 
     if (

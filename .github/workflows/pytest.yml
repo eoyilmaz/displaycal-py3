@@ -51,8 +51,11 @@ jobs:
     - uses: actions/checkout@v5
 
     - name: Setup xvfb
-      timeout-minutes: 2
+      timeout-minutes: 3
       run: |
+        # The runner's package index can be stale or missing, refresh it
+        # before the first install (also used by "Setup libnotify4")
+        sudo apt-get update -y
         sudo apt-get install -y xvfb \
             libxkbcommon-x11-0 \
             libxcb-icccm4 \
@@ -110,21 +113,43 @@ jobs:
     - name: Install wheel helper
       run: uv pip install --system wheel
 
-    - name: Install wxPython ${{ env.WX_VERSION }}
+    # There are no Linux wxPython wheels on PyPI, they come from
+    # extras.wxpython.org, which is sometimes unreachable (#1109). The wheel
+    # is cached, so only a cache miss (new WX_VERSION, Python version or
+    # runner image) has to download it. Caches saved by develop runs are
+    # readable by every PR, including ones from forks.
+    - name: Restore wxPython ${{ env.WX_VERSION }} wheel from cache
+      id: wx-cache
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ runner.temp }}/wx-wheel
+        key: wxpython-${{ env.WX_VERSION }}-cp${{ matrix.python-version }}-ubuntu-24.04
+
+    - name: Download wxPython ${{ env.WX_VERSION }} wheel
+      if: steps.wx-cache.outputs.cache-hit != 'true'
+      timeout-minutes: 5
       run: |
         set -euo pipefail
         py_version="${{ matrix.python-version }}"
         py_version="${py_version//./}"
-        wx_url="https://extras.wxpython.org/wxPython4/extras/linux/gtk3/ubuntu-24.04/wxpython-${{ env.WX_VERSION }}-cp${py_version}-cp${py_version}-linux_x86_64.whl"
-        for attempt in 1 2 3; do
-          if uv pip install --system "${wx_url}"; then
-            break
-          fi
-          if [ "${attempt}" -eq 3 ]; then
-            exit 1
-          fi
-          sleep "$((attempt * 10))"
-        done
+        wx_wheel="wxpython-${{ env.WX_VERSION }}-cp${py_version}-cp${py_version}-linux_x86_64.whl"
+        wx_dir="${{ runner.temp }}/wx-wheel"
+        mkdir -p "${wx_dir}"
+        curl --fail --location --retry 6 --retry-delay 15 --retry-all-errors \
+            --output "${wx_dir}/${wx_wheel}" \
+            "https://extras.wxpython.org/wxPython4/extras/linux/gtk3/ubuntu-24.04/${wx_wheel}"
+
+    # Saved right away, not in a post step, so the wheel is cached even when
+    # the tests fail
+    - name: Save wxPython ${{ env.WX_VERSION }} wheel to cache
+      if: steps.wx-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ runner.temp }}/wx-wheel
+        key: ${{ steps.wx-cache.outputs.cache-primary-key }}
+
+    - name: Install wxPython ${{ env.WX_VERSION }}
+      run: uv pip install --system "${{ runner.temp }}"/wx-wheel/*.whl
 
     - name: Install Python dependencies
       run: |

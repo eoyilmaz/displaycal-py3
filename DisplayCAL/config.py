@@ -1225,6 +1225,45 @@ def get_icon(
     )
 
 
+def _argyll_root_with_ref(bin_dir: None | str) -> None | str:
+    """Return the parent of an ArgyllCMS bin folder if ``ref`` sits beside it.
+
+    Tools linked from elsewhere (Homebrew's /opt/homebrew/bin) are followed to
+    the real ones, beside which the ``ref`` folder sits.
+
+    Args:
+        bin_dir (None | str): The folder the Argyll tools are taken from.
+
+    Returns:
+        None | str: The folder holding ``bin`` and ``ref``, else None.
+    """
+    if not bin_dir:
+        return None
+    bin_dir = os.path.dirname(
+        os.path.realpath(os.path.join(bin_dir, f"dispcal{EXE_EXT}"))
+    )
+    if os.path.isdir(os.path.join(bin_dir, "..", "ref")):
+        return os.path.dirname(bin_dir)
+    return None
+
+
+def _get_argyll_ref_root() -> None | str:
+    """Return the ArgyllCMS folder holding the ``ref`` folder, if any.
+
+    The reference files are taken from where the tools are taken: the
+    configured folder, else the PATH (the configured one may be on a USB stick
+    that isn't plugged in). The PATH is only searched when needed, since every
+    icon and animation frame goes through ``get_data_path``.
+
+    Returns:
+        None | str: The folder holding Argyll's ``bin`` and ``ref``, else None.
+    """
+    if root := _argyll_root_with_ref(getcfg("argyll.dir")):
+        return root
+    on_path = which(f"dispcal{EXE_EXT}")
+    return _argyll_root_with_ref(on_path and os.path.dirname(on_path))
+
+
 def get_data_path(relpath: str, regex: None | str = None) -> None | str | list[str]:
     """Search data_dirs for relpath and return the path or a file list.
 
@@ -1246,11 +1285,8 @@ def get_data_path(relpath: str, regex: None | str = None) -> None | str | list[s
     ):
         return None
     dirs = list(DATA_DIRS)
-    argyll_dir = getcfg("argyll.dir") or os.path.dirname(
-        os.path.realpath(which(f"dispcal{EXE_EXT}") or "")
-    )
-    if argyll_dir and os.path.isdir(os.path.join(argyll_dir, "..", "ref")):
-        dirs.append(os.path.dirname(argyll_dir))
+    if argyll_root := _get_argyll_ref_root():
+        dirs.append(argyll_root)
     dirs.extend(EXTRA_DATA_DIRS)
     intersection = []
     paths = []

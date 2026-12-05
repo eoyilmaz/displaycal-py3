@@ -8,6 +8,7 @@ Stage 1).
 """
 
 import os
+from unittest import mock
 
 import pytest
 
@@ -256,7 +257,6 @@ def test_main_writes_config_on_exit(monkeypatch):
     writecfg.assert_called_once_with()
 
 
-
 def test_default_size_uses_display_physical_size(qapp, monkeypatch):
     """The 100 mm default comes from the display's own physical size."""
     from DisplayCAL.ui import measure_frame
@@ -277,6 +277,52 @@ def test_default_size_uses_display_physical_size(qapp, monkeypatch):
         assert frame._default_measureframe_size() == expected
     finally:
         frame.deleteLater()
+
+
+def test_default_measureframe_size_for_display(qapp, monkeypatch):
+    """The base for an Argyll display is computed from its own Qt screen.
+
+    Not from ``DEFAULTS["size.measureframe"]``, which on Linux only the
+    measure frame's subprocess sets.
+    """
+    from qtpy.QtWidgets import QApplication
+
+    from DisplayCAL.ui import measure_frame
+
+    screen = QApplication.primaryScreen()
+    geo = screen.geometry()
+    monkeypatch.setattr(
+        measure_frame,
+        "getcfg",
+        lambda name: [f"Monitor @ {geo.x()}, {geo.y()}, {geo.width()}x{geo.height()}"],
+    )
+    monkeypatch.setattr(
+        measure_frame, "resolve_screen_size_mm", lambda s, g: [600.0, 340.0]
+    )
+    monkeypatch.setitem(measure_frame.DEFAULTS, "size.measureframe", 300)
+    expected = float(
+        measure_frame.default_measureframe_size(
+            (geo.width(), geo.height()), [600.0, 340.0]
+        )
+    )
+    assert measure_frame.default_measureframe_size_for_display(0) == expected
+    # An unknown display falls back to the primary screen
+    assert measure_frame.default_measureframe_size_for_display(5) == expected
+
+
+def test_default_measureframe_size_for_screen_falls_back(monkeypatch):
+    """Without a screen or a physical size the built-in default is used."""
+    from DisplayCAL.ui import measure_frame
+
+    monkeypatch.setitem(measure_frame.DEFAULTS, "size.measureframe", 300)
+    assert measure_frame.default_measureframe_size_for_screen(None) == 300.0
+    monkeypatch.setattr(measure_frame, "resolve_screen_size_mm", lambda s, g: None)
+    screen = mock.Mock()
+    screen.geometry.return_value.x.return_value = 0
+    screen.geometry.return_value.y.return_value = 0
+    screen.geometry.return_value.width.return_value = 1920
+    screen.geometry.return_value.height.return_value = 1080
+    assert measure_frame.default_measureframe_size_for_screen(screen) == 300.0
 
 
 def test_current_screen_from_the_window_handle_on_native_wayland(qapp, monkeypatch):

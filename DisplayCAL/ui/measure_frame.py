@@ -223,6 +223,62 @@ def resolve_screen_size_mm(
     return None
 
 
+def default_measureframe_size_for_screen(
+    screen: QScreen | None,
+    size_mm_cache: dict[tuple[int, int, int, int], list[float]] | None = None,
+) -> float:
+    """Return the 100 mm patch edge in pixels for a Qt screen.
+
+    Falls back to the built-in default when the screen or its physical size
+    is unknown.
+
+    Args:
+        screen (QScreen | None): The screen.
+        size_mm_cache (dict | None): Physical sizes already resolved, by
+            screen geometry. Filled in with the size resolved here.
+
+    Returns:
+        float: The default patch edge length in pixels.
+    """
+    fallback = float(DEFAULTS.get("size.measureframe", 300))
+    if screen is None:
+        return fallback
+    geo = screen.geometry()
+    geometry = (geo.x(), geo.y(), geo.width(), geo.height())
+    size_mm = size_mm_cache.get(geometry) if size_mm_cache is not None else None
+    if size_mm is None:
+        size_mm = resolve_screen_size_mm(screen, geometry)
+        if size_mm is not None and size_mm_cache is not None:
+            size_mm_cache[geometry] = size_mm
+    if not size_mm:
+        return fallback
+    return float(default_measureframe_size((geo.width(), geo.height()), size_mm))
+
+
+def default_measureframe_size_for_display(display_index: int) -> float:
+    """Return the 100 mm patch edge in pixels for an Argyll display.
+
+    The same size :class:`MeasureFrame` scales its ``dimensions.measureframe``
+    against on that display, for callers outside the frame's process (on
+    Linux the frame runs as a subprocess, so the ``size.measureframe`` it
+    sets never reaches the main process).
+
+    Args:
+        display_index (int): The index into Argyll's display list
+            (``display.number - 1``).
+
+    Returns:
+        float: The default patch edge length in pixels.
+    """
+    displays = getcfg("displays")
+    screen = None
+    if 0 <= display_index < len(displays):
+        screen = screen_for_argyll_display(
+            displays[display_index], QApplication.screens()
+        )
+    return default_measureframe_size_for_screen(screen or QApplication.primaryScreen())
+
+
 def compute_frame_geometry(
     x: float,
     y: float,
@@ -665,21 +721,9 @@ class MeasureFrame(BaseWindow):
         Returns:
             float: The default patch edge length in pixels.
         """
-        screen = self._current_screen()
-        if screen is None:
-            return float(DEFAULTS.get("size.measureframe", 300))
-        geo = screen.geometry()
-        geometry = (geo.x(), geo.y(), geo.width(), geo.height())
-        size_mm = self.display_size_mm.get(geometry)
-        if size_mm is None:
-            size_mm = resolve_screen_size_mm(screen, geometry)
-            if size_mm is not None:
-                self.display_size_mm[geometry] = size_mm
-        if size_mm:
-            return float(
-                default_measureframe_size((geo.width(), geo.height()), size_mm)
-            )
-        return float(DEFAULTS.get("size.measureframe", 300))
+        return default_measureframe_size_for_screen(
+            self._current_screen(), self.display_size_mm
+        )
 
     @staticmethod
     def _titlebar() -> int:

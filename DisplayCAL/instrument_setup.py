@@ -24,11 +24,14 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from DisplayCAL.config import getcfg, setcfg
 from DisplayCAL.meta import VERSION_STRING, VERSION_TUPLE
 from DisplayCAL.util_list import intlist
-from DisplayCAL.worker import Worker
+
+if TYPE_CHECKING:
+    from DisplayCAL.worker import Worker
 
 
 @dataclass

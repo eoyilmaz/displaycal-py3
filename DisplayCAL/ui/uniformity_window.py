@@ -163,9 +163,7 @@ class UniformityWindow(BaseWindow):
             title=lang.getstr("report.uniformity"),
             icon_name=APPNAME.lower(),
         )
-        self.setStyleSheet(
-            f"QMainWindow, QWidget {{ background-color: {BGCOLOUR}; }}"
-        )
+        self.setStyleSheet(f"QMainWindow, QWidget {{ background-color: {BGCOLOUR}; }}")
 
         self.rows = rows or getcfg("uniformity.rows")
         self.cols = cols or getcfg("uniformity.cols")
@@ -200,7 +198,9 @@ class UniformityWindow(BaseWindow):
                 button.setText(f" {lang.getstr('measure')}")
                 button.setIcon(self._record_icon)
                 button.setStyleSheet(_MEASURE_BUTTON_STYLE)
-                button.clicked.connect(functools.partial(self._measure_btn_handler, index))
+                button.clicked.connect(
+                    functools.partial(self._measure_btn_handler, index)
+                )
                 layout.addWidget(button, 0, Qt.AlignmentFlag.AlignCenter)
                 layout.setContentsMargins(4, 4, 4, 8)
                 grid.addWidget(panel, row, col)
@@ -281,8 +281,10 @@ class UniformityWindow(BaseWindow):
         self.parse_txt(txt)
 
     def _on_button_focus(self, index: int) -> None:
-        """Track which swatch a bare keypress should apply to (see
-        :class:`_SwatchButton`)."""
+        """Track which swatch a bare keypress should apply to.
+
+        See :class:`_SwatchButton`.
+        """
         self.index = index
 
     def _start_measure(self, index: int) -> None:

@@ -55,6 +55,7 @@ class LogWindow(BaseWindow):
         self._text.appendPlainText(txt)
 
     def closeEvent(self, event) -> None:  # noqa: N802 (Qt override)
+        """Save the window size before closing."""
         self.save_size()
         super().closeEvent(event)
 

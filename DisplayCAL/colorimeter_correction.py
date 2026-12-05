@@ -1325,9 +1325,9 @@ def cgats_value_to_str(value: bytes | str | float | None, default: str = "") -> 
 
 
 def get_ccxx_instrument_and_mapping_key(cgats: CGATS) -> tuple[str, str]:
-    """Return the canonical instrument name and mapping key of a CCMX/CCSS.
+    r"""Return the canonical instrument name and mapping key of a CCMX/CCSS.
 
-    The key (``"<instrument>\\0<display>"``) is what the wx and Qt correction
+    The key (``"<instrument>\0<display>"``) is what the wx and Qt correction
     choosers use to pick one correction per instrument/display pair, so both
     must build it the same way.
 

@@ -30,9 +30,7 @@ def colorsync_profile_path(display_no: int) -> None | str:
     try:
         graphics = ctypes.cdll.LoadLibrary(ctypes.util.find_library("CoreGraphics"))
         colorsync = ctypes.cdll.LoadLibrary(ctypes.util.find_library("ColorSync"))
-        foundation = ctypes.cdll.LoadLibrary(
-            ctypes.util.find_library("CoreFoundation")
-        )
+        foundation = ctypes.cdll.LoadLibrary(ctypes.util.find_library("CoreFoundation"))
     except (OSError, TypeError):
         return None
     uint32 = ctypes.c_uint32
@@ -95,8 +93,8 @@ def get_display_profile_macos(
         None | str | ICCProfile: The display profile path as a string or
             an ICCProfile object, or None if no profile is found.
     """
-    from DisplayCAL.icc_profile import ICCProfile
     from DisplayCAL import util_mac
+    from DisplayCAL.icc_profile import ICCProfile
 
     filename = colorsync_profile_path(display_no)
     if filename:

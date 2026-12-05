@@ -1820,8 +1820,11 @@ class ReportWindow(BaseWindow):
         self.restore_position()
 
     def __getattr__(self, name: str):
-        # Only consulted when normal attribute lookup fails, so this never
-        # shadows anything defined on ``BaseWindow``/``ReportWindow`` itself.
+        """Delegate unknown attributes to the report panel.
+
+        Only consulted when normal attribute lookup fails, so this never
+        shadows anything defined on ``BaseWindow``/``ReportWindow`` itself.
+        """
         return getattr(self.panel, name)
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802 (Qt override)

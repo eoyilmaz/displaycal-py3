@@ -183,7 +183,7 @@ class Colorant:
         """
         return self._type
 
-    @type.setter
+    @type.setter  # noqa: A003, ICC colorant tag attribute name
     def type(self, value: int) -> None:
         """Set the type of the colorant.
 

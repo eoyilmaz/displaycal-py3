@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from typing import Callable
+from collections.abc import Callable
 
 from DisplayCAL import colormath
 from DisplayCAL.icc_profile.codecs import (

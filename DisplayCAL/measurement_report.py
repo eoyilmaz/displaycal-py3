@@ -611,8 +611,10 @@ def perform_self_check_lookup(
     devlink: ICCProfile | None,
     save_path: str,
 ) -> tuple[str, ICCProfile]:
-    """Look up the chart through the display profile's own tables instead of
-    measuring -- the "self-check report" (hold Alt while clicking Measure).
+    """Look up the chart through the display profile's own tables.
+
+    This skips measuring, the "self-check report" (hold Alt while clicking
+    Measure).
 
     Pure port of the ``self_check_report and oprof`` branch of
     ``measurement_report_handler``: writes ``oprof`` (baking in its
@@ -775,8 +777,9 @@ class SanityCheckRow:
 
 @dataclass
 class SanityCheckContext:
-    """Resolved state for one sanity-check review, built by
-    :func:`resolve_sanity_check`.
+    """Resolved state for one sanity-check review.
+
+    Built by :func:`resolve_sanity_check`.
 
     ``ti3`` / ``items`` are live CGATS objects (not copies): editing/removing
     through :func:`apply_sanity_check_result` mutates the same underlying

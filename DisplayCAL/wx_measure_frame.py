@@ -624,7 +624,8 @@ class MeasureFrame(InvincibleFrame):
         size[0] = size[1] = int(max(size))
         # Save the size we're about to set (in wx.Display.Geometry coordinate units).
         # get_dimensions() uses this to detect and correct for any mismatch between
-        # Display.Geometry and GetSize()/GetScreenPosition() on Windows with DPI scaling.
+        # Display.Geometry and GetSize()/GetScreenPosition() on Windows with DPI
+        # scaling.
         self._last_set_size = size[0]
         if (
             sys.platform not in ("darwin", "win32")
@@ -1021,7 +1022,8 @@ class MeasureFrame(InvincibleFrame):
             if DEBUG:
                 print(
                     f"[D]  coord_scale {coord_scale:.4f} applied "
-                    f"(last_set_size={last_set_size}, GetSize={size[0] / coord_scale:.0f})"
+                    f"(last_set_size={last_set_size}, "
+                    f"GetSize={size[0] / coord_scale:.0f})"
                 )
         if max(size) >= max(display_client_size) - 50:
             # Fullscreen?

@@ -38,11 +38,12 @@ import urllib.parse
 import urllib.request
 import webbrowser  # Import the webbrowser module for platform-independent results
 import zipfile
+from collections.abc import Callable
 from decimal import Decimal
 from hashlib import md5
 from io import BytesIO, StringIO
 from time import localtime, sleep, strftime
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING
 from zlib import crc32
 
 import requests
@@ -829,7 +830,10 @@ def app_update_confirm(
                 else:
                     # Assume x86
                     suffix = "_linux_x86_bin.tgz"
-                url = f"{argyll_domain}/releases/download/{newversion}/Argyll_V{newversion}{suffix}"
+                url = (
+                    f"{argyll_domain}/releases/download/{newversion}/"
+                    f"Argyll_V{newversion}{suffix}"
+                )
             else:
                 consumer = worker.process_download
                 # Snapshots are only available as ZIP
@@ -19222,7 +19226,10 @@ class MainFrame(ReportFrame, BaseFrame, LUT3DMixin):
                     dlg.Destroy()
                     if result == wx.ID_OK:
                         self.load_cal_handler(
-                            event, profile_path, update_profile_name, load_vcgt=load_vcgt
+                            event,
+                            profile_path,
+                            update_profile_name,
+                            load_vcgt=load_vcgt,
                         )
                         return
                     # The question already said there are no settings
@@ -20078,7 +20085,7 @@ class MainFrame(ReportFrame, BaseFrame, LUT3DMixin):
         main_settings.set_whitepoint_config_with_option(option)
 
     def set_calibration_luminance_config_with_option(self, option: str) -> None:
-        """Delegate to `main_settings.set_calibration_luminance_config_with_option()`."""
+        """Delegate to `set_calibration_luminance_config_with_option()`."""
         main_settings.set_calibration_luminance_config_with_option(option)
 
     def set_tone_response_curve_config_with_option(self, option: str) -> None:

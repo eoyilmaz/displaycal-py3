@@ -12,10 +12,11 @@ import sys
 import threading
 import warnings
 from codecs import EncodedFile
+from collections.abc import Callable
 from hashlib import md5
 from io import BytesIO
 from time import localtime, strftime, time
-from typing import TYPE_CHECKING, Callable, TextIO
+from typing import TYPE_CHECKING, TextIO
 
 from DisplayCAL.meta import NAME as APPNAME
 from DisplayCAL.meta import script2pywname

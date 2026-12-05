@@ -34,7 +34,7 @@ from __future__ import annotations
 
 import sys
 import traceback
-from typing import Callable
+from collections.abc import Callable
 
 from qtpy.QtCore import QCoreApplication, QObject, QRect, Qt, QThread, QTimer, Signal
 from qtpy.QtGui import QColor, QPainter, QPixmap

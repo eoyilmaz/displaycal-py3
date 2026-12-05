@@ -41,8 +41,9 @@ from __future__ import annotations
 import os
 import socket
 import sys
+from collections.abc import Callable
 from time import localtime, strftime
-from typing import Callable
+from typing import TYPE_CHECKING
 
 from qtpy.QtCore import QObject, Qt, QThread, QTimer, Signal
 from qtpy.QtWidgets import (
@@ -63,7 +64,9 @@ from DisplayCAL.debughelpers import Error, Info
 from DisplayCAL.meta import NAME as APPNAME
 from DisplayCAL.ui import message_box
 from DisplayCAL.util_io import LineCache
-from DisplayCAL.worker import Worker
+
+if TYPE_CHECKING:
+    from DisplayCAL.worker import Worker
 
 
 class _CallThread(QThread):
@@ -246,6 +249,7 @@ class PrismaHostDialog(QDialog):
             self.accept()
 
     def done(self, result: int) -> None:
+        """Stop the pattern generator listening, then close the dialog."""
         if self._worker.patterngenerator:
             self._worker.patterngenerator.listening = False
         if result == QDialog.Accepted:
@@ -468,6 +472,7 @@ class Lut3DAPIInstallController(QObject):
         self._progress: QProgressDialog | None = None
 
     def run(self) -> None:
+        """Connect the pattern generator, then install the 3D LUT."""
         title = lang.getstr("3dlut.install")
         result = connect_patterngenerator(
             self._worker,

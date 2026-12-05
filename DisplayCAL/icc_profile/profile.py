@@ -11,12 +11,12 @@ import pathlib
 import re
 import struct
 import sys
+from collections.abc import Callable
 from hashlib import md5
 from typing import (
     TYPE_CHECKING,
     Any,
     BinaryIO,
-    Callable,
     ClassVar,
     TextIO,
 )

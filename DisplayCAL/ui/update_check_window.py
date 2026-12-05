@@ -26,7 +26,7 @@ checks both channels in one pass.
 
 from __future__ import annotations
 
-from typing import ClassVar
+from typing import TYPE_CHECKING, ClassVar
 
 from qtpy.QtCore import QObject, QThread, Signal
 from qtpy.QtWidgets import (
@@ -46,7 +46,9 @@ from DisplayCAL.config import getcfg, setcfg
 from DisplayCAL.meta import NAME as APPNAME
 from DisplayCAL.ui import message_box
 from DisplayCAL.util_os import launch_file
-from DisplayCAL.worker import Worker
+
+if TYPE_CHECKING:
+    from DisplayCAL.worker import Worker
 
 
 class _CallThread(QThread):

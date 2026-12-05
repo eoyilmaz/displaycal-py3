@@ -549,8 +549,11 @@ def launch_file(filepath: str) -> None | int:
         no launcher is available.
     """
     if sys.platform == "darwin":
-        return sp.call(  # noqa: S607
-            ["open", filepath], stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.PIPE
+        return sp.call(
+            ["open", filepath],  # noqa: S607
+            stdin=sp.DEVNULL,
+            stdout=sp.DEVNULL,
+            stderr=sp.DEVNULL,
         )
     if sys.platform == "win32":
         # for win32, we could use os.startfile,

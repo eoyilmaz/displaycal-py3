@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from DisplayCAL import audio, config, gamap_settings, report
+from DisplayCAL import argyll, audio, config, gamap_settings, report
 from DisplayCAL import localization as lang
 from DisplayCAL import lut3d_settings as l3d
 from DisplayCAL.config import getcfg, setcfg
@@ -29,7 +29,7 @@ pytest.importorskip("qtpy")
 
 from qtpy.QtCore import QThread  # noqa: E402
 
-from DisplayCAL.ui import file_dialog  # noqa: E402
+from DisplayCAL.ui import argyll_prompt, file_dialog  # noqa: E402
 from DisplayCAL.ui import main_window as mw  # noqa: E402
 from DisplayCAL.ui import measurement_flow as mf  # noqa: E402
 
@@ -1325,6 +1325,27 @@ def test_visual_whitepoint_editor_prisma_disable_processing_error_shows_critical
     assert window._visual_whitepoint_editor_window is None
 
 
+@pytest.fixture
+def daylight_measure_consumer(monkeypatch):
+    """Pin the state the "Daylight temperature" consumer tests rely on.
+
+    The consumer only reads "Daylight temperature" while the locus is "t"; a
+    "T" (Planckian) locus leaked from another test sends it to an error path.
+    ``message_box.critical`` is made to raise so such a path fails the test
+    instead of opening a modal box that hangs the xdist worker.
+    """
+    orig_locus = getcfg("whitepoint.colortemp.locus")
+    setcfg("whitepoint.colortemp.locus", "t")
+
+    def _critical(*args, **kwargs):
+        raise AssertionError(f"unexpected message_box.critical(): {args[2:]!r}")
+
+    monkeypatch.setattr(mw.message_box, "critical", _critical)
+    yield
+    setcfg("whitepoint.colortemp.locus", orig_locus)
+
+
+@pytest.mark.usefixtures("daylight_measure_consumer")
 def test_visual_whitepoint_editor_measure_consumer_sets_colortemp_whitepoint(window):
     window._visual_whitepoint_editor_btn_handler()
     editor = window._visual_whitepoint_editor_window
@@ -1350,6 +1371,7 @@ def test_visual_whitepoint_editor_measure_consumer_sets_yxy_whitepoint(window):
     assert window.whitepoint_y_ctrl.value() == 0.329
 
 
+@pytest.mark.usefixtures("daylight_measure_consumer")
 def test_visual_whitepoint_editor_measure_consumer_dims_luminance_for_non_white_patch(
     window,
 ):
@@ -1367,6 +1389,7 @@ def test_visual_whitepoint_editor_measure_consumer_dims_luminance_for_non_white_
         setcfg("whitepoint.visual_editor.b", 255)
 
 
+@pytest.mark.usefixtures("daylight_measure_consumer")
 def test_visual_whitepoint_editor_measure_consumer_full_white_patch_uses_as_measured(
     window,
 ):
@@ -2971,6 +2994,32 @@ def test_macos_bugs_cal_warning_cancel_aborts(window, monkeypatch):
     )
 
     assert window._check_show_macos_bugs_warning(profile=False) is False
+
+
+def test_macos_bugs_profile_warning_catches_an_xyz_lut_profile(window, monkeypatch):
+    """A larger testchart switches to an XYZ LUT profile without a word.
+
+    The Apple CMM shows such a profile washed out: on a Mac the warning
+    must come before profiling, and Yes switches to curve + matrix with BPC.
+    """
+    monkeypatch.setattr(
+        mw.preflight_checks, "macos_bugs_warning_applicable", lambda: True
+    )
+    warned = []
+
+    def _warning(*args, **kwargs):
+        warned.append(args[2])
+        return mw.QMessageBox.Yes
+
+    monkeypatch.setattr(mw.QMessageBox, "warning", _warning)
+    setcfg("profile.type", "X")
+    setcfg("profile.black_point_compensation", 0)
+
+    assert window._check_show_macos_bugs_warning(cal=False) is None
+
+    assert warned == [lang.getstr("macos.bugs.profile.warning")]
+    assert getcfg("profile.type") == "S"
+    assert getcfg("profile.black_point_compensation") == 1
 
 
 def test_macos_bugs_profile_warning_yes_updates_profile_controls(window, monkeypatch):
@@ -7603,8 +7652,8 @@ class _FakeArgyllChoiceMessageBox:
 
 
 def test_prompt_missing_argyll_download_triggers_in_app_download(window, monkeypatch):
-    monkeypatch.setattr(mw, "QMessageBox", _FakeArgyllChoiceMessageBox)
-    monkeypatch.setattr(mw, "get_homebrew_argyll_bin", lambda: None)
+    monkeypatch.setattr(argyll_prompt, "QMessageBox", _FakeArgyllChoiceMessageBox)
+    monkeypatch.setattr(argyll_prompt, "get_homebrew_argyll_bin", lambda: None)
     _FakeArgyllChoiceMessageBox.clicked_text = lang.getstr("download")
     calls = []
     monkeypatch.setattr(
@@ -7617,8 +7666,8 @@ def test_prompt_missing_argyll_download_triggers_in_app_download(window, monkeyp
 def test_prompt_missing_argyll_browse_calls_set_argyll_bin_handler(
     window, monkeypatch
 ):
-    monkeypatch.setattr(mw, "QMessageBox", _FakeArgyllChoiceMessageBox)
-    monkeypatch.setattr(mw, "get_homebrew_argyll_bin", lambda: None)
+    monkeypatch.setattr(argyll_prompt, "QMessageBox", _FakeArgyllChoiceMessageBox)
+    monkeypatch.setattr(argyll_prompt, "get_homebrew_argyll_bin", lambda: None)
     _FakeArgyllChoiceMessageBox.clicked_text = lang.getstr("browse")
     calls = []
     monkeypatch.setattr(
@@ -7630,17 +7679,21 @@ def test_prompt_missing_argyll_browse_calls_set_argyll_bin_handler(
 
 def test_prompt_missing_argyll_homebrew_sets_argyll_dir(window, monkeypatch):
     brew_path = "/opt/homebrew/bin"
-    monkeypatch.setattr(mw, "QMessageBox", _FakeArgyllChoiceMessageBox)
-    monkeypatch.setattr(mw, "get_homebrew_argyll_bin", lambda: brew_path)
+    monkeypatch.setattr(argyll_prompt, "QMessageBox", _FakeArgyllChoiceMessageBox)
+    monkeypatch.setattr(argyll_prompt, "get_homebrew_argyll_bin", lambda: brew_path)
     _FakeArgyllChoiceMessageBox.clicked_text = lang.getstr(
         "argyll.use_homebrew", brew_path
     )
     setcfg_calls = []
     writecfg_calls = []
     monkeypatch.setattr(
-        mw, "setcfg", lambda key, value: setcfg_calls.append((key, value))
+        argyll_prompt,
+        "setcfg",
+        lambda key, value: setcfg_calls.append((key, value)),
     )
-    monkeypatch.setattr(mw, "writecfg", lambda: writecfg_calls.append(True))
+    monkeypatch.setattr(
+        argyll_prompt, "writecfg", lambda: writecfg_calls.append(True)
+    )
     window._prompt_missing_argyll()
     assert setcfg_calls == [("argyll.dir", brew_path)]
     assert writecfg_calls == [True]
@@ -7649,8 +7702,8 @@ def test_prompt_missing_argyll_homebrew_sets_argyll_dir(window, monkeypatch):
 def test_prompt_missing_argyll_no_homebrew_button_when_unavailable(
     window, monkeypatch
 ):
-    monkeypatch.setattr(mw, "QMessageBox", _FakeArgyllChoiceMessageBox)
-    monkeypatch.setattr(mw, "get_homebrew_argyll_bin", lambda: None)
+    monkeypatch.setattr(argyll_prompt, "QMessageBox", _FakeArgyllChoiceMessageBox)
+    monkeypatch.setattr(argyll_prompt, "get_homebrew_argyll_bin", lambda: None)
     _FakeArgyllChoiceMessageBox.clicked_text = lang.getstr("cancel")
     boxes = []
     real_init = _FakeArgyllChoiceMessageBox.__init__
@@ -7666,8 +7719,8 @@ def test_prompt_missing_argyll_no_homebrew_button_when_unavailable(
 
 
 def test_prompt_missing_argyll_cancel_does_nothing(window, monkeypatch):
-    monkeypatch.setattr(mw, "QMessageBox", _FakeArgyllChoiceMessageBox)
-    monkeypatch.setattr(mw, "get_homebrew_argyll_bin", lambda: None)
+    monkeypatch.setattr(argyll_prompt, "QMessageBox", _FakeArgyllChoiceMessageBox)
+    monkeypatch.setattr(argyll_prompt, "get_homebrew_argyll_bin", lambda: None)
     _FakeArgyllChoiceMessageBox.clicked_text = lang.getstr("cancel")
     monkeypatch.setattr(
         window,
@@ -7680,6 +7733,22 @@ def test_prompt_missing_argyll_cancel_does_nothing(window, monkeypatch):
         lambda: pytest.fail("should not be called"),
     )
     window._prompt_missing_argyll()  # should not raise
+
+
+def test_main_window_registers_its_missing_argyll_prompt(window, monkeypatch):
+    """check_set_argyll_bin() shows this window's prompt, not the wx dialogs."""
+    monkeypatch.setattr(argyll, "check_argyll_bin", lambda paths=None: False)
+    monkeypatch.setattr(
+        argyll, "set_argyll_bin", lambda: pytest.fail("wx dialogs opened")
+    )
+    parents = []
+
+    def ask(parent):
+        parents.append(parent)
+
+    monkeypatch.setattr(argyll_prompt, "ask_missing_argyll_action", ask)
+    assert argyll.check_set_argyll_bin() is False
+    assert parents == [window]
 
 
 def _fake_argyll_download_start(self):
@@ -8874,7 +8943,26 @@ def test_on_report_finished_shows_error_on_exception(window, monkeypatch):
     assert opened == []
 
 
-def test_on_report_finished_shows_output_text(window, monkeypatch):
+@pytest.mark.parametrize(
+    "progress_lines",
+    [
+        [],
+        [
+            "Display type is LCD",
+            "Doing some initial measurements",
+            "patch 1 of 12",
+            "point 7",
+            "Current RGB 0.1 0.2 0.3",
+            "***",
+            "...",
+            "50%",
+            "Hit any key to continue",
+            "Nov 26 16:28:16 dispcal[1006] <Warning>: driver diagnostic",
+        ],
+    ],
+    ids=["plain", "progress-and-prompts"],
+)
+def test_on_report_finished_shows_output_text(window, monkeypatch, progress_lines):
     logged = []
     shown = []
     monkeypatch.setattr(
@@ -8885,10 +8973,12 @@ def test_on_report_finished_shows_output_text(window, monkeypatch):
     monkeypatch.setattr(mw.LogWindow, "Log", lambda self, txt: logged.append(txt))
     monkeypatch.setattr(mw.LogWindow, "show", lambda self: shown.append(True))
     window.report_title = "Some report"
-    window.worker.output = ["line one", "", "line two"]
+    output = ["line one", "", *progress_lines, "White point ΔE: 0.42"]
+    window.worker.output = output.copy()
     window._on_report_finished("ok")
-    assert logged == ["line one\nline two"]
+    assert logged == ["line one\nWhite point ΔE: 0.42"]
     assert shown == [True]
+    assert window.worker.output == output
 
 
 def test_update_measurement_report_action_cancelled_dialog_is_noop(window, monkeypatch):

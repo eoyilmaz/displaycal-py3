@@ -369,8 +369,14 @@ def test_restore_measurement_mode_clears_crash_state(mainframe: MainFrame) -> No
 
 
 def test_get_profile_load_on_login_label() -> None:
-    """Test if load on login label is returned."""
-    assert get_profile_load_on_login_label(True) == "profile.load_on_login"
+    """Test if load on login label is returned.
+
+    Compare with ``lang.getstr()`` rather than the bare key, as an earlier test
+    in the same process may already have loaded the translations.
+    """
+    assert get_profile_load_on_login_label(True) == lang.getstr(
+        "profile.load_on_login"
+    )
 
 
 def test_install_scope_handler(mainframe: MainFrame) -> None:
@@ -839,3 +845,30 @@ def test_load_cal_handler_config_mapper_block_bytes_str_bugs(
     # only end up here if the block ran and decoded/compared correctly.
     assert getcfg("testchart.patch_sequence") == "maximize_RGB_difference"
     assert getcfg("3dlut.gamap.use_b2a") == 0
+
+
+def test_result_consumer_keeps_lines_after_os_warning(
+    mainframe: MainFrame, monkeypatch
+) -> None:
+    """Report lines stay separate and survive an OS warning line (#1038)."""
+    shown = []
+    monkeypatch.setattr(
+        display_cal.wx, "CallAfter", lambda func, *args: shown.append(args)
+    )
+    monkeypatch.setattr(mainframe.worker, "wrapup", lambda *args, **kwargs: None)
+    monkeypatch.setattr(mainframe, "Show", lambda *args: None)
+    monkeypatch.setattr(mainframe, "report_title", "Some report", raising=False)
+    output = [
+        "line one",
+        "",
+        "patch 1 of 12",
+        "Hit any key to continue",
+        "Nov 26 16:28:16 dispcal[1006] <Warning>: driver diagnostic",
+        "White point ΔE: 0.42",
+    ]
+    mainframe.worker.output = output.copy()
+
+    mainframe.result_consumer(True)
+
+    assert shown == [("line one\nWhite point ΔE: 0.42", "Some report")]
+    assert mainframe.worker.output == output

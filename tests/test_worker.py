@@ -7,6 +7,7 @@ import pathlib
 import shutil
 import sys
 import tempfile
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 from urllib.error import URLError
 
@@ -21,7 +22,7 @@ from DisplayCAL.argyll import (
 )
 from DisplayCAL.cgats import CGATS
 from DisplayCAL.config import getcfg, initcfg, setcfg
-from DisplayCAL.debughelpers import Error
+from DisplayCAL.debughelpers import Error, Info, UnloggedError
 from DisplayCAL.dev.mocks import check_call_str
 from DisplayCAL.icc_profile import (
     ICCProfile,
@@ -279,12 +280,13 @@ def test_add_measurement_features_rejects_spyder2024_oled(monkeypatch):
 
 @pytest.mark.parametrize(
     "native_wayland, expected",
-    [(False, "-P0.1,0.9,2.5"), (True, "-P0.5,0.5,2.5")],
+    [(False, "-P0.1,0.9,4.711"), (True, "-P0.5,0.5,4.711")],
 )
 def test_add_measurement_features_measureframe(monkeypatch, native_wayland, expected):
     """The measure frame position is passed on unless the UI is native Wayland.
 
     On native Wayland only the user's scale is kept and the patch is centered.
+    The stored scale is converted to Argyll ``-P`` units either way.
     """
     worker = Worker()
     worker.argyll_version = [3, 5, 0]
@@ -292,6 +294,14 @@ def test_add_measurement_features_measureframe(monkeypatch, native_wayland, expe
     monkeypatch.setattr(worker, "get_instrument_name", lambda: "i1 DisplayPro")
     monkeypatch.setattr(config, "get_display_name", lambda *args: "Monitor 1")
     monkeypatch.setattr(config, "is_ui_native_wayland", lambda: native_wayland)
+
+    def fake_convert(dimensions_measureframe):
+        x, y, _scale = dimensions_measureframe.split(",")
+        return f"{x},{y},4.711"
+
+    monkeypatch.setattr(
+        "DisplayCAL.worker.get_argyll_measureframe_dimensions", fake_convert
+    )
     measureframe = getcfg("dimensions.measureframe")
     setcfg("dimensions.measureframe", "0.1,0.9,2.5")
     args = ["-v"]
@@ -301,6 +311,28 @@ def test_add_measurement_features_measureframe(monkeypatch, native_wayland, expe
         setcfg("dimensions.measureframe", measureframe)
     assert result is True
     assert expected in args
+
+
+def test_add_measurement_features_chromecast_skips_measureframe_conversion(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Chromecast sizing is percentage-based and must not use X-pixel units."""
+    worker = Worker()
+    worker.argyll_version = [3, 5, 0]
+    worker.argyll_version_string = "3.5.0"
+    monkeypatch.setattr(worker, "get_instrument_name", lambda: "i1 DisplayPro")
+    monkeypatch.setattr(config, "get_display_name", lambda *args: "Monitor 1")
+    monkeypatch.setattr(config, "is_ui_native_wayland", lambda: False)
+    monkeypatch.setattr(
+        config, "get_measureframe_dimensions", lambda dimensions, percent: "0.5,0.5,2.0"
+    )
+    monkeypatch.setattr(
+        "DisplayCAL.worker.get_argyll_measureframe_dimensions",
+        lambda dimensions: pytest.fail("Chromecast dimensions must not be converted"),
+    )
+    args = ["-v", "-dcc"]
+    assert worker.add_measurement_features(args, display=True) is True
+    assert "-P0.5,0.5,2.0" in args
 
 
 @pytest.mark.parametrize("native_wayland", [False, True])
@@ -1197,7 +1229,7 @@ def test_prepare_colprof_for_271(monkeypatch, data_path):
     worker.prepare_colprof()
 
 
-def test_prepare_dispcal_1():
+def test_prepare_dispcal_1(monkeypatch: pytest.MonkeyPatch):
     """Worker.prepare_dispcal() return value should be quoted properly."""
     # prepare_dispcal() builds its arg list from many getcfg() calls, which
     # only fall back to config.DEFAULTS for options that were never set.
@@ -1220,6 +1252,11 @@ def test_prepare_dispcal_1():
     original_cfg = dict(config.CFG["Default"])
     for name in list(config.CFG["Default"]):
         setcfg(name, None)
+    # The -P scale is converted to Argyll units where there is an X screen to
+    # ask; not relevant for this test, keep the pass-through behavior
+    monkeypatch.setattr(
+        "DisplayCAL.worker.get_argyll_measureframe_dimensions", lambda dims: dims
+    )
     try:
         worker = Worker()
         return_val = worker.prepare_dispcal()
@@ -1755,3 +1792,215 @@ def test_check_instrument_calibration_failure_allows_retry_dialog(monkeypatch):
     assert worker.do_instrument_calibration_calls[1] is False
     # No additional silent retries should have been sent
     assert len(worker.safe_send_calls) == 1
+
+
+def test_create_profile_raising_keeps_measurements_as_incomplete_run(
+    tmp_path, monkeypatch
+):
+    """Measurements survive a profile creation step that raises.
+
+    ``create_profile`` moves the files of a failed run to the "incomplete"
+    folder only when it *returns* an error. When something inside it raises
+    instead (e.g. issue #1040's "concurrent send_bytes() calls are not
+    supported"), the wx ``profile_finish`` consumer shows the error and calls
+    ``start_timers(True)``, whose ``worker.wrapup(False)`` deletes the
+    temporary directory, and with it the measurements of the whole run.
+    """
+    data_home = tmp_path / "data"
+    monkeypatch.setattr(config, "DATA_HOME", str(data_home))
+    name = "Test Display #1 2026-11-11 D6500 2.2 F-S XYZLUT+MTX"
+    dst_path = tmp_path / "out" / name / f"{name}.icc"
+    worker = Worker()
+    worker.create_tempdir()
+    ti3_path = pathlib.Path(worker.tempdir) / f"{name}.ti3"
+    ti3_path.write_text("CTI3\n")
+
+    def raise_during_profiling(*args, **kwargs):
+        raise ValueError("concurrent send_bytes() calls are not supported")
+
+    monkeypatch.setattr(worker, "prepare_colprof", raise_during_profiling)
+
+    with pytest.raises(Error, match="concurrent send_bytes"):
+        worker.create_profile(dst_path=str(dst_path))
+    # What the wx profile_finish consumer does after showing the error
+    worker.wrapup(False)
+
+    kept = data_home / "incomplete" / name / f"{name}.ti3"
+    assert kept.read_text() == "CTI3\n"
+
+
+def test_create_profile_raised_error_tells_where_measurements_were_kept(
+    tmp_path, monkeypatch
+):
+    """The error shown to the user names the folder the run was moved to.
+
+    Without it the measurements are safe but nobody knows where to find them.
+    The original exception stays attached as the cause, so the logged
+    traceback still shows where it came from.
+    """
+    lang.init()
+    data_home = tmp_path / "data"
+    monkeypatch.setattr(config, "DATA_HOME", str(data_home))
+    name = "Test Display #1 2026-11-11 D6500 2.2 F-S XYZLUT+MTX"
+    dst_path = tmp_path / "out" / name / f"{name}.icc"
+    worker = Worker()
+    worker.create_tempdir()
+    (pathlib.Path(worker.tempdir) / f"{name}.ti3").write_text("CTI3\n")
+    original = ValueError("concurrent send_bytes() calls are not supported")
+
+    def raise_during_profiling(*args, **kwargs):
+        raise original
+
+    monkeypatch.setattr(worker, "prepare_colprof", raise_during_profiling)
+
+    with pytest.raises(Error) as cm:
+        worker.create_profile(dst_path=str(dst_path))
+    worker.wrapup(False)
+
+    message = str(cm.value)
+    assert message.startswith("concurrent send_bytes() calls are not supported")
+    assert str(data_home / "incomplete" / name) in message
+    assert lang.getstr("create_profile") in message
+    assert "profiling.incomplete.files_kept" not in message
+    assert cm.value.__cause__ is original
+
+
+def test_create_profile_returned_error_tells_where_measurements_were_kept(
+    tmp_path, monkeypatch
+):
+    """A returned error keeps its type and gains the folder of the kept run.
+
+    The measurements are kept even if nothing changed since the snapshot
+    ``exec_cmd`` takes before each command, e.g. when colprof fails without
+    writing anything.
+    """
+    lang.init()
+    data_home = tmp_path / "data"
+    monkeypatch.setattr(config, "DATA_HOME", str(data_home))
+    name = "Test Display #1 2026-11-11 D6500 2.2 F-S XYZLUT+MTX"
+    dst_path = tmp_path / "out" / name / f"{name}.icc"
+    worker = Worker()
+    worker.create_tempdir()
+    ti3_path = pathlib.Path(worker.tempdir) / f"{name}.ti3"
+    ti3_path.write_text("CTI3\n")
+    # What exec_cmd records before running colprof
+    worker.tmpfiles[ti3_path.name] = os.stat(ti3_path).st_mtime
+
+    def fail_preparing_colprof(*args, **kwargs):
+        return UnloggedError("colprof could not be prepared"), None
+
+    monkeypatch.setattr(worker, "prepare_colprof", fail_preparing_colprof)
+
+    result = worker.create_profile(dst_path=str(dst_path))
+    worker.wrapup(False)
+
+    assert type(result) is UnloggedError
+    message = str(result)
+    assert message.startswith("colprof could not be prepared")
+    kept_dir = data_home / "incomplete" / name
+    assert str(kept_dir) in message
+    assert (kept_dir / f"{name}.ti3").read_text() == "CTI3\n"
+
+
+def test_create_profile_error_without_kept_run_is_unchanged(tmp_path, monkeypatch):
+    """No folder is mentioned when nothing was kept."""
+    data_home = tmp_path / "data"
+    monkeypatch.setattr(config, "DATA_HOME", str(data_home))
+    worker = Worker()
+    worker.create_tempdir()
+    original = UnloggedError("colprof could not be prepared")
+
+    def fail_preparing_colprof(*args, **kwargs):
+        return original, None
+
+    monkeypatch.setattr(worker, "prepare_colprof", fail_preparing_colprof)
+
+    result = worker.create_profile(dst_path=str(tmp_path / "out" / "x" / "x.icc"))
+    worker.wrapup(False)
+
+    assert result is original
+    assert not (data_home / "incomplete").exists()
+
+
+def test_create_profile_raising_keeps_measurements_unchanged_since_snapshot(
+    tmp_path, monkeypatch
+):
+    """Measurements are kept even if no file changed since the last command.
+
+    ``exec_cmd`` snapshots the temporary directory before every Argyll command,
+    and ``wrapup`` only keeps the files of a failed run if something changed
+    since that snapshot. An error raised after the last command, before any
+    new file was written, must still keep the measurements.
+    """
+    data_home = tmp_path / "data"
+    monkeypatch.setattr(config, "DATA_HOME", str(data_home))
+    name = "Test Display #1 2026-11-11 D6500 2.2 F-S XYZLUT+MTX"
+    dst_path = tmp_path / "out" / name / f"{name}.icc"
+    worker = Worker()
+    worker.create_tempdir()
+    ti3_path = pathlib.Path(worker.tempdir) / f"{name}.ti3"
+    ti3_path.write_text("CTI3\n")
+    # What exec_cmd records before running colprof
+    worker.tmpfiles[ti3_path.name] = os.stat(ti3_path).st_mtime
+
+    def raise_during_profiling(*args, **kwargs):
+        raise ValueError("concurrent send_bytes() calls are not supported")
+
+    monkeypatch.setattr(worker, "prepare_colprof", raise_during_profiling)
+
+    with pytest.raises(Error, match="concurrent send_bytes"):
+        worker.create_profile(dst_path=str(dst_path))
+    worker.wrapup(False)
+
+    kept = data_home / "incomplete" / name / f"{name}.ti3"
+    assert kept.read_text() == "CTI3\n"
+
+
+@pytest.mark.parametrize(
+    "abort",
+    [Info("aborted"), Exception("aborted")],
+    ids=["Info", "Exception"],
+)
+def test_create_profile_raised_abort_is_not_kept_as_incomplete_run(
+    tmp_path, monkeypatch, abort
+):
+    """A run the user cancelled is discarded, like a returned abort is."""
+    data_home = tmp_path / "data"
+    monkeypatch.setattr(config, "DATA_HOME", str(data_home))
+    name = "Test Display #1 2026-11-11 D6500 2.2 F-S XYZLUT+MTX"
+    dst_path = tmp_path / "out" / name / f"{name}.icc"
+    worker = Worker()
+    worker.create_tempdir()
+    (pathlib.Path(worker.tempdir) / f"{name}.ti3").write_text("CTI3\n")
+
+    def raise_abort(*args, **kwargs):
+        raise abort
+
+    monkeypatch.setattr(worker, "prepare_colprof", raise_abort)
+
+    with pytest.raises(type(abort)):
+        worker.create_profile(dst_path=str(dst_path))
+    worker.wrapup(False)
+
+    assert not (data_home / "incomplete").exists()
+
+
+@pytest.mark.parametrize("xrandr_name", [b"DP-2", "DP-2"], ids=["bytes", "str"])
+def test_get_device_id_decodes_xrandr_name_fallback(
+    monkeypatch: pytest.MonkeyPatch, xrandr_name: bytes | str
+) -> None:
+    """get_device_id() decodes bytes xrandr_name instead of producing b'...'."""
+    worker = Worker()
+    worker.displays = ["Monitor 1 @ 0, 0, 1920x1080"]
+    worker.display_edid = [{}]
+    monkeypatch.setattr("DisplayCAL.worker.config.is_virtual_display", lambda: False)
+    monkeypatch.setattr(
+        "DisplayCAL.worker.getcfg", lambda key: 1 if key == "display.number" else None
+    )
+    # worker only imports real_display_size_mm on Linux, stub it everywhere
+    monkeypatch.setattr(
+        "DisplayCAL.worker.real_display_size_mm",
+        SimpleNamespace(get_display=lambda n: {"xrandr_name": xrandr_name}),
+    )
+
+    assert worker.get_device_id() == "xrandr-DP-2"

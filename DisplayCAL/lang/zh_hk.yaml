@@ -3146,6 +3146,11 @@
 "profiling.incomplete": |-
   分析尚未完成。
 
+"profiling.incomplete.files_kept": |-
+  本次執行的檔案（包括測量數據）已保存在：
+  %s
+  如需在不重新測量的情況下建立描述檔，請使用「%s」。
+
 "projection_television": |-
   投影式電視
 

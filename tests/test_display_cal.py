@@ -369,8 +369,14 @@ def test_restore_measurement_mode_clears_crash_state(mainframe: MainFrame) -> No
 
 
 def test_get_profile_load_on_login_label() -> None:
-    """Test if load on login label is returned."""
-    assert get_profile_load_on_login_label(True) == "profile.load_on_login"
+    """Test if load on login label is returned.
+
+    Compare with ``lang.getstr()`` rather than the bare key, as an earlier test
+    in the same process may already have loaded the translations.
+    """
+    assert get_profile_load_on_login_label(True) == lang.getstr(
+        "profile.load_on_login"
+    )
 
 
 def test_install_scope_handler(mainframe: MainFrame) -> None:

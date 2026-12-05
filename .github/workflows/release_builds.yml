@@ -434,7 +434,11 @@ jobs:
   # -----------------------------------------------------------------------
   linux-appimage:
     name: Build Linux AppImage
-    runs-on: ubuntu-latest
+    # Pinned rather than ubuntu-latest: build-appimage.sh picks the
+    # extras.wxpython.org wheel directory from the runner's Ubuntu version,
+    # which has no ubuntu-26.04 builds yet, and the AppImage's glibc
+    # baseline should not silently jump with the runner image (issue #1106).
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout code

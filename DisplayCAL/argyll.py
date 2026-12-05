@@ -17,8 +17,9 @@ import time
 import urllib.error
 import urllib.request
 import weakref
+from collections.abc import Callable
 from functools import cache
-from typing import TYPE_CHECKING, Callable, overload
+from typing import TYPE_CHECKING, overload
 
 # Local Imports
 from DisplayCAL import config, options
@@ -681,7 +682,7 @@ ARGYLLCMS_BINARIES_API_URL = (
 
 @cache
 def get_argyll_latest_version() -> str:
-    """Return the latest ArgyllCMS version from the argyllcms-binaries GitHub releases API.
+    """Return the latest ArgyllCMS version from the argyllcms-binaries releases.
 
     Returns:
         str: The latest version number.
@@ -689,7 +690,7 @@ def get_argyll_latest_version() -> str:
     default_version = config.DEFAULTS.get("argyll.version")
     max_retries = 5
     base_delay = 5
-    request = urllib.request.Request(ARGYLLCMS_BINARIES_API_URL)
+    request = urllib.request.Request(ARGYLLCMS_BINARIES_API_URL)  # noqa: S310, constant https URL
     # Authenticated GitHub API requests get a 5000/hour rate limit instead of
     # the 60/hour applied per-IP to anonymous requests, which CI runners can
     # exhaust quickly since they share IP pools. GITHUB_TOKEN is provided for
@@ -746,7 +747,7 @@ def make_argyll_compatible_path(path: str, is_name: bool = ...) -> str: ...
 
 
 def make_argyll_compatible_path(path, is_name=False):
-    """Make the path compatible with the Argyll utilities.
+    r"""Make the path compatible with the Argyll utilities.
 
     This is currently only effective under Windows to make sure that any
     unicode 'division' slashes in the profile name are replaced with
@@ -757,7 +758,7 @@ def make_argyll_compatible_path(path, is_name=False):
         is_name (bool): If True, treat ``path`` as a single filename/profile
             name component instead of a real filesystem path. All invalid
             filename characters (including path separators such as ``/`` and
-            ``\\``) are replaced instead of being preserved as directory
+            ``\``) are replaced instead of being preserved as directory
             boundaries. Use this whenever the string is not guaranteed to be
             an actual, already validated path (e.g. an ICC profile
             description or a user-editable profile name).

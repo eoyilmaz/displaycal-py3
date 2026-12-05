@@ -46,7 +46,8 @@ from __future__ import annotations
 import json as json_module
 import os
 import sys
-from typing import TYPE_CHECKING, Callable
+from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from qtpy.QtCore import QObject, Qt, QThread, Signal
 from qtpy.QtWidgets import (

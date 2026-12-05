@@ -241,7 +241,7 @@ class ScriptingHostMixin:
         while self and getattr(self, "listening", False):
             try:
                 conn, addrport = sys._appsocket.accept()
-            except socket.timeout:
+            except TimeoutError:
                 continue
             except OSError as exception:
                 if exception.errno == errno.EWOULDBLOCK:
@@ -287,7 +287,7 @@ class ScriptingHostMixin:
                 incoming = conn.recv(4096)
                 if isinstance(incoming, bytes):
                     incoming = incoming.decode("utf-8")
-            except socket.timeout:
+            except TimeoutError:
                 continue
             except OSError as exception:
                 if exception.errno == errno.EWOULDBLOCK:

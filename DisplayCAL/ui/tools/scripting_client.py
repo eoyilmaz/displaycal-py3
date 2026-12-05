@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import os
 import sys
-from typing import Callable
+from collections.abc import Callable
 
 from qtpy.QtCore import QObject, Qt, QThread, Signal
 from qtpy.QtGui import QColor, QFont, QTextCharFormat, QTextCursor

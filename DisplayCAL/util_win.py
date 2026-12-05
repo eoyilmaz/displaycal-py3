@@ -736,14 +736,14 @@ def win_ver() -> tuple[str, int, str, str]:
 
 
 def is_advanced_color_enabled(gdi_device_name: str) -> bool | None:
-    """Check if Advanced Color (HDR) is enabled for a GDI display device.
+    r"""Check if Advanced Color (HDR) is enabled for a GDI display device.
 
     Uses the Windows QueryDisplayConfig API to determine whether the named
     display device has Advanced Color mode active. Returns None if the state
     cannot be determined (older drivers, pre-Win8.1, or API error).
 
     Args:
-        gdi_device_name (str): The GDI device name, e.g. '\\\\.\\DISPLAY1'.
+        gdi_device_name (str): The GDI device name, e.g. '\\.\DISPLAY1'.
 
     Returns:
         bool | None: True if Advanced Color is enabled, False if not,
@@ -927,7 +927,7 @@ def is_advanced_color_enabled(gdi_device_name: str) -> bool | None:
 
 
 def get_gdi_device_name_for_devicekey(devicekey: str) -> str | None:
-    """Return the GDI device name (e.g. '\\\\.\\DISPLAY1') for a device key.
+    r"""Return the GDI device name (e.g. '\\.\DISPLAY1') for a device key.
 
     Args:
         devicekey (str): The registry device key.

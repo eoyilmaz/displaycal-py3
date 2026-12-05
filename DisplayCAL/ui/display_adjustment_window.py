@@ -86,11 +86,15 @@ QPushButton#adjustmentBtn, QPushButton#calibrationBtn, QToolButton#soundButton {
     border-radius: 8px;
     padding: 8px 16px;
 }
-QPushButton#adjustmentBtn:hover, QPushButton#calibrationBtn:hover, QToolButton#soundButton:hover {
+QPushButton#adjustmentBtn:hover,
+QPushButton#calibrationBtn:hover,
+QToolButton#soundButton:hover {
     background-color: #3d3d3d;
     color: #b3b3b3;
 }
-QPushButton#adjustmentBtn:pressed, QPushButton#calibrationBtn:pressed, QToolButton#soundButton:pressed {
+QPushButton#adjustmentBtn:pressed,
+QPushButton#calibrationBtn:pressed,
+QToolButton#soundButton:pressed {
     background-color: #1a1a1a;
 }
 QPushButton#adjustmentBtn:disabled, QPushButton#calibrationBtn:disabled {
@@ -221,8 +225,9 @@ def _tab_state_pixmap(name: str) -> QPixmap:
 
 
 class _SelectorButton(QToolButton):
-    """A page-selector button with wx's droplet-shaped checked/hover
-    background instead of Qt's native checked-button chrome.
+    """A page-selector button with wx's droplet-shaped checked/hover background.
+
+    Used instead of Qt's native checked-button chrome.
 
     Port of ``DisplayAdjustmentImageContainer.OnPaint``, which draws the
     ``tab_selected`` state image behind the currently-selected tab's icon,
@@ -412,12 +417,15 @@ class _AdjustmentPage(QWidget):
         top_marker: bool = True,
         btm_marker: bool = True,
     ) -> None:
-        """Add a gauge row: a leading label / icon and a channel-coloured
-        1..100 progress bar, optionally bracketed by top/bottom
-        target-marker ticks. For a run of adjacent gauges (R/G/B), only the
-        first's top and the last's bottom marker should be drawn -- passing
-        ``top_marker=False`` / ``btm_marker=False`` suppresses the ticks
-        that would otherwise appear between them."""
+        """Add a gauge row.
+
+        A gauge row is a leading label / icon and a channel-coloured 1..100
+        progress bar, optionally bracketed by top/bottom target-marker ticks.
+        For a run of adjacent gauges (R/G/B), only the first's top and the
+        last's bottom marker should be drawn -- passing ``top_marker=False`` /
+        ``btm_marker=False`` suppresses the ticks that would otherwise appear
+        between them.
+        """
         if top_marker:
             self._grid.addWidget(_marker_label("top"), self._row, 1, 1, 2)
             self._row += 1
@@ -547,8 +555,7 @@ class DisplayAdjustmentWindow(BaseWindow):
             icon_name=APPNAME.lower(),
         )
         self.setStyleSheet(
-            f"QWidget {{ background-color: {BGCOLOUR}; }}\n"
-            + _ACTION_BUTTON_STYLESHEET
+            f"QWidget {{ background-color: {BGCOLOUR}; }}\n" + _ACTION_BUTTON_STYLESHEET
         )
 
         # Parse / phase state, mirroring the wx frame.

@@ -18,7 +18,8 @@ import os
 import signal
 import sys
 import traceback
-from typing import Callable, ClassVar
+from collections.abc import Callable
+from typing import ClassVar
 
 from qtpy.QtCore import QEvent, QTimer
 from qtpy.QtWidgets import QApplication

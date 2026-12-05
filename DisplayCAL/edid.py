@@ -394,8 +394,8 @@ def _get_system_profiler_displays() -> list[tuple[str, dict]]:
             system_profiler couldn't be run or its output couldn't be parsed.
     """
     try:
-        p = subprocess.Popen(  # noqa: S607
-            ["system_profiler", "SPDisplaysDataType", "-json"],
+        p = subprocess.Popen(
+            ["system_profiler", "SPDisplaysDataType", "-json"],  # noqa: S607
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
         )

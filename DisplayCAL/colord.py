@@ -12,8 +12,8 @@ import subprocess as sp
 import sys
 import warnings
 from binascii import hexlify
+from collections.abc import Callable
 from time import sleep
-from typing import Callable
 
 from DisplayCAL.options import USE_COLORD_GI
 

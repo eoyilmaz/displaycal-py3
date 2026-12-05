@@ -69,9 +69,9 @@ _BAD_COLOR = QColor(204, 0, 0)
 
 
 def _format_value(value: float) -> str:
-    """Format a percentage/XYZ value like wx's grid cell text.
+    r"""Format a percentage/XYZ value like wx's grid cell text.
 
-    Ports the ``re.sub(r"^0+(?!\\.)", "", strval) or "0"`` cleanup in
+    Ports the ``re.sub(r"^0+(?!\.)", "", strval) or "0"`` cleanup in
     ``cell_change_handler``.
     """
     text = f"{value:.4f}"

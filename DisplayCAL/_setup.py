@@ -31,13 +31,15 @@ import os
 import platform
 import re
 import shutil
+import subprocess
 import sys
+from collections.abc import Callable
 from configparser import ConfigParser
 from distutils.command.install import install
 from distutils.util import change_root, get_platform
 from fnmatch import fnmatch
 from time import strftime
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from modulegraph.modulegraph import Package
@@ -1383,7 +1385,7 @@ def _write_manifest_in(
 
 
 def main() -> None:
-    """Entry point that assembles `attrs` and runs the real distutils/setuptools setup()."""
+    """Assemble `attrs` and run the real distutils/setuptools setup()."""
     print("***", os.path.abspath(sys.argv[0]), " ".join(sys.argv[1:]))
 
     bdist_dumb = "bdist_dumb" in sys.argv[1:]
@@ -1615,12 +1617,17 @@ def main() -> None:
             )
             print("Copying", pil_installed_dylibs, "->", pil_dylibs)
             shutil.copytree(pil_installed_dylibs, pil_dylibs)
-            # ADD THIS: Remove existing signatures so the later deep-sign works properly
+            # Remove existing signatures so the later deep-sign works properly
             for root, _dirs, files in os.walk(pil_dylibs):
                 for file in files:
                     if file.endswith(".dylib"):
-                        os.system(
-                            f"codesign --remove-signature '{os.path.join(root, file)}'"
+                        subprocess.run(
+                            [  # noqa: S607
+                                "codesign",
+                                "--remove-signature",
+                                os.path.join(root, file),
+                            ],
+                            check=False,
                         )
             for entry in os.listdir(pil_dylibs):
                 print(os.path.join(pil_dylibs, entry))

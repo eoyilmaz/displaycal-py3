@@ -43,7 +43,7 @@ from __future__ import annotations
 
 import os
 import sys
-from typing import Callable
+from collections.abc import Callable
 
 from qtpy.QtCore import QObject, QThread, Signal
 from qtpy.QtWidgets import (

@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import random
+from collections.abc import Callable
 from io import BytesIO
-from typing import Callable, ClassVar
+from typing import ClassVar
 
 import wx
 

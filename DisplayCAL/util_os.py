@@ -20,7 +20,8 @@ import tempfile
 import threading
 import time
 import uuid
-from typing import TYPE_CHECKING, Any, Callable, overload
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any, overload
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -561,7 +562,7 @@ def launch_file(filepath: str) -> None | int:
         startupinfo = sp.STARTUPINFO()
         startupinfo.dwFlags |= sp.STARTF_USESHOWWINDOW
         startupinfo.wShowWindow = sp.SW_HIDE
-        return sp.call(
+        return sp.call(  # noqa: S602, ``start`` is a cmd.exe builtin
             f'start "" "{filepath}"',
             startupinfo=startupinfo,
             shell=True,

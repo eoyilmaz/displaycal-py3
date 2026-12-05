@@ -2693,9 +2693,11 @@ def restart_application() -> None:
     """
     args = [arg for arg in sys.argv[1:] if arg not in ("--qt", "--wx")]
     if getattr(sys, "frozen", False):
-        os.execv(sys.executable, [sys.executable, *args])
+        os.execv(sys.executable, [sys.executable, *args])  # noqa: S606, relaunch self
     else:
-        os.execv(sys.executable, [sys.executable, sys.argv[0], *args])
+        os.execv(  # noqa: S606, relaunch self
+            sys.executable, [sys.executable, sys.argv[0], *args]
+        )
 
 
 def is_ccxx_testchart(testchart: None | str = None) -> bool:

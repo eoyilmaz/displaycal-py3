@@ -6,7 +6,8 @@ import functools
 import operator
 import os
 import warnings
-from typing import TYPE_CHECKING, BinaryIO, Callable, TextIO
+from collections.abc import Callable
+from typing import TYPE_CHECKING, BinaryIO, TextIO
 
 from DisplayCAL import colormath, imfile
 from DisplayCAL.icc_profile.codecs import (
@@ -369,7 +370,7 @@ BEGIN_DATA
             ]
         return self._input
 
-    @input.setter
+    @input.setter  # noqa: A003, ICC LUT input table attribute name
     def input(self, value: list) -> None:
         """Set the input table of the LUT16Type tag.
 

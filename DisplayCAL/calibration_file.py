@@ -29,8 +29,9 @@ import os
 import shutil
 import sys
 import zipfile
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Callable
+from typing import TYPE_CHECKING
 
 from send2trash import send2trash
 
@@ -55,7 +56,9 @@ from DisplayCAL.util_io import TarFileProper
 from DisplayCAL.util_list import index_fallback_ignorecase, natsort
 from DisplayCAL.util_os import safe_glob
 from DisplayCAL.util_str import safe_str, strtr
-from DisplayCAL.worker import Worker
+
+if TYPE_CHECKING:
+    from DisplayCAL.worker import Worker
 
 #: Recognized calibration/profile file extensions (mirrors ``display_cal``'s
 #: module-level constants of the same name, duplicated here to avoid pulling
@@ -595,7 +598,7 @@ def match_display_and_instrument(
 
 
 def apply_icc_profile_load_defaults(path: str, is_preset: bool) -> None:
-    """Apply the config side effects ``load_cal_handler`` sets when loading an ICC profile.
+    """Apply the config side effects of ``load_cal_handler`` for an ICC profile.
 
     Faithful port of the top of ``load_cal_handler``'s ICC-profile branch,
     minus the EDID/instrument matching (:func:`match_display_and_instrument`,

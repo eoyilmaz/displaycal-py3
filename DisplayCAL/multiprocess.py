@@ -14,8 +14,9 @@ import multiprocessing as mp
 import multiprocessing.pool
 import sys
 import threading
+from collections.abc import Callable
 from queue import Empty
-from typing import TYPE_CHECKING, Any, Callable, TextIO
+from typing import TYPE_CHECKING, Any, TextIO
 
 if TYPE_CHECKING:
     from collections.abc import Iterable

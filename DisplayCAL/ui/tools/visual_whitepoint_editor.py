@@ -46,9 +46,10 @@ import os
 import re
 import sys
 import threading
+from collections.abc import Callable
 from math import atan2, cos, pi, sin, sqrt
 from time import sleep
-from typing import TYPE_CHECKING, Callable, ClassVar
+from typing import TYPE_CHECKING, ClassVar
 
 from qtpy.QtCore import QObject, QPoint, QRect, Qt, Signal
 from qtpy.QtGui import QColor, QIcon, QImage, QLinearGradient, QPainter, QPen, QPixmap

@@ -11,7 +11,8 @@ import binascii
 import datetime
 import re
 import struct
-from typing import TYPE_CHECKING, Callable
+from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from DisplayCAL import colormath
 

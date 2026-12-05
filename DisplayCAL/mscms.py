@@ -38,6 +38,7 @@ import multiprocessing
 import sys
 import threading
 import uuid
+from collections.abc import Callable
 from functools import wraps
 from logging.handlers import QueueHandler, QueueListener
 from multiprocessing import Process, Queue
@@ -46,13 +47,11 @@ from threading import Lock, Thread
 from time import sleep
 from typing import (
     Any,
-    Callable,
     Literal,
     NotRequired,
     ParamSpec,
     TypedDict,
     TypeVar,
-    Union,
 )
 
 import psutil
@@ -143,7 +142,7 @@ class FailureResponseType(TypedDict):
     error: ErrorType
 
 
-ResponseType = Union[SuccessResponseType, FailureResponseType]
+ResponseType = SuccessResponseType | FailureResponseType
 
 
 class PendingType(TypedDict):

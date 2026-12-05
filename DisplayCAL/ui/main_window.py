@@ -80,8 +80,8 @@ colorimeter-correction import/upload actions
 
 The Profiling tab's "Advanced..." (gamap) button opens the ported
 :class:`~DisplayCAL.ui.gamap_window.GamapWindow` (:meth:`MainWindow
-._gamap_btn_handler`), a singleton reused across opens. Its ``profile_settings_changed`` /
-``b2a_quality_changed`` signals drive :meth:`MainWindow
+._gamap_btn_handler`), a singleton reused across opens. Its
+``profile_settings_changed`` / ``b2a_quality_changed`` signals drive :meth:`MainWindow
 ._mark_profile_settings_changed` and :meth:`MainWindow._update_bpc` /
 :meth:`MainWindow._update_lut3d_b2a_controls` respectively, replacing wx's
 direct ``self.Parent`` attribute access. :meth:`MainWindow._update_bpc` (the
@@ -121,10 +121,11 @@ import os
 import platform
 import re
 import sys
+from collections.abc import Callable
 from decimal import Decimal
 from hashlib import md5
 from io import StringIO
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING
 
 from qtpy.QtCore import QEvent, QSize, Qt, QThread, QTimer, Signal
 from qtpy.QtGui import QAction, QActionGroup, QColor, QIcon, QPainter, QPixmap
@@ -843,8 +844,9 @@ class _UniformityLayoutDialog(QDialog):
 
 
 class _ExtraArgsDialog(QDialog):
-    """Qt port of wx's ``ExtraArgsFrame`` (``extra.xrc``, Options > Advanced >
-    "Set additional commandline arguments...").
+    """Qt port of wx's ``ExtraArgsFrame`` (``extra.xrc``).
+
+    Opened from Options > Advanced > "Set additional commandline arguments...".
 
     Seven raw text fields, one per Argyll tool (dispcal/dispread/spotread/
     specplot/colprof/collink/targen), each writing straight through to its
@@ -2918,7 +2920,7 @@ class MainWindow(BaseWindow):
             self._log_window.Log(msg)
 
     def _log_autoshow_toggled(self, checked: bool) -> None:
-        """ "Show log window automatically" toggle (Tools menu).
+        """Handle the "Show log window automatically" toggle (Tools menu).
 
         Direct port of wx's ``infoframe_autoshow_handler``.
         """
@@ -3939,7 +3941,9 @@ class MainWindow(BaseWindow):
         ccmx_row.addWidget(self.colorimeter_correction_info_btn)
         self.colorimeter_correction_matrix_btn = QToolButton()
         self.colorimeter_correction_matrix_btn.setAutoRaise(True)
-        self.colorimeter_correction_matrix_btn.setStyleSheet(self._FLAT_TOOL_BUTTON_STYLE)
+        self.colorimeter_correction_matrix_btn.setStyleSheet(
+            self._FLAT_TOOL_BUTTON_STYLE
+        )
         self.colorimeter_correction_matrix_btn.setToolTip(
             lang.getstr("colorimeter_correction_matrix_file.choose")
         )
@@ -3961,7 +3965,9 @@ class MainWindow(BaseWindow):
         ccmx_row.addWidget(self.colorimeter_correction_web_btn)
         self.colorimeter_correction_create_btn = QToolButton()
         self.colorimeter_correction_create_btn.setAutoRaise(True)
-        self.colorimeter_correction_create_btn.setStyleSheet(self._FLAT_TOOL_BUTTON_STYLE)
+        self.colorimeter_correction_create_btn.setStyleSheet(
+            self._FLAT_TOOL_BUTTON_STYLE
+        )
         self.colorimeter_correction_create_btn.setToolTip(
             lang.getstr("colorimeter_correction.create")
         )
@@ -5089,7 +5095,7 @@ class MainWindow(BaseWindow):
             self.observer_ctrl.setCurrentIndex(keys.index(current))
 
     def _update_edid_menu_state(self) -> None:
-        """Enable "Create profile from EDID data..." only with usable EDID chromaticities.
+        """Enable "Create profile from EDID data..." only with usable EDID data.
 
         Port of wx's ``update_menus``' ``menuitem_create_profile_from_edid
         .Enable(...)`` check: the File-menu action needs red/green/blue
@@ -5608,8 +5614,8 @@ class MainWindow(BaseWindow):
     def _apply_lut3d_visibility(self) -> None:
         """Show/hide 3D LUT tab rows for the current config.
 
-        Mirrors ``LUT3DMixin.lut3d_show_trc_controls`` / ``lut3d_show_encoding_controls``
-        and ``MainFrame.lut3d_show_controls``, via
+        Mirrors ``LUT3DMixin.lut3d_show_trc_controls`` /
+        ``lut3d_show_encoding_controls`` and ``MainFrame.lut3d_show_controls``, via
         :func:`DisplayCAL.lut3d_settings.compute_trc_visibility`.
         """
         argyll_version = getcfg("argyll.version")
@@ -6875,7 +6881,7 @@ class MainWindow(BaseWindow):
         window.activateWindow()
 
     def _visual_whitepoint_editor_measure_handler(self) -> None:
-        """ "Measure" button handler inside the visual whitepoint editor.
+        """Handle the "Measure" button inside the visual whitepoint editor.
 
         Qt port of the ``visual_whitepoint_editor_measure_btn`` branch of
         wx's ``ambient_measure_handler``: runs ``spotread`` in emissive mode
@@ -7163,7 +7169,7 @@ class MainWindow(BaseWindow):
         window.activateWindow()
 
     def _luminance_patch_measure_handler(self, evtobjname: str) -> None:
-        """ "Measure" button handler inside the on-screen luminance patch.
+        """Handle the "Measure" button inside the on-screen luminance patch.
 
         Qt port of the branch of wx's ``ambient_measure_handler`` reached
         from the ad-hoc patch frame's own Measure button
@@ -8727,7 +8733,7 @@ class MainWindow(BaseWindow):
         self.update_profile_name()
 
     def _profile_name_context(self) -> profile_name_mod.ProfileNameContext:
-        """Resolve the current widget/worker state into a :class:`ProfileNameContext`."""
+        """Resolve the widget/worker state into a :class:`ProfileNameContext`."""
         edid = self.worker.get_display_edid() if self.worker.displays else {}
         do_cal = bool(self.interactive_adjustment_cb.isChecked() or self.get_trc())
         return profile_name_mod.ProfileNameContext(
@@ -9747,7 +9753,9 @@ class MainWindow(BaseWindow):
             )
         return self._untethered_controller
 
-    def _ensure_uniformity_controller(self, rows: int, cols: int) -> UniformityController:
+    def _ensure_uniformity_controller(
+        self, rows: int, cols: int
+    ) -> UniformityController:
         """(Re)build the uniformity grid window / driver for a fresh run.
 
         Unlike the other controllers, this one is rebuilt on every call

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ctypes
+from collections.abc import Callable
 from ctypes import (
     POINTER,
     WINFUNCTYPE,
@@ -13,7 +14,7 @@ from ctypes import (
     wstring_at,
 )
 from ctypes.wintypes import BOOL, DWORD, LPWSTR
-from typing import Any, Callable, Self
+from typing import Any, Self
 
 from DisplayCAL.mscms_types import (
     COLORPROFILESUBTYPE,

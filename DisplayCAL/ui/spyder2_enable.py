@@ -30,8 +30,9 @@ from __future__ import annotations
 
 import os
 import sys
+from collections.abc import Callable
 from time import sleep
-from typing import Callable
+from typing import TYPE_CHECKING
 
 from qtpy.QtCore import QObject, Qt, QThread, Signal
 from qtpy.QtWidgets import (
@@ -52,11 +53,16 @@ from DisplayCAL.meta import DOMAIN
 from DisplayCAL.ui import file_dialog, message_box
 from DisplayCAL.ui.worker_runner import PasswordPromptAdapter
 from DisplayCAL.util_os import getenvu, safe_glob
-from DisplayCAL.worker import Worker
+
+if TYPE_CHECKING:
+    from DisplayCAL.worker import Worker
 
 
 def _enable_spyder2(worker: Worker, path: str | None, asroot: bool) -> bool | Exception:
-    """Run ``spyd2en`` and verify the firmware landed. Port of ``MainFrame.enable_spyder2``."""
+    """Run ``spyd2en`` and verify the firmware landed.
+
+    Port of ``MainFrame.enable_spyder2``.
+    """
     cmd = get_argyll_util("spyd2en")
     args = ["-v"]
     if asroot and worker.argyll_version >= [1, 2, 0]:

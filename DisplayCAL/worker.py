@@ -42,13 +42,14 @@ import zipfile
 import zlib
 from binascii import hexlify
 from collections import UserString
+from collections.abc import Callable
 from functools import partial
 from hashlib import md5, sha256
 from io import BytesIO
 from pathlib import Path
 from threading import current_thread, main_thread
 from time import sleep, strftime, time
-from typing import Any, Callable, ClassVar
+from typing import Any, ClassVar
 
 import distro
 from send2trash import send2trash
@@ -2025,6 +2026,9 @@ class Sudo:
         boolean comparisons.
 
         Args:
+            args (list): The command and its arguments to authenticate for.
+            title (str): The title of the password dialog.
+            parent (wx.Window | None): The parent of the password dialog.
             prompt (Callable[[str], str | None] | None): Toolkit-neutral
                 password-prompt seam. When given, called with the prompt
                 message in place of building the wx password dialog below,
@@ -2443,6 +2447,7 @@ def get_macos_videolut_capacity(display_index, max_displays=16):
     Args:
         display_index (int): Zero-based display index (CoreGraphics/dispwin
             order, see :func:`_macos_active_display_ids`).
+        max_displays (int): The most active displays to enumerate.
 
     Returns:
         None | int: The VideoLUT capacity, or None if it couldn't be read.
@@ -2469,8 +2474,12 @@ def set_macos_videolut(display_index, red, green, blue, max_displays=16):
     Args:
         display_index (int): Zero-based display index (CoreGraphics/dispwin
             order, see :func:`_macos_active_display_ids`).
-        red, green, blue (Sequence[float]): Per-channel output values
-            (0.0 - 1.0), all the same length.
+        red (Sequence[float]): Red channel output values (0.0 - 1.0).
+        green (Sequence[float]): Green channel output values (0.0 - 1.0), the
+            same length as ``red``.
+        blue (Sequence[float]): Blue channel output values (0.0 - 1.0), the
+            same length as ``red``.
+        max_displays (int): The most active displays to enumerate.
 
     Returns:
         bool: True on success.
@@ -2539,6 +2548,7 @@ def get_macos_display_profile_data(display_index, max_displays=16):
     Args:
         display_index (int): Zero-based display index (CoreGraphics/dispwin
             order, see :func:`_macos_active_display_ids`).
+        max_displays (int): The most active displays to enumerate.
 
     Returns:
         None | bytes: The profile data, or None if it couldn't be read.
@@ -18509,10 +18519,10 @@ BEGIN_DATA
                 ):
                     return result
                 wait_seconds = retry_wait + random.uniform(0, 0.25)
-                print(
-                    f"{result}\n"
-                    f"{lang.getstr('download.retrying', (attempt + 1, max_attempts, wait_seconds))}"
+                retrying = lang.getstr(
+                    "download.retrying", (attempt + 1, max_attempts, wait_seconds)
                 )
+                print(f"{result}\n{retrying}")
                 sleep(wait_seconds)
                 retry_wait *= 2
                 # Ensure next attempt refreshes server state and local file.
@@ -18670,7 +18680,8 @@ BEGIN_DATA
                 # URL: .../releases/download/{version}/{filename}
                 path_tail = orig_uri[len("https://github.com/") :]
                 parts = path_tail.split("/")
-                # parts: ["eoyilmaz", "argyllcms-binaries", "releases", "download", version, filename]
+                # parts: ["eoyilmaz", "argyllcms-binaries", "releases",
+                #         "download", version, filename]
                 if len(parts) >= 6:
                     version, asset_name = parts[4], parts[5]
                     api_url = (

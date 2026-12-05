@@ -92,6 +92,10 @@ LIBPYTHON="$(ldd "$(command -v "python${PYVER}")" | awk '/libpython/{print $3}')
 # QmlDesignSupport, Quick3DPhysics(Helpers), QuickControls2FluentWinUI3 and
 # EglFsKmsGbmSupport, all depending on pruned modules, issue #1106):
 #   Could not find dependency: libQt6QuickControls2Fusion.so.6
+# along with a PySide6/QtQmlFeatures.abi3.so wrapper that needs the
+# libpyside6qml.abi3.so removed below:
+#   Could not find dependency: libpyside6qml.abi3.so.6.12
+# The scan has to cover every DT_NEEDED entry, not only libQt6* ones.
 # When that happens, scan every ELF file left after pruning for
 # libQt6*.so.6 DT_NEEDED entries that no longer exist, and add all of them
 # to the denylist in one go rather than one reported error at a time.
@@ -136,7 +140,7 @@ if [ -d "$QT_DIR" ]; then
     LottieVectorImageGenerator LottieVectorImageHelpers Multimedia \
     MultimediaQuick MultimediaWidgets NetworkAuth Nfc Pdf PdfQuick \
     PdfWidgets Positioning PositioningQuick Qml QmlCompiler QmlCore \
-    QmlDesignSupport QmlLocalStorage QmlMeta QmlModels QmlNetwork QmlWorkerScript \
+    QmlDesignSupport QmlFeatures QmlLocalStorage QmlMeta QmlModels QmlNetwork QmlWorkerScript \
     QmlXmlListModel Quick Quick3D Quick3DAssetImport Quick3DAssetUtils \
     Quick3DEffects Quick3DGlslParser Quick3DHelpers Quick3DHelpersImpl \
     Quick3DIblBaker Quick3DParticleEffects Quick3DParticles Quick3DPhysics \

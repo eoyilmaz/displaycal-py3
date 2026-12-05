@@ -976,6 +976,61 @@ def run_app(module: str) -> None:
     main()
 
 
+INSTALLER_STEP_ARGS = (
+    "--setup-task",
+    "--disable-calibration-management",
+    "--enable-calibration-management",
+)
+
+
+def run_installer_step(module: None | str) -> bool:
+    """Run a one shot Windows installer step of the profile loader, if requested.
+
+    The installer runs ``DisplayCAL-apply-profiles.exe`` hidden and elevated
+    with one of ``INSTALLER_STEP_ARGS``. These steps must not touch the app
+    lock or a running loader instance (waiting on those could hang the
+    installer), nor depend on the UI toolkit, so they are handled here before
+    any of that.
+
+    Args:
+        module (None | str): Module name.
+
+    Returns:
+        bool: True if an installer step was requested (and has been run),
+            False otherwise.
+    """
+    if module != "apply-profiles" or sys.platform != "win32":
+        return False
+    step = next((arg for arg in sys.argv[1:] if arg in INSTALLER_STEP_ARGS), None)
+    if not step:
+        return False
+
+    from DisplayCAL.util_os import is_superuser
+
+    if not is_superuser():
+        print(f"{step} needs administrator rights, not doing anything.")
+        return True
+
+    try:
+        if step == "--setup-task":
+            from DisplayCAL.config import EXE, EXEDIR, PYDIR
+            from DisplayCAL.taskscheduler import setup_profile_loader_task
+
+            setup_profile_loader_task(EXE, EXEDIR, PYDIR)
+        else:
+            from DisplayCAL.util_win import (
+                calibration_management_isenabled,
+                enable_calibration_management,
+            )
+
+            enable = step == "--enable-calibration-management"
+            if calibration_management_isenabled() != enable:
+                enable_calibration_management(enable)
+    except Exception as exception:
+        print(f"Warning - {step} failed:", exception)
+    return True
+
+
 def main(module: None | str = None) -> None:
     """Main entry point.
 
@@ -984,6 +1039,8 @@ def main(module: None | str = None) -> None:
     """
     mp.freeze_support()
     if mp.current_process().name != "MainProcess":
+        return
+    if run_installer_step(module):
         return
     if sys.platform == "darwin":
         from DisplayCAL import util_mac

@@ -950,7 +950,9 @@ def main() -> int:
         # scheduled task when running elevated (e.g. the ``--skip`` relaunch
         # with ``runas`` done by ``Worker`` for a system scope install), so
         # the loader can start elevated at login without a UAC prompt.
-        profile_loader.setup_profile_loader_task(
+        from DisplayCAL.taskscheduler import setup_profile_loader_task
+
+        setup_profile_loader_task(
             profile_loader.EXE, profile_loader.EXEDIR, profile_loader.PYDIR
         )
 

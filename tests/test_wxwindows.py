@@ -183,3 +183,68 @@ def test_finish_processing_restore_defaults_resets_every_given_prefix(
         ("measure_b", None),
     ]
     scripting_conn.sendall.assert_called_once_with(b"ok\x04")
+
+
+@pytest.fixture
+def custom_grid():
+    """A Mavericks-styled CustomGrid with a non-white label/cell background."""
+    import wx
+
+    from DisplayCAL.wx_windows import CustomGrid
+
+    app = wx.GetApp() or wx.App()  # noqa: F841 -- must stay referenced, see wx docs.
+    frame = wx.Frame(None)
+    grid = CustomGrid(frame, -1, size=(200, 100))
+    grid.CreateGrid(2, 2)
+    # Force the Mavericks colour scheme branch on every platform
+    grid.style = "Mavericks"
+    grid.SetLabelBackgroundColour(wx.Colour(200, 200, 200))
+    grid.SetDefaultCellBackgroundColour(wx.Colour(200, 200, 200))
+    bitmap = wx.Bitmap(200, 100)
+    dc = wx.MemoryDC(bitmap)
+    yield grid, dc
+    dc.SelectObject(wx.NullBitmap)
+    frame.Destroy()
+
+
+@pytest.mark.parametrize("row", [0, 1])
+def test_custom_row_label_renderer_does_not_mutate_colours(custom_grid, row):
+    """CustomRowLabelRenderer.Draw() must build new colours, not Set() one in place.
+
+    Mutating the wx.Colour returned by GetLabelBackgroundColour() in place
+    corrupted memory and crashed every CustomGrid while painting its row
+    labels on macOS (#1115).
+    """
+    import wx
+
+    from DisplayCAL.wx_windows import CustomRowLabelRenderer
+
+    grid, dc = custom_grid
+    with mock.patch.object(wx.Colour, "Set") as colour_set:
+        CustomRowLabelRenderer().Draw(grid, dc, wx.Rect(0, 0, 40, 20), row)
+    colour_set.assert_not_called()
+
+
+@pytest.mark.parametrize("row", [0, 1])
+def test_custom_cell_renderer_does_not_mutate_colours(custom_grid, row):
+    """CustomCellRenderer.Draw() must build new colours, not Set() one in place (#1115)."""
+    import wx
+
+    from DisplayCAL.wx_windows import CustomCellRenderer
+
+    grid, dc = custom_grid
+    attr = grid.GetOrCreateCellAttr(row, 0)
+    with mock.patch.object(wx.Colour, "Set") as colour_set:
+        CustomCellRenderer().Draw(grid, attr, dc, wx.Rect(0, 0, 80, 20), row, 0, False)
+    colour_set.assert_not_called()
+
+
+def test_custom_grid_default_cell_background_colour_is_not_mutated(custom_grid):
+    """SetDefaultCellBackgroundColour() must not Set() the passed colour in place (#1115)."""
+    import wx
+
+    grid, _dc = custom_grid
+    colour = wx.Colour(10, 20, 30)
+    grid.SetDefaultCellBackgroundColour(colour)
+    assert colour.Get(True) == (10, 20, 30, 255)
+    assert grid.GetDefaultCellBackgroundColour().Get(True) == (10, 20, 30, 0)

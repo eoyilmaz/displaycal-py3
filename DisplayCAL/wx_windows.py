@@ -4486,7 +4486,8 @@ class BorderGradientButton(GradientButton):
 
         if not self.IsEnabled():
             fgcolor = wx.Colour(fgcolor.red, fgcolor.green, fgcolor.blue, 102)
-            bordercolor.Set(
+            # Build a new colour, never mutate one returned by wx in place
+            bordercolor = wx.Colour(
                 bordercolor.red,
                 bordercolor.green,
                 bordercolor.blue,
@@ -5171,7 +5172,8 @@ class CustomGrid(wx.grid.Grid):
         # Set alpha to 0 so we can detect the default color
         if not isinstance(color, wx.Colour):
             color = wx.Colour(color)
-        color.Set(color.Red(), color.Green(), color.Blue(), 0)
+        # Build a new colour, never mutate one returned by wx in place
+        color = wx.Colour(color.Red(), color.Green(), color.Blue(), 0)
         wx.grid.Grid.SetDefaultCellBackgroundColour(self, color)
 
     def SetRowLabelRenderer(self, row, renderer):
@@ -5657,7 +5659,10 @@ class CustomCellRenderer(wx.grid.PyGridCellRenderer):
                 round(min(bgcolor.Get()[i] * (v / 102.0), 255))
                 for i, v in enumerate((98, 100, 102))
             ]
-            bgcolor.Set(*newcolor)
+            # A new colour, mutating the one returned by
+            # GetCellBackgroundColour() / GetLabelBackgroundColour() in place
+            # corrupts memory and crashes while painting (macOS)
+            bgcolor = wx.Colour(*newcolor)
         rowselect = grid.GetSelectionMode() == wx.grid.Grid.wxGridSelectRows
         isCursor = grid.show_cursor_outline and (
             (row, col) == (grid.GetGridCursorRow(), grid.GetGridCursorCol())
@@ -6014,7 +6019,10 @@ class CustomRowLabelRenderer:
                     round(color.Get()[i] * (v / 102.0))
                     for i, v in enumerate((98, 100, 102))
                 ]
-                color.Set(*newcolor)
+                # A new colour, mutating the one returned by
+                # GetLabelBackgroundColour() in place corrupts memory and
+                # crashes while painting (macOS)
+                color = wx.Colour(*newcolor)
         dc.SetBrush(wx.Brush(color))
         dc.SetPen(wx.TRANSPARENT_PEN)
         dc.DrawRectangle(rect)

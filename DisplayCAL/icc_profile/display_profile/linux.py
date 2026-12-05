@@ -114,8 +114,11 @@ def _colord_get_display_profile(
         if display:
             xrandr_name = display.get("xrandr_name")
             if xrandr_name:
+                # bytes on X11, str from the Mutter DBus API on Wayland
+                if isinstance(xrandr_name, bytes):
+                    xrandr_name = xrandr_name.decode("utf-8", "replace")
                 edid_ = {"monitor_name": xrandr_name}
-                device_ids = [f"xrandr-{xrandr_name.decode()}"]
+                device_ids = [f"xrandr-{xrandr_name}"]
             elif os.getenv("XDG_SESSION_TYPE") == "wayland":
                 # Preliminary Wayland support under non-GNOME desktops.
                 # This still needs a lot of work.

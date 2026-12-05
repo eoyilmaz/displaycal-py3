@@ -466,7 +466,7 @@ def _system_profiler_display_has_resolution(
 
 def _extract_xrandr_edid(section: bytes) -> tuple[bool, None | bytes]:
     """Return ``(has_edid_block, edid_bytes)`` for one ``xrandr`` output section."""
-    match = re.search(rb"\n[ \t]*EDID:[^\n]*\n((?:\t\t[^\n]*\n?)+)", section)
+    match = re.search(rb"\n[ \t]*EDID(?:_DATA)?:[^\n]*\n((?:\t\t[^\n]*\n?)+)", section)
     if not match:
         return False, None
     hex_data = re.sub(rb"\s+", b"", match.group(1))
@@ -482,7 +482,9 @@ def get_edid_from_xrandr(display_no: int) -> None | bytes:
     """Get EDID using `xrandr` utility.
 
     Tries to find the EDID by matching the xrandr output name stored in the
-    display dict.  When that name-based match fails (e.g. because ArgyllCMS
+    display dict. When an output with that name exists, its EDID is returned,
+    or None if it has no readable EDID, so another display's EDID is never
+    used for it. Only when no output name matches (e.g. because ArgyllCMS
     reports a generic name such as "Monitor 1" or "Display #1" that does not
     appear in xrandr output, or because geometry-based display lookup returned
     nothing), falls back to collecting all EDID blocks from xrandr in output

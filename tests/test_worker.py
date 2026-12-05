@@ -7,6 +7,7 @@ import pathlib
 import shutil
 import sys
 import tempfile
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 from urllib.error import URLError
 
@@ -1960,9 +1961,10 @@ def test_get_device_id_decodes_xrandr_name_fallback(
     monkeypatch.setattr(
         "DisplayCAL.worker.getcfg", lambda key: 1 if key == "display.number" else None
     )
+    # worker only imports real_display_size_mm on Linux, stub it everywhere
     monkeypatch.setattr(
-        "DisplayCAL.worker.real_display_size_mm.get_display",
-        lambda n: {"xrandr_name": xrandr_name},
+        "DisplayCAL.worker.real_display_size_mm",
+        SimpleNamespace(get_display=lambda n: {"xrandr_name": xrandr_name}),
     )
 
     assert worker.get_device_id() == "xrandr-DP-2"

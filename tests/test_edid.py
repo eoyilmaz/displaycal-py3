@@ -1256,3 +1256,18 @@ def test_get_display_name_from_system_profiler_same_resolution(
     )
 
     assert get_display_name_from_system_profiler(1920, 1080, *identity) == expected
+
+
+def test_get_edid_from_xrandr_reads_edid_data_property(monkeypatch, patch_subprocess):
+    """Drivers that name the property ``EDID_DATA`` still have their EDID read."""
+    monkeypatch.setattr("DisplayCAL.edid.subprocess", patch_subprocess)
+    monkeypatch.setattr("DisplayCAL.edid.which", lambda x: "xrandr")
+    monkeypatch.setattr(
+        "DisplayCAL.edid.real_display_size_mm.get_display",
+        lambda n: {"name": b"Monitor 1, Output DP-1", "xrandr_name": b"DP-1"},
+    )
+    patch_subprocess.output["xrandr--verbose"] = _make_xrandr_output(
+        ("DP-1", _VP2768A_HEX)
+    ).replace(b"\tEDID:", b"\tEDID_DATA:")
+
+    assert get_edid_from_xrandr(0) == _VP2768A_EDID

@@ -376,11 +376,9 @@ class Task(_Dict2XML):
         Args:
             xmlfilename (str): The filename to write the XML to.
         """
+        xml = str(self).encode("UTF-16-LE")
         with open(xmlfilename, "wb") as xmlfile:
-            str_self = str(self)
-            if isinstance(str_self, str):
-                str_self = str_self.encode()
-            xmlfile.write(codecs.BOM_UTF16_LE + str_self)
+            xmlfile.write(codecs.BOM_UTF16_LE + xml)
 
     def __str__(self) -> str:
         """Convert the task to a string representation in XML format.
@@ -388,13 +386,8 @@ class Task(_Dict2XML):
         Returns:
             str: The string representation of the task in XML format.
         """
-        return (
-            universal_newlines(
-                f'<?xml version="1.0" encoding="UTF-16"?>\n{super().__str__()}'
-            )
-            .replace("\n", "\r\n")
-            .encode("UTF-16-LE")
-        )
+        xml = f'<?xml version="1.0" encoding="UTF-16"?>\n{super().__str__()}'
+        return universal_newlines(xml).replace("\n", "\r\n")
 
 
 class TaskScheduler:

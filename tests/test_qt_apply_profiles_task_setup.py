@@ -7,6 +7,7 @@ Issue #1114, the wx profile loader's ``main()`` calls
 
 import os
 import sys
+import types
 from unittest import mock
 
 import pytest
@@ -25,11 +26,13 @@ def patched_main(monkeypatch):
     """Stub everything ``main()`` does after the task setup."""
     calls = []
     monkeypatch.setattr(sys, "argv", ["DisplayCAL-apply-profiles", "--force"])
-    monkeypatch.setattr(
-        profile_loader,
-        "setup_profile_loader_task",
-        lambda *args: calls.append(("setup_task", args)),
+    # ``taskscheduler`` needs pywin32, so it can't be imported off Windows,
+    # stand in a module that records the call instead.
+    fake_taskscheduler = types.ModuleType("DisplayCAL.taskscheduler")
+    fake_taskscheduler.setup_profile_loader_task = lambda *args: calls.append(
+        ("setup_task", args)
     )
+    monkeypatch.setitem(sys.modules, "DisplayCAL.taskscheduler", fake_taskscheduler)
     monkeypatch.setattr(
         apply_profiles.config,
         "initcfg",
@@ -59,9 +62,7 @@ def test_main_sets_up_profile_loader_task_on_windows(patched_main, monkeypatch):
 
 
 @pytest.mark.parametrize("platform", ["darwin", "linux"])
-def test_main_skips_profile_loader_task_elsewhere(
-    patched_main, monkeypatch, platform
-):
+def test_main_skips_profile_loader_task_elsewhere(patched_main, monkeypatch, platform):
     """Off Windows there is no scheduled task to set up."""
     monkeypatch.setattr(sys, "platform", platform)
 

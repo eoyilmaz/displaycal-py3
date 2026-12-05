@@ -1,6 +1,7 @@
 import codecs
 import sys
 from pathlib import Path
+from unittest import mock
 
 import pytest
 from defusedxml.ElementTree import fromstring
@@ -31,3 +32,28 @@ def test_task_write_xml_writes_utf16_xml(tmp_path: Path) -> None:
     root = fromstring(data)
     ns = {"task": "http://schemas.microsoft.com/windows/2004/02/mit/task"}
     assert root.findtext("task:RegistrationInfo/task:URI", namespaces=ns) == "\\Écran"
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="requires Windows")
+@pytest.mark.parametrize("debug", [False, True])
+def test_setup_profile_loader_task_reports_task_creation_failure(
+    debug: bool, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """setup_profile_loader_task() reports the scheduler error with and without DEBUG."""
+    from DisplayCAL import taskscheduler
+
+    scheduler = mock.Mock(stdout=b"")
+    scheduler.query_task.return_value = False
+    scheduler.create_task.side_effect = RuntimeError("Task creation failed")
+    monkeypatch.setattr(taskscheduler, "TaskScheduler", lambda: scheduler)
+    monkeypatch.setattr(taskscheduler, "DEBUG", debug)
+    monkeypatch.setattr(taskscheduler, "is_superuser", lambda: True)
+    monkeypatch.setattr(taskscheduler, "win_ver", lambda: ("Windows 11", "", ""))
+    monkeypatch.setattr(sys, "argv", ["DisplayCAL-apply-profiles.exe"])
+
+    taskscheduler.setup_profile_loader_task("DisplayCAL-apply-profiles.exe", ".", ".")
+
+    output = capsys.readouterr().out
+    assert "Could not create task" in output
+    assert "Task creation failed" in output
+    assert ("Traceback (most recent call last):" in output) is debug

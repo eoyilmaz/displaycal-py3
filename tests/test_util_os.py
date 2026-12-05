@@ -2,7 +2,9 @@
 
 import os
 import pathlib
+import subprocess as sp
 import sys
+import threading
 
 import pytest
 
@@ -194,3 +196,72 @@ def test_waccess_probe_uses_o_temporary_when_available(tmp_path, monkeypatch):
     assert len(seen_flags) == 1
     assert seen_flags[0] & fake_o_temporary
     assert seen_flags[0] & os.O_EXCL
+
+
+def test_launch_file_uses_nonblocking_xdg_open_on_linux(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, real_launch_file
+) -> None:
+    """launch_file() spawns xdg-open detached and reaps it in a thread."""
+    report_path = str(tmp_path / "report.html")
+    popen_calls: list[tuple[list[str], dict]] = []
+    wait_called = threading.Event()
+
+    class _FakeProc:
+        def wait(self) -> int:
+            wait_called.set()
+            return 0
+
+    def fake_popen(cmd: list[str], **kwargs) -> _FakeProc:
+        popen_calls.append((cmd, kwargs))
+        return _FakeProc()
+
+    monkeypatch.setattr(util_os.sys, "platform", "linux")
+    monkeypatch.setattr(util_os, "which", lambda name: "/usr/bin/xdg-open")
+    monkeypatch.setattr(util_os.sp, "Popen", fake_popen)
+
+    assert real_launch_file(report_path) == 0
+    assert wait_called.wait(timeout=1)
+    assert popen_calls == [
+        (
+            ["/usr/bin/xdg-open", report_path],
+            {
+                "stdin": sp.DEVNULL,
+                "stdout": sp.DEVNULL,
+                "stderr": sp.DEVNULL,
+                "start_new_session": True,
+            },
+        )
+    ]
+
+
+def test_launch_file_returns_none_without_xdg_open(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, real_launch_file
+) -> None:
+    """launch_file() returns None on Linux when xdg-open is unavailable."""
+    monkeypatch.setattr(util_os.sys, "platform", "linux")
+    monkeypatch.setattr(util_os, "which", lambda name: None)
+
+    assert real_launch_file(str(tmp_path / "report.html")) is None
+
+
+def test_launch_file_uses_open_with_devnull_on_macos(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, real_launch_file
+) -> None:
+    """launch_file() runs macOS's open without piping its output."""
+    report_path = str(tmp_path / "report.html")
+    call_args: list[tuple[list[str], dict]] = []
+
+    def fake_call(cmd: list[str], **kwargs) -> int:
+        call_args.append((cmd, kwargs))
+        return 0
+
+    monkeypatch.setattr(util_os.sys, "platform", "darwin")
+    monkeypatch.setattr(util_os.sp, "call", fake_call)
+
+    assert real_launch_file(report_path) == 0
+    assert call_args == [
+        (
+            ["open", report_path],
+            {"stdin": sp.DEVNULL, "stdout": sp.DEVNULL, "stderr": sp.DEVNULL},
+        )
+    ]

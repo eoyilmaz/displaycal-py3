@@ -14,6 +14,7 @@ from unittest.mock import MagicMock
 
 from DisplayCAL import colorimeter_correction as cc
 from DisplayCAL import config
+from DisplayCAL.cgats import CGATS
 
 # A CCSS fixture whose DISPLAY field ("DELL UP2516D") matches a display's
 # *generic* name, never a machine-specific model id - used to prove Auto
@@ -533,55 +534,85 @@ class TestDetectImportKind:
         assert not isinstance(result, Error)
 
 
-class TestColorimeterCorrectionDecodeSafety:
-    def test_canonical_instrument_name_types(self):
-        """get_canonical_instrument_name should safely handle str, bytes, and None fallbacks."""
-        from DisplayCAL.argyll_instruments import get_canonical_instrument_name
-        from DisplayCAL import localization as lang
 
-        # Test bytes input
-        res_bytes = get_canonical_instrument_name(b"i1 Pro")
-        assert isinstance(res_bytes, bytes)
-        assert res_bytes.decode("utf-8") == "i1 Pro"
+def _ccmx(*keywords: bytes) -> CGATS:
+    """Return a parsed minimal CCMX with the given keyword lines."""
+    return CGATS(
+        b"CCMX\n\n"
+        + b"".join(kw + b"\n" for kw in keywords)
+        + b"NUMBER_OF_FIELDS 3\nBEGIN_DATA_FORMAT\nXYZ_X XYZ_Y XYZ_Z\n"
+        b"END_DATA_FORMAT\nNUMBER_OF_SETS 1\nBEGIN_DATA\n1.0 0.0 0.0\n"
+        b"END_DATA\n"
+    )
 
-        # Test str input
-        res_str = get_canonical_instrument_name("i1 Pro")
-        assert isinstance(res_str, str)
-        # Should not raise AttributeError when handled safely
-        decoded = res_str.decode("utf-8") if isinstance(res_str, bytes) else res_str
-        assert decoded == "i1 Pro"
 
-        # Test fallback when INSTRUMENT is None in CCMX (which Argyll ccxxmake produces)
-        fallback = get_canonical_instrument_name(None or lang.getstr("instrument"))
-        assert isinstance(fallback, str)
-        decoded_fallback = fallback.decode("utf-8") if isinstance(fallback, bytes) else fallback
-        assert decoded_fallback == lang.getstr("instrument")
+def _ti3(*keywords: bytes) -> CGATS:
+    """Return a parsed minimal .ti3 with the given keyword lines."""
+    return CGATS(
+        b"CTI3\n\n"
+        + b"".join(kw + b"\n" for kw in keywords)
+        + b"NUMBER_OF_FIELDS 4\nBEGIN_DATA_FORMAT\nSAMPLE_ID XYZ_X XYZ_Y XYZ_Z\n"
+        b"END_DATA_FORMAT\nNUMBER_OF_SETS 1\nBEGIN_DATA\n1 95.0 100.0 108.0\n"
+        b"END_DATA\n"
+    )
 
-    def test_observer_missing_or_string_handling(self):
-        """Observer extraction should safely handle missing/None, bytes, and str."""
-        from DisplayCAL.config import DEFAULTS
 
-        # When OBSERVER query returns None
-        ref_obs = None
-        if isinstance(ref_obs, bytes):
-            ref_obs = ref_obs.decode("utf-8")
-        elif not ref_obs:
-            ref_obs = DEFAULTS["observer"]
-        assert ref_obs == DEFAULTS["observer"]
+class TestCgatsValueToStr:
+    def test_bytes_are_decoded(self):
+        assert cc.cgats_value_to_str(b"i1 Pro 2") == "i1 Pro 2"
 
-        # When OBSERVER query returns bytes
-        ref_obs = b"1931_2"
-        if isinstance(ref_obs, bytes):
-            ref_obs = ref_obs.decode("utf-8")
-        elif not ref_obs:
-            ref_obs = DEFAULTS["observer"]
-        assert ref_obs == "1931_2"
+    def test_str_is_returned_as_is(self):
+        assert cc.cgats_value_to_str("Instrument") == "Instrument"
 
-        # When OBSERVER query returns str
-        ref_obs = "1964_10"
-        if isinstance(ref_obs, bytes):
-            ref_obs = ref_obs.decode("utf-8")
-        elif not ref_obs:
-            ref_obs = DEFAULTS["observer"]
-        assert ref_obs == "1964_10"
+    def test_none_returns_default(self):
+        assert cc.cgats_value_to_str(None, "fallback") == "fallback"
 
+    def test_empty_returns_default(self):
+        assert cc.cgats_value_to_str(b"", "fallback") == "fallback"
+        assert cc.cgats_value_to_str("", "fallback") == "fallback"
+
+    def test_number_is_converted(self):
+        assert cc.cgats_value_to_str(42) == "42"
+
+
+class TestGetCcxxInstrumentAndMappingKey:
+    def test_instrument_and_display(self):
+        ccmx = _ccmx(
+            b'INSTRUMENT "X-Rite i1 DisplayPro, ColorMunki Display"',
+            b'DISPLAY "Test Display"',
+        )
+        instrument, key = cc.get_ccxx_instrument_and_mapping_key(ccmx)
+        assert instrument == "i1 DisplayPro, ColorMunki Display"
+        assert key == "i1 DisplayPro, ColorMunki Display\0Test Display"
+
+    def test_replacements_are_applied(self):
+        ccmx = _ccmx(b'INSTRUMENT "Spyder 3"', b'DISPLAY "Test Display"')
+        instrument, key = cc.get_ccxx_instrument_and_mapping_key(ccmx)
+        assert instrument == "Spyder3"
+        assert key == "Spyder3\0Test Display"
+
+    def test_missing_display(self):
+        ccmx = _ccmx(b'INSTRUMENT "Spyder 3"')
+        assert cc.get_ccxx_instrument_and_mapping_key(ccmx) == (
+            "Spyder3",
+            "Spyder3\0",
+        )
+
+    def test_missing_instrument(self):
+        """A hand-edited or third-party CCMX may lack INSTRUMENT."""
+        ccmx = _ccmx(b'DISPLAY "Test Display"')
+        assert cc.get_ccxx_instrument_and_mapping_key(ccmx) == (
+            "",
+            "\0Test Display",
+        )
+
+
+class TestGetTi3Observer:
+    def test_observer_is_decoded(self):
+        ti3 = _ti3(b'KEYWORD "OBSERVER"', b'OBSERVER "1964_10"')
+        assert cc.get_ti3_observer(ti3) == "1964_10"
+
+    def test_missing_observer_defaults(self):
+        """Argyll never writes OBSERVER, only DisplayCAL's own .ti3 files have it."""
+        ti3 = _ti3(b'TARGET_INSTRUMENT "X-Rite i1 Pro 2"')
+        assert cc.get_ti3_observer(ti3) == config.DEFAULTS["observer"]

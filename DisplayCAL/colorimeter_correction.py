@@ -786,7 +786,7 @@ def detect_import_kind(
                 # Assume iColorDisplay DeviceCorrections.txt
                 ccmx_dir = config.get_argyll_data_dir()
                 if not os.path.exists(ccmx_dir):
-                    from DisplayCAL.util_os import check_create_dir
+                    from DisplayCAL.worker import check_create_dir
 
                     result = check_create_dir(ccmx_dir)
                     if isinstance(result, Exception):
@@ -1293,6 +1293,74 @@ class ColorimeterCorrectionSelection:
     parse_errors: list[tuple[str, Exception]] = dataclass_field(default_factory=list)
 
 
+#: Instrument name replacements applied to a CCMX/CCSS ``INSTRUMENT`` keyword
+#: before it is matched against the selected instrument.
+CCXX_INSTRUMENT_REPLACEMENTS = {
+    "DTP94-LCD mode": "DTP94",
+    "eye-one display": "i1 Display",
+    "Spyder 2 LCD": "Spyder2",
+    "Spyder 3": "Spyder3",
+}
+
+
+def cgats_value_to_str(value: bytes | str | float | None, default: str = "") -> str:
+    """Return a CGATS keyword value as ``str``.
+
+    CGATS keyword values are parsed as ``bytes``, but files written or edited
+    by other tools may lack a keyword (``None``) and callers may substitute a
+    ``str`` fallback, so accept all of them.
+
+    Args:
+        value (bytes | str | float | None): The keyword value.
+        default (str): Returned when the value is missing or empty.
+
+    Returns:
+        str: The decoded value, or ``default``.
+    """
+    if value is None or value in (b"", ""):
+        return default
+    if isinstance(value, bytes):
+        return value.decode("utf-8", "replace")
+    return str(value)
+
+
+def get_ccxx_instrument_and_mapping_key(cgats: CGATS) -> tuple[str, str]:
+    """Return the canonical instrument name and mapping key of a CCMX/CCSS.
+
+    The key (``"<instrument>\\0<display>"``) is what the wx and Qt correction
+    choosers use to pick one correction per instrument/display pair, so both
+    must build it the same way.
+
+    Args:
+        cgats (CGATS): The parsed CCMX/CCSS file.
+
+    Returns:
+        tuple[str, str]: The canonical instrument name and the mapping key.
+    """
+    instrument = cgats_value_to_str(
+        get_canonical_instrument_name(
+            cgats.queryv1("INSTRUMENT") or b"", CCXX_INSTRUMENT_REPLACEMENTS
+        )
+    )
+    display = cgats_value_to_str(cgats.queryv1("DISPLAY"))
+    return instrument, f"{instrument}\0{display}"
+
+
+def get_ti3_observer(ti3: CGATS) -> str:
+    """Return the ``OBSERVER`` of a .ti3 file, defaulting to the CIE 1931 2°.
+
+    Argyll itself never writes ``OBSERVER``, DisplayCAL only adds it to its own
+    measurements, so a .ti3 created outside DisplayCAL has none.
+
+    Args:
+        ti3 (CGATS): The parsed .ti3 file.
+
+    Returns:
+        str: The observer.
+    """
+    return cgats_value_to_str(ti3.queryv1("OBSERVER"), config.DEFAULTS["observer"])
+
+
 def resolve_colorimeter_correction_selection(
     catalog: ColorimeterCorrectionCatalog,
     worker: Worker,
@@ -1422,22 +1490,7 @@ def resolve_colorimeter_correction_selection(
             else:
                 desc = ellipsis_(desc, 100, "m")
             catalog.cached_descriptors[path] = desc
-            inst = get_canonical_instrument_name(
-                cgats.queryv1("INSTRUMENT") or b"",
-                {
-                    "DTP94-LCD mode": "DTP94",
-                    "eye-one display": "i1 Display",
-                    "Spyder 2 LCD": "Spyder2",
-                    "Spyder 3": "Spyder3",
-                },
-            )
-            if isinstance(inst, bytes):
-                inst = inst.decode("utf-8")
-            catalog.instruments[path] = inst
-            disp = cgats.queryv1("DISPLAY") or ""
-            if isinstance(disp, bytes):
-                disp = disp.decode("utf-8")
-            key = f"{catalog.instruments[path]}\0{disp}"
+            catalog.instruments[path], key = get_ccxx_instrument_and_mapping_key(cgats)
             if not catalog.mapping.get(key) or (
                 len(ccmx_cfg) > 1 and path == ccmx_cfg[1]
             ):
@@ -1546,22 +1599,9 @@ def resolve_colorimeter_correction_selection(
                 else:
                     desc = ellipsis_(desc, 100, "m")
                 catalog.cached_descriptors[ccmx_cfg[1]] = desc
-                inst = get_canonical_instrument_name(
-                    cgats.queryv1("INSTRUMENT") or b"",
-                    {
-                        "DTP94-LCD mode": "DTP94",
-                        "eye-one display": "i1 Display",
-                        "Spyder 2 LCD": "Spyder2",
-                        "Spyder 3": "Spyder3",
-                    },
+                catalog.instruments[ccmx_cfg[1]], key = (
+                    get_ccxx_instrument_and_mapping_key(cgats)
                 )
-                if isinstance(inst, bytes):
-                    inst = inst.decode("utf-8")
-                catalog.instruments[ccmx_cfg[1]] = inst
-                disp = cgats.queryv1("DISPLAY") or ""
-                if isinstance(disp, bytes):
-                    disp = disp.decode("utf-8")
-                key = f"{catalog.instruments[ccmx_cfg[1]]}\0{disp}"
                 catalog.mapping[key] = ccmx_cfg[1]
         if desc and (
             worker.get_instrument_name().lower().replace(" ", "")

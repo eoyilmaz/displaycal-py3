@@ -105,11 +105,6 @@ class TestCCXXPlotWindowCcss:
     def test_toggle_button_present_and_switches_modes(self, qapp):
         from DisplayCAL.ui.ccxx_plot_window import CCXXPlotWindow
 
-        # dry_run can leak True from an unrelated test sharing this xdist
-        # worker process (pre-existing pollution, see
-        # qt-test-suite-order-dependent-flakes); force it off so spec2cie
-        # actually runs.
-        setcfg("dry_run", 0)
         cgats = CGATS(CCSS_PATH)
         win = CCXXPlotWindow(cgats, Worker())
         try:

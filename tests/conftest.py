@@ -158,6 +158,19 @@ except ImportError:
 audio.Sound = audio.DummySound
 
 
+@pytest.fixture(autouse=True)
+def _restore_dry_run():
+    """Put ``dry_run`` back to its value from before the test.
+
+    Several tests turn it on with ``setcfg("dry_run", 1)``, and
+    ``config.initcfg()`` doesn't reset the in-memory config, so it stayed on
+    for every later test on the same xdist worker (issue #1112).
+    """
+    dry_run = config.getcfg("dry_run")
+    yield
+    setcfg("dry_run", dry_run)
+
+
 @pytest.fixture(scope="module")
 def data_files():
     """Generate data file list."""

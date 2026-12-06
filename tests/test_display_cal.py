@@ -872,3 +872,36 @@ def test_result_consumer_keeps_lines_after_os_warning(
 
     assert shown == [("line one\nWhite point ΔE: 0.42", "Some report")]
     assert mainframe.worker.output == output
+
+
+def test_measureframe_subprocess_uses_x_screen_of_chosen_display(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With separate X screens, the measure frame opens on the chosen display."""
+    started = []
+    frame = MagicMock()
+    # Both screens start at 0, 0
+    frame.worker.display_rects = [
+        wx.Rect(0, 0, 1920, 1080),
+        wx.Rect(0, 0, 1280, 1024),
+    ]
+    wx_display = MagicMock()
+    wx_display.GetCount.return_value = 1
+    wx_display.return_value.Geometry = wx.Rect(0, 0, 1920, 1080)
+    monkeypatch.setattr(display_cal.wx, "Display", wx_display)
+    monkeypatch.setattr(display_cal, "getcfg", {"display.number": 2}.get)
+    monkeypatch.setattr(
+        display_cal.delayedresult,
+        "startWorker",
+        lambda consumer, worker, wargs: started.append(wargs),
+    )
+    monkeypatch.setattr(
+        "DisplayCAL.real_display_size_mm.get_display",
+        lambda display_no: {"name": b"Monitor 2, Output DP-2"},
+    )
+    monkeypatch.setenv("DISPLAY", "host:1.0")
+
+    MainFrame.start_measureframe_subprocess(frame)
+
+    [(_, env)] = started
+    assert env["DISPLAY"] == "host:1.1"

@@ -16,8 +16,8 @@ from ctypes import (
     c_long,
     c_ubyte,
     c_ulong,
+    c_void_p,
     cdll,
-    pointer,
     util,
 )
 from typing import TYPE_CHECKING, ClassVar
@@ -62,6 +62,7 @@ class Display(Structure):
 
 
 try:
+    libx11.XFree.argtypes = [c_void_p]
     libx11.XInternAtom.restype = Atom
     libx11.XOpenDisplay.restype = POINTER(Display)
     libx11.XRootWindow.restype = c_ulong
@@ -218,7 +219,7 @@ class XDisplay:
             c_int(),
             c_ulong(),
             c_ulong(),
-            pointer(c_ubyte()),
+            POINTER(c_ubyte)(),
         )
 
         window_property = None
@@ -246,6 +247,9 @@ class XDisplay:
                 print("ret_len:", ret_len.value)
                 print("ret_togo:", ret_togo.value)
             window_property = [atomv[i] for i in range(ret_len.value)]
+        if atomv:
+            # Xlib allocates the data, even if it's empty
+            libx11.XFree(atomv)
 
         return window_property
 
@@ -271,7 +275,7 @@ class XDisplay:
             c_int(),
             c_ulong(),
             c_ulong(),
-            pointer(c_ubyte()),
+            POINTER(c_ubyte)(),
         )
 
         output_property = None
@@ -300,6 +304,9 @@ class XDisplay:
                 print("ret_len:", ret_len.value)
                 print("ret_togo:", ret_togo.value)
             output_property = [atomv[i] for i in range(ret_len.value)]
+        if atomv:
+            # Xlib allocates the data, even if it's empty
+            libx11.XFree(atomv)
 
         return output_property
 

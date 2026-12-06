@@ -2,20 +2,11 @@ name: Linting Check
 
 # Runs ruff on the DisplayCAL package (#1111).
 #
-# Pull requests use `pull_request_target` rather than `pull_request`, so the
-# check runs on fork PRs right away instead of waiting behind the "Approve and
-# run" gate the Tests workflow sits behind. That event runs in the context of
-# the base branch, which is only safe because this job never executes code
-# from the PR:
-#   - ruff only parses the checked-out files, it never imports or runs them,
-#   - ruff is installed from the version pinned below (this file always comes
-#     from the base branch) before the PR is checked out, with `--no-config`
-#     so nothing in the PR's `pyproject.toml` (e.g. a `[tool.uv]` index) can
-#     change what gets installed,
-#   - the token is read-only, the checkout doesn't persist credentials, no
-#     secrets are used and the uv cache is disabled.
+# Pull requests use `pull_request`, as the Tests workflow does, so runs on fork
+# PRs wait for the same approval. GitHub blocks `pull_request_target` on public
+# repositories by default, and this check needs neither secrets nor write access.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     branches:
       - develop
@@ -28,7 +19,7 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request_target' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   # Pinned, so a ruff release with new rules can't turn CI red overnight.
@@ -57,8 +48,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
         with:
-          # pull_request_target checks out the base branch by default
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
       - name: Ruff check

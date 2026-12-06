@@ -420,17 +420,20 @@ def get_x_screen_px_per_mm() -> tuple[float, float] | None:
     return width / width_mm, height / height_mm
 
 
-def get_x_display(display_no: int = 0) -> None | str:
-    """Get the X display name for a given display number.
+def get_x_display(display_no: int = 0) -> None | tuple[str, int, int]:
+    """Get the X display for a given display number.
+
+    The display ``name`` from dispwin is a description like
+    ``Monitor 1, Output DP-2``, not an X display name, so use ``DISPLAY``.
 
     Args:
         display_no (int): Display number.
 
     Returns:
-        None | str: The X display name.
+        None | tuple[str, int, int]: The X hostname, display and screen number.
     """
-    if (display := get_display(display_no)) and (name := display.get("name")):
-        return _get_x_display(name)
+    if get_display(display_no):
+        return _get_x_display()
     return None
 
 

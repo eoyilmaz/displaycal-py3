@@ -81,3 +81,47 @@ def test_x_root_window_profile_uses_display_env(
 
     assert calls == [":1.0", b"_ICC_PROFILE", (2, 1)]
     assert profile.getDescription() == ICCProfile(path).getDescription()
+
+
+def _patch_lookup(monkeypatch: pytest.MonkeyPatch, error: Exception) -> list[str]:
+    """Let the first device ID fail with ``error``, return the queried IDs."""
+    queried = []
+    device_ids = iter(["first", "second"])
+
+    def get_default_profile(device_id):
+        queried.append(device_id)
+        if device_id == "first":
+            raise error
+        return SimpleNamespace(properties={"Filename": "/tmp/second.icc"})
+
+    monkeypatch.setattr(linux, "get_edid", lambda display_no: {"monitor_name": "x"})
+    monkeypatch.setattr(
+        linux.colord,
+        "device_id_from_edid",
+        lambda *args, **kwargs: next(device_ids, None),
+    )
+    monkeypatch.setattr(linux.colord, "get_default_profile", get_default_profile)
+    return queried
+
+
+def test_colord_lookup_tries_next_device_id_if_not_found(
+    monkeypatch: pytest.MonkeyPatch, recwarn: pytest.WarningsRecorder
+) -> None:
+    """A device ID unknown to colord is skipped without a warning."""
+    queried = _patch_lookup(monkeypatch, linux.colord.CDObjectNotFoundError("unknown"))
+
+    path = linux._colord_get_display_profile(0, path_only=True)
+
+    assert path == "/tmp/second.icc"
+    assert queried == ["first", "second"]
+    assert not recwarn.list
+
+
+def test_colord_lookup_warns_if_query_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Other query errors, e.g. colord not running, are not hidden."""
+    queried = _patch_lookup(monkeypatch, linux.colord.CDObjectQueryError("no reply"))
+
+    with pytest.warns(Warning, match="no reply"):
+        assert linux._colord_get_display_profile(0, path_only=True) is None
+
+    assert queried == ["first"]

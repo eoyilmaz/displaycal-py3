@@ -11658,7 +11658,7 @@ BEGIN_DATA
             # Check if profile already exists in database
             try:
                 colord.get_object_path("icc-" + hexlify(profile.ID).decode(), "profile")
-            except colord.CDObjectQueryError:
+            except colord.CDObjectNotFoundError:
                 # Profile not in database
                 pass
             except colord.CDError as exception:

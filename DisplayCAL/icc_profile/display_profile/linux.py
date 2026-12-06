@@ -136,7 +136,7 @@ def _colord_get_display_profile(
         try:
             profile = colord.get_default_profile(device_id)
             profile_path = profile.properties.get("Filename")
-        except colord.CDObjectQueryError:
+        except colord.CDObjectNotFoundError:
             # Device ID was not found, try next one
             continue
         except colord.CDError as exception:

@@ -11165,22 +11165,8 @@ class MainFrame(ReportFrame, BaseFrame, LUT3DMixin):
                 pass
             else:
                 # Assume separate X screens
-                display_no = getcfg("display.number") - 1
-                x_hostname, x_display, x_screen = util_x.get_display()
-                x_screen = display_no
-                try:
-                    from DisplayCAL import real_display_size_mm
-                except ImportError as exception:
-                    InfoDialog(
-                        self,
-                        msg=str(exception),
-                        ok=lang.getstr("ok"),
-                        bitmap=get_icon(32, "dialog-warning"),
-                    )
-                else:
-                    display = real_display_size_mm.get_x_display(display_no)
-                    if display:
-                        x_hostname, x_display, x_screen = display
+                x_hostname, x_display, _ = util_x.get_display()
+                x_screen = getcfg("display.number") - 1
                 env["DISPLAY"] = f"{x_hostname}:{x_display}.{x_screen}"
         delayedresult.startWorker(
             self.measureframe_consumer, self.measureframe_subprocess, wargs=(args, env)

@@ -1,4 +1,5 @@
 from binascii import hexlify
+from types import SimpleNamespace
 
 import pytest
 
@@ -237,10 +238,14 @@ def test_device_id_from_edid_hash_ignores_not_found_silently(monkeypatch):
         def __init__(self):
             pass
 
+    # colord is only queried on Linux, don't return early on other platforms
+    monkeypatch.setattr(colord, "sys", SimpleNamespace(platform="linux"))
     monkeypatch.setattr(colord, "Colord", FakeColord())
     monkeypatch.setattr(colord, "device_ids", {})
+    calls = []
 
-    def raise_not_found(*_args, **_kwargs):
+    def raise_not_found(*args, **_kwargs):
+        calls.append(args)
         raise colord.CDObjectNotFoundError("not found")
 
     monkeypatch.setattr(colord, "find", raise_not_found)
@@ -249,3 +254,116 @@ def test_device_id_from_edid_hash_ignores_not_found_silently(monkeypatch):
         warnings.simplefilter("always")
         assert colord.device_id_from_edid_hash({"hash": "deadbeef"}, query=True) is None
         assert recorded == []
+    assert calls == [("device-by-property", ["OutputEdidMd5", "deadbeef"])]
+
+
+@pytest.fixture(params=["gi", "stub"])
+def gio_error(request, monkeypatch):
+    """Return a factory for the errors Gio raises, real ones and stand-ins.
+
+    PyGObject isn't available everywhere (e.g. on CI), the stand-ins make sure
+    the Gio code path is always tested.
+    """
+    from DisplayCAL import util_dbus
+
+    if request.param == "gi":
+        pytest.importorskip("gi")
+        from gi.repository import Gio, GLib
+
+        def create(dbus_name):
+            if dbus_name:
+                return Gio.dbus_error_new_for_dbus_error(dbus_name, "message")
+            return GLib.Error("not a remote error")
+
+    else:
+
+        class Error(Exception):
+            dbus_name = None
+
+        GLib = SimpleNamespace(Error=Error)
+        Gio = SimpleNamespace(
+            dbus_error_is_remote_error=lambda error: error.dbus_name is not None,
+            dbus_error_get_remote_error=lambda error: error.dbus_name,
+        )
+
+        def create(dbus_name):
+            error = Error("message")
+            error.dbus_name = dbus_name
+            return error
+
+    monkeypatch.setattr(util_dbus, "sys", SimpleNamespace(platform="linux"))
+    monkeypatch.setattr(util_dbus, "USE_GI", True)
+    monkeypatch.setattr(util_dbus, "GLib", GLib, raising=False)
+    monkeypatch.setattr(util_dbus, "Gio", Gio, raising=False)
+    return create
+
+
+@pytest.mark.parametrize(
+    "dbus_name, expected",
+    [
+        ("org.freedesktop.ColorManager.NotFound", colord.CDObjectNotFoundError),
+        ("org.freedesktop.DBus.Error.NoReply", colord.CDObjectQueryError),
+        (None, colord.CDError),
+    ],
+)
+def test_find_classifies_gio_errors(monkeypatch, gio_error, dbus_name, expected):
+    """`find()` classifies the errors raised by Gio by their D-Bus name."""
+    from DisplayCAL import util_dbus
+
+    error = gio_error(dbus_name)
+    # Gio errors don't have the dbus-python API
+    assert not hasattr(error, "get_dbus_name")
+
+    class FakeColord(util_dbus.DBusObject):
+        def __init__(self):
+            pass
+
+        def find_device_by_id(self, *_args):
+            raise error
+
+    monkeypatch.setattr(colord, "Colord", FakeColord())
+
+    with pytest.raises(colord.CDError) as exc_info:
+        colord.find("device-by-id", "xrandr-DP-1")
+    assert exc_info.type is expected
+
+
+@pytest.mark.parametrize(
+    "error, logged",
+    [
+        (colord.CDObjectNotFoundError("not found"), False),
+        (colord.CDObjectQueryError("no reply"), True),
+    ],
+)
+def test_install_profile_with_dbus_imports_if_lookup_fails(monkeypatch, error, logged):
+    """The profile is imported if the lookup fails, real errors are logged."""
+    log = []
+    imported = []
+
+    def fake_get_object_path(_search, object_type):
+        if object_type == "profile":
+            raise error
+        return "/device"
+
+    monkeypatch.setattr(
+        colord,
+        "get_profile_install_parameters",
+        lambda *_args: (PROFILE_FILENAME, True, "icc-123"),
+    )
+    monkeypatch.setattr(colord, "write_profile_to_destination", lambda *_args: None)
+    monkeypatch.setattr(colord, "get_object_path", fake_get_object_path)
+    monkeypatch.setattr(colord, "which", lambda _name: "/usr/bin/colormgr")
+    monkeypatch.setattr(
+        colord,
+        "import_profile",
+        lambda *args, **_kwargs: imported.append(args) or "/profile",
+    )
+    monkeypatch.setattr(colord, "add_profile_to_device", lambda *_args: None)
+    monkeypatch.setattr(
+        colord, "make_profile_default_for_device", lambda *_args, **_kwargs: None
+    )
+
+    colord.install_profile_with_dbus("xrandr-DP-1", object(), logfn=log.append)
+
+    assert len(imported) == 1
+    assert log == ([error] if logged else [])

@@ -6,7 +6,6 @@ devices, leveraging both the D-Bus API and the `colormgr` command-line utility.
 
 from __future__ import annotations
 
-import contextlib
 import os
 import subprocess as sp
 import sys
@@ -571,9 +570,14 @@ def install_profile_with_dbus(
     cdprofile = None
 
     # Query colord for profile
-    with contextlib.suppress(CDObjectQueryError):
+    try:
         cdprofile = get_object_path(profile_id, "profile")
-        # If profile not found, it will raise a CDObjectQueryError
+    except CDObjectNotFoundError:
+        # Profile not registered yet, it will be imported below
+        pass
+    except CDObjectQueryError as exception:
+        # Importing may still work, but don't hide the actual problem
+        logfn(exception)
 
     if not (colormgr := which("colormgr")):
         raise CDError("'colormgr' helper program not found!")

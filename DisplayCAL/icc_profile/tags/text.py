@@ -152,7 +152,7 @@ class MultiLocalizedUnicodeType(ICCProfileTag, AODict):  # ICC v4
                     offset, record_length = offsets[storage.index(data)]
                 else:
                     record_length = len(data)
-                    offset = len("".join(storage))
+                    offset = len(b"".join(storage))
                     offsets.append((offset, record_length))
                     storage.append(data)
                 tag_data.append(uInt32Number_tohex(record_length))

@@ -1,4 +1,4 @@
-"""Tests for the Linux display profile lookup through colord."""
+"""Tests for the Linux display profile lookup."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from DisplayCAL.icc_profile import ICCProfile
 from DisplayCAL.icc_profile.display_profile import linux
 
 
@@ -34,3 +35,49 @@ def test_colord_xrandr_name_fallback_accepts_bytes_and_str(
 
     assert path == "/tmp/DP-1.icc"
     assert queried == ["xrandr-DP-1"]
+
+
+def test_x_root_window_profile_uses_display_env(
+    monkeypatch: pytest.MonkeyPatch, data_files
+) -> None:
+    """The ``_ICC_PROFILE`` atom is read from the root window of ``DISPLAY``.
+
+    The display name from dispwin is a description like ``Monitor 1, Output
+    DP-2``, which isn't an X display name.
+    """
+    path = data_files["vcgt_cm_test_yellowish_blueish.icc"]
+    calls = []
+
+    class FakeXDisplay:
+        def __init__(self, name):
+            calls.append(name)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def intern_atom(self, atom_name):
+            calls.append(atom_name)
+            return 1
+
+        def root_window(self, screen_no=0):
+            return 2
+
+        def get_window_property(self, window, atom_id):
+            calls.append((window, atom_id))
+            return list(path.read_bytes())
+
+    monkeypatch.setenv("DISPLAY", ":1.0")
+    monkeypatch.setattr(linux.colord, "which", lambda executable: None)
+    monkeypatch.setattr(
+        "DisplayCAL.real_display_size_mm.get_display",
+        lambda display_no: {"name": b"Monitor 1, Output DP-2"},
+    )
+    monkeypatch.setattr(linux, "xrandr", SimpleNamespace(XDisplay=FakeXDisplay))
+
+    profile = linux.get_display_profile_linux(0)
+
+    assert calls == [":1.0", b"_ICC_PROFILE", (2, 1)]
+    assert profile.getDescription() == ICCProfile(path).getDescription()

@@ -879,6 +879,17 @@ def test_MultiLocalizedUnicodeType_str_method(data_files):
     assert str(mlut) == ""
 
 
+def test_MultiLocalizedUnicodeType_tag_data_with_several_strings():
+    """Tags with more than one localized string can be written and read back."""
+    mlut = MultiLocalizedUnicodeType()
+    mlut.add_localized_string("en", "US", "sRGB")
+    mlut.add_localized_string("de", "DE", "sRGB-Farbraum")
+
+    result = MultiLocalizedUnicodeType(mlut.tagData, "desc")
+
+    assert result == mlut
+
+
 def test_dict_type_to_json():
     """Test DictType.to_json() method."""
     d = DictType()

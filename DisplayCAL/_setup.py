@@ -899,14 +899,14 @@ def _build_base_attrs(
             attrs["install_requires"] = install_requires
         attrs["zip_safe"] = False
     else:
+        # setuptools generates a launcher for every entry in pyproject.toml's
+        # [project.gui-scripts], so only install the one script that has no
+        # entry there. Installing both copies of a launcher makes strict wheel
+        # installers fail with FileExistsError.
         attrs["scripts"].extend(
             os.path.join("scripts", script)
-            for script, desc in [
-                script_desc
-                for script_desc in scripts
-                if script_desc[0] != f"{NAME.lower()}-apply-profiles"
-                or sys.platform != "darwin"
-            ]
+            for script, _desc in scripts
+            if script == f"{NAME.lower()}-apply-profiles" and sys.platform != "darwin"
         )
 
     if "bdist_wininst" in sys.argv[1:]:

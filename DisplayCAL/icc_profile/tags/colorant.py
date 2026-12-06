@@ -435,9 +435,9 @@ class ProfileSequenceDescType(ICCProfileTag, list):
             desc_data = desc_data[20:]
             for desc_type in ("dmnd", "dmdd"):
                 tag_type = desc_data[0:4]
-                if tag_type == "desc":
+                if tag_type == b"desc":
                     cls = TextDescriptionType
-                elif tag_type == "mluc":
+                elif tag_type == b"mluc":
                     cls = MultiLocalizedUnicodeType
                 else:
                     print(
@@ -446,10 +446,52 @@ class ProfileSequenceDescType(ICCProfileTag, list):
                     )
                     count = 1  # Skip remaining
                     break
-                desc[desc_type] = cls(desc_data)
-                desc_data = desc_data[len(desc[desc_type].tagData) :]
+                size = self._get_description_size(
+                    desc_data,
+                    # A 'dmdd' is followed by the 20 bytes of the next structure
+                    # that precede its 'dmnd'
+                    next_offset=0 if desc_type == "dmnd" else 20,
+                )
+                desc[desc_type] = cls(desc_data[:size], desc_type)
+                desc_data = desc_data[size:]
             self.append(desc)
             count -= 1
+
+    @staticmethod
+    def _get_description_size(data: bytes, next_offset: int) -> int:
+        """Return the size of the embedded description at the start of data.
+
+        The size has to come from the stored lengths. Serializing the parsed
+        description again can give a different size, as e.g. trailing NULs are
+        stripped when parsing.
+
+        Args:
+            data (bytes): The data, starting with a 'desc' or 'mluc' signature.
+            next_offset (int): Where the type signature of the next description
+                is expected, relative to the end of this one.
+
+        Returns:
+            int: The size in bytes, including any alignment padding.
+        """
+        if data[:4] == b"mluc":
+            record_count = uInt32Number(data[8:12])
+            record_size = max(uInt32Number(data[12:16]), 12)
+            size = 16 + record_size * record_count
+            for start in range(16, min(size, len(data) - 11), record_size):
+                length = uInt32Number(data[start + 4 : start + 8])
+                offset = uInt32Number(data[start + 8 : start + 12])
+                size = max(size, offset + length)
+        else:
+            size = 12 + uInt32Number(data[8:12])  # ASCII
+            # Unicode language code, count and two bytes per character
+            size += 8 + uInt32Number(data[size + 4 : size + 8]) * 2
+            size += 2 + 1 + 67  # ScriptCode code, count and fixed size string
+        # Some applications align the descriptions to four bytes
+        for padding in range(4):
+            start = size + padding + next_offset
+            if data[start : start + 4] in (b"desc", b"mluc"):
+                return size + padding
+        return size
 
     def add(self, profile: ICCProfile) -> None:
         """Add description structure of profile.
@@ -474,7 +516,7 @@ class ProfileSequenceDescType(ICCProfileTag, list):
                 if self.profile.version < 4:
                     # Other profile is v4
                     tag.ASCII = description.encode("ASCII", "asciize")
-                    if description != tag.ASCII:
+                    if description != tag.ASCII.decode("ASCII"):
                         tag.Unicode = description
                 else:
                     # Other profile is v2
@@ -504,9 +546,15 @@ class ProfileSequenceDescType(ICCProfileTag, list):
                     attributes |= bit
             tag_data.append(uInt32Number_tohex(attributes) + b"\0" * 4)
             tag_data.append(desc.get("tech", b"").ljust(4, b"\0")[:4])
-            tag_data.extend(
-                desc.get(desc_type, b"").tagData for desc_type in ("dmnd", "dmdd")
-            )
+            for desc_type in ("dmnd", "dmdd"):
+                tag = desc.get(desc_type)
+                if tag is None:
+                    # Couldn't be decoded, but both descriptions are required
+                    if self.profile and self.profile.version >= 4:
+                        tag = MultiLocalizedUnicodeType()
+                    else:
+                        tag = TextDescriptionType()
+                tag_data.append(tag.tagData)
         return b"".join(tag_data)
 
     @tagData.setter

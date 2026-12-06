@@ -226,3 +226,26 @@ def test_query_colord_gi_for_newly_added_profile_timeout_reports_error(
         colord.query_colord_gi_for_newly_added_profile(
             client, "icc-123", filename=PROFILE_FILENAME, timeout=2
         )
+
+
+def test_device_id_from_edid_hash_ignores_not_found_silently(monkeypatch):
+    """Unknown `OutputEdidMd5` in colord falls back silently, without a warning."""
+    import warnings
+    from DisplayCAL import util_dbus
+
+    class FakeColord(util_dbus.DBusObject):
+        def __init__(self):
+            pass
+
+    monkeypatch.setattr(colord, "Colord", FakeColord())
+    monkeypatch.setattr(colord, "device_ids", {})
+
+    def raise_not_found(*_args, **_kwargs):
+        raise colord.CDObjectNotFoundError("not found")
+
+    monkeypatch.setattr(colord, "find", raise_not_found)
+
+    with warnings.catch_warnings(record=True) as recorded:
+        warnings.simplefilter("always")
+        assert colord.device_id_from_edid_hash({"hash": "deadbeef"}, query=True) is None
+        assert recorded == []

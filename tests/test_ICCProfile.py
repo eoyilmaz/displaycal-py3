@@ -21,7 +21,9 @@ from DisplayCAL.icc_profile import (
     ICCProfile,
     ICCProfileTag,
     MultiLocalizedUnicodeType,
+    ProfileSequenceDescType,
     Text,
+    TextDescriptionType,
     dateTimeNumber,
     hexrepr,
     s15Fixed16Number_tohex,
@@ -888,6 +890,120 @@ def test_MultiLocalizedUnicodeType_tag_data_with_several_strings():
     result = MultiLocalizedUnicodeType(mlut.tagData, "desc")
 
     assert result == mlut
+
+
+def _create_profile_with_pseq(version, names):
+    """Return a profile with a pseq tag that has an entry for each name."""
+    profile = ICCProfile()
+    profile.version = version
+    profile.setDescription("Device link")
+    profile.setCopyright("Public domain")
+    profile.tags.pseq = ProfileSequenceDescType(profile=profile)
+    for name in names:
+        source = ICCProfile()
+        source.setDeviceManufacturerDescription(f"{name} vendor")
+        source.setDeviceModelDescription(f"{name} model")
+        profile.tags.pseq.add(source)
+    return profile
+
+
+def _get_pseq_names(pseq):
+    """Return the manufacturer and model descriptions of all pseq entries."""
+    return [(str(desc["dmnd"]), str(desc["dmdd"])) for desc in pseq]
+
+
+def _create_pseq_data(*descriptions):
+    """Return raw pseq data, with two embedded descriptions per entry."""
+    data = b"pseq" + b"\0" * 4 + uInt32Number_tohex(len(descriptions) // 2)
+    for i, description in enumerate(descriptions):
+        if i % 2 == 0:
+            data += b"\0" * 20
+        data += description
+    return data
+
+
+def _create_mluc_data(text):
+    """Return raw mluc data for text, stored with a trailing NUL."""
+    text = (text + "\0").encode("utf-16-be")
+    return (
+        b"mluc"
+        + b"\0" * 4
+        + uInt32Number_tohex(1)
+        + uInt32Number_tohex(12)
+        + b"enUS"
+        + uInt32Number_tohex(len(text))
+        + uInt32Number_tohex(28)
+        + text
+    )
+
+
+def _create_desc_data(text):
+    """Return raw desc data for text, stored with a second trailing NUL."""
+    text += b"\0\0"
+    return (
+        b"desc" + b"\0" * 4 + uInt32Number_tohex(len(text)) + text + b"\0" * (8 + 70)
+    )
+
+
+@pytest.mark.parametrize("version", [2.2, 4.3])
+def test_profile_sequence_desc_type_roundtrip(version):
+    """Profiles with a pseq tag can be read, shown and written again, see #1131."""
+    data = _create_profile_with_pseq(version, ["First", "Second"]).data
+
+    profile = ICCProfile(data, use_cache=False)
+
+    expected = [("First vendor", "First model"), ("Second vendor", "Second model")]
+    assert _get_pseq_names(profile.tags.pseq) == expected
+    values = [value for _, value in profile.get_info()]
+    for name in (name for names in expected for name in names):
+        assert name in values
+    result = ICCProfile(profile.data, use_cache=False)
+    assert _get_pseq_names(result.tags.pseq) == expected
+
+
+@pytest.mark.parametrize("align", [False, True])
+@pytest.mark.parametrize(
+    "create", [_create_mluc_data, lambda text: _create_desc_data(text.encode())]
+)
+def test_profile_sequence_desc_type_uses_stored_sizes(create, align):
+    """Trailing NULs and alignment don't shift the descriptions that follow."""
+    names = ["A", "BB", "CCC", "DDDD", "EEEEE", "F"]
+    descriptions = [create(name) for name in names]
+    if align:
+        descriptions = [d + b"\0" * (-len(d) % 4) for d in descriptions]
+
+    pseq = ProfileSequenceDescType(_create_pseq_data(*descriptions), "pseq")
+
+    assert _get_pseq_names(pseq) == [("A", "BB"), ("CCC", "DDDD"), ("EEEEE", "F")]
+
+
+def test_profile_sequence_desc_type_unknown_description_type():
+    """A description that can't be decoded doesn't break reading or writing."""
+    profile = _create_profile_with_pseq(2.2, [])
+    profile.tags.pseq = ProfileSequenceDescType(
+        _create_pseq_data(b"abcd" + b"\0" * 8, b"abcd" + b"\0" * 8), "pseq", profile
+    )
+
+    assert profile.get_info()
+    result = ICCProfile(profile.data, use_cache=False)
+    assert _get_pseq_names(result.tags.pseq) == [("", "")]
+
+
+def test_profile_sequence_desc_type_add_v4_profile_to_v2():
+    """Only descriptions that aren't plain ASCII get a Unicode part."""
+    profile = _create_profile_with_pseq(2.2, [])
+    source = ICCProfile()
+    source.version = 4.3
+    for sig, text in (("dmnd", "Vendor"), ("dmdd", "Mod\xe8l")):
+        source.tags[sig] = MultiLocalizedUnicodeType()
+        source.tags[sig].add_localized_string("en", "US", text)
+
+    profile.tags.pseq.add(source)
+
+    desc = profile.tags.pseq[0]
+    assert isinstance(desc["dmnd"], TextDescriptionType)
+    assert "Unicode" not in desc["dmnd"]
+    assert desc["dmdd"].Unicode == "Mod\xe8l"
 
 
 def test_dict_type_to_json():

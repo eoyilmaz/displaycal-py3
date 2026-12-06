@@ -2095,7 +2095,7 @@ class ICCProfile:
                     info[" " * 4 + f"{i + 1:d}"] = ""
                     ICCProfile.add_device_info(info, desc, 2)
                     for desc_type in ("dmnd", "dmdd"):
-                        description = str(desc[desc_type])
+                        description = str(desc.get(desc_type, ""))
                         if description:
                             info[" " * 8 + TAGS[desc_type]] = description
             elif isinstance(tag, Text):

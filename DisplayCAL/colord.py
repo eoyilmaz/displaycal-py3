@@ -6,7 +6,6 @@ devices, leveraging both the D-Bus API and the `colormgr` command-line utility.
 
 from __future__ import annotations
 
-import contextlib
 import os
 import subprocess as sp
 import sys
@@ -29,7 +28,12 @@ else:
     cancellable = Gio.Cancellable.new()
 
 from DisplayCAL import localization as lang
-from DisplayCAL.util_dbus import BUSTYPE_SYSTEM, DBusException, DBusObject
+from DisplayCAL.util_dbus import (
+    BUSTYPE_SYSTEM,
+    DBusException,
+    DBusObject,
+    get_dbus_error_name,
+)
 from DisplayCAL.util_os import which
 from DisplayCAL.util_str import safe_str
 
@@ -276,6 +280,8 @@ def device_id_from_edid_hash(edid: dict, query: bool = False) -> None | str:
         try:
             device = Device(find("device-by-property", ["OutputEdidMd5", edid["hash"]]))
             device_id = device.properties.get("DeviceId")
+        except CDObjectNotFoundError:
+            pass
         except CDError as exception:
             warnings.warn(safe_str(exception), Warning, stacklevel=2)
         else:
@@ -310,8 +316,8 @@ def find(what: str, search: str | list) -> str:
     try:
         return getattr(Colord, "find_" + method_name)(*search)
     except Exception as exception:
-        if hasattr(exception, "get_dbus_name"):
-            if exception.get_dbus_name() == "org.freedesktop.ColorManager.NotFound":
+        if dbus_name := get_dbus_error_name(exception):
+            if dbus_name == "org.freedesktop.ColorManager.NotFound":
                 raise CDObjectNotFoundError(safe_str(exception)) from exception
             raise CDObjectQueryError(safe_str(exception)) from exception
         raise CDError(safe_str(exception)) from exception
@@ -564,9 +570,14 @@ def install_profile_with_dbus(
     cdprofile = None
 
     # Query colord for profile
-    with contextlib.suppress(CDObjectQueryError):
+    try:
         cdprofile = get_object_path(profile_id, "profile")
-        # If profile not found, it will raise a CDObjectQueryError
+    except CDObjectNotFoundError:
+        # Profile not registered yet, it will be imported below
+        pass
+    except CDObjectQueryError as exception:
+        # Importing may still work, but don't hide the actual problem
+        logfn(exception)
 
     if not (colormgr := which("colormgr")):
         raise CDError("'colormgr' helper program not found!")

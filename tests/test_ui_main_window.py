@@ -329,6 +329,10 @@ def window(qapp, stub_worker):
     for thread in win.findChildren(QThread):
         if thread.isRunning():
             thread.wait(5000)
+    # A separate top-level window, closing it stops its pattern generator
+    # thread, which otherwise keeps running for the rest of the session (#1140).
+    if win._visual_whitepoint_editor_window is not None:
+        win._visual_whitepoint_editor_window.close()
     win.close()
 
 

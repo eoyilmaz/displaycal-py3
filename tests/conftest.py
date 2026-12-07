@@ -27,6 +27,7 @@ if sys.platform == "win32":
     os.environ.setdefault("LOCALAPPDATA", os.path.join(_TEST_HOME, "AppData", "Local"))
 
 import faulthandler
+import gc
 import glob
 import pathlib
 import platform
@@ -107,6 +108,7 @@ if (
 from urllib.error import URLError
 
 import pytest
+import wx
 from requests import HTTPError
 
 import DisplayCAL
@@ -184,6 +186,41 @@ def pytest_runtest_protocol(item):
         return (yield)
     finally:
         faulthandler.cancel_dump_traceback_later()
+
+
+# Keep every wx.App alive until the session ends. On Windows, wx installs a
+# message hook that outlives the app and doesn't check if there still is one.
+# If a test drops its wx.App, the next wake-up message that a later Qt test
+# takes from the queue crashes the worker (#1140).
+_wx_apps = []
+_wx_app_init = wx.App.__init__
+
+
+def _init_and_keep_wx_app(self, *args, **kwargs):
+    _wx_apps.append(self)
+    _wx_app_init(self, *args, **kwargs)
+
+
+wx.App.__init__ = _init_and_keep_wx_app
+
+
+# Collect garbage between tests, on the main thread only, like the Qt
+# application does (see DisplayCAL/ui/garbage_collection.py). The tests create
+# a plain QApplication, so without this a collection on a background thread
+# can destroy the widgets earlier tests left behind, which can corrupt memory
+# and crash the worker in some later, unrelated test (#1140).
+gc.disable()
+_teardown_count = 0
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_runtest_teardown():
+    global _teardown_count
+    _teardown_count += 1
+    if _teardown_count % 100 == 0:
+        gc.collect()
+    elif gc.get_count()[0] > gc.get_threshold()[0]:
+        gc.collect(1 if _teardown_count % 10 == 0 else 0)
 
 
 @pytest.fixture(autouse=True)

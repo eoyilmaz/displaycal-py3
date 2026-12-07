@@ -10,8 +10,6 @@ wx app that are genuinely useful and binding-agnostic:
   to the top window's :class:`~DisplayCAL.ui.file_drop.FileDropTarget`.
 * A SIGINT handler so Ctrl+C closes the app cleanly from a terminal (Qt's event
   loop otherwise swallows Python signals until the next UI event).
-* Garbage collection on the GUI thread only, see
-  :mod:`DisplayCAL.ui.garbage_collection`.
 """
 
 from __future__ import annotations
@@ -27,7 +25,6 @@ from qtpy.QtCore import QEvent, QTimer
 from qtpy.QtWidgets import QApplication
 
 from DisplayCAL.config import PYNAME
-from DisplayCAL.ui.garbage_collection import GuiThreadGarbageCollector
 
 
 class Application(QApplication):
@@ -46,8 +43,6 @@ class Application(QApplication):
     ) -> None:
         super().__init__(argv if argv is not None else sys.argv)
         self.setApplicationName(PYNAME)
-        # Background threads must never destroy Qt objects (#1130).
-        self._garbage_collector = GuiThreadGarbageCollector(self)
         # Install the DisplayCAL palette/font (wx-style, keyed on OS theme).
         from DisplayCAL.ui.theme import apply_theme
 

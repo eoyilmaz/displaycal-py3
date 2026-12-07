@@ -869,19 +869,19 @@ class _PatternGeneratorStreamer:
     ``patterngenerator.send()`` can block on network I/O, woken by
     :meth:`update` rather than polling.
 
-    It deliberately has no reference to the editor window: if the thread held
-    the last one, the window would be destroyed outside the GUI thread (#1130).
-
     Args:
+        window (VisualWhitepointEditorWindow): The owning editor, queried for
+            the current foreground/background colour.
         patterngenerator: A pattern-generator client exposing
             ``send(rgb, bgrgb, x=, y=, w=, h=)``.
     """
 
-    def __init__(self, patterngenerator) -> None:
+    def __init__(self, window: VisualWhitepointEditorWindow, patterngenerator) -> None:
+        self._window = window
         self._patterngenerator = patterngenerator
         self._event = threading.Event()
         self._running = True
-        self._config = ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 0.0, 0.0, 1.0)
+        self._config = (0.0, 0.0, 1.0)
         self._thread = threading.Thread(
             target=self._run,
             name="VisualWhitepointEditorPatternGeneratorUpdateThread",
@@ -889,24 +889,15 @@ class _PatternGeneratorStreamer:
         )
         self._thread.start()
 
-    def update(
-        self,
-        rgb: tuple[float, float, float],
-        bgrgb: tuple[float, float, float],
-        x: float,
-        y: float,
-        size: float,
-    ) -> None:
+    def update(self, x: float, y: float, size: float) -> None:
         """Queue a new colour/geometry send.
 
         Args:
-            rgb (tuple[float, float, float]): Patch colour (0..1).
-            bgrgb (tuple[float, float, float]): Background colour (0..1).
             x (float): Patch horizontal position (0..1).
             y (float): Patch vertical position (0..1).
             size (float): Patch size (0..1, fraction of the display).
         """
-        self._config = (rgb, bgrgb, x, y, size)
+        self._config = (x, y, size)
         self._event.set()
 
     def stop(self) -> None:
@@ -920,8 +911,17 @@ class _PatternGeneratorStreamer:
                 self._event.clear()
                 if not self._running:
                     break
-                rgb, bgrgb, x, y, size = self._config
-                self._patterngenerator.send(rgb, bgrgb, x=x, y=y, w=size, h=size)
+                x, y, size = self._config
+                colour = self._window.colour
+                bgcolour = self._window._bgcolour
+                self._patterngenerator.send(
+                    (colour.r / 255.0, colour.g / 255.0, colour.b / 255.0),
+                    (bgcolour.r / 255.0, bgcolour.g / 255.0, bgcolour.b / 255.0),
+                    x=x,
+                    y=y,
+                    w=size,
+                    h=size,
+                )
             sleep(0.05)
 
 
@@ -1239,11 +1239,7 @@ class VisualWhitepointEditorWindow(BaseWindow):
             * (1 - size),
             0,
         )
-        rgb, bgrgb = (
-            (colour.r / 255.0, colour.g / 255.0, colour.b / 255.0)
-            for colour in (self.colour, self._bgcolour)
-        )
-        self._streamer.update(rgb, bgrgb, x, y, size)
+        self._streamer.update(x, y, size)
 
     def _on_measure(self) -> None:
         """Persist the current colour/geometry and request a measurement.
@@ -1287,7 +1283,7 @@ class VisualWhitepointEditorWindow(BaseWindow):
         self._patterngenerator = patterngenerator
         self.bg_area.setVisible(patterngenerator is None)
         if patterngenerator is not None:
-            self._streamer = _PatternGeneratorStreamer(patterngenerator)
+            self._streamer = _PatternGeneratorStreamer(self, patterngenerator)
             self._update_patterngenerator()
 
     @staticmethod

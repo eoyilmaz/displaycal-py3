@@ -27,7 +27,6 @@ if sys.platform == "win32":
     os.environ.setdefault("LOCALAPPDATA", os.path.join(_TEST_HOME, "AppData", "Local"))
 
 import faulthandler
-import gc
 import glob
 import pathlib
 import platform
@@ -160,25 +159,6 @@ except ImportError:
 # intro_new.wav etc. for the whole test session without needing a per-file
 # monkeypatch.
 audio.Sound = audio.DummySound
-
-
-# Collect garbage between tests, on the main thread only, like the Qt
-# application does (see DisplayCAL/ui/garbage_collection.py). The tests create
-# a plain QApplication, so without this a collection on a background thread
-# destroys the widgets earlier tests left behind, which corrupts memory and
-# crashes the worker in some later, unrelated test (#1130).
-gc.disable()
-_teardown_count = 0
-
-
-@pytest.hookimpl(trylast=True)
-def pytest_runtest_teardown():
-    global _teardown_count
-    _teardown_count += 1
-    if _teardown_count % 100 == 0:
-        gc.collect()
-    elif gc.get_count()[0] > gc.get_threshold()[0]:
-        gc.collect(1 if _teardown_count % 10 == 0 else 0)
 
 
 @pytest.fixture(autouse=True)

@@ -39,11 +39,11 @@ from DisplayCAL.config import (
     writecfg,
 )
 from DisplayCAL.util_os import getenvu, safe_glob, which
+from DisplayCAL.util_qt import is_gui_thread, running_qt_application
 from DisplayCAL.util_str import make_filename_safe, wrap
 
 if TYPE_CHECKING:
     import wx  # noqa: TC004
-    from qtpy.QtWidgets import QApplication
 
 ARGYLL_UTILS = {}
 
@@ -425,25 +425,6 @@ def set_missing_argyll_prompt(prompt: None | Callable[[], None]) -> None:
         _missing_argyll_prompt = registered_prompt
 
 
-def _running_qt_application() -> None | QApplication:
-    """Return the running ``QApplication``, or None.
-
-    Looks at the running process rather than the ``ui.toolkit`` setting, which
-    the Qt UI can change before it restarts. Doesn't import Qt.
-    """
-    qt_widgets = sys.modules.get("qtpy.QtWidgets")
-    if qt_widgets is None:
-        return None
-    return qt_widgets.QApplication.instance()
-
-
-def _is_gui_thread(app: QApplication) -> bool:
-    """Return True if called on the GUI thread of app."""
-    from qtpy.QtCore import QThread
-
-    return QThread.currentThread() == app.thread()
-
-
 def check_set_argyll_bin(paths: None | list[str] = None) -> bool:
     """Check if Argyll binaries can be found, otherwise let the user choose.
 
@@ -452,11 +433,11 @@ def check_set_argyll_bin(paths: None | list[str] = None) -> bool:
     """
     if check_argyll_bin(paths):
         return True
-    app = _running_qt_application()
+    app = running_qt_application()
     if app is None:
         return set_argyll_bin()
     # Never the wx dialogs inside a Qt application
-    if not _is_gui_thread(app):
+    if not is_gui_thread(app):
         # Qt widgets can't be shown from another thread
         print("Warning: ArgyllCMS not found, can't prompt outside the GUI thread.")
         return False

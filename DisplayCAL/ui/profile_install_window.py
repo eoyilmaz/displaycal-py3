@@ -392,10 +392,11 @@ def main() -> int:
         int: The Qt application exit code.
     """
     config.initcfg()
+    # Before loading the language files, so that errors get a Qt dialog (#1144)
+    app = Application.get_or_create()
     lang.init()
     lang.update_defaults()
 
-    app = Application(sys.argv)
     window = InstallProfileWindow()
     app.top_window = window
     window.show()

@@ -976,6 +976,8 @@ def main() -> int:
             options=("argyll.dir", "profile.load_on_login", "profile_loader"),
         )
 
+    # Before loading the language files, so that errors get a Qt dialog (#1144)
+    app = Application.get_or_create()
     lang.init()
     # profile_loader.py defers binding its own module-level ``lang`` name until
     # its wx ``main()`` runs (avoids a circular import at module load time);
@@ -983,7 +985,6 @@ def main() -> int:
     # method (``get_title``, ``apply_profiles``, ...) references bare ``lang``.
     profile_loader.lang = lang
 
-    app = Application(sys.argv)
     pl = QtProfileLoader()
     Application.register_exitfunc(pl.shutdown)
     return app.exec()

@@ -8,6 +8,7 @@ for debugging purposes.
 from __future__ import annotations
 
 import sys
+import threading
 import traceback
 from typing import TYPE_CHECKING
 
@@ -146,6 +147,37 @@ def handle_error(
         print("Warning: handle_error():", str(exception))
 
 
+def _start_qt_application() -> bool:
+    """Create the ``QApplication`` early, for an error during the Qt UI startup.
+
+    A ``wx.App`` must not be created in that process even before Qt runs
+    (#1144). The Qt ``main()`` functions reuse the application created here.
+
+    Returns:
+        bool: True if the application was created, False if this process uses
+            wx, Qt can't be imported, or this isn't the main thread.
+    """
+    # Not at the top, config is a heavy import
+    from DisplayCAL.config import get_ui_toolkit
+
+    if get_ui_toolkit() != "qt":
+        return False
+    wx = sys.modules.get("wx")
+    if wx is not None and wx.GetApp() is not None:
+        # The wx UI is running, the setting is for the next start
+        return False
+    if threading.current_thread() is not threading.main_thread():
+        # The thread that creates the application becomes the GUI thread
+        return False
+    try:
+        from DisplayCAL.ui.application import Application
+    except ImportError as exception:
+        print("Warning - could not import Qt, using the wx error dialog:", exception)
+        return False
+    Application.get_or_create()
+    return True
+
+
 def show_error_dialog(
     error: Exception,
     msg: str,
@@ -158,7 +190,7 @@ def show_error_dialog(
         msg (str): The message to display in the dialog.
         parent (None | wx.Window): The parent window for the dialog.
     """
-    if running_qt_application() is not None:
+    if running_qt_application() is not None or _start_qt_application():
         # Never a wx.App inside a Qt application, it can crash on Windows
         from DisplayCAL.ui.error_dialog import show_error_dialog as show_qt_dialog
 

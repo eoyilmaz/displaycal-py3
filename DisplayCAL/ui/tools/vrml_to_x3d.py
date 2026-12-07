@@ -293,6 +293,8 @@ def main() -> int:
         return 0
 
     config.initcfg("VRML-to-X3D-converter")
+    # Before loading the language files, so that errors get a Qt dialog (#1144)
+    app = Application.get_or_create()
     lang.init()
     lang.update_defaults()
 
@@ -302,7 +304,6 @@ def main() -> int:
     html = "--no-html" not in sys.argv[1:]
     view = "--no-view" not in sys.argv[1:]
 
-    app = Application(sys.argv)
     window = VRML2X3DWindow(html, embed, view, force, cache)
     app.top_window = window
     if sys.platform == "darwin":

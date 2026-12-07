@@ -1039,10 +1039,11 @@ def main() -> int:
         int: The measure-frame exit code (see :attr:`MeasureFrame.exitcode`).
     """
     config.initcfg()
+    # Before loading the language files, so that errors get a Qt dialog (#1144)
+    app = Application.get_or_create()
     lang.init()
     lang.update_defaults()
 
-    app = Application(sys.argv)
     worker = Worker()
     worker.enumerate_displays_and_ports(check_lut_access=False, enumerate_ports=False)
     window = MeasureFrame()

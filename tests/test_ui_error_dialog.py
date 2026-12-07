@@ -1,9 +1,10 @@
-"""Errors never open the wx dialog inside a Qt application (#1141)."""
+"""Errors never open the wx dialog in a process that runs Qt (#1141, #1144)."""
 
 import os
 import subprocess
 import sys
 import threading
+from types import SimpleNamespace
 
 import pytest
 
@@ -17,6 +18,7 @@ from qtpy.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
 from DisplayCAL import debughelpers  # noqa: E402
 from DisplayCAL.ui import error_dialog, message_box  # noqa: E402
+from DisplayCAL.ui.application import Application  # noqa: E402
 
 # Uncaught errors in a slot, a Python thread and a QThread, with no other
 # window open. The app has to survive closing the boxes, without any wx.App.
@@ -25,10 +27,10 @@ import sys, threading
 import wx
 
 created = []
-wx_init = wx.App.__init__
 def init(self, *args, **kwargs):
+    # Never a real one, its dialog would wait for a click
     created.append(self)
-    wx_init(self, *args, **kwargs)
+    raise RuntimeError("wx.App created")
 wx.App.__init__ = init
 
 from qtpy.QtCore import QThread, QTimer
@@ -81,6 +83,64 @@ assert sorted(shown) == ["qthread", "slot", "thread"], shown
 assert created == [], created
 """
 
+# Errors before the Qt main() has created the application: the data directory
+# can't be created (with the Qt UI selected), and no language files are found.
+# The windows have to open normally afterwards, without any wx.App.
+_STARTUP_SCRIPT = """
+import os, sys
+import wx
+
+created = []
+def init(self, *args, **kwargs):
+    # Never a real one, its dialog would wait for a click
+    created.append(self)
+    raise RuntimeError("wx.App created")
+wx.App.__init__ = init
+
+from qtpy.QtCore import QTimer
+from qtpy.QtWidgets import QApplication
+from DisplayCAL import localization, main
+from DisplayCAL.ui import message_box
+from DisplayCAL.ui.tools import log_window
+
+shown = []
+def exec_box(box):
+    shown.append(box.text())
+    QTimer.singleShot(0, box.accept)
+    box.exec()
+message_box.exec_box = exec_box
+
+assert QApplication.instance() is None
+if sys.argv[1] == "data_dir":
+    main.DATA_HOME = os.path.join(__import__("DisplayCAL").__file__, "data")
+    main.create_main_data_dir()
+    assert len(shown) == 1, shown
+    assert QApplication.instance() is not None
+    expected = "could not create directory"
+else:
+    localization.DATA_DIRS[:] = []
+    localization.LDICT.clear()
+    expected = "No language files found"
+
+windows = []
+def check():
+    app = QApplication.instance()
+    windows.append(app.top_window.isVisible())
+    app.exit(42)
+
+show = log_window.LogWindow.show
+def show_and_check(self):
+    show(self)
+    QTimer.singleShot(100, check)
+log_window.LogWindow.show = show_and_check
+
+result = log_window.main()
+assert result == 42, result
+assert windows == [True], windows
+assert len(shown) == 1 and expected in shown[0], shown
+assert created == [], created
+"""
+
 
 @pytest.fixture
 def qapp():
@@ -104,6 +164,67 @@ def test_uncaught_errors_show_a_qt_box_and_keep_the_app_running():
         check=False,
     )
     assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize("error, toolkit", [("data_dir", "qt"), ("lang", "wx")])
+def test_startup_errors_show_a_qt_box_and_startup_continues(error, toolkit):
+    # A Qt window can also be started directly, with the setting still on wx
+    result = subprocess.run(
+        [sys.executable, "-c", _STARTUP_SCRIPT, error],
+        capture_output=True,
+        text=True,
+        timeout=90,
+        check=False,
+        env={**os.environ, "DISPLAYCAL_UI": toolkit},
+    )
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.fixture
+def no_app(monkeypatch):
+    """Neither a Qt nor a wx application, with the Qt UI selected."""
+    created = []
+    monkeypatch.setenv("DISPLAYCAL_UI", "qt")
+    monkeypatch.setattr(sys, "argv", ["displaycal"])
+    monkeypatch.setitem(sys.modules, "wx", SimpleNamespace(GetApp=lambda: None))
+    monkeypatch.setattr(
+        Application, "get_or_create", lambda: created.append("qt")
+    )
+    return created
+
+
+def test_qt_application_is_created_for_the_qt_ui(no_app):
+    assert debughelpers._start_qt_application()
+    assert no_app == ["qt"]
+
+
+def test_no_qt_application_for_the_wx_ui(no_app, monkeypatch):
+    monkeypatch.setenv("DISPLAYCAL_UI", "wx")
+    assert not debughelpers._start_qt_application()
+    assert no_app == []
+
+
+def test_no_qt_application_while_wx_is_running(no_app, monkeypatch):
+    monkeypatch.setitem(sys.modules, "wx", SimpleNamespace(GetApp=object))
+    assert not debughelpers._start_qt_application()
+    assert no_app == []
+
+
+def test_no_qt_application_if_qt_cannot_be_imported(no_app, monkeypatch):
+    monkeypatch.setitem(sys.modules, "DisplayCAL.ui.application", None)
+    assert not debughelpers._start_qt_application()
+    assert no_app == []
+
+
+def test_no_qt_application_on_another_thread(no_app):
+    results = []
+    thread = threading.Thread(
+        target=lambda: results.append(debughelpers._start_qt_application())
+    )
+    thread.start()
+    thread.join(10)
+    assert results == [False]
+    assert no_app == []
 
 
 @pytest.mark.parametrize(

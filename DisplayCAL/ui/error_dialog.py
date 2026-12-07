@@ -1,8 +1,8 @@
 """Qt error dialog, the counterpart of the wx one in ``debughelpers``.
 
 :func:`~DisplayCAL.debughelpers.show_error_dialog` uses it whenever a
-``QApplication`` is running: a ``wx.App`` created inside a Qt application can
-crash it on Windows (#1141).
+``QApplication`` is running, and creates one if the Qt UI is still starting: a
+``wx.App`` in the same process can crash Qt on Windows (#1141, #1144).
 """
 
 from __future__ import annotations

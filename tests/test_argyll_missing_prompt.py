@@ -53,8 +53,8 @@ def argyll_missing(monkeypatch):
 
     monkeypatch.setattr(argyll, "set_argyll_bin", wx_set_argyll_bin)
     monkeypatch.setattr(argyll_prompt, "prompt_missing_argyll", fallback_prompt)
-    monkeypatch.setattr(argyll, "_running_qt_application", FakeApp)
-    monkeypatch.setattr(argyll, "_is_gui_thread", lambda app: True)
+    monkeypatch.setattr(argyll, "running_qt_application", FakeApp)
+    monkeypatch.setattr(argyll, "is_gui_thread", lambda app: True)
     yield state
     argyll.set_missing_argyll_prompt(None)
 
@@ -89,7 +89,7 @@ def test_result_is_false_when_the_prompt_was_cancelled(argyll_missing):
 
 
 def test_wx_dialog_is_kept_without_a_qt_application(argyll_missing, monkeypatch):
-    monkeypatch.setattr(argyll, "_running_qt_application", lambda: None)
+    monkeypatch.setattr(argyll, "running_qt_application", lambda: None)
     window = Window(argyll_missing)
     argyll.set_missing_argyll_prompt(window.prompt)
 
@@ -127,7 +127,7 @@ def test_without_main_window_the_standalone_qt_prompt_is_used(argyll_missing):
 
 
 def test_no_prompt_outside_the_gui_thread(argyll_missing, monkeypatch):
-    monkeypatch.setattr(argyll, "_is_gui_thread", lambda app: False)
+    monkeypatch.setattr(argyll, "is_gui_thread", lambda app: False)
     window = Window(argyll_missing)
     argyll.set_missing_argyll_prompt(window.prompt)
 
@@ -145,13 +145,13 @@ def test_found_argyll_needs_no_prompt(argyll_missing):
 
 
 def test_running_qt_application_is_detected(qapp):
-    assert argyll._running_qt_application() is qapp
+    assert argyll.running_qt_application() is qapp
 
 
 def test_gui_thread_is_detected(qapp):
-    assert argyll._is_gui_thread(qapp) is True
+    assert argyll.is_gui_thread(qapp) is True
     result = []
-    thread = threading.Thread(target=lambda: result.append(argyll._is_gui_thread(qapp)))
+    thread = threading.Thread(target=lambda: result.append(argyll.is_gui_thread(qapp)))
     thread.start()
     thread.join()
     assert result == [False]

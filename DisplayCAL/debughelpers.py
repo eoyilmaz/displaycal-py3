@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 
 from DisplayCAL.meta import WX_RECVERSION
 from DisplayCAL.options import DEBUG
+from DisplayCAL.util_qt import running_qt_application
 from DisplayCAL.util_str import box
 
 if TYPE_CHECKING:
@@ -157,6 +158,13 @@ def show_error_dialog(
         msg (str): The message to display in the dialog.
         parent (None | wx.Window): The parent window for the dialog.
     """
+    if running_qt_application() is not None:
+        # Never a wx.App inside a Qt application, it can crash on Windows
+        from DisplayCAL.ui.error_dialog import show_error_dialog as show_qt_dialog
+
+        show_qt_dialog(error, msg, parent)
+        return
+
     from DisplayCAL.wx_addons import wx
 
     if wx.VERSION < WX_RECVERSION:  # noqa: SIM300

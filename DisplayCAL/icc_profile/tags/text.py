@@ -249,7 +249,7 @@ class TextDescriptionType(ICCProfileTag, ADict):  # ICC v2
                     "past the tag data, assuming number of bytes instead "
                     "of number of characters for length"
                 )
-                unicode_description_length /= 2
+                unicode_description_length //= 2
             if (
                 tagData[
                     unicode_offset + 8 + unicode_description_length : unicode_offset
@@ -305,7 +305,9 @@ class TextDescriptionType(ICCProfileTag, ADict):  # ICC v2
                     if DEBUG:
                         print("UTF-16 Little endian")
                     unicode_description = unicode_description[2:]
-                    if unicode_description[0] == b"\0":
+                    # The first byte alone isn't enough, it's also NUL for little
+                    # endian characters like U+4E00
+                    if unicode_description and not any(unicode_description[::2]):
                         print(
                             f"Warning (non-critical): '{tagData[:4]}' "
                             "Unicode part starts with UTF-16 "

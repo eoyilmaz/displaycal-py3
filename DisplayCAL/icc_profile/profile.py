@@ -8,7 +8,6 @@ import datetime
 import math
 import os
 import pathlib
-import re
 import struct
 import sys
 from collections.abc import Callable
@@ -1765,28 +1764,21 @@ class ICCProfile:
                 Defaults to 1.
         """
         indent = " " * 4 * level
-        info[f"{indent}Manufacturer"] = "0x{}".format(
-            binascii.hexlify(device.get("manufacturer", b"")).upper().decode()
-        )
+        signature = device.get("manufacturer", b"")
+        manufacturer = hexrepr(signature)
         if (
-            len(device.get("manufacturer", b"")) == 4
-            and device["manufacturer"][0:2] == b"\0\0"
-            and device["manufacturer"][2:4] != b"\0\0"
+            len(signature) == 4
+            and signature[0:2] == b"\0\0"
+            and signature[2:4] != b"\0\0"
         ):
-            mnft_id = device["manufacturer"][3:4] + device["manufacturer"][2:3]
-            mnft_id = edid.parse_manufacturer_id(mnft_id)
-            manufacturer = edid.get_manufacturer_name(mnft_id)  # this is str
-        else:
-            manufacturer = (
-                re.sub(b"[^\x20-\x7e]", b"", device.get("manufacturer", b""))
-            ).decode()
-            if manufacturer != device.get("manufacturer"):
-                manufacturer = None
-            else:
-                manufacturer = f"'{manufacturer.decode()}'"
-        if manufacturer is not None:
-            info[f"{indent}Manufacturer"] += f" {manufacturer}"
-        info[f"{indent}Model"] = hexrepr(device.get("model", ""))
+            # EDID manufacturer ID
+            name = edid.get_manufacturer_name(
+                edid.parse_manufacturer_id(signature[3:4] + signature[2:3])
+            )
+            if name is not None:
+                manufacturer += f" {name}"
+        info[f"{indent}Manufacturer"] = manufacturer
+        info[f"{indent}Model"] = hexrepr(device.get("model", b""))
         attributes = device.get("attributes", {})
         info[f"{indent}Media attributes"] = ", ".join(
             [

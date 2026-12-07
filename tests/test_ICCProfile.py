@@ -548,7 +548,7 @@ def test_for_issue_31_1(data_files):
         ["Is embedded", "No"],
         ["Can be used independently", "Yes"],
         ["Device", ""],
-        ["    Manufacturer", "0x4150504C"],
+        ["    Manufacturer", "0x4150504C 'APPL'"],
         ["    Model", "0x00000000"],
         ["    Media attributes", "Reflective, Glossy, Positive, Color"],
         ["Default rendering intent", "Perceptual"],
@@ -890,6 +890,26 @@ def test_MultiLocalizedUnicodeType_tag_data_with_several_strings():
     result = MultiLocalizedUnicodeType(mlut.tagData, "desc")
 
     assert result == mlut
+
+
+@pytest.mark.parametrize(
+    "signature, expected",
+    [
+        (b"APPL", "0x4150504C 'APPL'"),
+        (b"\0\0\xac\x10", "0x0000AC10 Dell Inc."),
+        (b"\0\0\0\0", "0x00000000"),
+        (b"AB\0\0", "0x41420000"),
+    ],
+)
+def test_get_info_manufacturer(monkeypatch, signature, expected):
+    """Signatures are shown as text and EDID IDs as a name, see #1134."""
+    monkeypatch.setattr(
+        "DisplayCAL.edid.get_manufacturer_name", {"DEL": "Dell Inc."}.get
+    )
+    profile = ICCProfile()
+    profile.device["manufacturer"] = signature
+
+    assert ["    Manufacturer", expected] in [list(i) for i in profile.get_info()]
 
 
 def _create_profile_with_pseq(version, names):

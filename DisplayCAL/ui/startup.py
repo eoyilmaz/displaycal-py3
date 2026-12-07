@@ -523,14 +523,15 @@ def main() -> int:
     Returns:
         int: The Qt application exit code.
     """
+    from DisplayCAL.ui.application import Application
+
     config.initcfg()
+    # Before loading the language files, so that errors get a Qt dialog (#1144)
+    app = Application.get_or_create()
     lang.init()
     lang.update_defaults()
 
-    from DisplayCAL.ui.application import Application
     from DisplayCAL.ui.main_window import MainWindow
-
-    app = Application(sys.argv)
 
     def _on_ready(worker: Worker) -> None:
         window = MainWindow(worker=worker)

@@ -74,6 +74,19 @@ class Application(QApplication):
             self._signal_timer.timeout.connect(lambda: None)
             self._signal_timer.start(100)
 
+    @classmethod
+    def get_or_create(cls) -> Application:
+        """Return the application of this process, create it if there is none.
+
+        An error dialog during startup may have created it already (see
+        :func:`DisplayCAL.debughelpers.show_error_dialog`), and Qt allows only
+        one per process.
+
+        Returns:
+            Application: The application.
+        """
+        return cls.instance() or cls(sys.argv)
+
     def _on_color_scheme_changed(self, _scheme: object) -> None:
         """Reapply the theme when the OS light/dark preference changes.
 

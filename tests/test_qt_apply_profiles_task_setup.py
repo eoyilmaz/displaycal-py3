@@ -42,7 +42,7 @@ def patched_main(monkeypatch):
     # main() binds profile_loader.lang, restore it afterwards.
     monkeypatch.setattr(profile_loader, "lang", None, raising=False)
     app = mock.MagicMock()
-    app.return_value.exec.return_value = 0
+    app.get_or_create.return_value.exec.return_value = 0
     monkeypatch.setattr(apply_profiles, "Application", app)
     monkeypatch.setattr(apply_profiles, "QtProfileLoader", mock.MagicMock())
     return calls

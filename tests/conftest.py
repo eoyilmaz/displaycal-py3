@@ -42,17 +42,21 @@ import zipfile
 # modal dialogs, QThread signal delivery) that are invisible from the outside
 # -- a cancelled GitHub Actions job's log shows only the last test that
 # *finished*, never what the process was actually doing when it stalled.
-# Periodically dumping every thread's real Python-level stack trace turns
-# that blind spot into a two-minute wait at most. Written to its own file
-# rather than stderr: pytest's default per-test fd-level capturing would
-# otherwise trap the dump in a buffer that's only flushed when the test
-# finishes -- exactly what never happens on a hang. The workflow's
-# "Dump thread stacks" step (if: always()) prints this file even when the
-# job gets cancelled mid-test. Gated to CI only so local runs stay quiet.
+# Dumping every thread's real Python-level stack trace once a single test has
+# been running for too long (see pytest_runtest_protocol() below) turns that
+# blind spot into a short wait. Written to its own file rather than stderr:
+# pytest's default per-test fd-level capturing would otherwise trap the dump in
+# a buffer that's only flushed when the test finishes -- exactly what never
+# happens on a hang. The workflow's "Dump thread stacks" step (if: always())
+# prints this file even when the job gets cancelled mid-test. Gated to CI only
+# so local runs stay quiet.
+_faulthandler_dump_file = None
+# Well above the slowest test (about 30 s on Windows), well below the 5 minute
+# timeout of the workflow's "Test with pytest" step.
+_STUCK_TEST_TIMEOUT = 90
 if os.environ.get("GITHUB_ACTIONS") == "true":
     faulthandler.enable()
     _faulthandler_dump_file = open("faulthandler_dump.log", "a", buffering=1)
-    faulthandler.dump_traceback_later(90, repeat=True, file=_faulthandler_dump_file)
 
 
 _pytest_exitstatus = None
@@ -159,6 +163,27 @@ except ImportError:
 # intro_new.wav etc. for the whole test session without needing a per-file
 # monkeypatch.
 audio.Sound = audio.DummySound
+
+
+@pytest.hookimpl(wrapper=True, tryfirst=True)
+def pytest_runtest_protocol(item):
+    """Dump all thread stacks if this one test gets stuck (CI only).
+
+    The timer must be restarted for every test, don't let it run for the whole
+    session: faulthandler reads the frames of the other threads without holding
+    the GIL. That's fine while they are stuck, but if they are running, the
+    frames change underneath it, and it crashes the process with an access
+    violation or never returns (issue #1130).
+    """
+    if _faulthandler_dump_file is None:
+        return (yield)
+    faulthandler.dump_traceback_later(
+        _STUCK_TEST_TIMEOUT, file=_faulthandler_dump_file
+    )
+    try:
+        return (yield)
+    finally:
+        faulthandler.cancel_dump_traceback_later()
 
 
 @pytest.fixture(autouse=True)

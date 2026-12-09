@@ -6,6 +6,7 @@ import ctypes
 import ntpath
 import os
 import sys
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from DisplayCAL.defaultpaths import ICCPROFILES
@@ -32,6 +33,111 @@ if sys.platform == "win32":
 
 if TYPE_CHECKING:
     from DisplayCAL.icc_profile import ICCProfile
+
+
+SRGB_PROFILE_NAME = "sRGB Color Space Profile.icm"
+
+
+@dataclass(frozen=True)
+class DisplayProfileSelection:
+    """How the display profile was picked from the registry associations.
+
+    Attributes:
+        advanced_color_active (bool | None): Whether the display is in an
+            Advanced Color mode (HDR or Auto Color Management), None if
+            unknown.
+        color_mode (str | None): The active color mode ("SDR", "WCG" or
+            "HDR"), None if Windows doesn't report it.
+        current_user (bool): Whether the per-user associations were used,
+            otherwise the system-wide ones.
+        slot (str | None): The association list the profile was taken from,
+            "ICMProfile" or "ICMProfileAC", None if neither had an entry.
+        filename (str | None): The selected profile file name, which is the
+            sRGB default if neither list had an entry in system scope.
+        sdr_filenames (tuple[str, ...]): The ICMProfile associations.
+        ac_filenames (tuple[str, ...]): The ICMProfileAC associations.
+    """
+
+    advanced_color_active: bool | None
+    color_mode: str | None
+    current_user: bool
+    slot: str | None
+    filename: str | None
+    sdr_filenames: tuple[str, ...] = ()
+    ac_filenames: tuple[str, ...] = ()
+
+    @property
+    def preferred_slot(self) -> str:
+        """Return the association list the current color mode asks for."""
+        return "ICMProfileAC" if self.advanced_color_active else "ICMProfile"
+
+    @property
+    def fallback(self) -> str | None:
+        """Return the fallback that was used, if any.
+
+        One of "AC to SDR" (Advanced Color mode, ICMProfileAC is empty),
+        "SDR to AC" (unknown mode, ICMProfile is empty) or "sRGB" (no
+        association at all), None if the preferred list was used.
+        """
+        if self.slot is None:
+            return "sRGB" if self.filename else None
+        if self.slot == self.preferred_slot:
+            return None
+        return "AC to SDR" if self.slot == "ICMProfile" else "SDR to AC"
+
+    def describe(self) -> list[str]:
+        """Return a human readable description for the log.
+
+        Returns:
+            list[str]: The Advanced Color state and selected association on
+                the first line, the contents of both association lists on the
+                second line.
+        """
+        state = {True: "on", False: "off", None: "unknown"}[self.advanced_color_active]
+        if self.color_mode:
+            state = f"{state} ({self.color_mode})"
+        scope = "user" if self.current_user else "system"
+        if self.slot:
+            source = f"{self.slot} ({scope} scope)"
+            fallback = self.fallback
+            if fallback:
+                source += f", fallback {fallback}, {self.preferred_slot} is empty"
+            selected = f"profile from {source}: {self.filename}"
+        elif self.filename:
+            selected = f"no {scope} scope association, using default {self.filename}"
+        else:
+            selected = f"no {scope} scope association"
+
+        def _list(filenames: tuple[str, ...]) -> str:
+            return "[{}]".format(", ".join(filenames))
+
+        return [
+            f"Advanced Color {state}, {selected}",
+            f"Associations ({scope} scope): "
+            f"ICMProfile={_list(self.sdr_filenames)}, "
+            f"ICMProfileAC={_list(self.ac_filenames)}",
+        ]
+
+
+# The last DisplayProfileSelection made by get_display_profile_windows() for
+# each device key, so the Profile Loader can log it without querying again.
+_last_selections: dict[str, DisplayProfileSelection] = {}
+
+
+def get_last_display_profile_selection(
+    devicekey: str,
+) -> DisplayProfileSelection | None:
+    """Return how the profile of a display was picked the last time it was read.
+
+    Args:
+        devicekey (str): The device key of the display.
+
+    Returns:
+        DisplayProfileSelection | None: The selection made by the last
+            get_display_profile_windows() call for this device key that went
+            through the registry, None if there was none.
+    """
+    return _last_selections.get(str(devicekey))
 
 
 def _wcs_get_display_profile(
@@ -104,27 +210,82 @@ def _winreg_get_display_profile(
         None | str | ICCProfile: The display profile path as a string or
             an ICCProfile object, or None if no profile is found.
     """
-    from DisplayCAL.icc_profile import ICCProfile
+    selection = _winreg_get_display_profile_selection(
+        monkey, current_user, advanced_color_active
+    )
+    return _profile_from_filename(selection.filename, path_only, use_cache)
 
+
+def _winreg_get_display_profile_selection(
+    monkey: list,
+    current_user: bool = False,
+    advanced_color_active: bool | None = None,
+    color_mode: str | None = None,
+) -> DisplayProfileSelection:
+    """Pick the display profile from the registry associations.
+
+    See _winreg_get_display_profile() for the rules.
+
+    Args:
+        monkey (list): Registry key path components for the display.
+        current_user (bool): If True, use HKEY_CURRENT_USER, otherwise
+            HKEY_LOCAL_MACHINE.
+        advanced_color_active (bool | None): Whether the display is currently
+            in Advanced Color mode, None if unknown.
+        color_mode (str | None): The active color mode, only recorded in the
+            result.
+
+    Returns:
+        DisplayProfileSelection: The selected profile and where it came from.
+    """
     filenames_by_slot = _winreg_get_display_profiles_by_slot(monkey, current_user)
     sdr_filenames = filenames_by_slot["ICMProfile"]
     ac_filenames = filenames_by_slot["ICMProfileAC"]
     if advanced_color_active:
-        filenames = ac_filenames or sdr_filenames
+        slots = ("ICMProfileAC", "ICMProfile")
     elif advanced_color_active is False:
-        filenames = sdr_filenames
+        slots = ("ICMProfile",)
     else:
-        filenames = sdr_filenames or ac_filenames
+        slots = ("ICMProfile", "ICMProfileAC")
+    slot = next((name for name in slots if filenames_by_slot[name]), None)
     # last existing file in the list is active
-    filename = filenames[-1] if filenames else None
+    filename = filenames_by_slot[slot][-1] if slot else None
     if not filename and not current_user:
         # fall back to sRGB
-        filename = os.path.join(ICCPROFILES[0], "sRGB Color Space Profile.icm")
-    if filename:
-        if path_only:
-            return os.path.join(ICCPROFILES[0], filename)
-        return ICCProfile(filename, use_cache=use_cache)
-    return None
+        filename = SRGB_PROFILE_NAME
+    return DisplayProfileSelection(
+        advanced_color_active=advanced_color_active,
+        color_mode=color_mode,
+        current_user=current_user,
+        slot=slot,
+        filename=filename,
+        sdr_filenames=tuple(sdr_filenames),
+        ac_filenames=tuple(ac_filenames),
+    )
+
+
+def _profile_from_filename(
+    filename: str | None, path_only: bool, use_cache: bool = True
+) -> None | str | ICCProfile:
+    """Return the profile path or ICCProfile for an associated file name.
+
+    Args:
+        filename (str | None): The profile file name.
+        path_only (bool): If True, return the profile path as a string,
+            otherwise return an ICCProfile object.
+        use_cache (bool): If True, use cached profile if available.
+
+    Returns:
+        None | str | ICCProfile: The profile path or ICCProfile, None if
+            filename is None.
+    """
+    from DisplayCAL.icc_profile import ICCProfile
+
+    if not filename:
+        return None
+    if path_only:
+        return os.path.join(ICCPROFILES[0], filename)
+    return ICCProfile(filename, use_cache=use_cache)
 
 
 def _winreg_get_display_profiles(
@@ -333,25 +494,19 @@ def get_display_profile_windows(
         # entry when the display is in SDR mode (issue #627).
         if gdi_device_name is None:
             gdi_device_name = util_win.get_gdi_device_name_for_devicekey(devicekey)
-        advanced_color_active = (
-            util_win.is_advanced_color_enabled(gdi_device_name)
+        advanced_color_active, color_mode = (
+            util_win.get_advanced_color_state(gdi_device_name)
             if gdi_device_name
-            else None
+            else (None, None)
         )
-        if current_user:
-            profile = _winreg_get_display_profile(
-                monkey,
-                True,
-                path_only=path_only,
-                advanced_color_active=advanced_color_active,
-            )
-        else:
-            # System scope
-            profile = _winreg_get_display_profile(
-                monkey,
-                path_only=path_only,
-                advanced_color_active=advanced_color_active,
-            )
+        selection = _winreg_get_display_profile_selection(
+            monkey,
+            current_user,
+            advanced_color_active=advanced_color_active,
+            color_mode=color_mode,
+        )
+        _last_selections[str(devicekey)] = selection
+        profile = _profile_from_filename(selection.filename, path_only)
 
     return profile
 

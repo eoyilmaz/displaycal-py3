@@ -98,6 +98,9 @@ if sys.platform == "win32":
     import winerror
 
     from DisplayCAL.icc_profile import _winreg_get_display_profiles
+    from DisplayCAL.icc_profile.display_profile.windows import (
+        get_last_display_profile_selection,
+    )
     from DisplayCAL.systrayicon import Menu, MenuItem, SysTrayIcon
     from DisplayCAL.util_win import (
         DISPLAY_DEVICE_ACTIVE,
@@ -1905,6 +1908,8 @@ class ProfileLoader:
         self._current_display_key = -1
         self.numwindows = 0
         self.profile_associations = {}
+        # Last logged DisplayProfileSelection per display key (issue #1149)
+        self._profile_selections = {}
         self.profiles = {}
         self.devices2profiles = {}
         self.ramps = {}
@@ -3129,6 +3134,29 @@ class ProfileLoader:
         print("Display configuration monitoring thread finished")
         self.shutdown()
 
+    def _log_profile_selection(
+        self, display_desc: str, key: str, devicekey: str
+    ) -> None:
+        """Log how the profile of a display was picked, if that changed.
+
+        Logs the Advanced Color (ACM/HDR) state of the display and which
+        association list the profile was taken from, so ACM and HDR related
+        reports can be diagnosed from the log (issue #1149). Only logs on the
+        first check after (re)enumerating the displays and when the selection
+        changes, not on every poll.
+
+        Args:
+            display_desc (str): The display description.
+            key (str): The profile association key of the display.
+            devicekey (str): The device key of the display.
+        """
+        selection = get_last_display_profile_selection(devicekey)
+        if selection is None or self._profile_selections.get(key) == selection:
+            return
+        self._profile_selections[key] = selection
+        for line in selection.describe():
+            print(f"{display_desc}: {line}")
+
     def _check_profile_associations(
         self,
         first_run: bool,
@@ -3194,6 +3222,8 @@ class ProfileLoader:
             else:
                 if profile_path:
                     profile_name = os.path.basename(profile_path)
+                if devicekey:
+                    self._log_profile_selection(display_desc, key, devicekey)
             profile_key = str(profile_name or exception or "")
             association = self.profile_associations.get(key, (False, 0, ""))
             if (
@@ -4150,6 +4180,9 @@ class ProfileLoader:
         self.monitors = []
         self.display_devices = {}
         self.child_devices_count = {}
+        # Log the Advanced Color state and association slot of each display
+        # again after a display change
+        self._profile_selections = {}
         # Enumerate per-adapter devices
         for adapter in self.adapters:
             for i, device in enumerate(get_display_devices(adapter)):

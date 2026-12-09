@@ -270,3 +270,188 @@ class TestProfileFollowsDisplayMode:
             _MONKEY, path_only=True, advanced_color_active=False
         )
         assert os.path.basename(result) == "sRGB Color Space Profile.icm"
+
+
+# ---------------------------------------------------------------------------
+# Issue #1149: report which slot the profile was taken from
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture()
+def windows_version(monkeypatch):
+    """Report Windows 10 so the per-user registry key is used off Windows."""
+    monkeypatch.setattr(
+        _icc.sys, "getwindowsversion", lambda: (10, 0, 19045), raising=False
+    )
+
+
+@pytest.mark.usefixtures("windows_version")
+class TestDisplayProfileSelection:
+    @pytest.mark.parametrize(
+        ("registry_values", "advanced_color_active", "slot", "filename", "fallback"),
+        [
+            (
+                [("ICMProfile", ["sdr.icm"], 7), ("ICMProfileAC", ["hdr.icm"], 7)],
+                True,
+                "ICMProfileAC",
+                "hdr.icm",
+                None,
+            ),
+            (
+                [("ICMProfile", ["sdr.icm"], 7), ("ICMProfileAC", ["hdr.icm"], 7)],
+                False,
+                "ICMProfile",
+                "sdr.icm",
+                None,
+            ),
+            (
+                [("ICMProfile", ["sdr.icm"], 7), ("ICMProfileAC", ["hdr.icm"], 7)],
+                None,
+                "ICMProfile",
+                "sdr.icm",
+                None,
+            ),
+            ([("ICMProfile", ["sdr.icm"], 7)], True, "ICMProfile", "sdr.icm", "AC to SDR"),
+            (
+                [("ICMProfileAC", ["hdr.icm"], 7)],
+                None,
+                "ICMProfileAC",
+                "hdr.icm",
+                "SDR to AC",
+            ),
+            (
+                [("ICMProfileAC", ["hdr.icm"], 7)],
+                False,
+                None,
+                "sRGB Color Space Profile.icm",
+                "sRGB",
+            ),
+        ],
+        ids=[
+            "ac_mode",
+            "sdr_mode",
+            "unknown_mode",
+            "ac_to_sdr_fallback",
+            "sdr_to_ac_fallback",
+            "srgb_fallback",
+        ],
+    )
+    def test_selection_reports_slot_and_fallback(
+        self, fake_registry, registry_values, advanced_color_active, slot, filename,
+        fallback,
+    ):
+        """The selection records the slot used and any fallback."""
+        icc = fake_registry(registry_values)
+        selection = icc._winreg_get_display_profile_selection(
+            _MONKEY, advanced_color_active=advanced_color_active
+        )
+        assert selection.slot == slot
+        assert selection.filename == filename
+        assert selection.fallback == fallback
+
+    def test_selection_matches_returned_profile(self, fake_registry):
+        """_winreg_get_display_profile returns the selected file."""
+        icc = fake_registry(
+            [("ICMProfile", ["sdr.icm"], 7), ("ICMProfileAC", ["hdr.icm"], 7)]
+        )
+        for advanced_color_active in (True, False, None):
+            selection = icc._winreg_get_display_profile_selection(
+                _MONKEY, advanced_color_active=advanced_color_active
+            )
+            path = icc._winreg_get_display_profile(
+                _MONKEY, path_only=True, advanced_color_active=advanced_color_active
+            )
+            assert os.path.basename(path) == selection.filename
+
+    def test_user_scope_without_association_has_no_profile(self, fake_registry):
+        """In user scope there is no sRGB default."""
+        icc = fake_registry([])
+        selection = icc._winreg_get_display_profile_selection(
+            _MONKEY, current_user=True, advanced_color_active=False
+        )
+        assert selection.slot is None
+        assert selection.filename is None
+        assert selection.fallback is None
+        assert icc._winreg_get_display_profile(_MONKEY, True, path_only=True) is None
+
+    def test_describe_ac_mode(self, fake_registry):
+        """The log lines name the mode, slot, scope and both lists."""
+        icc = fake_registry(
+            [
+                ("ICMProfile", ["sdr.icm"], 7),
+                ("ICMProfileAC", ["hdr_old.icm", "hdr.icm"], 7),
+            ]
+        )
+        selection = icc._winreg_get_display_profile_selection(
+            _MONKEY, advanced_color_active=True, color_mode="HDR"
+        )
+        assert selection.describe() == [
+            "Advanced Color on (HDR), profile from ICMProfileAC (system scope): "
+            "hdr.icm",
+            "Associations (system scope): ICMProfile=[sdr.icm], "
+            "ICMProfileAC=[hdr_old.icm, hdr.icm]",
+        ]
+
+    def test_describe_fallback(self, fake_registry):
+        """A fallback names the empty preferred list."""
+        icc = fake_registry([("ICMProfile", ["sdr.icm"], 7)])
+        selection = icc._winreg_get_display_profile_selection(
+            _MONKEY, current_user=True, advanced_color_active=True, color_mode="WCG"
+        )
+        assert selection.describe()[0] == (
+            "Advanced Color on (WCG), profile from ICMProfile (user scope), "
+            "fallback AC to SDR, ICMProfileAC is empty: sdr.icm"
+        )
+
+    @pytest.mark.parametrize(
+        ("current_user", "expected"),
+        [
+            (
+                False,
+                "Advanced Color unknown, no system scope association, using "
+                "default sRGB Color Space Profile.icm",
+            ),
+            (True, "Advanced Color unknown, no user scope association"),
+        ],
+    )
+    def test_describe_no_association(self, fake_registry, current_user, expected):
+        """Without any association the default (or none) is reported."""
+        icc = fake_registry([])
+        selection = icc._winreg_get_display_profile_selection(
+            _MONKEY, current_user=current_user
+        )
+        assert selection.describe()[0] == expected
+
+    def test_describe_sdr_mode_reports_off(self, fake_registry):
+        """SDR mode is reported as off with its color mode."""
+        icc = fake_registry([("ICMProfile", ["sdr.icm"], 7)])
+        selection = icc._winreg_get_display_profile_selection(
+            _MONKEY, advanced_color_active=False, color_mode="SDR"
+        )
+        assert selection.describe()[0].startswith("Advanced Color off (SDR), ")
+
+
+@pytest.mark.usefixtures("windows_version")
+class TestGetDisplayProfileWindowsRecordsSelection:
+    def test_selection_is_recorded_per_devicekey(self, fake_registry, monkeypatch):
+        """get_display_profile_windows records the selection it made."""
+        icc = fake_registry(
+            [("ICMProfile", ["sdr.icm"], 7), ("ICMProfileAC", ["hdr.icm"], 7)]
+        )
+        devicekey = "\\Registry\\Machine\\" + "\\".join(_MONKEY)
+        fake_util_win = mock.Mock()
+        fake_util_win.per_user_profiles_isenabled.return_value = False
+        fake_util_win.get_gdi_device_name_for_devicekey.return_value = "\\\\.\\DISPLAY1"
+        fake_util_win.get_advanced_color_state.return_value = (True, "HDR")
+        monkeypatch.setattr(icc, "util_win", fake_util_win, raising=False)
+        monkeypatch.setattr(icc, "mscms", mock.Mock(), raising=False)
+        monkeypatch.setattr(icc, "_last_selections", {})
+        monkeypatch.setitem(icc.sys.modules, "win32api", mock.Mock())
+
+        path = icc.get_display_profile_windows(path_only=True, devicekey=devicekey)
+
+        assert os.path.basename(path) == "hdr.icm"
+        selection = icc.get_last_display_profile_selection(devicekey)
+        assert selection.slot == "ICMProfileAC"
+        assert selection.color_mode == "HDR"
+        assert icc.get_last_display_profile_selection("other") is None

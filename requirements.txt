@@ -18,6 +18,7 @@ PySide6 >= 6.7; python_version >= "3.12"
 pywin32; sys_platform == "win32"
 PyYAML
 qtpy >= 2.4
+requests
 Send2Trash
 WMI; sys_platform == "win32"
 # wxPython is being phased out in favour of Qt (qtpy/PySide6) for DisplayCAL 4.0

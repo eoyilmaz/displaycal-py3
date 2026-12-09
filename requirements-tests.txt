@@ -12,6 +12,7 @@ pyglet >= 2.1.6
 pywin32; sys_platform == "win32"
 psutil
 PyYAML
+requests
 Send2Trash
 WMI; sys_platform == "win32"
 wxPython >= 4.2.2; python_version >= "3.12"

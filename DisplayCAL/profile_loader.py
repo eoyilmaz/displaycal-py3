@@ -91,7 +91,6 @@ if sys.platform == "win32":
     import winreg
 
     import pywintypes
-    import win32api
     import win32gui
     import win32process
     import win32ts
@@ -1142,9 +1141,7 @@ class ProfileAssociationsDialog(InfoDialog):
                 return
         _display, _edid, moninfo, device = monitor
         if not device and moninfo and "Device" in moninfo:
-            device = get_active_display_device(
-                moninfo["Device"]
-            ) or get_first_display_device(moninfo["Device"])
+            device = get_active_display_device(moninfo["Device"])
             if device:
                 dindex = self.display_ctrl.GetSelection()
                 if -1 < dindex < len(self.monitors):
@@ -1898,6 +1895,7 @@ class ProfileLoader:
     # Consecutive failed reads of a display profile before its linear
     # fallback is cached instead of retried on every poll
     PROFILE_READ_RETRIES = 10
+    UNRESOLVED_DISPLAY_RETRIES = 4
 
     def __init__(self) -> None:
         self._bootstrap_app()
@@ -1912,6 +1910,7 @@ class ProfileLoader:
         self._tray_active = False
         self._active_displays = []
         self._display_changed_event = False
+        self._unresolved_display_retries = 0
         self.monitors = []  # Display devices that can be represented as ON
         self.display_devices = {}  # All display devices
         self.child_devices_count = {}
@@ -2898,6 +2897,7 @@ class ProfileLoader:
         with self.lock:
             print("ProcessDisplayChangedEvent: Acquired lock")
             self._display_changed_event = True
+            self._unresolved_display_retries = 0
             self._next = True
             if getattr(self, "profile_associations_dlg", None):
                 self._post_to_gui_thread_delayed(
@@ -2935,14 +2935,24 @@ class ProfileLoader:
         """
         # Check registry if display configuration changed (e.g. if a display
         # was added/removed, and not just the resolution changed)
-        has_unknown = any(
-            not device or (display and "Unknown" in display)
-            for display, _edid, _moninfo, device in getattr(self, "monitors", [])
+        has_unresolved_device = any(
+            device is None
+            for _display, _edid, _moninfo, device in getattr(self, "monitors", [])
         )
-        if not (first_run or self._display_changed_event or has_unknown):
+        retry_unresolved = (
+            has_unresolved_device
+            and getattr(self, "_unresolved_display_retries", 0)
+            < self.UNRESOLVED_DISPLAY_RETRIES
+        )
+        if not (first_run or self._display_changed_event or retry_unresolved):
             # Not first run and no prior display changed event
             return False
-        has_display_changed = has_unknown
+        if not dry_run:
+            if first_run or self._display_changed_event:
+                self._unresolved_display_retries = 0
+            elif retry_unresolved:
+                self._unresolved_display_retries += 1
+        has_display_changed = False
         ts = time.time()
         key_name = r"SYSTEM\CurrentControlSet\Control\GraphicsDrivers\Configuration"
         try:
@@ -3009,6 +3019,13 @@ class ProfileLoader:
         if not dry_run:
             # Display conf or resolution change
             self._enumerate_monitors()
+            if not any(
+                device is None
+                for _display, _edid, _moninfo, device in getattr(self, "monitors", [])
+            ):
+                self._unresolved_display_retries = 0
+                if retry_unresolved:
+                    has_display_changed = True
         if has_display_changed:
             # First run or display conf change, not just resolution
             if not (first_run or dry_run):
@@ -3991,7 +4008,6 @@ class ProfileLoader:
                 win32gui.DeleteDC(hdc)
 
             if not result:
-                self.setgammaramp_success[i] = False
                 # continue
                 return idle, True
 
@@ -4251,7 +4267,7 @@ class ProfileLoader:
                     ),
                     "Gamma ramp hack activated.",
                 )
-            device = get_active_display_device(moninfo["Device"])
+            device = get_active_display_device(moninfo["Device"], max_retries=4)
             if device:
                 self._active_displays.append(device.DeviceKey)
             debug_print(
@@ -4286,11 +4302,6 @@ class ProfileLoader:
                 )
             )
             device0 = get_first_display_device(moninfo["Device"])
-            if not device and device0 and (device0.StateFlags & DISPLAY_DEVICE_ATTACHED):
-                device = device0
-                if device.DeviceKey not in self._active_displays:
-                    self._active_displays.append(device.DeviceKey)
-                display, edid = get_display_name_edid(device, moninfo, i)
             if device0:
                 debug_print(
                     f"Monitor {i:d} 1st display device name:", device0.DeviceName

@@ -14,7 +14,8 @@ import threading
 import time
 import traceback
 import warnings
-from typing import TYPE_CHECKING, Any, Callable
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 
 # Local Imports
 from DisplayCAL import (
@@ -25,10 +26,7 @@ from DisplayCAL.colord import Device, device_id_from_edid
 from DisplayCAL.colormath import smooth_avg
 from DisplayCAL.config import (
     APPBASENAME,
-    AUTOSTART,
-    AUTOSTART_HOME,
     CONFIG_HOME,
-    ENC,
     EXE,
     EXEDIR,
     ICCPROFILES,
@@ -100,6 +98,9 @@ if sys.platform == "win32":
     import winerror
 
     from DisplayCAL.icc_profile import _winreg_get_display_profiles
+    from DisplayCAL.icc_profile.display_profile.windows import (
+        get_last_display_profile_selection,
+    )
     from DisplayCAL.systrayicon import Menu, MenuItem, SysTrayIcon
     from DisplayCAL.util_win import (
         DISPLAY_DEVICE_ACTIVE,
@@ -116,7 +117,6 @@ if sys.platform == "win32":
         get_real_display_devices_info,
         per_user_profiles_isenabled,
         run_as_admin,
-        win_ver,
     )
 
     if islink(EXE):
@@ -144,163 +144,6 @@ def debug_print(*args, **kwargs) -> None:
     """Print debug messages."""
     if DEBUG or VERBOSE > 1:
         print(*args, **kwargs)
-
-
-def setup_profile_loader_task(exe: str, exedir: str, pydir: str) -> None:
-    """Setup profile loader task for Windows.
-
-    Args:
-        exe (str): Path to the executable.
-        exedir (str): Directory of the executable.
-        pydir (str): Directory of the Python installation.
-    """
-    print("setup_profile_loader_task start")
-    if sys.getwindowsversion() < (6,):
-        print("setup_profile_loader_task end 1")
-        return
-
-    from DisplayCAL import taskscheduler
-
-    taskname = f"{APPNAME} Profile Loader Launcher"
-
-    try:
-        ts = taskscheduler.TaskScheduler()
-    except Exception as exception:
-        print("Warning - could not access task scheduler:", exception)
-        print("setup_profile_loader_task end 2")
-        return
-
-    if "--task" not in sys.argv[1:] and is_superuser() and not ts.query_task(taskname):
-        # Check if our task exists, and if it does not, create it.
-        # (requires admin privileges)
-        print(f"Trying to create task {taskname}...")
-        # Note that we use a stub so the task cannot be accidentally
-        # stopped (the stub launches the actual profile loader and
-        # then immediately exits)
-        loader_args = []
-        if os.path.basename(exe).lower() in ("python.exe", "pythonw.exe"):
-            cmd = os.path.join(exedir, "pythonw.exe")
-            pyw = os.path.normpath(
-                os.path.join(pydir, "..", f"{APPNAME}-apply-profiles.pyw")
-            )
-            script = get_data_path(
-                "/".join(["scripts", f"{APPNAME}-apply-profiles-launcher"])
-            )
-            if os.path.exists(pyw):
-                # Running from source or 0install
-                # Check if this is a 0install implementation, in which
-                # case we want to call 0launch with the appropriate
-                # command
-                if re.match(
-                    r"sha\d+(?:new)?",
-                    os.path.basename(os.path.dirname(pydir)),
-                ):
-                    # No stub needed as 0install-win acts as stub
-                    cmd = which("0install-win.exe") or "0install-win.exe"
-                    loader_args.extend(
-                        [
-                            "run",
-                            "--batch",
-                            "--no-wait",
-                            "--offline",
-                            "--command=run-apply-profiles",
-                            "--",
-                            f"http://{DOMAIN}/0install/{APPNAME}.xml",
-                            "--task",
-                        ]
-                    )
-                else:
-                    # Running from source
-                    loader_args.append(script)
-            else:
-                # Regular (site-packages) install
-                loader_args.append(script)
-        else:
-            # Standalone executable
-            cmd = os.path.join(pydir, f"{APPNAME}-apply-profiles-launcher.exe")
-        # Start at login, restart when resuming from sleep,
-        # restart daily at 04:00
-        triggers = [
-            taskscheduler.LogonTrigger(),
-            taskscheduler.ResumeFromSleepTrigger(),
-        ]
-        daily = taskscheduler.CalendarTrigger(
-            start_boundary=time.strftime("%Y-%m-%dT04:00:00"),
-            days_interval=1,
-        )
-        actions = [taskscheduler.ExecAction(cmd, loader_args)]
-        try:
-            # Create the main task
-            created = ts.create_task(
-                taskname,
-                "Open Source Developer, Florian Höch",
-                "This task launches the profile "
-                "loader with the applicable "
-                "privileges for logged in users",
-                multiple_instances_policy=taskscheduler.MULTIPLEINSTANCES_IGNORENEW,
-                replace_existing=True,
-                triggers=triggers,
-                actions=actions,
-            )
-            # Create the supplementary task
-            created = ts.create_task(
-                f"{taskname} - Daily Restart",
-                "Open Source Developer, Florian Höch",
-                "This task restarts the profile "
-                "loader with the applicable "
-                "privileges for logged in users",
-                multiple_instances_policy=taskscheduler.MULTIPLEINSTANCES_IGNORENEW,
-                replace_existing=True,
-                triggers=[daily],
-                actions=actions,
-            )
-        except Exception:
-            if DEBUG:
-                exception = traceback.format_exc()
-            print(
-                f"Warning - Could not create task {taskname}:",
-                exception,
-            )
-            if ts.stdout:
-                print(str(ts.stdout, encoding=ENC, errors="replace"))
-        else:
-            print(str(ts.stdout, encoding=ENC, errors="replace"))
-            if created:
-                # Remove autostart entries, if any
-                name = f"{APPNAME} Profile Loader"
-                entries = []
-                if AUTOSTART:
-                    entries.append(os.path.join(AUTOSTART, f"{name}.lnk"))
-                if AUTOSTART_HOME:
-                    entries.append(os.path.join(AUTOSTART_HOME, f"{name}.lnk"))
-                for entry in entries:
-                    if os.path.isfile(entry):
-                        print("Removing", entry)
-                        try:
-                            os.remove(entry)
-                        except OSError as exception:
-                            print(exception)
-
-    if "Windows 10" not in win_ver()[0]:
-        print("setup_profile_loader_task end 3")
-        return
-
-    # Disable Windows Calibration Loader.
-    # This is absolutely REQUIRED under Win10 1903 to prevent
-    # banding and not applying calibration twice
-    ms_cal_loader = r"\Microsoft\Windows\WindowsColorSystem\Calibration Loader"
-    try:
-        ts.disable(ms_cal_loader)
-    except Exception as exception:
-        print(
-            f"Warning - Could not disable task {ms_cal_loader!r}:",
-            exception,
-        )
-        if ts.stdout:
-            print(str(ts.stdout, encoding=ENC, errors="replace"))
-    else:
-        print(str(ts.stdout, encoding=ENC, errors="replace"))
-    print("setup_profile_loader_task end 4")
 
 
 class DisplayIdentificationFrame(wx.Frame):
@@ -2075,6 +1918,8 @@ class ProfileLoader:
         self._current_display_key = -1
         self.numwindows = 0
         self.profile_associations = {}
+        # Last logged DisplayProfileSelection per display key (issue #1149)
+        self._profile_selections = {}
         self.profiles = {}
         self.devices2profiles = {}
         self.ramps = {}
@@ -3306,6 +3151,29 @@ class ProfileLoader:
         print("Display configuration monitoring thread finished")
         self.shutdown()
 
+    def _log_profile_selection(
+        self, display_desc: str, key: str, devicekey: str
+    ) -> None:
+        """Log how the profile of a display was picked, if that changed.
+
+        Logs the Advanced Color (ACM/HDR) state of the display and which
+        association list the profile was taken from, so ACM and HDR related
+        reports can be diagnosed from the log (issue #1149). Only logs on the
+        first check after (re)enumerating the displays and when the selection
+        changes, not on every poll.
+
+        Args:
+            display_desc (str): The display description.
+            key (str): The profile association key of the display.
+            devicekey (str): The device key of the display.
+        """
+        selection = get_last_display_profile_selection(devicekey)
+        if selection is None or self._profile_selections.get(key) == selection:
+            return
+        self._profile_selections[key] = selection
+        for line in selection.describe():
+            print(f"{display_desc}: {line}")
+
     def _check_profile_associations(
         self,
         first_run: bool,
@@ -3371,6 +3239,8 @@ class ProfileLoader:
             else:
                 if profile_path:
                     profile_name = os.path.basename(profile_path)
+                if devicekey:
+                    self._log_profile_selection(display_desc, key, devicekey)
             profile_key = str(profile_name or exception or "")
             association = self.profile_associations.get(key, (False, 0, ""))
             if (
@@ -4328,6 +4198,9 @@ class ProfileLoader:
         self.monitors = []
         self.display_devices = {}
         self.child_devices_count = {}
+        # Log the Advanced Color state and association slot of each display
+        # again after a display change
+        self._profile_selections = {}
         # Enumerate per-adapter devices
         for adapter in self.adapters:
             for i, device in enumerate(get_display_devices(adapter)):
@@ -5313,6 +5186,8 @@ def main() -> None:
         print(f"{os.path.basename(sys.argv[0])} {VERSION_STRING}")
     else:
         if sys.platform == "win32":
+            from DisplayCAL.taskscheduler import setup_profile_loader_task
+
             setup_profile_loader_task(EXE, EXEDIR, PYDIR)
 
         config.initcfg("apply-profiles")
@@ -5395,6 +5270,14 @@ def display_help_message() -> None:
     if sys.platform == "win32":
         print("  --oneshot        Exit after loading calibration")
         print("  -V, --version    Output version information and exit")
+        print("")
+        print("Installer options (need administrator rights, exit when done):")
+        print("  --setup-task     Create the scheduled task that starts the")
+        print("                   profile loader at login")
+        print("  --disable-calibration-management")
+        print("                   Turn off Windows' own calibration loading")
+        print("  --enable-calibration-management")
+        print("                   Turn on Windows' own calibration loading")
         print("")
         import textwrap
 

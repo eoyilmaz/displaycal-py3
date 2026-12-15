@@ -1820,8 +1820,11 @@ class ReportWindow(BaseWindow):
         self.restore_position()
 
     def __getattr__(self, name: str):
-        # Only consulted when normal attribute lookup fails, so this never
-        # shadows anything defined on ``BaseWindow``/``ReportWindow`` itself.
+        """Delegate unknown attributes to the report panel.
+
+        Only consulted when normal attribute lookup fails, so this never
+        shadows anything defined on ``BaseWindow``/``ReportWindow`` itself.
+        """
         return getattr(self.panel, name)
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802 (Qt override)
@@ -1843,10 +1846,11 @@ def main() -> int:
         int: The Qt application exit code.
     """
     config.initcfg()
+    # Before loading the language files, so that errors get a Qt dialog (#1144)
+    app = Application.get_or_create()
     lang.init()
     lang.update_defaults()
 
-    app = Application(sys.argv)
     window = ReportWindow()
     app.top_window = window
     window.measure_requested.connect(

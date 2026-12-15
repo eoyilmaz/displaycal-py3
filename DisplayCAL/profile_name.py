@@ -29,9 +29,10 @@ import math
 import os
 import re
 from dataclasses import dataclass
-from enum import Enum
+from enum import StrEnum
 from io import BytesIO
 from time import gmtime, strftime
+from typing import Self
 from zlib import crc32
 
 from DisplayCAL import colormath, config
@@ -110,12 +111,12 @@ def _measurement_mode_label(measurement_mode: str | None) -> str:
     return mode
 
 
-class ProfileType(str, Enum):
+class ProfileType(StrEnum):
     """Profile type codes for modern Argyll (>= 1.1.0 RC4).
 
-    Matches the wx ordering in ``update_profile_type_ctrl_items``. Mixing in
-    ``str`` means a member compares and serializes as its plain ``profile.type``
-    config letter (e.g. ``ProfileType.LAB_LUT == "l"`` and
+    Matches the wx ordering in ``update_profile_type_ctrl_items``. Being a
+    ``StrEnum`` means a member compares and serializes as its plain
+    ``profile.type`` config letter (e.g. ``ProfileType.LAB_LUT == "l"`` and
     ``setcfg("profile.type", ProfileType.LAB_LUT)`` stores ``"l"``), so it's a
     drop-in replacement anywhere a raw config-value string was used.
     """
@@ -128,17 +129,12 @@ class ProfileType(str, Enum):
     GAMMA_MATRIX = ("g", "profile.type.gamma_matrix", "3xGamma+MTX")
     SINGLE_GAMMA_MATRIX = ("G", "profile.type.single_gamma_matrix", "1xGamma+MTX")
 
-    def __new__(cls, value: str, label_key: str, short_label: str) -> ProfileType:
+    def __new__(cls, value: str, label_key: str, short_label: str) -> Self:  # noqa: D102
         obj = str.__new__(cls, value)
         obj._value_ = value
         obj.label_key = label_key
         obj.short_label = short_label
         return obj
-
-    def __str__(self) -> str:
-        # Enum.__str__ would otherwise print "ProfileType.LAB_LUT" instead of
-        # the plain config letter this is a drop-in replacement for.
-        return self.value
 
     @classmethod
     def from_config_value(cls, value: object) -> ProfileType | None:

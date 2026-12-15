@@ -42,6 +42,7 @@ import os
 import re
 import shutil
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from DisplayCAL import colormath
 from DisplayCAL.argyll import argyll_version_at_least
@@ -51,7 +52,9 @@ from DisplayCAL.meta import NAME as APPNAME
 from DisplayCAL.meta import VERSION_STRING
 from DisplayCAL.util_os import islink, readlink
 from DisplayCAL.util_str import strtr
-from DisplayCAL.worker import Worker
+
+if TYPE_CHECKING:
+    from DisplayCAL.worker import Worker
 
 #: 3D LUT tone curve combo rows, in UI order (``lut3d_trc_ctrl``'s ``main.xrc``
 #: population order, distinct from ``config.VALID_VALUES["3dlut.trc"]``'s

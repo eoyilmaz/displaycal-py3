@@ -551,7 +551,11 @@ jobs:
 
   linux-appimage:
     name: Build Linux AppImage
-    runs-on: ubuntu-latest
+    # Pinned rather than ubuntu-latest: build-appimage.sh picks the
+    # extras.wxpython.org wheel directory from the runner's Ubuntu version,
+    # which has no ubuntu-26.04 builds yet, and the AppImage's glibc
+    # baseline should not silently jump with the runner image (issue #1106).
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout code
@@ -579,7 +583,7 @@ jobs:
       - name: Update GTK icon and pixbuf caches
         run: |
           sudo gtk-update-icon-cache /usr/share/icons/hicolor || true
-          sudo gdk-pixbuf-queryloaders --update-cache || true
+          sudo /usr/lib/x86_64-linux-gnu/gdk-pixbuf-2.0/gdk-pixbuf-query-loaders --update-cache || true
 
       - name: Install Python build dependencies
         run: uv pip install --system wheel

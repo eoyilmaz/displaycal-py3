@@ -15,6 +15,7 @@ import struct
 import sys
 import threading
 import urllib.parse
+from collections.abc import Callable
 from socket import (
     AF_INET,
     SHUT_RDWR,
@@ -26,11 +27,10 @@ from socket import (
     gethostbyname,
     gethostname,
     socket,
-    timeout,
 )
 from socketserver import TCPServer, ThreadingMixIn
 from time import sleep
-from typing import TYPE_CHECKING, Any, Callable, TextIO
+from typing import TYPE_CHECKING, Any, TextIO
 
 from DisplayCAL import localization as lang
 from DisplayCAL import webwin
@@ -264,7 +264,7 @@ class GenTCPSockPatternGeneratorServer:
         while self.listening:
             try:
                 self.conn, addr = self.socket.accept()
-            except timeout:
+            except TimeoutError:
                 continue
             self.conn.settimeout(1)
             break
@@ -451,7 +451,7 @@ class PrismaPatternGeneratorClient(GenHTTPPatternGeneratorClient):
         while getattr(self, "listening", False):
             try:
                 data, addr = sock.recvfrom(4096)
-            except timeout as exception:
+            except TimeoutError as exception:
                 print(
                     "PrismaPatternGeneratorClient: In receiver thread for "
                     f"{cast:s} port {port:d}:",
@@ -1109,7 +1109,7 @@ class WebWinHTTPPatternGeneratorServer(ThreadingMixIn, TCPServer):
         while self.listening:
             try:
                 self.conn, addr = self.get_request()
-            except timeout:
+            except TimeoutError:
                 continue
             self.conn.settimeout(1)
             break

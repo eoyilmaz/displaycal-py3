@@ -1,0 +1,61 @@
+name: Linting Check
+
+# Runs ruff on the DisplayCAL package (#1111).
+#
+# Pull requests use `pull_request`, as the Tests workflow does, so runs on fork
+# PRs wait for the same approval. GitHub blocks `pull_request_target` on public
+# repositories by default, and this check needs neither secrets nor write access.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches:
+      - develop
+  push:
+    branches:
+      - develop
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Pinned, so a ruff release with new rules can't turn CI red overnight.
+  # `requirements-dev.txt` lists ruff unpinned for local use.
+  RUFF_VERSION: "0.15.21"
+  # Rule families that still have findings, left for the 4.0.0 work (#1111),
+  # mostly in the wx modules 4.0.0 removes. Clearing a family removes it from
+  # this list, every other rule is already enforced. Once the list is empty
+  # the check can be made required.
+  RUFF_PENDING_RULES: "ANN,N,C901,RUF059,B905"
+
+jobs:
+  ruff:
+    name: Ruff
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: false
+
+      - name: Install ruff
+        run: uv tool install --no-config "ruff==${RUFF_VERSION}"
+
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Ruff check
+        run: |
+          ruff check DisplayCAL \
+            --output-format github \
+            --extend-ignore "${RUFF_PENDING_RULES}"
+
+      - name: Ruff format check
+        if: ${{ !cancelled() }}
+        run: ruff format --check --diff DisplayCAL

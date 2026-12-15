@@ -71,6 +71,20 @@ def _spin_until(qapp, predicate, timeout_s=30.0):
     return predicate()
 
 
+def _record_threads(monkeypatch, module, name):
+    """Replace ``module.<name>`` with a subclass recording every instance."""
+    created = []
+    base = getattr(module, name)
+
+    class _RecordingThread(base):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            created.append(self)
+
+    monkeypatch.setattr(module, name, _RecordingThread)
+    return created
+
+
 class _FakeWorker:
     def __init__(self, argyll_version=None):
         self.argyll_version = argyll_version or [0, 0, 0]
@@ -210,3 +224,17 @@ class TestUpdateCheckController:
         assert _spin_until(qapp, lambda: results)
         assert calls
         assert results == [False]
+
+    def test_thread_is_parented_to_controller(self, qapp, monkeypatch):
+        # An unparented QThread is destroyed with its Python wrapper, and one
+        # destroyed while still running aborts the whole application (#1062)
+        monkeypatch.setattr(uc, "check_app_update", lambda: None)
+        monkeypatch.setattr(uc, "check_argyll_update", lambda *_a: None)
+        threads = _record_threads(monkeypatch, ucw, "_CallThread")
+        controller = ucw.UpdateCheckController(_FakeWorker(), None)
+        results = []
+        controller.finished.connect(results.append)
+        controller.run(silent=True)
+        assert _spin_until(qapp, lambda: results)
+        assert len(threads) == 1
+        assert threads[0].parent() is controller

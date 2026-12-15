@@ -10,9 +10,9 @@ import io
 import math
 import os
 import re
-from collections.abc import Mapping, MutableMapping
+from collections.abc import Callable, Mapping, MutableMapping
 from pathlib import Path
-from typing import Any, BinaryIO, Callable
+from typing import Any, BinaryIO
 
 from DisplayCAL import colormath
 from DisplayCAL.colorspace_to_vrml import COLORSPACE_NAME_TO_VRML_MAP, ColorSpaceToVRML

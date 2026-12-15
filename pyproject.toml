@@ -265,6 +265,12 @@ extend-ignore = [
 # port verbatim.
 "DisplayCAL/measurement_report.py" = ["C901"]
 
+[tool.ruff.lint.flake8-type-checking]
+# ``collections.abc`` is always imported by the interpreter, so a
+# ``TYPE_CHECKING`` block saves nothing (``UP035`` moves ``Callable`` and friends
+# here from ``typing``, which is exempt by default).
+exempt-modules = ["typing", "collections.abc"]
+
 [tool.ruff.lint.mccabe]
 max-complexity = 12
 

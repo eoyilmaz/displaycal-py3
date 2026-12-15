@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import os
 import sys
-from typing import Callable
+from collections.abc import Callable
 
 from qtpy.QtCore import QObject, Qt, QThread, Signal
 from qtpy.QtGui import QColor, QFont, QTextCharFormat, QTextCursor
@@ -476,10 +476,11 @@ def main() -> int:
         int: The Qt application exit code.
     """
     config.initcfg("scripting-client")
+    # Before loading the language files, so that errors get a Qt dialog (#1144)
+    app = Application.get_or_create()
     lang.init()
     lang.update_defaults()
 
-    app = Application(sys.argv)
     window = ScriptingClientWindow()
     app.top_window = window
     if sys.platform == "darwin":

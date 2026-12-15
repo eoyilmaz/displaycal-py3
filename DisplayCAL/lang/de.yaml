@@ -3119,6 +3119,11 @@
 "profiling.incomplete": |-
   Die Profilierung wurde nicht abgeschlossen.
 
+"profiling.incomplete.files_kept": |-
+  Die Dateien dieses Durchlaufs, einschließlich der Messungen, wurden aufbewahrt in:
+  %s
+  Um das Profil ohne erneute Messung zu erstellen, verwenden Sie „%s“.
+
 "projection_television": |-
   Rückprojektions-Fernseher
 

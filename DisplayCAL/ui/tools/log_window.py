@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import sys
 
-from qtpy.QtGui import QFont
+from qtpy.QtGui import QFontDatabase
 from qtpy.QtWidgets import QPlainTextEdit
 
 from DisplayCAL import config
@@ -40,9 +40,7 @@ class LogWindow(BaseWindow):
         )
         self._text = QPlainTextEdit(self)
         self._text.setReadOnly(True)
-        font = QFont("Monospace")
-        font.setStyleHint(QFont.TypeWriter)
-        self._text.setFont(font)
+        self._text.setFont(QFontDatabase.systemFont(QFontDatabase.FixedFont))
         self.setCentralWidget(self._text)
         self.restore_position()
         if not self.restore_size():
@@ -57,6 +55,7 @@ class LogWindow(BaseWindow):
         self._text.appendPlainText(txt)
 
     def closeEvent(self, event) -> None:  # noqa: N802 (Qt override)
+        """Save the window size before closing."""
         self.save_size()
         super().closeEvent(event)
 
@@ -68,10 +67,11 @@ def main() -> int:
         int: The Qt application exit code.
     """
     config.initcfg("log-window")
+    # Before loading the language files, so that errors get a Qt dialog (#1144)
+    app = Application.get_or_create()
     lang.init()
     lang.update_defaults()
 
-    app = Application(sys.argv)
     window = LogWindow()
     app.top_window = window
     window.show()

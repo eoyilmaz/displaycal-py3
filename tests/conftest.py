@@ -27,6 +27,7 @@ if sys.platform == "win32":
     os.environ.setdefault("LOCALAPPDATA", os.path.join(_TEST_HOME, "AppData", "Local"))
 
 import faulthandler
+import gc
 import glob
 import pathlib
 import platform
@@ -42,17 +43,21 @@ import zipfile
 # modal dialogs, QThread signal delivery) that are invisible from the outside
 # -- a cancelled GitHub Actions job's log shows only the last test that
 # *finished*, never what the process was actually doing when it stalled.
-# Periodically dumping every thread's real Python-level stack trace turns
-# that blind spot into a two-minute wait at most. Written to its own file
-# rather than stderr: pytest's default per-test fd-level capturing would
-# otherwise trap the dump in a buffer that's only flushed when the test
-# finishes -- exactly what never happens on a hang. The workflow's
-# "Dump thread stacks" step (if: always()) prints this file even when the
-# job gets cancelled mid-test. Gated to CI only so local runs stay quiet.
+# Dumping every thread's real Python-level stack trace once a single test has
+# been running for too long (see pytest_runtest_protocol() below) turns that
+# blind spot into a short wait. Written to its own file rather than stderr:
+# pytest's default per-test fd-level capturing would otherwise trap the dump in
+# a buffer that's only flushed when the test finishes -- exactly what never
+# happens on a hang. The workflow's "Dump thread stacks" step (if: always())
+# prints this file even when the job gets cancelled mid-test. Gated to CI only
+# so local runs stay quiet.
+_faulthandler_dump_file = None
+# Well above the slowest test (about 30 s on Windows), well below the 5 minute
+# timeout of the workflow's "Test with pytest" step.
+_STUCK_TEST_TIMEOUT = 90
 if os.environ.get("GITHUB_ACTIONS") == "true":
     faulthandler.enable()
     _faulthandler_dump_file = open("faulthandler_dump.log", "a", buffering=1)
-    faulthandler.dump_traceback_later(90, repeat=True, file=_faulthandler_dump_file)
 
 
 _pytest_exitstatus = None
@@ -103,6 +108,7 @@ if (
 from urllib.error import URLError
 
 import pytest
+import wx
 from requests import HTTPError
 
 import DisplayCAL
@@ -130,7 +136,10 @@ from DisplayCAL.worker import Worker
 # no-op instead of the real one. Tests that assert on the call args still
 # work: their own ``monkeypatch.setattr(some_module, "launch_file", ...)``
 # overrides this for the duration of that test and reverts back to this
-# no-op afterwards, never to the real, OS-shelling-out function.
+# no-op afterwards, never to the real, OS-shelling-out function. The real
+# function is kept for the ``real_launch_file`` fixture, so tests of
+# ``launch_file()`` itself can call it with the OS calls mocked out.
+_real_launch_file = util_os.launch_file
 util_os.launch_file = lambda *args, **kwargs: None
 webbrowser.open = lambda *args, **kwargs: True
 webbrowser.open_new = lambda *args, **kwargs: True
@@ -156,6 +165,85 @@ except ImportError:
 # intro_new.wav etc. for the whole test session without needing a per-file
 # monkeypatch.
 audio.Sound = audio.DummySound
+
+
+@pytest.hookimpl(wrapper=True, tryfirst=True)
+def pytest_runtest_protocol(item):
+    """Dump all thread stacks if this one test gets stuck (CI only).
+
+    The timer must be restarted for every test, don't let it run for the whole
+    session: faulthandler reads the frames of the other threads without holding
+    the GIL. That's fine while they are stuck, but if they are running, the
+    frames change underneath it, and it crashes the process with an access
+    violation or never returns (issue #1130).
+    """
+    if _faulthandler_dump_file is None:
+        return (yield)
+    faulthandler.dump_traceback_later(
+        _STUCK_TEST_TIMEOUT, file=_faulthandler_dump_file
+    )
+    try:
+        return (yield)
+    finally:
+        faulthandler.cancel_dump_traceback_later()
+
+
+# Keep every wx.App alive until the session ends. On Windows, wx installs a
+# message hook that outlives the app and doesn't check if there still is one.
+# If a test drops its wx.App, the next wake-up message that a later Qt test
+# takes from the queue crashes the worker (#1140).
+_wx_apps = []
+_wx_app_init = wx.App.__init__
+
+
+def _init_and_keep_wx_app(self, *args, **kwargs):
+    _wx_apps.append(self)
+    _wx_app_init(self, *args, **kwargs)
+
+
+wx.App.__init__ = _init_and_keep_wx_app
+
+
+# Collect garbage between tests, on the main thread only, like the Qt
+# application does (see DisplayCAL/ui/garbage_collection.py). The tests create
+# a plain QApplication, so without this a collection on a background thread
+# can destroy the widgets earlier tests left behind, which can corrupt memory
+# and crash the worker in some later, unrelated test (#1140).
+gc.disable()
+_teardown_count = 0
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_runtest_teardown():
+    global _teardown_count
+    _teardown_count += 1
+    if _teardown_count % 100 == 0:
+        gc.collect()
+    elif gc.get_count()[0] > gc.get_threshold()[0]:
+        gc.collect(1 if _teardown_count % 10 == 0 else 0)
+
+
+@pytest.fixture(autouse=True)
+def _restore_dry_run():
+    """Put ``dry_run`` back to its value from before the test.
+
+    Several tests turn it on with ``setcfg("dry_run", 1)``, and
+    ``config.initcfg()`` doesn't reset the in-memory config, so it stayed on
+    for every later test on the same xdist worker (issue #1112).
+    """
+    dry_run = config.getcfg("dry_run")
+    yield
+    setcfg("dry_run", dry_run)
+
+
+@pytest.fixture
+def real_launch_file():
+    """Return the real ``util_os.launch_file()``, not the no-op stub above.
+
+    Mock ``util_os.sys.platform``, ``util_os.which`` and ``util_os.sp`` in the
+    test before calling it, so nothing is actually opened.
+    """
+    return _real_launch_file
 
 
 @pytest.fixture(scope="module")

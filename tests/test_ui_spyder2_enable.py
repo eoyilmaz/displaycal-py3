@@ -62,6 +62,20 @@ def _spin_until(qapp, predicate, timeout_s=30.0):
     return predicate()
 
 
+def _record_threads(monkeypatch, module, name):
+    """Replace ``module.<name>`` with a subclass recording every instance."""
+    created = []
+    base = getattr(module, name)
+
+    class _RecordingThread(base):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            created.append(self)
+
+    monkeypatch.setattr(module, name, _RecordingThread)
+    return created
+
+
 class TestEnableSpyder2Dialog:
     def test_needroot_forces_systemwide(self, qapp, worker):
         worker.argyll_version = [1, 1, 0]
@@ -172,20 +186,14 @@ class TestEnableSpyder2Producer:
         assert seen == [("/tmp/x.exe", True)]
 
     def test_dry_run_returns_none_without_download(self, qapp, worker, monkeypatch):
-        # setcfg() mutates the in-memory CFG singleton directly, which
-        # initcfg() (the autouse _init_config fixture) doesn't clear -- reset
-        # explicitly so this doesn't leak "dry_run" into later tests.
         config.setcfg("dry_run", 1)
-        try:
-            monkeypatch.setattr(s2, "safe_glob", lambda pattern: [])
-            monkeypatch.setattr(
-                Worker,
-                "download",
-                lambda self, *a, **k: pytest.fail("should not download on dry_run"),
-            )
-            assert s2._enable_spyder2_producer(worker, None, False) is None
-        finally:
-            config.setcfg("dry_run", 0)
+        monkeypatch.setattr(s2, "safe_glob", lambda pattern: [])
+        monkeypatch.setattr(
+            Worker,
+            "download",
+            lambda self, *a, **k: pytest.fail("should not download on dry_run"),
+        )
+        assert s2._enable_spyder2_producer(worker, None, False) is None
 
     def test_local_install_found_and_succeeds_skips_download(
         self, qapp, worker, monkeypatch
@@ -398,3 +406,29 @@ class TestSpyder2EnableController:
         controller.run()
         assert _spin_until(qapp, lambda: results)
         assert seen_asroot == [True]
+
+    def test_thread_is_parented_to_controller(self, qapp, worker, monkeypatch):
+        # The done handler drops the only reference while the thread is still
+        # finishing, an unparented QThread destroyed while running aborts the
+        # whole application (#1062)
+        monkeypatch.setattr(s2, "check_set_argyll_bin", lambda: True)
+
+        def _fake_exec(self):
+            self._choose_auto()
+            return s2.QDialog.Accepted
+
+        monkeypatch.setattr(s2._EnableSpyder2Dialog, "exec_", _fake_exec)
+        monkeypatch.setattr(
+            s2, "_enable_spyder2_producer", lambda w, path, asroot: True
+        )
+        monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: None)
+        threads = _record_threads(monkeypatch, s2, "_EnableThread")
+        controller = s2.Spyder2EnableController(worker, None)
+        results = []
+        controller.finished.connect(results.append)
+        controller.run()
+        assert _spin_until(qapp, lambda: results)
+        assert controller._thread is None
+        assert len(threads) == 1
+        assert threads[0].parent() is controller
+        threads[0].wait()

@@ -584,7 +584,17 @@ def terminate_conflicting_instance(
     import pywintypes
     import win32ts
 
+    from DisplayCAL import util_win
+
     opid = os.getpid()
+    # When started through the displaycal.exe launcher pip/uv create for the
+    # entry point, that launcher is our ancestor and has the name of the app,
+    # but it isn't another instance
+    try:
+        own_pids = {opid} | util_win.get_ancestor_pids(opid)
+    except OSError as exception:
+        print("Enumerating parent processes failed:", exception)
+        own_pids = {opid}
 
     try:
         osid = win32ts.ProcessIdToSessionId(opid)
@@ -612,7 +622,7 @@ def terminate_conflicting_instance(
             is_session_exe_match = (
                 osid is None or sid == osid
             ) and basename_lower == pyexe_lower
-            if not (is_pid_match or is_session_exe_match) or pid2 == opid:
+            if not (is_pid_match or is_session_exe_match) or pid2 in own_pids:
                 continue
             # Other instance running
             incoming = False
@@ -711,6 +721,9 @@ def initialize_app(
         from DisplayCAL.wx_windows import BaseApp
 
         BaseApp.register_exitfunc(_exit, app_lock_file_name, port)
+        # The Qt UI runs its own app's exit handlers (see run_app)
+        global _EXIT_ARGS
+        _EXIT_ARGS = (app_lock_file_name, port)
         check_for_required_resource_files(module)
         create_main_data_dir()
 
@@ -913,6 +926,13 @@ def _get_qt_main(module: str) -> Callable[[], int] | None:
     return None
 
 
+#: Lock file name and port for :func:`_exit`, set by :func:`initialize_app`
+_EXIT_ARGS: tuple[str, int] | None = None
+
+#: How long :func:`_exit` waits for each thread still running at a quit
+_THREAD_EXIT_TIMEOUT = 10.0
+
+
 def run_app(module: str) -> None:
     """Run the application.
 
@@ -926,6 +946,10 @@ def run_app(module: str) -> None:
         initialize_qt_module()
         qt_main = _get_qt_main(module)
         if qt_main is not None:
+            if _EXIT_ARGS:
+                from DisplayCAL.ui.application import Application
+
+                Application.register_exitfunc(_exit, *_EXIT_ARGS)
             qt_main()
             return
 
@@ -952,6 +976,61 @@ def run_app(module: str) -> None:
     main()
 
 
+INSTALLER_STEP_ARGS = (
+    "--setup-task",
+    "--disable-calibration-management",
+    "--enable-calibration-management",
+)
+
+
+def run_installer_step(module: None | str) -> bool:
+    """Run a one shot Windows installer step of the profile loader, if requested.
+
+    The installer runs ``DisplayCAL-apply-profiles.exe`` hidden and elevated
+    with one of ``INSTALLER_STEP_ARGS``. These steps must not touch the app
+    lock or a running loader instance (waiting on those could hang the
+    installer), nor depend on the UI toolkit, so they are handled here before
+    any of that.
+
+    Args:
+        module (None | str): Module name.
+
+    Returns:
+        bool: True if an installer step was requested (and has been run),
+            False otherwise.
+    """
+    if module != "apply-profiles" or sys.platform != "win32":
+        return False
+    step = next((arg for arg in sys.argv[1:] if arg in INSTALLER_STEP_ARGS), None)
+    if not step:
+        return False
+
+    from DisplayCAL.util_os import is_superuser
+
+    if not is_superuser():
+        print(f"{step} needs administrator rights, not doing anything.")
+        return True
+
+    try:
+        if step == "--setup-task":
+            from DisplayCAL.config import EXE, EXEDIR, PYDIR
+            from DisplayCAL.taskscheduler import setup_profile_loader_task
+
+            setup_profile_loader_task(EXE, EXEDIR, PYDIR)
+        else:
+            from DisplayCAL.util_win import (
+                calibration_management_isenabled,
+                enable_calibration_management,
+            )
+
+            enable = step == "--enable-calibration-management"
+            if calibration_management_isenabled() != enable:
+                enable_calibration_management(enable)
+    except Exception as exception:
+        print(f"Warning - {step} failed:", exception)
+    return True
+
+
 def main(module: None | str = None) -> None:
     """Main entry point.
 
@@ -961,6 +1040,13 @@ def main(module: None | str = None) -> None:
     mp.freeze_support()
     if mp.current_process().name != "MainProcess":
         return
+    if run_installer_step(module):
+        return
+    if sys.platform == "darwin":
+        from DisplayCAL import util_mac
+
+        # Inherited by every ArgyllCMS run
+        util_mac.skip_bluetooth_serial_scan()
     name = f"{APPBASENAME}-{module}" if module else APPBASENAME
     app_lock_file_name = os.path.join(CONFIG_HOME, f"{name}.lock")
     try:
@@ -994,8 +1080,12 @@ def _exit(lockfilename: str, oport: int) -> None:
             and not thread.daemon
         ):
             print(f"Waiting for thread {thread.name} to exit")
-            thread.join()
-            print(thread.name, "exited")
+            # Bounded: one stuck thread mustn't keep the app from quitting
+            thread.join(_THREAD_EXIT_TIMEOUT)
+            if thread.is_alive():
+                print(thread.name, "still running, not waiting longer")
+            else:
+                print(thread.name, "exited")
 
     if lockfilename and os.path.isfile(lockfilename):
         with AppLock(lockfilename, "r+", False, True) as lock:

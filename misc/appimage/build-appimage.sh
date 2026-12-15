@@ -88,6 +88,14 @@ LIBPYTHON="$(ldd "$(command -v "python${PYVER}")" | awk '/libpython/{print $3}')
 # e.g. 6.11.2 started shipping libQt6QuickShapesDesignHelpers.so.6 in
 # Qt/lib, which still depends on the pruned QuickShapes/Quick/Qml modules:
 #   Could not find dependency: libQt6QuickShapes.so.6
+# and 6.12.1 added libQt6QuickControls2Native.so.6 (plus Graphs2DImpl,
+# QmlDesignSupport, Quick3DPhysics(Helpers), QuickControls2FluentWinUI3 and
+# EglFsKmsGbmSupport, all depending on pruned modules, issue #1106):
+#   Could not find dependency: libQt6QuickControls2Fusion.so.6
+# along with a PySide6/QtQmlFeatures.abi3.so wrapper that needs the
+# libpyside6qml.abi3.so removed below:
+#   Could not find dependency: libpyside6qml.abi3.so.6.12
+# The scan has to cover every DT_NEEDED entry, not only libQt6* ones.
 # When that happens, scan every ELF file left after pruning for
 # libQt6*.so.6 DT_NEEDED entries that no longer exist, and add all of them
 # to the denylist in one go rather than one reported error at a time.
@@ -124,23 +132,27 @@ if [ -d "$QT_DIR" ]; then
     3DQuick 3DQuickAnimation 3DQuickExtras 3DQuickInput \
     3DQuickLogic 3DQuickRender 3DQuickScene2D 3DQuickScene3D \
     3DRender Bluetooth CanvasPainter Charts ChartsQml DataVisualization \
-    DataVisualizationQml Designer DesignerComponents Graphs GraphsWidgets \
+    DataVisualizationQml Designer DesignerComponents Graphs Graphs2DImpl \
+    GraphsWidgets \
     Help HttpServer LabsAnimation LabsFolderListModel LabsPlatform \
     LabsQmlModels LabsSettings LabsSharedImage LabsStyleKit \
     LabsStyleKitImpl LabsSynchronizer LabsWavefrontMesh Location Lottie \
     LottieVectorImageGenerator LottieVectorImageHelpers Multimedia \
     MultimediaQuick MultimediaWidgets NetworkAuth Nfc Pdf PdfQuick \
     PdfWidgets Positioning PositioningQuick Qml QmlCompiler QmlCore \
-    QmlLocalStorage QmlMeta QmlModels QmlNetwork QmlWorkerScript \
+    QmlDesignSupport QmlFeatures QmlLocalStorage QmlMeta QmlModels QmlNetwork QmlWorkerScript \
     QmlXmlListModel Quick Quick3D Quick3DAssetImport Quick3DAssetUtils \
     Quick3DEffects Quick3DGlslParser Quick3DHelpers Quick3DHelpersImpl \
-    Quick3DIblBaker Quick3DParticleEffects Quick3DParticles \
+    Quick3DIblBaker Quick3DParticleEffects Quick3DParticles Quick3DPhysics \
+    Quick3DPhysicsHelpers \
     Quick3DRuntimeRender Quick3DSpatialAudio Quick3DUtils Quick3DXr \
     QuickControls2 QuickControls2Basic QuickControls2BasicStyleImpl \
-    QuickControls2FluentWinUI3StyleImpl QuickControls2Fusion \
+    QuickControls2FluentWinUI3 QuickControls2FluentWinUI3StyleImpl \
+    QuickControls2Fusion \
     QuickControls2FusionStyleImpl QuickControls2IOSStyleImpl \
     QuickControls2Imagine QuickControls2ImagineStyleImpl \
     QuickControls2Impl QuickControls2MacOSStyleImpl QuickControls2Material \
+    QuickControls2Native \
     QuickControls2MaterialStyleImpl QuickControls2Universal \
     QuickControls2UniversalStyleImpl QuickDialogs2 QuickDialogs2QuickImpl \
     QuickDialogs2Utils QuickEffects QuickLayouts QuickParticles \
@@ -154,7 +166,7 @@ if [ -d "$QT_DIR" ]; then
     WebEngineQuickDelegatesQml WebEngineWidgets WebSockets WebView \
     WebViewQuick WaylandClient WaylandCompositor \
     WaylandEglCompositorHwIntegration WlShellIntegration \
-    EglFSDeviceIntegration EglFsKmsSupport"
+    EglFSDeviceIntegration EglFsKmsGbmSupport EglFsKmsSupport"
   for module in $UNUSED_QT_MODULES; do
     rm -f "$QT_DIR/lib/libQt6${module}.so"*
   done

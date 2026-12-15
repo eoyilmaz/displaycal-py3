@@ -34,9 +34,9 @@ from __future__ import annotations
 
 import sys
 import traceback
-from typing import Callable
+from collections.abc import Callable
 
-from qtpy.QtCore import QObject, QRect, Qt, QThread, QTimer, Signal
+from qtpy.QtCore import QCoreApplication, QObject, QRect, Qt, QThread, QTimer, Signal
 from qtpy.QtGui import QColor, QPainter, QPixmap
 from qtpy.QtWidgets import QApplication, QSplashScreen
 
@@ -479,8 +479,23 @@ class StartupController(QObject):
         self._timeout_timer.start(self._timeout_ms)
         self._thread = _EnumerateThread(self.worker, should_enumerate_ports(), self)
         self._thread.done.connect(self._on_enum_done)
+        app = QCoreApplication.instance()
+        if app is not None:
+            app.aboutToQuit.connect(self._stop_enumeration)
         self._thread.start()
         self._animator.start(self._on_anim_done)
+
+    def _stop_enumeration(self) -> None:
+        """Quitting during the splash: stop the enumeration and wait for it.
+
+        Qt aborts the whole application when a running QThread is destroyed
+        (a crash report on macOS instead of a quit).
+        """
+        if self._thread is None or not self._thread.isRunning():
+            return
+        self._timeout_timer.stop()
+        self.worker.abort_subprocess()
+        self._thread.wait(self._timeout_ms)
 
     def _on_enum_done(self, error: Exception | None) -> None:
         self._timeout_timer.stop()
@@ -508,14 +523,15 @@ def main() -> int:
     Returns:
         int: The Qt application exit code.
     """
+    from DisplayCAL.ui.application import Application
+
     config.initcfg()
+    # Before loading the language files, so that errors get a Qt dialog (#1144)
+    app = Application.get_or_create()
     lang.init()
     lang.update_defaults()
 
-    from DisplayCAL.ui.application import Application
     from DisplayCAL.ui.main_window import MainWindow
-
-    app = Application(sys.argv)
 
     def _on_ready(worker: Worker) -> None:
         window = MainWindow(worker=worker)

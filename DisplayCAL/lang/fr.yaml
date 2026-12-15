@@ -3115,6 +3115,11 @@
 "profiling.incomplete": |-
   La caractérisation n'a pas été achevée.
 
+"profiling.incomplete.files_kept": |-
+  Les fichiers de cette exécution, y compris les mesures, ont été conservés dans :
+  %s
+  Pour créer le profil sans mesurer à nouveau, utilisez « %s ».
+
 "projection_television": |-
   Projection de télévision
 

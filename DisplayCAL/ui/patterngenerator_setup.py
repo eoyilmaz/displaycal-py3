@@ -41,8 +41,9 @@ from __future__ import annotations
 import os
 import socket
 import sys
+from collections.abc import Callable
 from time import localtime, strftime
-from typing import Callable
+from typing import TYPE_CHECKING
 
 from qtpy.QtCore import QObject, Qt, QThread, QTimer, Signal
 from qtpy.QtWidgets import (
@@ -63,7 +64,9 @@ from DisplayCAL.debughelpers import Error, Info
 from DisplayCAL.meta import NAME as APPNAME
 from DisplayCAL.ui import message_box
 from DisplayCAL.util_io import LineCache
-from DisplayCAL.worker import Worker
+
+if TYPE_CHECKING:
+    from DisplayCAL.worker import Worker
 
 
 class _CallThread(QThread):
@@ -191,7 +194,7 @@ class PrismaHostDialog(QDialog):
             "on_client_added",
             lambda addr_client: self._client_discovered.emit(addr_client[1]["name"]),
         )
-        self._discover_thread = _CallThread(self._discover)
+        self._discover_thread = _CallThread(self._discover, parent=self)
         self._discover_thread.start()
 
     def _discover(self) -> None:
@@ -219,7 +222,7 @@ class PrismaHostDialog(QDialog):
         self.error_label.setText(lang.getstr("please_wait"))
         self.error_label.setStyleSheet("")
         self.buttons.button(QDialogButtonBox.Ok).setEnabled(False)
-        self._check_thread = _CallThread(lambda: self._check_host(host))
+        self._check_thread = _CallThread(lambda: self._check_host(host), parent=self)
         self._check_thread.done.connect(self._on_host_checked)
         self._check_thread.start()
 
@@ -246,6 +249,7 @@ class PrismaHostDialog(QDialog):
             self.accept()
 
     def done(self, result: int) -> None:
+        """Stop the pattern generator listening, then close the dialog."""
         if self._worker.patterngenerator:
             self._worker.patterngenerator.listening = False
         if result == QDialog.Accepted:
@@ -468,6 +472,7 @@ class Lut3DAPIInstallController(QObject):
         self._progress: QProgressDialog | None = None
 
     def run(self) -> None:
+        """Connect the pattern generator, then install the 3D LUT."""
         title = lang.getstr("3dlut.install")
         result = connect_patterngenerator(
             self._worker,
@@ -485,8 +490,12 @@ class Lut3DAPIInstallController(QObject):
         self._progress.setCancelButton(None)
         self._progress.setWindowModality(Qt.WindowModal)
         self._progress.show()
+        # Parented: _on_install_done drops the reference while the thread is
+        # still finishing, and an unparented QThread destroyed while running
+        # aborts the whole application
         self._thread = _CallThread(
-            lambda: self._worker.install_3dlut(self._lut3d_path, filename)
+            lambda: self._worker.install_3dlut(self._lut3d_path, filename),
+            parent=self,
         )
         self._thread.done.connect(self._on_install_done)
         self._thread.start()

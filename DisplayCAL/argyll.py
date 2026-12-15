@@ -16,8 +16,10 @@ import sys
 import time
 import urllib.error
 import urllib.request
+import weakref
+from collections.abc import Callable
 from functools import cache
-from typing import TYPE_CHECKING, Callable, overload
+from typing import TYPE_CHECKING, overload
 
 # Local Imports
 from DisplayCAL import config, options
@@ -37,7 +39,8 @@ from DisplayCAL.config import (
     writecfg,
 )
 from DisplayCAL.util_os import getenvu, safe_glob, which
-from DisplayCAL.util_str import make_filename_safe
+from DisplayCAL.util_qt import is_gui_thread, running_qt_application
+from DisplayCAL.util_str import make_filename_safe, wrap
 
 if TYPE_CHECKING:
     import wx  # noqa: TC004
@@ -225,6 +228,21 @@ def get_homebrew_argyll_bin() -> None | str:
     return None
 
 
+def get_argyll_notfound_choice_message(width: int = 70) -> str:
+    """Return the message of the "ArgyllCMS not found" choice dialog.
+
+    wx.SingleChoiceDialog doesn't wrap its message, one long line makes a
+    very wide and flat dialog, so the message is wrapped here.
+
+    Args:
+        width (int): The maximum line length.
+
+    Returns:
+        str: The wrapped message.
+    """
+    return wrap(lang.getstr("dialog.argyll.notfound.choice"), width)
+
+
 def set_argyll_bin(
     parent: wx.Window = None,
     silent: bool = False,
@@ -274,7 +292,7 @@ def set_argyll_bin(
             )
         dlg = wx.SingleChoiceDialog(
             parent,
-            lang.getstr("dialog.argyll.notfound.choice"),
+            get_argyll_notfound_choice_message(),
             APPNAME,
             [label for _, label in choices],
             style=wx.CHOICEDLG_STYLE,
@@ -366,6 +384,47 @@ def set_argyll_bin(
     return result
 
 
+def _no_missing_argyll_prompt() -> None:
+    """Stand for "no prompt registered" in :data:`_missing_argyll_prompt`."""
+
+
+#: Returns the prompt registered with :func:`set_missing_argyll_prompt`, or
+#: None if there is none or its window is gone (a method is kept weakly, so a
+#: closed window isn't kept alive).
+_missing_argyll_prompt: Callable[[], None | Callable[[], None]] = (
+    _no_missing_argyll_prompt
+)
+
+
+def set_missing_argyll_prompt(prompt: None | Callable[[], None]) -> None:
+    """Register the Qt main window's "ArgyllCMS not found" prompt.
+
+    :func:`check_set_argyll_bin` shows it instead of the wx dialogs of
+    :func:`set_argyll_bin` while a Qt application runs: wx and Qt in one
+    process crash with an access violation on Windows.
+
+    The prompt runs on the GUI thread. It may return before ArgyllCMS is
+    installed (the main window's "Download" runs in the background), in which
+    case :func:`check_set_argyll_bin` returns False and the user retries the
+    action once the download is done.
+
+    Args:
+        prompt (None | Callable[[], None]): Shows the prompt, or None to
+            unregister. A bound method is kept as a weak reference.
+    """
+    global _missing_argyll_prompt
+    if prompt is None:
+        _missing_argyll_prompt = _no_missing_argyll_prompt
+    elif hasattr(prompt, "__self__"):
+        _missing_argyll_prompt = weakref.WeakMethod(prompt)
+    else:
+
+        def registered_prompt() -> Callable[[], None]:
+            return prompt
+
+        _missing_argyll_prompt = registered_prompt
+
+
 def check_set_argyll_bin(paths: None | list[str] = None) -> bool:
     """Check if Argyll binaries can be found, otherwise let the user choose.
 
@@ -374,7 +433,21 @@ def check_set_argyll_bin(paths: None | list[str] = None) -> bool:
     """
     if check_argyll_bin(paths):
         return True
-    return set_argyll_bin()
+    app = running_qt_application()
+    if app is None:
+        return set_argyll_bin()
+    # Never the wx dialogs inside a Qt application
+    if not is_gui_thread(app):
+        # Qt widgets can't be shown from another thread
+        print("Warning: ArgyllCMS not found, can't prompt outside the GUI thread.")
+        return False
+    prompt = _missing_argyll_prompt()
+    if prompt is None:
+        from DisplayCAL.ui.argyll_prompt import prompt_missing_argyll
+
+        prompt = prompt_missing_argyll
+    prompt()
+    return check_argyll_bin(paths)
 
 
 def validate_search_paths(paths: None | list[str] = None) -> list[str]:
@@ -590,7 +663,7 @@ ARGYLLCMS_BINARIES_API_URL = (
 
 @cache
 def get_argyll_latest_version() -> str:
-    """Return the latest ArgyllCMS version from the argyllcms-binaries GitHub releases API.
+    """Return the latest ArgyllCMS version from the argyllcms-binaries releases.
 
     Returns:
         str: The latest version number.
@@ -598,7 +671,7 @@ def get_argyll_latest_version() -> str:
     default_version = config.DEFAULTS.get("argyll.version")
     max_retries = 5
     base_delay = 5
-    request = urllib.request.Request(ARGYLLCMS_BINARIES_API_URL)
+    request = urllib.request.Request(ARGYLLCMS_BINARIES_API_URL)  # noqa: S310, constant https URL
     # Authenticated GitHub API requests get a 5000/hour rate limit instead of
     # the 60/hour applied per-IP to anonymous requests, which CI runners can
     # exhaust quickly since they share IP pools. GITHUB_TOKEN is provided for
@@ -655,7 +728,7 @@ def make_argyll_compatible_path(path: str, is_name: bool = ...) -> str: ...
 
 
 def make_argyll_compatible_path(path, is_name=False):
-    """Make the path compatible with the Argyll utilities.
+    r"""Make the path compatible with the Argyll utilities.
 
     This is currently only effective under Windows to make sure that any
     unicode 'division' slashes in the profile name are replaced with
@@ -666,7 +739,7 @@ def make_argyll_compatible_path(path, is_name=False):
         is_name (bool): If True, treat ``path`` as a single filename/profile
             name component instead of a real filesystem path. All invalid
             filename characters (including path separators such as ``/`` and
-            ``\\``) are replaced instead of being preserved as directory
+            ``\``) are replaced instead of being preserved as directory
             boundaries. Use this whenever the string is not guaranteed to be
             an actual, already validated path (e.g. an ICC profile
             description or a user-editable profile name).

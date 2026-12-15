@@ -30,7 +30,8 @@ from __future__ import annotations
 import os
 import sys
 import traceback
-from typing import TYPE_CHECKING, Callable
+from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from qtpy.QtCore import QRect, Qt, QTimer
 from qtpy.QtGui import QCloseEvent, QIcon, QKeyEvent, QMouseEvent

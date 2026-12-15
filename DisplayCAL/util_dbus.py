@@ -211,6 +211,20 @@ class DBusObject:
         return XMLDict(xml)
 
 
+def get_dbus_error_name(exception: Exception) -> None | str:
+    """Return the remote D-Bus error name for an exception, if available."""
+    if hasattr(exception, "get_dbus_name"):
+        return exception.get_dbus_name()
+    if (
+        sys.platform not in ("darwin", "win32")
+        and USE_GI
+        and isinstance(exception, GLib.Error)
+        and Gio.dbus_error_is_remote_error(exception)
+    ):
+        return Gio.dbus_error_get_remote_error(exception)
+    return None
+
+
 class DBusObjectError(DBusException):
     """Custom exception class for D-Bus object errors.
 
@@ -220,7 +234,7 @@ class DBusObjectError(DBusException):
     """
 
     def __init__(self, exception: Exception, bus_name: None | str = None) -> None:
-        self._dbus_error_name = getattr(exception, "get_dbus_name", lambda: None)()
+        self._dbus_error_name = get_dbus_error_name(exception)
         if self._dbus_error_name == "org.freedesktop.DBus.Error.ServiceUnknown":
             exception = f"{exception}: {bus_name}"
         DBusException.__init__(self, safe_str(exception))

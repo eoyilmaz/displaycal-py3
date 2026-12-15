@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import _ctypes
 import ctypes
+import os
 import platform
 import struct
 import sys
@@ -490,6 +491,112 @@ def get_pids() -> list[int]:
         return [_f for _f in pids[:count] if _f]
 
 
+_TH32CS_SNAPPROCESS = 0x00000002
+
+
+class _PROCESSENTRY32W(ctypes.Structure):
+    _fields_ = [
+        ("dwSize", DWORD),
+        ("cntUsage", DWORD),
+        ("th32ProcessID", DWORD),
+        ("th32DefaultHeapID", ctypes.c_size_t),
+        ("th32ModuleID", DWORD),
+        ("cntThreads", DWORD),
+        ("th32ParentProcessID", DWORD),
+        ("pcPriClassBase", ctypes.c_long),
+        ("dwFlags", DWORD),
+        ("szExeFile", ctypes.c_wchar * 260),
+    ]
+
+
+def _get_parent_pids() -> dict[int, int]:
+    """Map the PID of every running process to the PID of its parent.
+
+    Raises:
+        OSError: If the process snapshot can't be taken.
+
+    Returns:
+        dict[int, int]: Parent PID by PID.
+    """
+    # Own instance, so setting argtypes doesn't affect other users of windll
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateToolhelp32Snapshot.argtypes = (DWORD, DWORD)
+    kernel32.CreateToolhelp32Snapshot.restype = HANDLE
+    kernel32.Process32FirstW.argtypes = (HANDLE, POINTER(_PROCESSENTRY32W))
+    kernel32.Process32FirstW.restype = wintypes.BOOL
+    kernel32.Process32NextW.argtypes = (HANDLE, POINTER(_PROCESSENTRY32W))
+    kernel32.Process32NextW.restype = wintypes.BOOL
+    kernel32.CloseHandle.argtypes = (HANDLE,)
+    kernel32.CloseHandle.restype = wintypes.BOOL
+
+    snapshot = kernel32.CreateToolhelp32Snapshot(_TH32CS_SNAPPROCESS, 0)
+    if snapshot in (None, HANDLE(-1).value):
+        raise ctypes.WinError(ctypes.get_last_error())
+    parents = {}
+    try:
+        entry = _PROCESSENTRY32W()
+        entry.dwSize = sizeof(_PROCESSENTRY32W)
+        more = kernel32.Process32FirstW(snapshot, byref(entry))
+        while more:
+            parents[entry.th32ProcessID] = entry.th32ParentProcessID
+            more = kernel32.Process32NextW(snapshot, byref(entry))
+    finally:
+        kernel32.CloseHandle(snapshot)
+    return parents
+
+
+_PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+
+
+def _creation_time(pid: int) -> float | None:
+    """Return when a process was created (seconds), None if unknown."""
+    try:
+        handle = win32api.OpenProcess(_PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+    except pywintypes.error:
+        return None
+    try:
+        return win32process.GetProcessTimes(handle)["CreationTime"].timestamp()
+    except (pywintypes.error, KeyError, AttributeError, OSError, ValueError):
+        return None
+    finally:
+        win32api.CloseHandle(handle)
+
+
+def get_ancestor_pids(pid: int | None = None) -> set[int]:
+    """Return the PIDs of the parent, grandparent etc. of a process.
+
+    Used to tell the launcher a process was started from (e.g. the
+    ``displaycal.exe`` that pip/uv create for an entry point) apart from
+    another running instance of the application.
+
+    A PID can be reused once its process has ended, so a "parent" created
+    after its child is someone else's process; the walk stops there, and
+    where a creation time can't be read.
+
+    Args:
+        pid (int | None): The process, the current one if None.
+
+    Returns:
+        set[int]: The PIDs of the ancestors that are still running.
+    """
+    if pid is None:
+        pid = os.getpid()
+    parents = _get_parent_pids()
+    ancestors = set()
+    child, child_created = pid, _creation_time(pid)
+    parent = parents.get(pid)
+    while parent and parent in parents and parent not in ancestors | {pid}:
+        parent_created = _creation_time(parent)
+        if child_created is None or parent_created is None:
+            break
+        if parent_created > child_created:
+            break
+        ancestors.add(parent)
+        child, child_created = parent, parent_created
+        parent = parents.get(child)
+    return ancestors
+
+
 def get_real_display_devices_info() -> list[dict]:
     """Return info for real (non-virtual) devices.
 
@@ -656,22 +763,46 @@ def win_ver() -> tuple[str, int, str, str]:
     return pname, csd, release, build
 
 
+# DISPLAYCONFIG_ADVANCED_COLOR_MODE values, as reported by
+# DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO_2.activeColorMode
+ADVANCED_COLOR_MODES = {0: "SDR", 1: "WCG", 2: "HDR"}
+
+
 def is_advanced_color_enabled(gdi_device_name: str) -> bool | None:
-    """Check if Advanced Color (HDR) is enabled for a GDI display device.
+    r"""Check if Advanced Color (HDR) is enabled for a GDI display device.
 
     Uses the Windows QueryDisplayConfig API to determine whether the named
     display device has Advanced Color mode active. Returns None if the state
     cannot be determined (older drivers, pre-Win8.1, or API error).
 
     Args:
-        gdi_device_name (str): The GDI device name, e.g. '\\\\.\\DISPLAY1'.
+        gdi_device_name (str): The GDI device name, e.g. '\\.\DISPLAY1'.
 
     Returns:
         bool | None: True if Advanced Color is enabled, False if not,
             None if the state could not be determined.
     """
+    return get_advanced_color_state(gdi_device_name)[0]
+
+
+def get_advanced_color_state(
+    gdi_device_name: str,
+) -> tuple[bool | None, str | None]:
+    r"""Return the Advanced Color state and color mode of a GDI display device.
+
+    Args:
+        gdi_device_name (str): The GDI device name, e.g. '\\.\DISPLAY1'.
+
+    Returns:
+        tuple[bool | None, str | None]: Whether Advanced Color (HDR or Auto
+            Color Management) is enabled, None if that could not be
+            determined, and the active color mode, one of the
+            ``ADVANCED_COLOR_MODES`` values ("SDR", "WCG" or "HDR"), or None
+            if the GET_ADVANCED_COLOR_INFO_2 query (Windows 11 22H2+) is not
+            available.
+    """
     if sys.getwindowsversion() < (6, 2):
-        return None
+        return None, None
 
     try:
         # DISPLAYCONFIG_DEVICE_INFO_TYPE values from wingdi.h (issue #989:
@@ -778,7 +909,7 @@ def is_advanced_color_enabled(gdi_device_name: str) -> bool | None:
             )
             != 0
         ):
-            return None
+            return None, None
 
         paths = (_PATH_INFO * num_paths.value)()
         modes = (_MODE_INFO * num_modes.value)()
@@ -794,7 +925,7 @@ def is_advanced_color_enabled(gdi_device_name: str) -> bool | None:
             )
             != 0
         ):
-            return None
+            return None, None
 
         gdi_name_lower = gdi_device_name.lower()
         for i in range(num_paths.value):
@@ -826,7 +957,11 @@ def is_advanced_color_enabled(gdi_device_name: str) -> bool | None:
 
             if user32.DisplayConfigGetDeviceInfo(ctypes.byref(adv_color2)) == 0:
                 return (
-                    adv_color2.activeColorMode != DISPLAYCONFIG_ADVANCED_COLOR_MODE_SDR
+                    adv_color2.activeColorMode != DISPLAYCONFIG_ADVANCED_COLOR_MODE_SDR,
+                    ADVANCED_COLOR_MODES.get(
+                        adv_color2.activeColorMode,
+                        str(adv_color2.activeColorMode),
+                    ),
                 )
 
             # Fall back to the older type-9 API (pre-Win11 22H2).
@@ -837,18 +972,18 @@ def is_advanced_color_enabled(gdi_device_name: str) -> bool | None:
             adv_color.header.id = path.targetInfo.id
 
             if user32.DisplayConfigGetDeviceInfo(ctypes.byref(adv_color)) != 0:
-                return None
+                return None, None
 
-            return bool(adv_color.value & ADVANCED_COLOR_ENABLED_BIT)
+            return bool(adv_color.value & ADVANCED_COLOR_ENABLED_BIT), None
 
-        return None
+        return None, None
 
     except Exception:
-        return None
+        return None, None
 
 
 def get_gdi_device_name_for_devicekey(devicekey: str) -> str | None:
-    """Return the GDI device name (e.g. '\\\\.\\DISPLAY1') for a device key.
+    r"""Return the GDI device name (e.g. '\\.\DISPLAY1') for a device key.
 
     Args:
         devicekey (str): The registry device key.

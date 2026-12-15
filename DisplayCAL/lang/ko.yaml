@@ -3118,6 +3118,11 @@
 "profiling.incomplete": |-
   프로파일링이 완료되지 않았습니다.
 
+"profiling.incomplete.files_kept": |-
+  측정 데이터를 포함한 이번 실행의 파일이 다음 위치에 보존되었습니다:
+  %s
+  다시 측정하지 않고 프로파일을 생성하려면 "%s"을(를) 사용하십시오.
+
 "projection_television": |-
   프로젝션TV
 

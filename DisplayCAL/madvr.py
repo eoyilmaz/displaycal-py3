@@ -20,9 +20,10 @@ import struct
 import sys
 import threading
 from binascii import unhexlify
+from collections.abc import Callable
 from io import BytesIO, StringIO
 from time import sleep, time
-from typing import Any, BinaryIO, Callable, TextIO
+from typing import Any, BinaryIO, TextIO
 from zlib import crc32
 
 if sys.platform == "win32":
@@ -1239,7 +1240,7 @@ class MadTPGNet(MadTPGBase):
             try:
                 # Wait for connection
                 conn, addr = sock.accept()
-            except socket.timeout as exception:
+            except TimeoutError as exception:
                 # Should never happen for non-blocking socket
                 safe_print(
                     f"MadTPG_Net: In incoming connection thread for port {port}:",
@@ -1308,7 +1309,7 @@ class MadTPGNet(MadTPGBase):
             # Wait for incoming message
             try:
                 incoming = conn.recv(4096)
-            except socket.timeout as exception:
+            except TimeoutError as exception:
                 # Should never happen for non-blocking socket
                 safe_print(
                     f"MadTPG_Net: In receiver thread for {addr[0]}:{addr[1]}:",
@@ -1443,7 +1444,7 @@ class MadTPGNet(MadTPGBase):
         while getattr(self, "listening", False):
             try:
                 data, addr = sock.recvfrom(4096)
-            except socket.timeout as exception:
+            except TimeoutError as exception:
                 safe_print(
                     f"MadTPG_Net: In receiver thread for {cast} port {port}:",
                     exception,

@@ -16,7 +16,8 @@ Improvements over the wx version:
 from __future__ import annotations
 
 import os
-from typing import TYPE_CHECKING, Callable
+from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from qtpy.QtCore import QEvent, QObject
 

@@ -5,7 +5,10 @@ both by the in-session calibration flow (worker.install_profile) and by the
 profile loader's macOS watch.
 """
 
+import sys
 from unittest import mock
+
+import pytest
 
 from DisplayCAL import config
 from DisplayCAL.profile_loader import ProfileLoader

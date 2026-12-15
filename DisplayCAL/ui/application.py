@@ -10,6 +10,8 @@ wx app that are genuinely useful and binding-agnostic:
   to the top window's :class:`~DisplayCAL.ui.file_drop.FileDropTarget`.
 * A SIGINT handler so Ctrl+C closes the app cleanly from a terminal (Qt's event
   loop otherwise swallows Python signals until the next UI event).
+* Garbage collection on the GUI thread only, see
+  :mod:`DisplayCAL.ui.garbage_collection`.
 """
 
 from __future__ import annotations
@@ -18,12 +20,14 @@ import os
 import signal
 import sys
 import traceback
-from typing import Callable, ClassVar
+from collections.abc import Callable
+from typing import ClassVar
 
 from qtpy.QtCore import QEvent, QTimer
 from qtpy.QtWidgets import QApplication
 
 from DisplayCAL.config import PYNAME
+from DisplayCAL.ui.garbage_collection import GuiThreadGarbageCollector
 
 
 class Application(QApplication):
@@ -42,6 +46,8 @@ class Application(QApplication):
     ) -> None:
         super().__init__(argv if argv is not None else sys.argv)
         self.setApplicationName(PYNAME)
+        # Background threads must never destroy Qt objects (#1140).
+        self._garbage_collector = GuiThreadGarbageCollector(self)
         # Install the DisplayCAL palette/font (wx-style, keyed on OS theme).
         from DisplayCAL.ui.theme import apply_theme
 
@@ -67,6 +73,19 @@ class Application(QApplication):
             self._signal_timer = QTimer(self)
             self._signal_timer.timeout.connect(lambda: None)
             self._signal_timer.start(100)
+
+    @classmethod
+    def get_or_create(cls) -> Application:
+        """Return the application of this process, create it if there is none.
+
+        An error dialog during startup may have created it already (see
+        :func:`DisplayCAL.debughelpers.show_error_dialog`), and Qt allows only
+        one per process.
+
+        Returns:
+            Application: The application.
+        """
+        return cls.instance() or cls(sys.argv)
 
     def _on_color_scheme_changed(self, _scheme: object) -> None:
         """Reapply the theme when the OS light/dark preference changes.

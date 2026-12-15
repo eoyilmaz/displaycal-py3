@@ -38,11 +38,12 @@ import urllib.parse
 import urllib.request
 import webbrowser  # Import the webbrowser module for platform-independent results
 import zipfile
+from collections.abc import Callable
 from decimal import Decimal
 from hashlib import md5
 from io import BytesIO, StringIO
 from time import localtime, sleep, strftime
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING
 from zlib import crc32
 
 import requests
@@ -829,7 +830,10 @@ def app_update_confirm(
                 else:
                     # Assume x86
                     suffix = "_linux_x86_bin.tgz"
-                url = f"{argyll_domain}/releases/download/{newversion}/Argyll_V{newversion}{suffix}"
+                url = (
+                    f"{argyll_domain}/releases/download/{newversion}/"
+                    f"Argyll_V{newversion}{suffix}"
+                )
             else:
                 consumer = worker.process_download
                 # Snapshots are only available as ZIP
@@ -4868,19 +4872,8 @@ class MainFrame(ReportFrame, BaseFrame, LUT3DMixin):
                 else:
                     desc = ellipsis_(desc, 100, "m")
                 self.ccmx_cached_descriptors[path] = desc
-                # get_canonical_instrument_name: returns bytes
-                self.ccmx_instruments[path] = get_canonical_instrument_name(
-                    cgats.queryv1("INSTRUMENT") or b"",
-                    {
-                        "DTP94-LCD mode": "DTP94",
-                        "eye-one display": "i1 Display",
-                        "Spyder 2 LCD": "Spyder2",
-                        "Spyder 3": "Spyder3",
-                    },
-                ).decode("utf-8")
-                key = "{}\0{}".format(
-                    self.ccmx_instruments[path],
-                    (cgats.queryv1("DISPLAY") or b"").decode("utf-8"),
+                self.ccmx_instruments[path], key = (
+                    colorimeter_correction.get_ccxx_instrument_and_mapping_key(cgats)
                 )
                 if not self.ccmx_mapping.get(key) or (
                     len(ccmx) > 1 and path == ccmx[1]
@@ -4992,18 +4985,10 @@ class MainFrame(ReportFrame, BaseFrame, LUT3DMixin):
                     else:
                         desc = ellipsis_(desc, 100, "m")
                     self.ccmx_cached_descriptors[ccmx[1]] = desc
-                    self.ccmx_instruments[ccmx[1]] = get_canonical_instrument_name(
-                        cgats.queryv1("INSTRUMENT") or b"",
-                        {
-                            "DTP94-LCD mode": "DTP94",
-                            "eye-one display": "i1 Display",
-                            "Spyder 2 LCD": "Spyder2",
-                            "Spyder 3": "Spyder3",
-                        },
-                    ).decode("utf-8")
-                    key = "{}\0{}".format(
-                        self.ccmx_instruments[ccmx[1]],
-                        (cgats.queryv1("DISPLAY") or b"").decode("utf-8"),
+                    self.ccmx_instruments[ccmx[1]], key = (
+                        colorimeter_correction.get_ccxx_instrument_and_mapping_key(
+                            cgats
+                        )
                     )
                     self.ccmx_mapping[key] = ccmx[1]
             if desc and (
@@ -10595,7 +10580,8 @@ class MainFrame(ReportFrame, BaseFrame, LUT3DMixin):
                 prestrip=self.worker.recent.prestrip,
             )
             for line in self.worker.output:
-                stream.write(line)
+                # Worker stores complete lines without their terminators.
+                stream.write(line + "\r\n")
             stream.seek(0)
             wx.CallAfter(
                 self.show_additional_infoframe,
@@ -11179,22 +11165,8 @@ class MainFrame(ReportFrame, BaseFrame, LUT3DMixin):
                 pass
             else:
                 # Assume separate X screens
-                display_no = getcfg("display.number") - 1
-                x_hostname, x_display, x_screen = util_x.get_display()
-                x_screen = display_no
-                try:
-                    from DisplayCAL import real_display_size_mm
-                except ImportError as exception:
-                    InfoDialog(
-                        self,
-                        msg=str(exception),
-                        ok=lang.getstr("ok"),
-                        bitmap=get_icon(32, "dialog-warning"),
-                    )
-                else:
-                    display = real_display_size_mm.get_x_display(display_no)
-                    if display:
-                        x_hostname, x_display, x_screen = display
+                x_hostname, x_display, _ = util_x.get_display()
+                x_screen = getcfg("display.number") - 1
                 env["DISPLAY"] = f"{x_hostname}:{x_display}.{x_screen}"
         delayedresult.startWorker(
             self.measureframe_consumer, self.measureframe_subprocess, wargs=(args, env)
@@ -13842,13 +13814,11 @@ class MainFrame(ReportFrame, BaseFrame, LUT3DMixin):
                                 cgats_measurement_mode += "H"
                         if DEBUG or VERBOSE >= 2:
                             print("cgats_measurement_mode =", cgats_measurement_mode)
-                        cgats_observer = cgats.queryv1("OBSERVER")
-                        if not cgats_observer:
-                            cgats_observer = DEFAULTS["observer"].encode("utf-8")
+                        cgats_observer = colorimeter_correction.get_ti3_observer(cgats)
                         if event.GetId() == dlg.reference_ti3.textControl.Id:
                             setcfg(
                                 "colorimeter_correction.observer.reference",
-                                cgats_observer.decode("utf-8"),
+                                cgats_observer,
                             )
                             observer_ctrl.SetStringSelection(
                                 self.observers_ab[
@@ -13868,9 +13838,10 @@ class MainFrame(ReportFrame, BaseFrame, LUT3DMixin):
                         if DEBUG or VERBOSE >= 2:
                             print("cgats_observer =", cgats_observer)
                         if (
-                            cgats_instrument.decode("utf-8") != instrument
+                            colorimeter_correction.cgats_value_to_str(cgats_instrument)
+                            != instrument
                             or cgats_measurement_mode != measurement_mode
-                            or cgats_observer.decode("utf-8") != observer
+                            or cgats_observer != observer
                         ):
                             ti3 = None
                     else:
@@ -14853,9 +14824,8 @@ class MainFrame(ReportFrame, BaseFrame, LUT3DMixin):
             # using such a CCMX, observer A needs to be used, not observer B.
             observer = colorimeter_ti3.queryv1("OBSERVER")
             reference_observer = getcfg("colorimeter_correction.observer.reference")
-            if spectral and reference_observer != reference_ti3.queryv1(
-                "OBSERVER"
-            ).decode("utf-8"):
+            ref_obs = colorimeter_correction.get_ti3_observer(reference_ti3)
+            if spectral and reference_observer != ref_obs:
                 # We can override the observer if we have spectral data
                 # Need to use spec2cie to convert spectral data to
                 # CIE XYZ with given observer, because we later use the XYZ
@@ -14926,7 +14896,7 @@ class MainFrame(ReportFrame, BaseFrame, LUT3DMixin):
                     args.append("-o")
                     args.append(reference_observer)
             else:
-                reference_observer = reference_ti3.queryv1("OBSERVER").decode("utf-8")
+                reference_observer = ref_obs
         else:
             # Create CCSS
             args.append("-S")
@@ -15044,20 +15014,19 @@ class MainFrame(ReportFrame, BaseFrame, LUT3DMixin):
                 )
                 sizer = wx.BoxSizer(wx.HORIZONTAL)
                 dlg.sizer3.Add(sizer, 1, flag=wx.TOP | wx.EXPAND, border=12)
+                ref_inst = colorimeter_correction.cgats_value_to_str(
+                    get_canonical_instrument_name(
+                        reference_ti3.queryv1("TARGET_INSTRUMENT") or b""
+                    ),
+                    lang.getstr("instrument"),
+                )
+                tgt_inst = colorimeter_correction.cgats_value_to_str(
+                    get_canonical_instrument_name(ccmx.queryv1("INSTRUMENT") or b""),
+                    lang.getstr("instrument"),
+                )
                 labels = (
-                    "{} ({})".format(
-                        get_canonical_instrument_name(
-                            reference_ti3.queryv1("TARGET_INSTRUMENT")
-                            or lang.getstr("instrument")
-                        ).decode("utf-8"),
-                        lang.getstr("reference"),
-                    ),
-                    "{} ({})".format(
-                        get_canonical_instrument_name(
-                            ccmx.queryv1("INSTRUMENT") or lang.getstr("instrument")
-                        ).decode("utf-8"),
-                        lang.getstr("corrected"),
-                    ),
+                    f"{ref_inst} ({lang.getstr('reference')})",
+                    f"{tgt_inst} ({lang.getstr('corrected')})",
                 )
                 scale = getcfg("app.dpi") / config.get_default_dpi()
                 scale = max(scale, 1)
@@ -15077,11 +15046,14 @@ class MainFrame(ReportFrame, BaseFrame, LUT3DMixin):
                     style = wx.BORDER_SIMPLE
                 else:
                     style = wx.BORDER_THEME
+                # The width must be an int, wxPython silently ignores a float
                 grid = CustomGrid(
                     dlg,
                     -1,
                     size=(
-                        640 * scale + wx.SystemSettings_GetMetric(wx.SYS_VSCROLL_X),
+                        int(
+                            640 * scale + wx.SystemSettings_GetMetric(wx.SYS_VSCROLL_X)
+                        ),
                         -1,
                     ),
                     style=style,
@@ -19240,7 +19212,10 @@ class MainFrame(ReportFrame, BaseFrame, LUT3DMixin):
                     dlg.Destroy()
                     if result == wx.ID_OK:
                         self.load_cal_handler(
-                            event, profile_path, update_profile_name, load_vcgt=load_vcgt
+                            event,
+                            profile_path,
+                            update_profile_name,
+                            load_vcgt=load_vcgt,
                         )
                         return
                     # The question already said there are no settings
@@ -20096,7 +20071,7 @@ class MainFrame(ReportFrame, BaseFrame, LUT3DMixin):
         main_settings.set_whitepoint_config_with_option(option)
 
     def set_calibration_luminance_config_with_option(self, option: str) -> None:
-        """Delegate to `main_settings.set_calibration_luminance_config_with_option()`."""
+        """Delegate to `set_calibration_luminance_config_with_option()`."""
         main_settings.set_calibration_luminance_config_with_option(option)
 
     def set_tone_response_curve_config_with_option(self, option: str) -> None:

@@ -586,8 +586,10 @@ class UntetheredWindow(BaseWindow):
         QTimer.singleShot(500, lambda: self._send("Q"))
 
     def _finalize_cgats(self) -> None:
-        """Write the completed measurement as a CTI3 (port of the tail of
-        ``UntetheredFrame.finish_btn_handler``)."""
+        """Write the completed measurement as a CTI3.
+
+        Port of the tail of ``UntetheredFrame.finish_btn_handler``.
+        """
         self.cgats[0].type = b"CTI3"
         self.cgats[0].add_keyword("COLOR_REP", "RGB_XYZ")
         if self.white_XYZ[1] > 0:
@@ -623,8 +625,10 @@ class UntetheredWindow(BaseWindow):
         self.sound_on_off_btn.setIcon(_icon(16, name))
 
     def _play_sound(self, filename: str) -> None:
-        """Best-effort single sound, built lazily (port of the wx frame's
-        eager ``audio.Sound`` construction in ``__init__``).
+        """Best-effort single sound, built lazily.
+
+        Port of the wx frame's eager ``audio.Sound`` construction in
+        ``__init__``.
 
         Deferred to first use -- and wrapped defensively -- like
         ``DisplayAdjustmentWindow._play_sound``: constructing ``audio.Sound``

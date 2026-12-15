@@ -12,7 +12,6 @@ import os
 
 import pytest
 
-from DisplayCAL import config
 from DisplayCAL.cgats import CGATS
 from DisplayCAL.ui.plot.ccxx_data import (
     COMPARISON_GAMUTS,
@@ -119,11 +118,6 @@ class TestComputeCcxxPlotDataCcmx:
 class TestComputeCcxxPlotDataCcss:
     @pytest.fixture
     def cgats(self):
-        # dry_run can leak True from an unrelated test sharing this xdist
-        # worker process (pre-existing pollution, see
-        # qt-test-suite-order-dependent-flakes); force it off so spec2cie
-        # actually runs.
-        config.setcfg("dry_run", 0)
         return CGATS(CCSS_PATH)
 
     def test_detects_ccss(self, cgats):

@@ -11,7 +11,6 @@ import math
 from typing import TYPE_CHECKING, Any, SupportsIndex
 
 if TYPE_CHECKING:
-
     from typing import Self
 
 

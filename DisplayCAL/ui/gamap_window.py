@@ -393,9 +393,11 @@ class GamapWindow(BaseWindow):
         self._out_viewcond_changed(index, user_event=True)
 
     def _out_viewcond_changed(self, index: int, user_event: bool) -> None:
-        """Port of ``GamapFrame.gamap_out_viewcond_handler`` (bug-fixed, see
-        module docstring: the confirmation-gated ``setcfg`` now always runs
-        when the value actually changes, not only inside the warning branch).
+        """Port of ``GamapFrame.gamap_out_viewcond_handler`` (bug-fixed).
+
+        See the module docstring, the confirmation-gated ``setcfg`` now always
+        runs when the value actually changes, not only inside the warning
+        branch.
         """
         if self._updating or index < 0:
             return

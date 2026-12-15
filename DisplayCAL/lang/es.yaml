@@ -2111,6 +2111,10 @@
   Perfilado completado!
 "profiling.incomplete": |-
   El perfilado todavia no ha terminado.
+"profiling.incomplete.files_kept": |-
+  Los archivos de esta ejecución, incluidas las mediciones, se han guardado en:
+  %s
+  Para crear el perfil sin volver a medir, use "%s".
 "projection_television": |-
   Televisión de proyección
 "projector": |-

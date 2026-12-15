@@ -47,7 +47,8 @@ import csv
 import math
 import os
 import sys
-from typing import TYPE_CHECKING, Callable
+from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from qtpy.QtCore import Qt, QThread, Signal
 from qtpy.QtGui import QColor, QImage
@@ -3031,10 +3032,11 @@ def main() -> int:
         int: The Qt application exit code.
     """
     config.initcfg("testchart-editor")
+    # Before loading the language files, so that errors get a Qt dialog (#1144)
+    app = Application.get_or_create()
     lang.init()
     lang.update_defaults()
 
-    app = Application(sys.argv)
     window = TestchartEditorWindow()
     app.top_window = window
     window.show()

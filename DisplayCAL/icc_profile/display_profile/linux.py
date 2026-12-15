@@ -114,8 +114,11 @@ def _colord_get_display_profile(
         if display:
             xrandr_name = display.get("xrandr_name")
             if xrandr_name:
+                # bytes on X11, str from the Mutter DBus API on Wayland
+                if isinstance(xrandr_name, bytes):
+                    xrandr_name = xrandr_name.decode("utf-8", "replace")
                 edid_ = {"monitor_name": xrandr_name}
-                device_ids = [f"xrandr-{xrandr_name.decode()}"]
+                device_ids = [f"xrandr-{xrandr_name}"]
             elif os.getenv("XDG_SESSION_TYPE") == "wayland":
                 # Preliminary Wayland support under non-GNOME desktops.
                 # This still needs a lot of work.
@@ -133,7 +136,7 @@ def _colord_get_display_profile(
         try:
             profile = colord.get_default_profile(device_id)
             profile_path = profile.properties.get("Filename")
-        except colord.CDObjectQueryError:
+        except colord.CDObjectNotFoundError:
             # Device ID was not found, try next one
             continue
         except colord.CDError as exception:
@@ -251,6 +254,7 @@ def get_display_profile_linux(
             x_screen = display[2]
         x_display_name = f"{x_hostname}:{x_display}.{x_screen}"
     for option in options:
+        atom = "{}{}".format(option, "" if display_no == 0 else f"_{display_no}")
         # Linux
         # Try colord
         if colord.which("colormgr") and (
@@ -279,7 +283,8 @@ def get_display_profile_linux(
                         real_display_size_mm.get_x_icc_profile_output_atom_id(
                             display_no
                         ),
-                        real_display_size_mm.get_x_icc_profile_atom_id(display_no),
+                        real_display_size_mm.get_x_icc_profile_atom_id(display_no)
+                        or display.intern_atom(atom.encode()),
                     ]
                 ):
                     if not atom_id:
@@ -297,10 +302,7 @@ def get_display_profile_linux(
                     else:
                         if window_property and (
                             profile := ICCProfile(
-                                b"".join(
-                                    bytes(chr(n), "utf-8") for n in window_property
-                                ),
-                                use_cache=True,
+                                bytes(window_property), use_cache=True
                             )
                         ):
                             return profile
@@ -318,7 +320,6 @@ def get_display_profile_linux(
         xprop = which("xprop")
         if not xprop:
             return None
-        atom = "{}{}".format(option, "" if display_no == 0 else f"_{display_no}")
         tgt_proc = sp.Popen(
             [
                 xprop,

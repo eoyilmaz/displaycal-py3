@@ -19,9 +19,10 @@ from __future__ import annotations
 
 import contextlib
 import re
+from collections.abc import Callable
 from threading import Event
 from time import time
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING
 
 from qtpy.QtCore import QObject, QThread, QTimer, Signal
 
@@ -1734,8 +1735,10 @@ class _UniformityTerminal(QObject):
         return bool(getattr(self._window, "is_measuring", False))
 
     def Pulse(self, msg: str | None = None) -> tuple[bool, bool]:  # noqa: N802, ARG002
-        """Report the keep-going state (the wx frame's ``Pulse`` never shows
-        the message either -- see ``DisplayUniformityFrame.Pulse``).
+        """Report the keep-going state.
+
+        The wx frame's ``Pulse`` never shows the message either, see
+        ``DisplayUniformityFrame.Pulse``.
 
         Returns:
             tuple[bool, bool]: ``(keepGoing, skip)``.
@@ -1745,7 +1748,9 @@ class _UniformityTerminal(QObject):
     UpdatePulse = Pulse
 
     def UpdateProgress(  # noqa: N802
-        self, value: float, msg: str | None = None  # noqa: ARG002
+        self,
+        value: float,
+        msg: str | None = None,  # noqa: ARG002
     ) -> tuple[bool, bool]:
         """Report the keep-going state (no visible progress in the grid).
 

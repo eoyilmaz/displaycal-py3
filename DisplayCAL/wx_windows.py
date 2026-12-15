@@ -1193,7 +1193,7 @@ class BaseFrame(wx.Frame):
             try:
                 # Wait for connection
                 conn, addrport = sys._appsocket.accept()
-            except socket.timeout:
+            except TimeoutError:
                 continue
             except OSError as exception:
                 if exception.errno == errno.EWOULDBLOCK:
@@ -1238,7 +1238,7 @@ class BaseFrame(wx.Frame):
                 incoming = conn.recv(4096)
                 if isinstance(incoming, bytes):
                     incoming = incoming.decode("utf-8")
-            except socket.timeout:
+            except TimeoutError:
                 continue
             except OSError as exception:
                 if exception.errno == errno.EWOULDBLOCK:
@@ -3157,13 +3157,16 @@ class HtmlWindow(wx.html.HtmlWindow):
         """Set displayed page with system default colors."""
         html = str(source)
         bgcolor, text, linkcolor, vlinkcolor = get_html_colors()
+
+        def to_html(color: wx.Colour) -> str:
+            red, green, blue = int(color.Red()), int(color.Green()), int(color.Blue())
+            return f"#{red:02x}{green:02x}{blue:02x}"
+
         try:
-            bgcolor_html = f"#{int(bgcolor.Red()):02x}{int(bgcolor.Green()):02x}{int(bgcolor.Blue()):02x}"
-            text_html = (
-                f"#{int(text.Red()):02x}{int(text.Green()):02x}{int(text.Blue()):02x}"
-            )
-            link_html = f"#{int(linkcolor.Red()):02x}{int(linkcolor.Green()):02x}{int(linkcolor.Blue()):02x}"
-            vlink_html = f"#{int(vlinkcolor.Red()):02x}{int(vlinkcolor.Green()):02x}{int(vlinkcolor.Blue()):02x}"
+            bgcolor_html = to_html(bgcolor)
+            text_html = to_html(text)
+            link_html = to_html(linkcolor)
+            vlink_html = to_html(vlinkcolor)
         except Exception:
             bgcolor_html = "#ffffff"
             text_html = "#000000"
@@ -4486,7 +4489,8 @@ class BorderGradientButton(GradientButton):
 
         if not self.IsEnabled():
             fgcolor = wx.Colour(fgcolor.red, fgcolor.green, fgcolor.blue, 102)
-            bordercolor.Set(
+            # Build a new colour, never mutate one returned by wx in place
+            bordercolor = wx.Colour(
                 bordercolor.red,
                 bordercolor.green,
                 bordercolor.blue,
@@ -5171,7 +5175,8 @@ class CustomGrid(wx.grid.Grid):
         # Set alpha to 0 so we can detect the default color
         if not isinstance(color, wx.Colour):
             color = wx.Colour(color)
-        color.Set(color.Red(), color.Green(), color.Blue(), 0)
+        # Build a new colour, never mutate one returned by wx in place
+        color = wx.Colour(color.Red(), color.Green(), color.Blue(), 0)
         wx.grid.Grid.SetDefaultCellBackgroundColour(self, color)
 
     def SetRowLabelRenderer(self, row, renderer):
@@ -5657,7 +5662,10 @@ class CustomCellRenderer(wx.grid.PyGridCellRenderer):
                 round(min(bgcolor.Get()[i] * (v / 102.0), 255))
                 for i, v in enumerate((98, 100, 102))
             ]
-            bgcolor.Set(*newcolor)
+            # A new colour, mutating the one returned by
+            # GetCellBackgroundColour() / GetLabelBackgroundColour() in place
+            # corrupts memory and crashes while painting (macOS)
+            bgcolor = wx.Colour(*newcolor)
         rowselect = grid.GetSelectionMode() == wx.grid.Grid.wxGridSelectRows
         isCursor = grid.show_cursor_outline and (
             (row, col) == (grid.GetGridCursorRow(), grid.GetGridCursorCol())
@@ -6014,7 +6022,10 @@ class CustomRowLabelRenderer:
                     round(color.Get()[i] * (v / 102.0))
                     for i, v in enumerate((98, 100, 102))
                 ]
-                color.Set(*newcolor)
+                # A new colour, mutating the one returned by
+                # GetLabelBackgroundColour() in place corrupts memory and
+                # crashes while painting (macOS)
+                color = wx.Colour(*newcolor)
         dc.SetBrush(wx.Brush(color))
         dc.SetPen(wx.TRANSPARENT_PEN)
         dc.DrawRectangle(rect)

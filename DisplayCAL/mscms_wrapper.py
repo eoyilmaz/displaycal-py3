@@ -9,11 +9,12 @@ from ctypes import (
     WINFUNCTYPE,
     Structure,
     WinError,
+    c_long,
     c_wchar_p,
     create_unicode_buffer,
     wstring_at,
 )
-from ctypes.wintypes import BOOL, DWORD, LPWSTR
+from ctypes.wintypes import BOOL, DWORD, LONG, LPWSTR, UINT
 from typing import Any, Self
 
 from DisplayCAL.mscms_types import (
@@ -46,6 +47,15 @@ PCWSTR = c_wchar_p
 ENUM_TYPE_VERSION = DWORD(0x0300)  # Profile enumeration marker
 WIN_ERRNO_SUCCESS = 0
 WIN_ERRNO_PROFILE_NOT_ASSOCIATED = 2015
+
+
+class LUID(Structure):
+    """Windows locally unique identifier (LUID) for a display adapter."""
+
+    _fields_ = [
+        ("LowPart", DWORD),
+        ("HighPart", LONG),
+    ]
 
 
 class ENUMTYPEW(Structure):
@@ -118,6 +128,12 @@ def _errcheck_args_ret(result: Any, func: Callable[..., Any], args: Any) -> Any:
     if not result and errno != WIN_ERRNO_SUCCESS:
         raise WinError(errno)
     return args
+
+
+def _errcheck_hresult(result: Any, func: Callable[..., Any], args: Any) -> Any:  # noqa: ANN401
+    if result < 0:
+        raise WinError(result)
+    return result
 
 
 def _wrap_wcsAssociateColorProfileWithDevice() -> Callable[..., Any]:  # noqa: ANN401, N802
@@ -314,6 +330,74 @@ def _wrap_wcsSetUsePerUserProfiles() -> Callable[..., Any]:  # noqa: N802
     return set_use_per_user_profiles
 
 
+def _wrap_colorProfileAddDisplayAssociation() -> Callable[..., Any] | None:  # noqa: ANN401, N802
+    try:
+        proto = WINFUNCTYPE(c_long, WCS_PROF_SCOPE_t, PCWSTR, LUID, UINT, BOOL, BOOL)
+        paramflags = (
+            (1, "scope"),
+            (1, "profileName"),
+            (1, "targetAdapterID"),
+            (1, "sourceID"),
+            (1, "setAsDefault"),
+            (1, "associateAsAdvancedColor"),
+        )
+        fn = proto(
+            ("ColorProfileAddDisplayAssociation", ctypes.windll.mscms), paramflags
+        )
+        fn.errcheck = _errcheck_hresult
+        return fn
+    except AttributeError:
+        return None
+
+
+def _wrap_colorProfileRemoveDisplayAssociation() -> Callable[..., Any] | None:  # noqa: ANN401, N802
+    try:
+        proto = WINFUNCTYPE(c_long, WCS_PROF_SCOPE_t, PCWSTR, LUID, UINT, BOOL)
+        paramflags = (
+            (1, "scope"),
+            (1, "profileName"),
+            (1, "targetAdapterID"),
+            (1, "sourceID"),
+            (1, "dissociateAdvancedColor"),
+        )
+        fn = proto(
+            ("ColorProfileRemoveDisplayAssociation", ctypes.windll.mscms), paramflags
+        )
+        fn.errcheck = _errcheck_hresult
+        return fn
+    except AttributeError:
+        return None
+
+
+def _wrap_colorProfileSetDisplayDefaultAssociation() -> Callable[..., Any] | None:  # noqa: ANN401, N802
+    try:
+        proto = WINFUNCTYPE(
+            c_long,
+            WCS_PROF_SCOPE_t,
+            PCWSTR,
+            COLORPROFILETYPE_t,
+            COLORPROFILESUBTYPE_t,
+            LUID,
+            UINT,
+        )
+        paramflags = (
+            (1, "scope"),
+            (1, "profileName"),
+            (1, "profileType"),
+            (1, "profileSubType"),
+            (1, "targetAdapterID"),
+            (1, "sourceID"),
+        )
+        fn = proto(
+            ("ColorProfileSetDisplayDefaultAssociation", ctypes.windll.mscms),
+            paramflags,
+        )
+        fn.errcheck = _errcheck_hresult
+        return fn
+    except AttributeError:
+        return None
+
+
 class WCS:
     """Wrapper for WCS API calls."""
 
@@ -337,6 +421,15 @@ class WCS:
         self._wcsSetDefaultColorProfile = _wrap_wcsSetDefaultColorProfile()
         self._wcsGetUsePerUserProfiles = _wrap_wcsGetUsePerUserProfiles()
         self._wcsSetUsePerUserProfiles = _wrap_wcsSetUsePerUserProfiles()
+        self._colorProfileAddDisplayAssociation = (
+            _wrap_colorProfileAddDisplayAssociation()
+        )
+        self._colorProfileRemoveDisplayAssociation = (
+            _wrap_colorProfileRemoveDisplayAssociation()
+        )
+        self._colorProfileSetDisplayDefaultAssociation = (
+            _wrap_colorProfileSetDisplayDefaultAssociation()
+        )
 
     def AssociateColorProfileWithDevice(  # noqa: N802
         self, scope: WCS_PROF_SCOPE, profile_name: str, device_key: str
@@ -654,3 +747,78 @@ class WCS:
         enum_record = ENUMTYPEW.create_monitor_profile_filter(device_key)
         size = self.EnumColorProfilesSize(scope, enum_record)
         return self.EnumColorProfiles(scope, enum_record, size)
+
+    def AddDisplayColorProfileAssociation(  # noqa: N802
+        self,
+        scope: WCS_PROF_SCOPE,
+        profile_name: str,
+        adapter_id_low: int,
+        adapter_id_high: int,
+        source_id: int,
+        set_as_default: bool = True,
+        associate_as_advanced_color: bool = False,
+    ) -> None:
+        """Associate a display profile via ColorProfileAddDisplayAssociation."""
+        if self._colorProfileAddDisplayAssociation is None:
+            raise NotImplementedError(
+                "ColorProfileAddDisplayAssociation is not available on this OS"
+            )
+        luid = LUID(adapter_id_low, adapter_id_high)
+        self._colorProfileAddDisplayAssociation(
+            scope,
+            profile_name,
+            luid,
+            source_id,
+            bool(set_as_default),
+            bool(associate_as_advanced_color),
+        )
+
+    def RemoveDisplayColorProfileAssociation(  # noqa: N802
+        self,
+        scope: WCS_PROF_SCOPE,
+        profile_name: str,
+        adapter_id_low: int,
+        adapter_id_high: int,
+        source_id: int,
+        dissociate_advanced_color: bool = False,
+    ) -> None:
+        """Disassociate a display profile via ColorProfileRemoveDisplayAssociation."""
+        if self._colorProfileRemoveDisplayAssociation is None:
+            raise NotImplementedError(
+                "ColorProfileRemoveDisplayAssociation is not available on this OS"
+            )
+        luid = LUID(adapter_id_low, adapter_id_high)
+        self._colorProfileRemoveDisplayAssociation(
+            scope,
+            profile_name,
+            luid,
+            source_id,
+            bool(dissociate_advanced_color),
+        )
+
+    def SetDisplayDefaultColorProfileAssociation(  # noqa: N802
+        self,
+        scope: WCS_PROF_SCOPE,
+        profile_name: str,
+        adapter_id_low: int,
+        adapter_id_high: int,
+        source_id: int,
+        c_prof_type: COLORPROFILETYPE = COLORPROFILETYPE.CPT_ICC,
+        c_prof_subtype: COLORPROFILESUBTYPE = (
+            COLORPROFILESUBTYPE.CPST_STANDARD_DISPLAY_COLOR_MODE
+        ),
+    ) -> None:
+        """Set the default profile via ColorProfileSetDisplayDefaultAssociation."""
+        if self._colorProfileSetDisplayDefaultAssociation is None:
+            raise NotImplementedError(
+                "ColorProfileSetDisplayDefaultAssociation is not available on this OS"
+            )
+        luid = LUID(adapter_id_low, adapter_id_high)
+        self._colorProfileSetDisplayDefaultAssociation(
+            scope,
+            profile_name,
+            c_prof_type,
+            c_prof_subtype,
+            luid,
+            source_id,
+        )

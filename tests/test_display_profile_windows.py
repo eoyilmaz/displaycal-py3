@@ -8,6 +8,7 @@ import pytest
 
 from DisplayCAL.icc_profile.constants import WCS_PROFILE_MANAGEMENT_SCOPE
 from DisplayCAL.icc_profile.display_profile import windows as _icc
+from DisplayCAL.mscms_types import COLORPROFILESUBTYPE, COLORPROFILETYPE
 
 DEVICEKEY = (
     "\\Registry\\Machine\\System\\CurrentControlSet\\Control\\Class\\"
@@ -65,6 +66,73 @@ class FakeWCS:
 
     def get_device_color_profile_list(self, scope, device_key):
         return list(self.profiles)
+
+    def add_display_color_profile_association(
+        self,
+        scope,
+        profile_name,
+        adapter_id_low,
+        adapter_id_high,
+        source_id,
+        set_as_default=True,
+        associate_as_advanced_color=False,
+    ):
+        self.calls.append(
+            (
+                "add_display",
+                scope,
+                profile_name,
+                adapter_id_low,
+                adapter_id_high,
+                source_id,
+                set_as_default,
+                associate_as_advanced_color,
+            )
+        )
+
+    def remove_display_color_profile_association(
+        self,
+        scope,
+        profile_name,
+        adapter_id_low,
+        adapter_id_high,
+        source_id,
+        dissociate_advanced_color=False,
+    ):
+        self.calls.append(
+            (
+                "remove_display",
+                scope,
+                profile_name,
+                adapter_id_low,
+                adapter_id_high,
+                source_id,
+                dissociate_advanced_color,
+            )
+        )
+
+    def set_display_default_color_profile_association(
+        self,
+        scope,
+        profile_name,
+        adapter_id_low,
+        adapter_id_high,
+        source_id,
+        c_prof_type=COLORPROFILETYPE.CPT_ICC,
+        c_prof_subtype=COLORPROFILESUBTYPE.CPST_STANDARD_DISPLAY_COLOR_MODE,
+    ):
+        self.calls.append(
+            (
+                "set_display_default",
+                scope,
+                profile_name,
+                adapter_id_low,
+                adapter_id_high,
+                source_id,
+                c_prof_type,
+                c_prof_subtype,
+            )
+        )
 
 
 @pytest.fixture()
@@ -142,3 +210,74 @@ def test_set_display_profile_uses_per_user_scope(fake_wcs, monkeypatch):
     monkeypatch.setattr(_icc, "util_win", util_win, raising=False)
     assert _icc.set_display_profile("a.icc", devicekey=DEVICEKEY)
     assert wcs.profiles == ["b.icc", "a.icc"]
+
+
+def test_set_advanced_color_display_profile_uses_display_color_api(
+    fake_wcs, monkeypatch
+):
+    """Advanced Color set uses ColorProfileAdd/SetDisplayDefaultAssociation (#1119)."""
+    wcs = fake_wcs([])
+    util_win = mock.Mock()
+    util_win.per_user_profiles_isenabled.return_value = True
+    util_win.get_display_config_source.return_value = (1234, 0, 1)
+    monkeypatch.setattr(_icc, "util_win", util_win, raising=False)
+
+    assert _icc.set_display_profile(
+        "hdr.icc",
+        devicekey=DEVICEKEY,
+        advanced_color=True,
+        gdi_device_name=r"\\.\DISPLAY1",
+    )
+    assert wcs.calls == [
+        ("add_display", SCOPE, "hdr.icc", 1234, 0, 1, True, True),
+        (
+            "set_display_default",
+            SCOPE,
+            "hdr.icc",
+            1234,
+            0,
+            1,
+            COLORPROFILETYPE.CPT_ICC,
+            COLORPROFILESUBTYPE.CPST_EXTENDED_DISPLAY_COLOR_MODE,
+        ),
+    ]
+
+
+def test_unset_advanced_color_display_profile_uses_display_color_api(
+    fake_wcs, monkeypatch
+):
+    """Advanced Color unset uses ColorProfileRemoveDisplayAssociation (#1119)."""
+    wcs = fake_wcs([])
+    util_win = mock.Mock()
+    util_win.per_user_profiles_isenabled.return_value = True
+    util_win.get_display_config_source.return_value = (1234, 0, 1)
+    monkeypatch.setattr(_icc, "util_win", util_win, raising=False)
+
+    assert _icc.unset_display_profile(
+        "hdr.icc",
+        devicekey=DEVICEKEY,
+        advanced_color=True,
+        gdi_device_name=r"\\.\DISPLAY1",
+    )
+    assert wcs.calls == [
+        ("remove_display", SCOPE, "hdr.icc", 1234, 0, 1, True),
+    ]
+
+
+def test_set_advanced_color_returns_false_when_display_config_missing(
+    fake_wcs, monkeypatch
+):
+    """Missing DisplayConfig source fails cleanly without touching SDR WCS."""
+    wcs = fake_wcs([])
+    util_win = mock.Mock()
+    util_win.per_user_profiles_isenabled.return_value = True
+    util_win.get_display_config_source.return_value = None
+    monkeypatch.setattr(_icc, "util_win", util_win, raising=False)
+
+    assert not _icc.set_display_profile(
+        "hdr.icc",
+        devicekey=DEVICEKEY,
+        advanced_color=True,
+        gdi_device_name=r"\\.\DISPLAY1",
+    )
+    assert wcs.calls == []

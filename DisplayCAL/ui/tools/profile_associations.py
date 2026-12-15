@@ -68,11 +68,15 @@ from DisplayCAL.util_list import natsort_key_factory
 from DisplayCAL.util_os import is_superuser, safe_glob
 
 if sys.platform == "win32":
-    from DisplayCAL.icc_profile import _winreg_get_display_profiles
+    from DisplayCAL.icc_profile import (
+        _winreg_get_display_profiles,
+        _winreg_get_display_profiles_by_slot,
+    )
     from DisplayCAL.util_win import (
         USE_REGISTRY,
         enable_per_user_profiles,
         get_first_display_device,
+        is_advanced_color_enabled,
         per_user_profiles_isenabled,
     )
 
@@ -184,6 +188,7 @@ class ProfileAssociationsDialog(QDialog):
         self.monitors: list = []
         self.profiles: list[str] = []
         self.current_user = False
+        self.advanced_color = False
         self._identification_overlays: dict = {}
         self._profile_info_window = None
 
@@ -422,7 +427,13 @@ class ProfileAssociationsDialog(QDialog):
             current_user = False
             scope_changed = False
         monkey = device.DeviceKey.split("\\")[-2:]
-        profiles = _winreg_get_display_profiles(monkey, current_user)
+        gdi_device = _moninfo.get("Device") if _moninfo else None
+        advanced_color = bool(gdi_device and is_advanced_color_enabled(gdi_device))
+        self.advanced_color = advanced_color
+        slot = "ICMProfileAC" if advanced_color else "ICMProfile"
+        profiles = list(
+            _winreg_get_display_profiles_by_slot(monkey, current_user)[slot]
+        )
         profiles.reverse()
         profiles_changed = profiles != self.profiles
         if profiles_changed:
@@ -615,11 +626,23 @@ class ProfileAssociationsDialog(QDialog):
             QApplication.beep()
             return
         _display, _edid, moninfo, device = self.monitors[dindex]
+        gdi_device = moninfo.get("Device") if moninfo else None
+        advanced_color = bool(gdi_device and is_advanced_color_enabled(gdi_device))
         device0 = get_first_display_device(moninfo["Device"])
         if device0 and device:
-            self._update_device(fn, arg0, device.DeviceKey)
+            self._update_device(
+                fn,
+                arg0,
+                device.DeviceKey,
+                advanced_color=advanced_color,
+                gdi_device_name=gdi_device,
+            )
             if (
-                getcfg("profile_loader.fix_profile_associations")
+                not (
+                    advanced_color
+                    and fn in (set_display_profile, unset_display_profile)
+                )
+                and getcfg("profile_loader.fix_profile_associations")
                 and device.DeviceKey != device0.DeviceKey
                 and self.pl._can_fix_profile_associations()
             ):
@@ -629,7 +652,13 @@ class ProfileAssociationsDialog(QDialog):
             QApplication.beep()
 
     def _update_device(
-        self, fn: Callable, arg0: object, devicekey: str, show_error: bool = True
+        self,
+        fn: Callable,
+        arg0: object,
+        devicekey: str,
+        show_error: bool = True,
+        advanced_color: bool = False,
+        gdi_device_name: str | None = None,
     ) -> None:
         if (
             not USE_REGISTRY
@@ -640,13 +669,24 @@ class ProfileAssociationsDialog(QDialog):
             # otherwise the associations will be lost after enabling
             # per-user if a system default profile was set (but only if we
             # call WcsSetUsePerUserProfiles instead of setting the underlying
-            # registry value directly)
+            # registry value directly). Only re-associate SDR (`ICMProfile`)
+            # entries so Advanced Color profiles are not copied into SDR (#1119).
             monkey = devicekey.split("\\")[-2:]
-            profiles = _winreg_get_display_profiles(monkey, True)
+            profiles = _winreg_get_display_profiles(
+                monkey, True, exclude_advanced_color=True
+            )
         else:
             profiles = []
         try:
-            fn(arg0, devicekey=devicekey)
+            if advanced_color and fn in (set_display_profile, unset_display_profile):
+                fn(
+                    arg0,
+                    devicekey=devicekey,
+                    advanced_color=True,
+                    gdi_device_name=gdi_device_name,
+                )
+            else:
+                fn(arg0, devicekey=devicekey)
         except Exception as exception:
             print(
                 f"{fn.__name__}({arg0!r}, devicekey={devicekey!r}):",

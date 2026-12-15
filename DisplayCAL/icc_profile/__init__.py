@@ -38,6 +38,7 @@ from DisplayCAL.icc_profile.constants import (
 )
 from DisplayCAL.icc_profile.display_profile import (
     _winreg_get_display_profiles,
+    _winreg_get_display_profiles_by_slot,
     get_display_profile,
     get_display_profile_linux,
     get_display_profile_macos,
@@ -163,6 +164,7 @@ __all__ = [
     "XYZType",
     "_mp_apply",
     "_winreg_get_display_profiles",
+    "_winreg_get_display_profiles_by_slot",
     "create_RGB_A2B_XYZ",
     "create_synthetic_clut_profile",
     "create_synthetic_hdr_clut_profile",

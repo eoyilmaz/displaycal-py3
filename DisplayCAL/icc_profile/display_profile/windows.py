@@ -15,6 +15,7 @@ from DisplayCAL.icc_profile.constants import (
     COLOR_PROFILE_TYPE,
     WCS_PROFILE_MANAGEMENT_SCOPE,
 )
+from DisplayCAL.mscms_types import COLORPROFILESUBTYPE, COLORPROFILETYPE
 
 if sys.platform == "win32":
     import winreg
@@ -607,13 +608,74 @@ def _wcs_unset_display_profile(
     return profile_name not in profiles
 
 
+def _wcs_set_advanced_color_display_profile(
+    gdi_device_name: str,
+    profile_name: str,
+    scope: int = WCS_PROFILE_MANAGEMENT_SCOPE["CURRENT_USER"],
+) -> bool:
+    """Associate and set an Advanced Color (ICMProfileAC) display profile.
+
+    Uses the Windows 11 display color profile APIs
+    (``ColorProfileAddDisplayAssociation`` and
+    ``ColorProfileSetDisplayDefaultAssociation`` with
+    ``CPST_EXTENDED_DISPLAY_COLOR_MODE``), which manage the ``ICMProfileAC`` slot
+    that legacy ``WcsAssociateColorProfileWithDevice`` does not support (#1119).
+    """
+    source = util_win.get_display_config_source(gdi_device_name)
+    if not source:
+        return False
+    adapter_low, adapter_high, source_id = source
+    mscms.add_display_color_profile_association(
+        scope,
+        profile_name,
+        adapter_low,
+        adapter_high,
+        source_id,
+        set_as_default=True,
+        associate_as_advanced_color=True,
+    )
+    mscms.set_display_default_color_profile_association(
+        scope,
+        profile_name,
+        adapter_low,
+        adapter_high,
+        source_id,
+        c_prof_type=COLORPROFILETYPE.CPT_ICC,
+        c_prof_subtype=COLORPROFILESUBTYPE.CPST_EXTENDED_DISPLAY_COLOR_MODE,
+    )
+    return True
+
+
+def _wcs_unset_advanced_color_display_profile(
+    gdi_device_name: str,
+    profile_name: str,
+    scope: int = WCS_PROFILE_MANAGEMENT_SCOPE["CURRENT_USER"],
+) -> bool:
+    """Disassociate an Advanced Color (ICMProfileAC) display profile (#1119)."""
+    source = util_win.get_display_config_source(gdi_device_name)
+    if not source:
+        return False
+    adapter_low, adapter_high, source_id = source
+    mscms.remove_display_color_profile_association(
+        scope,
+        profile_name,
+        adapter_low,
+        adapter_high,
+        source_id,
+        dissociate_advanced_color=True,
+    )
+    return True
+
+
 def set_display_profile(
     profile_name: str,
     display_no: int = 0,
     devicekey: None | str = None,
     use_active_display_device: bool = True,
+    advanced_color: bool = False,
+    gdi_device_name: None | str = None,
 ) -> bool:
-    """Set the current default WCS color profile for the given device.
+    r"""Set the current default WCS color profile for the given device.
 
     Args:
         profile_name (str): The name of the profile to be set.
@@ -621,6 +683,11 @@ def set_display_profile(
         devicekey (str): The device key of the display.
         use_active_display_device (bool): Whether to use the active display
             device.
+        advanced_color (bool): If True, associate and set the profile in the
+            Windows 11 Advanced Color (``ICMProfileAC``) slot instead of SDR.
+        gdi_device_name (None | str): Optional GDI device name (e.g.
+            ``'\\.\DISPLAY1'``) used to resolve DisplayConfig IDs for
+            Advanced Color operations.
 
     Returns:
         bool: True if the profile was set successfully, False otherwise.
@@ -637,6 +704,15 @@ def set_display_profile(
             scope = WCS_PROFILE_MANAGEMENT_SCOPE["CURRENT_USER"]
         else:
             scope = WCS_PROFILE_MANAGEMENT_SCOPE["SYSTEM_WIDE"]
+        if advanced_color:
+            gdi_name = gdi_device_name or util_win.get_gdi_device_name_for_devicekey(
+                str(devicekey)
+            )
+            if not gdi_name:
+                return False
+            return _wcs_set_advanced_color_display_profile(
+                gdi_name, profile_name, scope
+            )
         return _wcs_set_display_profile(str(devicekey), profile_name, scope)
     # TODO: Implement for XP
     return False
@@ -647,8 +723,10 @@ def unset_display_profile(
     display_no: int = 0,
     devicekey: None | str = None,
     use_active_display_device: bool = True,
+    advanced_color: bool = False,
+    gdi_device_name: None | str = None,
 ) -> bool:
-    """Unset the current default WCS color profile for the given device.
+    r"""Unset the current default WCS color profile for the given device.
 
     If the device is a display, this will also set its video card gamma ramps
     to linear* if the given profile is the display's current default profile
@@ -665,6 +743,11 @@ def unset_display_profile(
             None, which means the active display device will be used.
         use_active_display_device (bool, optional): Whether to use the active
             display device. Defaults to True.
+        advanced_color (bool): If True, disassociate the profile from the
+            Windows 11 Advanced Color (``ICMProfileAC``) slot instead of SDR.
+        gdi_device_name (None | str): Optional GDI device name (e.g.
+            ``'\\.\DISPLAY1'``) used to resolve DisplayConfig IDs for
+            Advanced Color operations.
 
     Returns:
         bool: True if the profile was unset successfully, False otherwise.
@@ -681,6 +764,15 @@ def unset_display_profile(
             scope = WCS_PROFILE_MANAGEMENT_SCOPE["CURRENT_USER"]
         else:
             scope = WCS_PROFILE_MANAGEMENT_SCOPE["SYSTEM_WIDE"]
+        if advanced_color:
+            gdi_name = gdi_device_name or util_win.get_gdi_device_name_for_devicekey(
+                str(devicekey)
+            )
+            if not gdi_name:
+                return False
+            return _wcs_unset_advanced_color_display_profile(
+                gdi_name, profile_name, scope
+            )
         return _wcs_unset_display_profile(str(devicekey), profile_name, scope)
     # TODO: Implement for XP
     return False

@@ -178,3 +178,137 @@ def test_add_remove_set_default_beep_when_nothing_selected(qapp, monkeypatch):
         assert called == []
     finally:
         dialog.close()
+
+
+class _FakeDevice:
+    def __init__(self, device_key: str) -> None:
+        self.DeviceKey = device_key
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows profile slot tests")
+def test_update_profiles_lists_only_sdr_slot_when_advanced_color_off(qapp, monkeypatch):
+    """In SDR mode, ICMProfileAC entries must not appear or steal (Default) (#1119)."""
+    dev = _FakeDevice(
+        r"\Registry\Machine\System\CurrentControlSet\Control\Class\{guid}\0001"
+    )
+    mon = ("Display 1", None, {"Device": r"\\.\DISPLAY1"}, dev)
+    monkeypatch.setattr(pa, "per_user_profiles_isenabled", lambda devicekey=None: True)
+    monkeypatch.setattr(pa, "is_advanced_color_enabled", lambda gdi: False)
+    monkeypatch.setattr(
+        pa,
+        "_winreg_get_display_profiles_by_slot",
+        lambda monkey, cu: {
+            "ICMProfile": ["sdr_older.icc", "sdr_default.icc"],
+            "ICMProfileAC": ["hdr_profile.icc"],
+        },
+    )
+    monkeypatch.setattr(pa, "get_profile_desc", lambda p, *_a: p)
+
+    dialog = _make_dialog(qapp, pl=_StubPL(monitors=[mon]))
+    try:
+        assert dialog.profiles == ["sdr_default.icc", "sdr_older.icc"]
+        assert dialog.profiles_table.rowCount() == 2
+        assert dialog.profiles_table.item(0, 0).text().startswith("sdr_default.icc (")
+        assert dialog.profiles_table.item(1, 0).text() == "sdr_older.icc"
+    finally:
+        dialog.close()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows profile slot tests")
+def test_update_profiles_and_actions_use_ac_slot_when_advanced_color_on(
+    qapp, monkeypatch
+):
+    """In Advanced Color mode, dialog lists ICMProfileAC and routes actions to it (#1119)."""
+    dev = _FakeDevice(
+        r"\Registry\Machine\System\CurrentControlSet\Control\Class\{guid}\0001"
+    )
+    mon = ("Display 1", None, {"Device": r"\\.\DISPLAY1"}, dev)
+    monkeypatch.setattr(pa, "per_user_profiles_isenabled", lambda devicekey=None: True)
+    monkeypatch.setattr(pa, "is_advanced_color_enabled", lambda gdi: True)
+    monkeypatch.setattr(pa, "get_first_display_device", lambda gdi: dev)
+    monkeypatch.setattr(
+        pa,
+        "_winreg_get_display_profiles_by_slot",
+        lambda monkey, cu: {
+            "ICMProfile": ["sdr_default.icc"],
+            "ICMProfileAC": ["hdr_older.icc", "hdr_default.icc"],
+        },
+    )
+    monkeypatch.setattr(pa, "get_profile_desc", lambda p, *_a: p)
+
+    set_calls = []
+    unset_calls = []
+    monkeypatch.setattr(
+        pa, "set_display_profile", lambda *a, **kw: set_calls.append((a, kw))
+    )
+    monkeypatch.setattr(
+        pa, "unset_display_profile", lambda *a, **kw: unset_calls.append((a, kw))
+    )
+
+    dialog = _make_dialog(qapp, pl=_StubPL(monitors=[mon]))
+    try:
+        assert dialog.profiles == ["hdr_default.icc", "hdr_older.icc"]
+        assert dialog.profiles_table.item(0, 0).text().startswith("hdr_default.icc (")
+
+        dialog.profiles_table.selectRow(1)
+        dialog.set_as_default()
+        assert set_calls == [
+            (
+                ("hdr_older.icc",),
+                {
+                    "devicekey": dev.DeviceKey,
+                    "advanced_color": True,
+                    "gdi_device_name": r"\\.\DISPLAY1",
+                },
+            )
+        ]
+
+        dialog.profiles_table.selectRow(0)
+        dialog.remove_profile()
+        assert unset_calls == [
+            (
+                ("hdr_default.icc",),
+                {
+                    "devicekey": dev.DeviceKey,
+                    "advanced_color": True,
+                    "gdi_device_name": r"\\.\DISPLAY1",
+                },
+            )
+        ]
+    finally:
+        dialog.close()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows profile slot tests")
+def test_enable_per_user_profiles_reassociates_only_sdr_entries(qapp, monkeypatch):
+    """Enabling 'Use my settings' must not copy ICMProfileAC entries into SDR (#1119)."""
+    dev_key = r"\Registry\Machine\System\CurrentControlSet\Control\Class\{guid}\0001"
+    monkeypatch.setattr(pa, "USE_REGISTRY", False)
+    monkeypatch.setattr(pa, "per_user_profiles_isenabled", lambda devicekey=None: False)
+
+    winreg_calls = []
+
+    def _fake_winreg(monkey, current_user=False, exclude_advanced_color=False):
+        winreg_calls.append((monkey, current_user, exclude_advanced_color))
+        return ["sdr_only.icc"] if exclude_advanced_color else ["sdr_only.icc", "hdr.icc"]
+
+    monkeypatch.setattr(pa, "_winreg_get_display_profiles", _fake_winreg)
+    enabled_calls = []
+    monkeypatch.setattr(
+        pa, "enable_per_user_profiles", lambda val, devicekey=None: enabled_calls.append(val)
+    )
+    reassoc_calls = []
+    monkeypatch.setattr(
+        pa,
+        "set_display_profile",
+        lambda name, devicekey=None: reassoc_calls.append((name, devicekey)),
+    )
+
+    dialog = _make_dialog(qapp)
+    try:
+        dialog._update_device(pa.enable_per_user_profiles, True, dev_key)
+        assert winreg_calls == [(["{guid}", "0001"], True, True)]
+        assert enabled_calls == [True]
+        assert reassoc_calls == [("sdr_only.icc", dev_key)]
+    finally:
+        dialog.close()

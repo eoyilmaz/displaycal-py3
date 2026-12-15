@@ -837,6 +837,72 @@ class WCSManager:
             "SetUsePerUserProfiles", device_key, new_state, device_class
         )
 
+    def add_display_color_profile_association(
+        self,
+        scope: WCS_PROF_SCOPE,
+        profile_name: str,
+        adapter_id_low: int,
+        adapter_id_high: int,
+        source_id: int,
+        set_as_default: bool = True,
+        associate_as_advanced_color: bool = False,
+    ) -> None:
+        """Associate a color profile with a display (SDR or Advanced Color)."""
+        self._call_wcs_method(
+            "AddDisplayColorProfileAssociation",
+            scope,
+            profile_name,
+            adapter_id_low,
+            adapter_id_high,
+            source_id,
+            set_as_default,
+            associate_as_advanced_color,
+        )
+
+    def remove_display_color_profile_association(
+        self,
+        scope: WCS_PROF_SCOPE,
+        profile_name: str,
+        adapter_id_low: int,
+        adapter_id_high: int,
+        source_id: int,
+        dissociate_advanced_color: bool = False,
+    ) -> None:
+        """Remove a color profile association from a display (SDR or Advanced Color)."""
+        self._call_wcs_method(
+            "RemoveDisplayColorProfileAssociation",
+            scope,
+            profile_name,
+            adapter_id_low,
+            adapter_id_high,
+            source_id,
+            dissociate_advanced_color,
+        )
+
+    def set_display_default_color_profile_association(
+        self,
+        scope: WCS_PROF_SCOPE,
+        profile_name: str,
+        adapter_id_low: int,
+        adapter_id_high: int,
+        source_id: int,
+        c_prof_type: COLORPROFILETYPE = COLORPROFILETYPE.CPT_ICC,
+        c_prof_subtype: COLORPROFILESUBTYPE = (
+            COLORPROFILESUBTYPE.CPST_STANDARD_DISPLAY_COLOR_MODE
+        ),
+    ) -> None:
+        """Set the default color profile for a display (SDR or Advanced Color)."""
+        self._call_wcs_method(
+            "SetDisplayDefaultColorProfileAssociation",
+            scope,
+            profile_name,
+            adapter_id_low,
+            adapter_id_high,
+            source_id,
+            c_prof_type,
+            c_prof_subtype,
+        )
+
 
 class WCSManagerProxy:
     """Proxy class for WCSManager to ensure single instance and lazy initialization."""

@@ -97,7 +97,10 @@ if sys.platform == "win32":
     import win32ts
     import winerror
 
-    from DisplayCAL.icc_profile import _winreg_get_display_profiles
+    from DisplayCAL.icc_profile import (
+        _winreg_get_display_profiles,
+        _winreg_get_display_profiles_by_slot,
+    )
     from DisplayCAL.icc_profile.display_profile.windows import (
         get_last_display_profile_selection,
     )
@@ -115,6 +118,7 @@ if sys.platform == "win32":
         get_first_display_device,
         get_process_filename,
         get_real_display_devices_info,
+        is_advanced_color_enabled,
         per_user_profiles_isenabled,
         run_as_admin,
     )
@@ -643,6 +647,7 @@ class ProfileAssociationsDialog(InfoDialog):
         self.profile_info = {}
         self.profiles = []
         self.current_user = False
+        self.advanced_color = False
         self.display_identification_frames = {}
         InfoDialog.__init__(
             self,
@@ -1022,11 +1027,23 @@ class ProfileAssociationsDialog(InfoDialog):
         """
         dindex = self.display_ctrl.GetSelection()
         display, edid, moninfo, device = self.monitors[dindex]
+        gdi_device = moninfo.get("Device") if moninfo else None
+        advanced_color = bool(gdi_device and is_advanced_color_enabled(gdi_device))
         device0 = get_first_display_device(moninfo["Device"])
         if device0 and device:
-            self._update_device(fn, arg0, device.DeviceKey)
+            self._update_device(
+                fn,
+                arg0,
+                device.DeviceKey,
+                advanced_color=advanced_color,
+                gdi_device_name=gdi_device,
+            )
             if (
-                getcfg("profile_loader.fix_profile_associations")
+                not (
+                    advanced_color
+                    and fn in (set_display_profile, unset_display_profile)
+                )
+                and getcfg("profile_loader.fix_profile_associations")
                 and device.DeviceKey != device0.DeviceKey
                 and self.pl._can_fix_profile_associations()
             ):
@@ -1041,6 +1058,8 @@ class ProfileAssociationsDialog(InfoDialog):
         arg0: Any,  # noqa: ANN401
         devicekey: str,
         show_error: bool = True,
+        advanced_color: bool = False,
+        gdi_device_name: None | str = None,
     ) -> None:
         """Update the display profile for a specific device.
 
@@ -1049,6 +1068,10 @@ class ProfileAssociationsDialog(InfoDialog):
             arg0 (Any): The argument to pass to the function.
             devicekey (str): The device key for the display.
             show_error (bool): Whether to show an error dialog on failure.
+            advanced_color (bool): Whether to manage the Advanced Color
+                (``ICMProfileAC``) slot instead of SDR (``ICMProfile``).
+            gdi_device_name (None | str): GDI display name for Advanced Color
+                DisplayConfig lookup.
         """
         if (
             not USE_REGISTRY
@@ -1059,13 +1082,25 @@ class ProfileAssociationsDialog(InfoDialog):
             # display, otherwise the associations will be lost
             # after enabling per-user if a system default profile
             # was set (but only if we call WcsSetUsePerUserProfiles
-            # instead of setting the underlying registry value directly)
+            # instead of setting the underlying registry value directly).
+            # Only re-associate SDR (`ICMProfile`) entries so Advanced Color
+            # profiles are not copied into the SDR list (#1119).
             monkey = devicekey.split("\\")[-2:]
-            profiles = _winreg_get_display_profiles(monkey, True)
+            profiles = _winreg_get_display_profiles(
+                monkey, True, exclude_advanced_color=True
+            )
         else:
             profiles = []
         try:
-            fn(arg0, devicekey=devicekey)
+            if advanced_color and fn in (set_display_profile, unset_display_profile):
+                fn(
+                    arg0,
+                    devicekey=devicekey,
+                    advanced_color=True,
+                    gdi_device_name=gdi_device_name,
+                )
+            else:
+                fn(arg0, devicekey=devicekey)
         except Exception as exception:
             print(
                 f"{fn.__name__}({arg0!r}, devicekey={devicekey!r}):",
@@ -1172,7 +1207,13 @@ class ProfileAssociationsDialog(InfoDialog):
             current_user = False
             scope_changed = False
         monkey = device.DeviceKey.split("\\")[-2:]
-        profiles = _winreg_get_display_profiles(monkey, current_user)
+        gdi_device = _moninfo.get("Device") if _moninfo else None
+        advanced_color = bool(gdi_device and is_advanced_color_enabled(gdi_device))
+        self.advanced_color = advanced_color
+        slot = "ICMProfileAC" if advanced_color else "ICMProfile"
+        profiles = list(
+            _winreg_get_display_profiles_by_slot(monkey, current_user)[slot]
+        )
         profiles.reverse()
         profiles_changed = profiles != self.profiles
         if profiles_changed:

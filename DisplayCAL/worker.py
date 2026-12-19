@@ -15519,10 +15519,11 @@ BEGIN_DATA
                             ),
                             None,
                         )
-                    ti3_data = profile.tags.get("CIED", b"") or profile.tags.get(
+                    # The measurement data the profile was made from, CTI3 format
+                    embedded_ti3 = profile.tags.get("CIED", b"") or profile.tags.get(
                         "targ", b""
                     )
-                    ti3_lines = [line.strip() for line in BytesIO(ti3_data)]
+                    ti3_lines = [line.strip() for line in BytesIO(embedded_ti3)]
                 elif ext.lower() == ".ti1":
                     shutil.copyfile(f"{filename}{ext}", f"{inoutfile}.ti1")
                 else:  # ti3

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 import pytest
 
@@ -50,9 +51,21 @@ class _FakeProfile:
         self.tags = tags
 
 
+# Config keys these tests change, put back after each test so they don't leak
+# into later tests on the same worker (``config.initcfg()`` doesn't reset the
+# in-memory config)
+CHANGED_CFG_KEYS = (
+    "extra_args.dispread",
+    "profile.name.expanded",
+    "testchart.file",
+    "testchart.patch_sequence",
+)
+
+
 @pytest.fixture()
 def prepared_worker(tmp_path, monkeypatch):
     """Return a Worker wired to an isolated temp directory and stubbed Argyll."""
+    saved_cfg = {key: config.getcfg(key) for key in CHANGED_CFG_KEYS}
     config.initcfg()
     lang.init()
     lang.update_defaults()
@@ -75,7 +88,9 @@ def prepared_worker(tmp_path, monkeypatch):
         "add_measurement_features",
         lambda args, *a, **kw: True,
     )
-    return worker, work_dir
+    yield worker, work_dir
+    for key, value in saved_cfg.items():
+        config.setcfg(key, value)
 
 
 @pytest.mark.parametrize("ext", [".icc", ".icm"])
@@ -98,7 +113,7 @@ def test_prepare_dispread_writes_ti1_from_icc_profile(
     assert not isinstance(cmd, Exception), cmd
     ti1_path = f"{args[-1]}.ti1"
     assert os.path.isfile(ti1_path)
-    content = open(ti1_path, "rb").read()
+    content = Path(ti1_path).read_bytes()
     assert b"CTI1" in content
     assert b"BEGIN_DATA" in content
 
@@ -134,7 +149,7 @@ def test_prepare_dispread_writes_ti1_from_ti3_file(prepared_worker, tmp_path):
     assert not isinstance(cmd, Exception), cmd
     ti1_path = f"{args[-1]}.ti1"
     assert os.path.isfile(ti1_path)
-    assert b"CTI1" in open(ti1_path, "rb").read()
+    assert b"CTI1" in Path(ti1_path).read_bytes()
 
 
 def test_prepare_dispread_copies_ti1_file(prepared_worker, tmp_path):
@@ -149,4 +164,4 @@ def test_prepare_dispread_copies_ti1_file(prepared_worker, tmp_path):
     assert not isinstance(cmd, Exception), cmd
     ti1_path = f"{args[-1]}.ti1"
     assert os.path.isfile(ti1_path)
-    assert open(ti1_path, "rb").read() == MINIMAL_TI1
+    assert Path(ti1_path).read_bytes() == MINIMAL_TI1

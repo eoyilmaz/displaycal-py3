@@ -61,32 +61,36 @@ TIME_UNKNOWN = "--:--:--"
 
 # Dark theme, lifted from DisplayCAL.wx_windows.ProgressDialog.__init__
 # (self.BackgroundColour = "#141414" / self.ForegroundColour = "#FFFFFF").
+# The ``>`` child selectors keep the rules on the dialog's own widgets: a
+# descendant selector would also match the labels and buttons of any
+# ``QMessageBox`` parented to the dialog (e.g. an instrument calibration
+# prompt), which keeps its light background and so became unreadable (#1155).
 _STYLESHEET = """
 QDialog#progressdialog {
     background-color: #141414;
 }
-QDialog#progressdialog QLabel {
+QDialog#progressdialog > QLabel {
     color: #FFFFFF;
     background: transparent;
 }
-QDialog#progressdialog QPushButton {
+QDialog#progressdialog > QPushButton {
     color: #FFFFFF;
     background-color: #222222;
     border: none;
     border-radius: 8px;
     padding: 5px 14px;
 }
-QDialog#progressdialog QPushButton:hover {
+QDialog#progressdialog > QPushButton:hover {
     background-color: #333333;
 }
-QDialog#progressdialog QPushButton:pressed {
+QDialog#progressdialog > QPushButton:pressed {
     background-color: #111111;
 }
-QDialog#progressdialog QPushButton:disabled {
+QDialog#progressdialog > QPushButton:disabled {
     color: #777777;
     background-color: #1a1a1a;
 }
-QDialog#progressdialog QPushButton#soundButton {
+QDialog#progressdialog > QPushButton#soundButton {
     padding: 0px;
 }
 """

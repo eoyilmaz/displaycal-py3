@@ -154,7 +154,7 @@ jobs:
 
       - name: Install dependencies (${{ matrix.os }}-${{ matrix.architecture }})
         run: |
-          brew install create-dmg gtk+3
+          brew install create-dmg
 
       - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v6

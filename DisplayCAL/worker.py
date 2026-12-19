@@ -15506,6 +15506,7 @@ BEGIN_DATA
             if isinstance(result, Exception):
                 return result, None
             try:
+                ti3_lines = None
                 if ext.lower() in (".icc", ".icm"):
                     try:
                         profile = ICCProfile(filename + ext)
@@ -15518,28 +15519,17 @@ BEGIN_DATA
                             ),
                             None,
                         )
-                    ti3 = BytesIO(
-                        profile.tags.get("CIED", b"") or profile.tags.get("targ", b"")
+                    # The measurement data the profile was made from, CTI3 format
+                    embedded_ti3 = profile.tags.get("CIED", b"") or profile.tags.get(
+                        "targ", b""
                     )
+                    ti3_lines = [line.strip() for line in BytesIO(embedded_ti3)]
                 elif ext.lower() == ".ti1":
                     shutil.copyfile(f"{filename}{ext}", f"{inoutfile}.ti1")
                 else:  # ti3
                     try:
-                        if ext.lower() != ".ti1":
-                            with open(f"{filename}{ext}", "rb") as ti3:
-                                ti3_lines = [line.strip() for line in ti3]
-                            if b"CTI3" not in ti3_lines:
-                                return (
-                                    Error(
-                                        lang.getstr(
-                                            "error.testchart.invalid",
-                                            getcfg("testchart.file"),
-                                        )
-                                    ),
-                                    None,
-                                )
-                            with open(f"{inoutfile}.ti1", "wb") as ti1:
-                                ti1.write(ti3_to_ti1(ti3_lines))
+                        with open(f"{filename}{ext}", "rb") as ti3:
+                            ti3_lines = [line.strip() for line in ti3]
                     except Exception:
                         return (
                             Error(
@@ -15549,6 +15539,19 @@ BEGIN_DATA
                             ),
                             None,
                         )
+                if ti3_lines is not None:
+                    if b"CTI3" not in ti3_lines:
+                        return (
+                            Error(
+                                lang.getstr(
+                                    "error.testchart.invalid",
+                                    getcfg("testchart.file"),
+                                )
+                            ),
+                            None,
+                        )
+                    with open(f"{inoutfile}.ti1", "wb") as ti1:
+                        ti1.write(ti3_to_ti1(ti3_lines))
             except Exception as exception:
                 localized_error_message = lang.getstr(
                     "error.testchart.creation_failed", f"{inoutfile}.ti1"

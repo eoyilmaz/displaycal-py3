@@ -4,7 +4,7 @@ All notable changes to DisplayCAL since the Python 3 port (3.9.x) are listed her
 
 The changelog of the original Python 2 DisplayCAL by Florian Höch (3.8.9.3 and earlier) is kept in [CHANGELOG-legacy.html](CHANGELOG-legacy.html).
 
-## 3.10.0 - Unreleased
+## [3.10.0](https://github.com/eoyilmaz/displaycal-py3/releases/tag/3.10.0) - 2026-12-19
 
 DisplayCAL 3.10.0 is the first release that ships a second user interface built on Qt (PySide6), next to the existing wxPython one. Almost every window has been ported, and we'd like you to start using it. This release also drops Python 3.9 and 3.10, and fixes a long list of crashes and accuracy issues reported since 3.9.19.
 

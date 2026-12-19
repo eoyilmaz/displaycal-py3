@@ -8,6 +8,7 @@ import os
 import platform
 import struct
 import sys
+import time
 import winreg
 from ctypes import POINTER, byref, sizeof, windll, wintypes
 from ctypes.wintypes import DWORD, HANDLE, LPWSTR
@@ -226,7 +227,9 @@ def enable_per_user_profiles(
     return False
 
 
-def get_display_devices(devicename: str) -> list[PyDISPLAY_DEVICE]:
+def get_display_devices(
+    devicename: str, max_retries: int = 1, retry_delay: float = 0.15
+) -> list[PyDISPLAY_DEVICE]:
     r"""Get all display devices of an output (there can be several).
 
     Example usage:
@@ -235,6 +238,10 @@ def get_display_devices(devicename: str) -> list[PyDISPLAY_DEVICE]:
 
     Args:
         devicename (str): The device name.
+        max_retries (int): Number of attempts when querying index 0 of an output
+            expected to have a monitor attached (e.g. reported by
+            ``EnumDisplayMonitors``). Defaults to 1 (no retries).
+        retry_delay (float): Delay in seconds between retries.
 
     Returns:
         list[PyDISPLAY_DEVICE]: List of display devices.
@@ -242,34 +249,54 @@ def get_display_devices(devicename: str) -> list[PyDISPLAY_DEVICE]:
     devices = []
     n = 0
     while True:
-        try:
-            devices.append(win32api.EnumDisplayDevices(devicename, n))
-        except pywintypes.error:
-            break
+        attempts = max_retries if (n == 0 and devicename) else 1
+        for attempt in range(attempts):
+            try:
+                devices.append(win32api.EnumDisplayDevices(devicename, n))
+                break
+            except pywintypes.error:
+                if attempt < attempts - 1:
+                    time.sleep(retry_delay)
+                    continue
+                return devices
         n += 1
     return devices
 
 
 def get_first_display_device(
-    devicename: str, exception_cls: Exception = pywintypes.error
+    devicename: str,
+    exception_cls: Exception = pywintypes.error,
+    max_retries: int = 1,
+    retry_delay: float = 0.15,
 ) -> PyDISPLAY_DEVICE:
     """Get the first display of device <devicename>.
 
     Args:
         devicename (str): The device name.
         exception_cls (Exception): The exception class to catch.
+        max_retries (int): Number of attempts for outputs expected to have a
+            monitor attached. Defaults to 1 (no retries).
+        retry_delay (float): Delay in seconds between retries.
 
     Returns:
         PyDISPLAY_DEVICE: The first display device.
     """
-    try:
-        return win32api.EnumDisplayDevices(devicename, 0)
-    except exception_cls:
-        pass
+    for attempt in range(max_retries):
+        try:
+            return win32api.EnumDisplayDevices(devicename, 0)
+        except exception_cls:
+            if attempt < max_retries - 1:
+                time.sleep(retry_delay)
+                continue
+            return None
+    return None
 
 
 def get_active_display_device(
-    devicename: str, devices: None | list[PyDISPLAY_DEVICE] = None
+    devicename: str,
+    devices: None | list[PyDISPLAY_DEVICE] = None,
+    max_retries: int = 1,
+    retry_delay: float = 0.15,
 ) -> PyDISPLAY_DEVICE:
     r"""Get active display device of an output (there can only be one per output).
 
@@ -282,12 +309,17 @@ def get_active_display_device(
     Args:
         devicename (str): The device name.
         devices (None | list[PyDISPLAY_DEVICE]): List of devices.
+        max_retries (int): Number of attempts when querying index 0 of an output
+            expected to have a monitor attached. Defaults to 1 (no retries).
+        retry_delay (float): Delay in seconds between retries.
 
     Returns:
         PyDISPLAY_DEVICE: The active display device (display device object) or None.
     """
     if not devices:
-        devices = get_display_devices(devicename)
+        devices = get_display_devices(
+            devicename, max_retries=max_retries, retry_delay=retry_delay
+        )
     for device in devices:
         if device.StateFlags & DISPLAY_DEVICE_ACTIVE and (
             len(devices) == 1 or device.StateFlags & DISPLAY_DEVICE_ATTACHED

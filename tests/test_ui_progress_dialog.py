@@ -192,3 +192,51 @@ def test_no_remaining_label_when_disabled(qapp):
         dlg._update_times()
     finally:
         dlg.deleteLater()
+
+
+def test_stylesheet_does_not_leak_into_child_message_box(qapp):
+    """A QMessageBox parented to the dialog keeps its default colours (#1155).
+
+    The dark stylesheet used to match the message box's labels and buttons
+    too, giving white text on the box's light background.
+    """
+    from qtpy.QtWidgets import QLabel, QMessageBox, QPushButton
+
+    dlg = pd.ProgressDialog()
+    reference = QMessageBox()
+    box = QMessageBox(
+        QMessageBox.Icon.Question,
+        "title",
+        "Place the instrument on its calibration position.",
+        QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel,
+        dlg,
+    )
+    try:
+        dlg.show()
+        box.show()
+        qapp.processEvents()
+        default_text = reference.palette().color(
+            reference.palette().ColorRole.WindowText
+        )
+        default_button = reference.palette().color(
+            reference.palette().ColorRole.Button
+        )
+        widgets = box.findChildren(QLabel) + box.findChildren(QPushButton)
+        assert widgets
+        for widget in widgets:
+            widget.ensurePolished()
+            palette = widget.palette()
+            assert palette.color(widget.foregroundRole()) == default_text
+            assert palette.color(palette.ColorRole.Button) == default_button
+        # The dialog's own widgets still get the dark theme.
+        for widget in dlg.findChildren(QLabel) + dlg.findChildren(QPushButton):
+            if widget.window() is not dlg:
+                continue
+            widget.ensurePolished()
+            assert widget.palette().color(widget.foregroundRole()).name() == "#ffffff"
+    finally:
+        box.close()
+        dlg.close()
+        box.deleteLater()
+        reference.deleteLater()
+        dlg.deleteLater()

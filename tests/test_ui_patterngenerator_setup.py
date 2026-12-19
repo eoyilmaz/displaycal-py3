@@ -15,6 +15,7 @@ fakes. See ``DisplayCAL/ui/MAINFRAME_PORT_PLAN.md``.
 import os
 import socket
 import sys
+import threading
 import time
 
 import pytest
@@ -267,14 +268,19 @@ class TestConnectMadvr:
         assert result is True
 
     def test_slow_cancel_returns_none(self, qapp, worker, monkeypatch):
+        # Block the connect thread until the dialog has emitted `canceled`, so
+        # it can't finish before `exec_()` however slow the runner is (#1169).
+        cancel_emitted = threading.Event()
+
         def _slow_connect():
-            time.sleep(0.3)
+            cancel_emitted.wait(timeout=10)
             return True
 
         monkeypatch.setattr(worker, "madtpg_connect", _slow_connect)
 
         def _fake_exec(self):
             self.canceled.emit()
+            cancel_emitted.set()
             return 0
 
         monkeypatch.setattr(pgs.QProgressDialog, "exec_", _fake_exec)

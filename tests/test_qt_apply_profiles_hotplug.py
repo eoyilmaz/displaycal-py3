@@ -14,6 +14,7 @@ build's production usage).
 """
 
 import os
+import threading
 from unittest import mock
 
 import pytest
@@ -63,18 +64,102 @@ class _FakeApp:
         self.quit_calls += 1
 
 
-def test_enumerate_own_top_level_windows_excludes_dialogs(qapp, monkeypatch):
+def _stub_windows_setup(pl, monkeypatch):
+    """Stub the win32-only calls ``_setup_ui()`` makes on Windows."""
+    monkeypatch.setattr(pl, "_setup_madvr", mock.Mock())
+    monkeypatch.setattr(pl, "_log_own_native_windows", mock.Mock())
+    monkeypatch.setattr(pl, "_check_keep_running", mock.Mock(return_value=True))
+
+
+def test_enumerate_own_top_level_windows_ignores_qt_widgets(qapp, monkeypatch):
+    """Qt widgets come and go with menus and popups, they mustn't count (#1016)."""
+    monkeypatch.setattr("DisplayCAL.ui.tools.apply_profiles.sys.platform", "win32")
     pl = _make_pl(monkeypatch)
+    pl._tid = 1234
+    monkeypatch.setattr(
+        pl, "_enumerate_own_native_windows", lambda: ["Qt6113TrayIconMessageWindowClass"]
+    )
     widget = QWidget()
     dialog = QDialog()
     try:
         windows = pl._enumerate_own_top_level_windows()
-        assert widget in windows
-        assert dialog not in windows
+        assert windows == ["Qt6113TrayIconMessageWindowClass"]
     finally:
         widget.deleteLater()
         dialog.deleteLater()
         qapp.processEvents()
+
+
+def test_enumerate_own_top_level_windows_is_empty_off_windows(qapp, monkeypatch):
+    monkeypatch.setattr("DisplayCAL.ui.tools.apply_profiles.sys.platform", "darwin")
+    pl = _make_pl(monkeypatch)
+    pl._tid = 1234
+    native = mock.Mock()
+    monkeypatch.setattr(pl, "_enumerate_own_native_windows", native)
+
+    assert pl._enumerate_own_top_level_windows() == []
+    native.assert_not_called()
+
+
+def test_check_keep_running_survives_menu_churn(qapp, monkeypatch):
+    """Rebuilding the tray menu doesn't look like an external close (#1016)."""
+    from qtpy.QtWidgets import QMenu
+
+    monkeypatch.setattr("DisplayCAL.ui.tools.apply_profiles.sys.platform", "win32")
+    pl = _make_pl(monkeypatch)
+    pl._tid = 1234
+    pl.numwindows = 0
+    monkeypatch.setattr(pl, "_enumerate_own_native_windows", lambda: ["tray"])
+    assert pl._check_keep_running()
+    menus = [QMenu() for _ in range(3)]
+    assert pl._check_keep_running()
+    for menu in menus:
+        menu.deleteLater()
+    qapp.processEvents()
+    assert pl._check_keep_running()
+
+
+def test_check_keep_running_stops_when_the_tray_window_is_closed(qapp, monkeypatch):
+    """``taskkill /im`` destroys the tray's message window, so exit."""
+    monkeypatch.setattr("DisplayCAL.ui.tools.apply_profiles.sys.platform", "win32")
+    pl = _make_pl(monkeypatch)
+    pl._tid = 1234
+    pl.numwindows = 0
+    windows = ["Qt6113TrayIconMessageWindowClass"]
+    monkeypatch.setattr(pl, "_enumerate_own_native_windows", lambda: list(windows))
+    assert pl._check_keep_running()
+    windows.clear()
+    assert not pl._check_keep_running()
+
+
+@pytest.mark.parametrize(
+    "cls, counted",
+    [
+        ("Qt6113TrayIconMessageWindowClass", True),
+        ("Qt5150TrayIconMessageWindowClass", True),
+        ("Qt6113QWindowIcon", False),
+        ("Qt6113QWindowToolTipSaveBits", False),
+        ("madHcNetQueueWindow", True),
+        ("madToolsMsgHandlerWindow1", True),
+    ],
+)
+def test_enumerate_own_windows_callback_counts_the_qt_tray_window(
+    monkeypatch, cls, counted
+):
+    import sys
+    import types
+
+    win32gui = types.SimpleNamespace(GetClassName=lambda hwnd: cls)
+    monkeypatch.setitem(sys.modules, "win32gui", win32gui)
+    monkeypatch.setattr(
+        "DisplayCAL.profile_loader.win32gui", win32gui, raising=False
+    )
+    pl = _make_pl(monkeypatch)
+    windows = []
+
+    pl._enumerate_own_windows_callback(1, windows)
+
+    assert windows == ([cls] if counted else [])
 
 
 def test_post_to_gui_thread_runs_the_callable(qapp, monkeypatch):
@@ -226,6 +311,7 @@ def test_setup_ui_starts_hotplug_thread_on_windows(qapp, monkeypatch):
 
     pl = _make_pl(monkeypatch)
     pl._skip = False
+    _stub_windows_setup(pl, monkeypatch)
 
     pl._setup_ui()
 
@@ -235,6 +321,10 @@ def test_setup_ui_starts_hotplug_thread_on_windows(qapp, monkeypatch):
         "started": True,
     }
     assert pl._pid == os.getpid()
+    assert pl._tid == threading.current_thread().ident
+    pl._setup_madvr.assert_called_once()
+    # The tray window count is taken before the monitoring thread starts
+    pl._check_keep_running.assert_called_once_with()
     # Inherited apply_profiles()/_check_display_conf() need gdi32 for the
     # gamma ramps (AttributeError on QtProfileLoader missing gdi32).
     assert pl.gdi32 is windll.gdi32
@@ -266,6 +356,7 @@ def test_setup_ui_notifies_when_gdi32_fails_to_load(qapp, monkeypatch):
 
     pl = _make_pl(monkeypatch)
     pl._skip = False
+    _stub_windows_setup(pl, monkeypatch)
     monkeypatch.setattr(pl, "notify", mock.Mock())
 
     pl._setup_ui()

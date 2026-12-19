@@ -2027,6 +2027,35 @@ class ProfileLoader:
             # is left as a one-shot and does not enter the watch loop.
             self._macos_watch()
 
+    def _setup_madvr(self, show_error: Callable[[str], object]) -> None:
+        """Listen for madVR/madTPG instances (Windows only).
+
+        Shared by the wx and the Qt tray. madVR resets the video card gamma
+        ramps itself, so calibration loading pauses while it is connected
+        (see :meth:`_madvr_connection_callback`).
+
+        Args:
+            show_error (Callable[[str], object]): Shows an error message to
+                the user, called on the GUI thread.
+        """
+        if not self.use_madhcnet:
+            return
+        try:
+            self.madvr = madvr.MadTPG()
+        except Exception as exception:
+            print(exception)
+            if str(exception) != lang.getstr("madvr.not_found"):
+                show_error(str(exception))
+        else:
+            self.madvr.add_connection_callback(
+                self._madvr_connection_callback, None, "madVR"
+            )
+            self.madvr.add_connection_callback(
+                self._madvr_connection_callback, None, "madTPG"
+            )
+            self.madvr.listen()
+            self.madvr.announce()
+
     def _init_gdi32(self) -> None | Exception:
         """Load gdi32 for direct video card gamma ramp access (Windows only).
 
@@ -2065,22 +2094,7 @@ class ProfileLoader:
         if exception := self._init_gdi32():
             self.taskbar_icon.show_notification(str(exception))
 
-        if self.use_madhcnet:
-            try:
-                self.madvr = madvr.MadTPG()
-            except Exception as exception:
-                print(exception)
-                if str(exception) != lang.getstr("madvr.not_found"):
-                    self.taskbar_icon.show_notification(str(exception))
-            else:
-                self.madvr.add_connection_callback(
-                    self._madvr_connection_callback, None, "madVR"
-                )
-                self.madvr.add_connection_callback(
-                    self._madvr_connection_callback, None, "madTPG"
-                )
-                self.madvr.listen()
-                self.madvr.announce()
+        self._setup_madvr(self.taskbar_icon.show_notification)
 
         self.frame = PLFrame(self)
         self.frame.listen()
@@ -2669,12 +2683,23 @@ class ProfileLoader:
             run_as_admin(cmd, loader_args)
         except pywintypes.error as exception:
             if exception.args[0] != winerror.ERROR_CANCELLED:
-                show_result_dialog(exception)
+                self._show_error_dialog(exception)
         else:
             self.shutdown()
-            wx.CallLater(50, self.exit)
+            self._post_to_gui_thread_delayed(50, self.exit)
             return True
         return False
+
+    def _show_error_dialog(self, exception: Exception) -> None:
+        """Toolkit-specific hook: show an error to the user in a dialog.
+
+        This default (wx) implementation uses ``show_result_dialog``.
+        Overridden by toolkit subclasses (e.g. the Qt port).
+
+        Args:
+            exception (Exception): The error to show.
+        """
+        show_result_dialog(exception)
 
     def exit(self, event: None | wx.Event = None) -> None:
         """Exit the application.
@@ -2842,12 +2867,7 @@ class ProfileLoader:
         Returns:
             list: The window handles/objects currently considered "ours".
         """
-        windows = []
-        # print '-' * 79
-        with contextlib.suppress(pywintypes.error):
-            win32gui.EnumThreadWindows(
-                self._tid, self._enumerate_own_windows_callback, windows
-            )
+        windows = self._enumerate_own_native_windows()
         windows.extend(
             [
                 window
@@ -2859,6 +2879,32 @@ class ProfileLoader:
         )
         return windows
 
+    def _enumerate_own_native_windows(self) -> list[str]:
+        """List the window classes of the GUI thread's own native windows.
+
+        Only the classes in :attr:`_OWN_WINDOW_CLASSES` (and madTools' message
+        windows) count. Safe to call from any thread: it asks Windows, not the
+        UI toolkit.
+
+        Returns:
+            list[str]: One window class name per window.
+        """
+        windows = []
+        with contextlib.suppress(pywintypes.error):
+            win32gui.EnumThreadWindows(
+                self._tid, self._enumerate_own_windows_callback, windows
+            )
+        return windows
+
+    #: Window classes counted by :meth:`_enumerate_own_native_windows`
+    _OWN_WINDOW_CLASSES: tuple[str, ...] = (
+        "madHcNetQueueWindow",
+        "wxTLWHiddenParent",
+        "wxTimerHiddenWindow",
+        "wxDisplayHiddenWindow",
+        "SysTrayIcon",
+    )
+
     def _enumerate_own_windows_callback(self, hwnd: int, windowlist: list) -> None:
         """Callback for enumerating own windows.
 
@@ -2867,14 +2913,9 @@ class ProfileLoader:
             windowlist (list): The list to append the window class names to.
         """
         cls = win32gui.GetClassName(hwnd)
-        # print cls
-        if cls in (
-            "madHcNetQueueWindow",
-            "wxTLWHiddenParent",
-            "wxTimerHiddenWindow",
-            "wxDisplayHiddenWindow",
-            "SysTrayIcon",
-        ) or cls.startswith("madToolsMsgHandlerWindow"):
+        if cls in self._OWN_WINDOW_CLASSES or cls.startswith(
+            "madToolsMsgHandlerWindow"
+        ):
             windowlist.append(cls)
 
     def _display_changed(self, event: wx.Event) -> None:
@@ -3107,7 +3148,7 @@ class ProfileLoader:
             if timestamp >= midnight:
                 self.reload_count = 0
                 self._timestamp = timestamp
-            self._handle_profile_updates(
+            displaycal_running = self._handle_profile_updates(
                 first_run,
                 apply_profiles,
                 displaycal_running,
@@ -4120,7 +4161,7 @@ class ProfileLoader:
         errors: list[str],
         idle: bool,
         profile_associations_changed: bool,
-    ) -> None:
+    ) -> bool:
         """Handle profile updates and notify user.
 
         Args:
@@ -4132,6 +4173,11 @@ class ProfileLoader:
             idle (bool): Indicates if the system is idle.
             profile_associations_changed (bool): Indicates if profile
                 associations changed.
+
+        Returns:
+            bool: Whether DisplayCAL is running now. The caller must keep it
+                and pass it back in on the next call, otherwise a change is
+                reported again on every cycle.
         """
         if results or errors:
             if results:
@@ -4174,6 +4220,7 @@ class ProfileLoader:
                 apply_profiles != self.__apply_profiles or profile_associations_changed
             ):
                 self._post_to_gui_thread(self._refresh_visual_state)
+        return displaycal_running
 
     def shutdown(self) -> None:
         """Shut down the profile loader."""
@@ -4647,7 +4694,9 @@ class ProfileLoader:
                     )
                     print(msg)
                     self.notify([msg], [], True, show_notification=False)
-                wx.CallAfter(wx.CallLater, 1500, self._check_madvr_reset_cal, args)
+                self._post_to_gui_thread_delayed(
+                    1500, self._check_madvr_reset_cal, args
+                )
             elif args in self._madvr_instances:
                 self._madvr_instances.remove(args)
                 print("madVR instance disconnected:", "PID", pid, filename)

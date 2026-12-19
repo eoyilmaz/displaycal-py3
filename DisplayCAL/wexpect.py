@@ -2425,7 +2425,12 @@ class Wtty:
             log(e, "_exceptions")
             self.switchBack()
             raise
-        self.switchBack()
+        try:
+            self.switchBack()
+        except Exception as e:
+            # The keys are already in the child's input buffer: report the
+            # write as done, or the caller would send them again (#1156).
+            log(e, "_exceptions")
         return wrote
 
     def getPoint(self, offset):

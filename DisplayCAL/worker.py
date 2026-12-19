@@ -2362,10 +2362,11 @@ def _macos_active_display_ids(max_displays=16):
 
 
 def get_macos_display_identity(display_index, max_displays=16):
-    """Return the CoreGraphics id and EDID vendor/product numbers of a display.
+    """Return the CoreGraphics id and EDID vendor/product/serial of a display.
 
     Used to tell apart displays that share the same resolution when matching
-    them against system_profiler output (issue #991).
+    them against system_profiler output (issue #991), and to match a display
+    to its ioreg EDID (issue #1151).
 
     Args:
         display_index (int): Zero-based display index (CoreGraphics/dispwin
@@ -2373,15 +2374,19 @@ def get_macos_display_identity(display_index, max_displays=16):
         max_displays (int): Maximum number of active displays to enumerate.
 
     Returns:
-        None | tuple[int, int, int]: The ``(display_id, vendor_id,
-            product_id)``, or None if CoreGraphics is unavailable or the index
-            is out of range.
+        None | tuple[int, int, int, int]: The ``(display_id, vendor_id,
+            product_id, serial_number)``, or None if CoreGraphics is
+            unavailable or the index is out of range.
     """
     cg, ids = _macos_active_display_ids(max_displays)
     if cg is None or not 0 <= display_index < len(ids):
         return None
     display_id = ids[display_index]
-    for func_name in ("CGDisplayVendorNumber", "CGDisplayModelNumber"):
+    for func_name in (
+        "CGDisplayVendorNumber",
+        "CGDisplayModelNumber",
+        "CGDisplaySerialNumber",
+    ):
         func = getattr(cg, func_name)
         func.argtypes = [ctypes.c_uint32]
         func.restype = ctypes.c_uint32
@@ -2389,6 +2394,7 @@ def get_macos_display_identity(display_index, max_displays=16):
         display_id,
         cg.CGDisplayVendorNumber(display_id),
         cg.CGDisplayModelNumber(display_id),
+        cg.CGDisplaySerialNumber(display_id),
     )
 
 
@@ -6920,11 +6926,17 @@ END_DATA
                             display += " [PRIMARY]"
                     original_display = display
                     # Get monitor descriptions from EDID
+                    identity = ()
+                    if sys.platform == "darwin":
+                        # The CoreGraphics id and EDID vendor/product/serial
+                        # of the display, to match it to its EDID and its
+                        # system_profiler entry (issues #991, #1151)
+                        identity = get_macos_display_identity(i) or ()
                     try:
                         # Important: display_name must be given for get_edid
                         # under Mac OS X, but it doesn't hurt to always
                         # include it
-                        edid = get_edid(i, display_name)
+                        edid = get_edid(i, display_name, identity=identity[1:])
                     except Exception as exception:
                         suppress_errors = (SystemError, TypeError, ValueError, WMIError)
                         if sys.platform == "win32":
@@ -6968,9 +6980,8 @@ END_DATA
                             # vendor/product so that two displays with the
                             # same resolution aren't both given the first
                             # one's name (issue #991)
-                            identity = get_macos_display_identity(i) or ()
                             sp_name = get_display_name_from_system_profiler(
-                                rect.width, rect.height, *identity
+                                rect.width, rect.height, *identity[:3]
                             )
                             if sp_name:
                                 generic_desc = [sp_name]

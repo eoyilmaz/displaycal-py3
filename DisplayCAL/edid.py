@@ -96,17 +96,21 @@ def get_edid(
     display_no: int = 0,
     display_name: None | str = None,
     device: None | str = None,
+    identity: tuple[int, ...] = (),
 ) -> dict:
     """Get and parse EDID. Return dict.
 
     On all platforms, display_no (zero-based) is used for index-based lookup.
-    On Mac OS X, display_name is tried first for name-based matching; if no
-    name match is found, falls back to the display at position display_no.
+    On Mac OS X, the EDID is matched by identity and display_name instead, see
+    ``get_edid_darwin()``.
 
     Args:
         display_no (int): The display number (zero-based).
         display_name (None | str): The display name (preferred match on macOS).
         device (None | str): The device identifier.
+        identity (tuple[int, ...]): The display's EDID ``(vendor_id,
+            product_id, serial_number)`` as CoreGraphics reports them (macOS
+            only).
 
     Returns:
         dict: Parsed EDID data.
@@ -115,7 +119,7 @@ def get_edid(
     if sys.platform == "win32":
         edid = get_edid_windows(display_no, device)
     elif sys.platform == "darwin":
-        edid = get_edid_darwin(display_name, display_no)
+        edid = get_edid_darwin(display_name, display_no, identity)
     else:
         edid = get_edid_from_xrandr(display_no)
 
@@ -279,17 +283,32 @@ def get_edid_windows_registry(id_: str, device: str) -> bytes:
     return edid
 
 
-def get_edid_darwin(display_name: str, display_no: int = 0) -> None | bytes:
+def get_edid_darwin(
+    display_name: str, display_no: int = 0, identity: tuple[int, ...] = ()
+) -> None | bytes:
     """Get EDID via ioreg on macOS.
 
-    Tries to match by EDID monitor_name == display_name first.  When that
-    fails (e.g. because ArgyllCMS returns a generic name such as "Display #1"
-    on macOS Tahoe / Apple Silicon), falls back to returning the EDID at
-    position display_no from the list of valid EDIDs found in ioreg.
+    ioreg lists the EDIDs in its own order and leaves out displays that don't
+    expose one (e.g. the built-in display of an iMac), so its order can't be
+    relied on to match the ArgyllCMS/CoreGraphics display order (issue #1151).
+    The EDID is matched in order of decreasing reliability:
+
+    1. ``identity``: the EDID vendor id, product id and serial number that
+       CoreGraphics reports for the display (``CGDisplayVendorNumber()``,
+       ``CGDisplayModelNumber()``, ``CGDisplaySerialNumber()``). The serial
+       number tells apart two displays of the same model.
+    2. ``display_name``: the EDID monitor name.
+    3. ``display_no``: the EDID at this position in the ioreg list. Only used
+       if the identity is unknown, e.g. because ArgyllCMS returns a generic
+       name such as "Display #1" on macOS Tahoe / Apple Silicon (issue #773).
+       With a known identity that matched no EDID, the display has none in
+       ioreg and None is returned, rather than another display's EDID.
 
     Args:
         display_name (str): The display name reported by ArgyllCMS.
         display_no (int): Zero-based display index used as a fallback.
+        identity (tuple[int, ...]): The ``(vendor_id, product_id,
+            serial_number)`` of the display, if known.
 
     Returns:
         None | bytes: Raw EDID bytes or None.
@@ -299,28 +318,76 @@ def get_edid_darwin(display_name: str, display_no: int = 0) -> None | bytes:
         ["ioreg", "-c", "IODisplay", "-S", "-w0"],  # noqa: S607
         stdout=subprocess.PIPE,  # noqa: S607
     )
-    stdout, stderr = p.communicate()
+    stdout, _ = p.communicate()
     if not stdout:
         return None
-    all_edids = []
-    for edid in [
-        binascii.unhexlify(edid_hex)
-        for edid_hex in re.findall(
-            r'"IODisplayEDID"\s*=\s*<([0-9A-Fa-f]*)>', stdout.decode()
-        )
-    ]:
-        if not edid or len(edid) < 128:
-            continue
-        all_edids.append(edid)
+    all_edids = [
+        edid
+        for edid in [
+            binascii.unhexlify(edid_hex)
+            for edid_hex in re.findall(
+                r'"IODisplayEDID"\s*=\s*<([0-9A-Fa-f]*)>', stdout.decode()
+            )
+        ]
+        if edid and len(edid) >= 128
+    ]
+    if len(identity) >= 2:
+        vendor_id, product_id = identity[:2]
+        serial = identity[2] if len(identity) > 2 else None
+        same_model = [
+            edid
+            for edid in all_edids
+            if _edid_vendor_product(edid) == (vendor_id, product_id)
+        ]
+        for edid in same_model:
+            if serial is not None and _edid_serial(edid) == serial:
+                return edid
+        if same_model:
+            return same_model[0]
+    for edid in all_edids:
         parsed_edid = parse_edid(edid)
         if parsed_edid.get("monitor_name", parsed_edid.get("ascii")) == display_name:
             return edid
+    if identity:
+        # The display has no EDID in ioreg, don't return another display's
+        return None
     # Name-based match failed (ArgyllCMS gave a generic name like "Display #1").
     # Fall back to the display at the given index so that the EDID monitor name
     # can still be used for profile naming and display identification.
     if 0 <= display_no < len(all_edids):
         return all_edids[display_no]
     return None
+
+
+def _edid_vendor_product(edid: bytes) -> tuple[int, int]:
+    """Return the vendor and product ids of a raw EDID.
+
+    The values are in the form CoreGraphics reports them:
+    ``CGDisplayVendorNumber()`` is the big-endian manufacturer id and
+    ``CGDisplayModelNumber()`` the little-endian product code.
+
+    Args:
+        edid (bytes): The raw EDID data.
+
+    Returns:
+        tuple[int, int]: The ``(vendor_id, product_id)``.
+    """
+    return (
+        struct.unpack(">H", edid[MANUFACTURER_ID[0] : MANUFACTURER_ID[1]])[0],
+        struct.unpack("<H", edid[PRODUCT_ID[0] : PRODUCT_ID[1]])[0],
+    )
+
+
+def _edid_serial(edid: bytes) -> int:
+    """Return the 32-bit serial number of a raw EDID.
+
+    Args:
+        edid (bytes): The raw EDID data.
+
+    Returns:
+        int: The serial number, as ``CGDisplaySerialNumber()`` reports it.
+    """
+    return struct.unpack("<I", edid[SERIAL_32[0] : SERIAL_32[1]])[0]
 
 
 def get_display_name_from_system_profiler(

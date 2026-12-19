@@ -483,6 +483,27 @@ def check_lock_files_and_probe_ports(
     return incoming
 
 
+def translate_appname_reply(reply: str) -> None | bool | str:
+    """Translate a running instance's reply to ``getappname``.
+
+    ``PYNAME`` is the name of whatever was started, so the installed exe
+    (``DisplayCAL-apply-profiles``) and the source script or the pip launcher
+    (``displaycal-apply-profiles``) differ in case (#1166).
+
+    Args:
+        reply (str): The reply, without the trailing EOT.
+
+    Returns:
+        None | bool | str: ``PYNAME`` if it is an instance of this app, False
+            if it didn't answer, None if another app is using the port.
+    """
+    if not reply:
+        return False
+    if reply.lower() == PYNAME.lower():
+        return PYNAME
+    return None
+
+
 def connect_and_notify_running_instance(
     module: str,
     lock: AppLock,
@@ -518,13 +539,7 @@ def connect_and_notify_running_instance(
             data_read = appsocket.read()
             incoming = data_read.rstrip("\4")
             print(f"Got response: {incoming!r}")
-            # translate incoming values
-            incoming = {
-                PYNAME: PYNAME,
-                False: False,
-                None: False,
-                "": False,
-            }.get(incoming)
+            incoming = translate_appname_reply(incoming)
 
     while incoming:
         # Send args as UTF-8
@@ -625,7 +640,8 @@ def terminate_conflicting_instance(
             if not (is_pid_match or is_session_exe_match) or pid2 in own_pids:
                 continue
             # Other instance running
-            incoming = False
+            if incoming != "ok":
+                incoming = False
             if module != "apply-profiles":
                 continue
             if not os.path.isfile(lockfilename):
@@ -638,7 +654,10 @@ def terminate_conflicting_instance(
             startupinfo.dwFlags |= sp.STARTF_USESHOWWINDOW
             startupinfo.wShowWindow = sp.SW_HIDE
             lock.unlock()
-            incoming = terminate_running_instance(incoming, pid2, startupinfo)
+            # One instance closed is enough, a later failure (e.g. a launcher
+            # that already exited with its child) mustn't undo it (#1166)
+            if terminate_running_instance(None, pid2, startupinfo) == "ok":
+                incoming = "ok"
 
     return incoming
 

@@ -91,7 +91,6 @@ if sys.platform == "win32":
     import winreg
 
     import pywintypes
-    import win32api
     import win32gui
     import win32process
     import win32ts
@@ -1140,7 +1139,15 @@ class ProfileAssociationsDialog(InfoDialog):
                 if event and not isinstance(event, wx.TimerEvent):
                     wx.Bell()
                 return
-        _display, _edid, _moninfo, device = monitor
+        _display, _edid, moninfo, device = monitor
+        if not device and moninfo and "Device" in moninfo:
+            device = get_active_display_device(moninfo["Device"])
+            if device:
+                dindex = self.display_ctrl.GetSelection()
+                if -1 < dindex < len(self.monitors):
+                    display, edid = get_display_name_edid(device, moninfo, dindex)
+                    self.monitors[dindex] = (display, edid, moninfo, device)
+                    self.display_ctrl.SetString(dindex, display)
         if not device:
             if event and not isinstance(event, wx.TimerEvent):
                 wx.Bell()
@@ -1888,6 +1895,7 @@ class ProfileLoader:
     # Consecutive failed reads of a display profile before its linear
     # fallback is cached instead of retried on every poll
     PROFILE_READ_RETRIES = 10
+    UNRESOLVED_DISPLAY_RETRIES = 4
 
     def __init__(self) -> None:
         self._bootstrap_app()
@@ -1902,6 +1910,7 @@ class ProfileLoader:
         self._tray_active = False
         self._active_displays = []
         self._display_changed_event = False
+        self._unresolved_display_retries = 0
         self.monitors = []  # Display devices that can be represented as ON
         self.display_devices = {}  # All display devices
         self.child_devices_count = {}
@@ -2880,11 +2889,15 @@ class ProfileLoader:
 
     def _process_display_changed(self) -> None:
         """Process a display changed event."""
+        # Allow Windows display subsystem and GPU driver to settle
+        # (DPCD negotiation, EDID handshaking) after hot-plug / monitor power-on.
+        time.sleep(0.5)
         if self.lock.locked():
             print("ProcessDisplayChangedEvent: Waiting to acquire lock...")
         with self.lock:
             print("ProcessDisplayChangedEvent: Acquired lock")
             self._display_changed_event = True
+            self._unresolved_display_retries = 0
             self._next = True
             if getattr(self, "profile_associations_dlg", None):
                 self._post_to_gui_thread_delayed(
@@ -2922,9 +2935,23 @@ class ProfileLoader:
         """
         # Check registry if display configuration changed (e.g. if a display
         # was added/removed, and not just the resolution changed)
-        if not (first_run or self._display_changed_event):
+        has_unresolved_device = any(
+            device is None
+            for _display, _edid, _moninfo, device in getattr(self, "monitors", [])
+        )
+        retry_unresolved = (
+            has_unresolved_device
+            and getattr(self, "_unresolved_display_retries", 0)
+            < self.UNRESOLVED_DISPLAY_RETRIES
+        )
+        if not (first_run or self._display_changed_event or retry_unresolved):
             # Not first run and no prior display changed event
             return False
+        if not dry_run:
+            if first_run or self._display_changed_event:
+                self._unresolved_display_retries = 0
+            elif retry_unresolved:
+                self._unresolved_display_retries += 1
         has_display_changed = False
         ts = time.time()
         key_name = r"SYSTEM\CurrentControlSet\Control\GraphicsDrivers\Configuration"
@@ -2992,6 +3019,13 @@ class ProfileLoader:
         if not dry_run:
             # Display conf or resolution change
             self._enumerate_monitors()
+            if not any(
+                device is None
+                for _display, _edid, _moninfo, device in getattr(self, "monitors", [])
+            ):
+                self._unresolved_display_retries = 0
+                if retry_unresolved:
+                    has_display_changed = True
         if has_display_changed:
             # First run or display conf change, not just resolution
             if not (first_run or dry_run):
@@ -4233,7 +4267,7 @@ class ProfileLoader:
                     ),
                     "Gamma ramp hack activated.",
                 )
-            device = get_active_display_device(moninfo["Device"])
+            device = get_active_display_device(moninfo["Device"], max_retries=4)
             if device:
                 self._active_displays.append(device.DeviceKey)
             debug_print(
@@ -4267,14 +4301,7 @@ class ProfileLoader:
                     i, moninfo["Device"]
                 )
             )
-            try:
-                device0 = win32api.EnumDisplayDevices(moninfo["Device"], 0)
-            except pywintypes.error as exception:
-                print(
-                    f"EnumDisplayDevices({moninfo['Device']!r}, 0) failed:",
-                    exception,
-                )
-                device0 = None
+            device0 = get_first_display_device(moninfo["Device"])
             if device0:
                 debug_print(
                     f"Monitor {i:d} 1st display device name:", device0.DeviceName
@@ -4320,7 +4347,7 @@ class ProfileLoader:
     def _print_display_device_info(self) -> None:
         """Print information about display devices."""
         for display, _edid, device, device0 in self.display_devices.values():
-            if device0 and device.DeviceKey == device0.DeviceKey:
+            if device0 and device and device.DeviceKey == device0.DeviceKey:
                 device_name = "\\".join(device.DeviceName.split("\\")[:-1])
                 print(
                     self.adapters.get(
@@ -4331,7 +4358,7 @@ class ProfileLoader:
             if len(display_parts) > 1:
                 info = display_parts[1].split(" - ", 1)
                 display_parts[1] = "@" + " ".join(info[:1])
-            if not device.StateFlags & DISPLAY_DEVICE_ACTIVE:
+            if device and not device.StateFlags & DISPLAY_DEVICE_ACTIVE:
                 display_parts.append(" ({})".format(lang.getstr("deactivated")))
             print("  |-", "".join(display_parts))
 

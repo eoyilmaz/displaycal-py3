@@ -7,6 +7,7 @@ import struct
 import sys
 import threading
 import weakref
+from multiprocessing.queues import Queue
 from queue import Empty
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -165,6 +166,66 @@ def test_shutdown_drains_worker_logs(monkeypatch, caplog):
     manager.shutdown()
 
     assert "worker stopped" in caplog.messages
+
+
+def test_shutdown_drains_log_written_after_an_earlier_timeout(monkeypatch, caplog):
+    """An idle timeout from before shutdown cannot end the final drain."""
+    timed_out = threading.Event()
+    closing = threading.Event()
+    get = Queue.get
+    enqueue_sentinel = mscms_module._WCSLogListener.enqueue_sentinel
+
+    def delay_log_timeout(queue, block=True, timeout=None):
+        try:
+            return get(queue, block, timeout)
+        except Empty:
+            if timeout == 0.1 and not timed_out.is_set():
+                timed_out.set()
+                closing.wait(5)
+            raise
+
+    def close_log_writer(listener):
+        enqueue_sentinel(listener)
+        closing.set()
+
+    monkeypatch.setattr(Queue, "get", delay_log_timeout)
+    monkeypatch.setattr(
+        mscms_module._WCSLogListener, "enqueue_sentinel", close_log_writer
+    )
+    monkeypatch.setattr(mscms_module, "_wcs_worker_process", _log_on_shutdown)
+    monkeypatch.setattr(mscms_module.logger, "handlers", [caplog.handler])
+    manager = mscms_module.WCSManager()
+    try:
+        assert timed_out.wait(5)
+        manager.shutdown()
+        assert "worker stopped" in caplog.messages
+    finally:
+        closing.set()
+        manager.shutdown()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Requires a POSIX pipe descriptor")
+def test_shutdown_unblocks_a_partial_response(wcs_manager, monkeypatch):
+    """Finish response cleanup even if the worker left an incomplete frame."""
+    queue = wcs_manager._response_queue
+    listener = wcs_manager._response_listener_thread
+    reading = threading.Event()
+    recv_bytes = queue._recv_bytes
+
+    def receive():
+        reading.set()
+        return recv_bytes()
+
+    monkeypatch.setattr(queue, "_recv_bytes", receive)
+    try:
+        os.write(queue._writer.fileno(), struct.pack("!i", 8) + b"x")
+        assert reading.wait(5)
+        wcs_manager.shutdown()
+        assert not listener.is_alive()
+        assert queue._reader.closed
+    finally:
+        queue._writer.close()
+        listener.join(5)
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows queues have no write lock")

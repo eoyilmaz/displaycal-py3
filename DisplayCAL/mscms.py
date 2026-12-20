@@ -304,10 +304,13 @@ class _WCSLogListener(QueueListener):
     def dequeue(self, block: bool) -> Any:  # noqa: ANN401
         """Drain records until shutdown reaches EOF or an empty pipe."""
         while True:
+            # A read that started before shutdown can time out before the
+            # worker writes its final record. Retry it in the drain phase.
+            closing = self._closing.is_set()
             try:
                 return self.queue.get(block=block, timeout=0.1 if block else None)
             except Empty:
-                if self._closing.is_set():
+                if closing:
                     return self._sentinel
                 if not block:
                     raise
@@ -371,7 +374,7 @@ class WCSManager:
         self._lifecycle_lock = Lock()
         self._worker_process: None | Process = None
         self._request_queue: None | RequestType = Queue()
-        self._response_queue: None | ResponseType = Queue()
+        self._response_queue: Queue[ResponseType] = Queue()
         self._log_queue: Queue[Any] = Queue()
         self._pending_requests: dict[str, PendingType] = {}
         self._shutdown_event = threading.Event()
@@ -612,11 +615,19 @@ class WCSManager:
                 # Keep the log reader and allow a later shutdown to retry.
                 return False
 
-            if (
-                self._response_listener_thread
-                and self._response_listener_thread.is_alive()
-            ):
+            # Terminal shutdown owns the pipe now. An incomplete response
+            # can otherwise block the listener despite Queue.get's timeout.
+            self._response_queue._writer.close()
+            if self._response_listener_thread is not None:
                 self._response_listener_thread.join(timeout=2.0)
+                if self._response_listener_thread.is_alive():
+                    logger.warning(
+                        "WCS response listener is still running; cleanup can be retried"
+                    )
+                    return False
+            self._response_queue._reader.close()
+            self._response_queue.close()
+
             if not self._log_listener.stop():
                 logger.warning(
                     "WCS log listener is still running; cleanup can be retried"

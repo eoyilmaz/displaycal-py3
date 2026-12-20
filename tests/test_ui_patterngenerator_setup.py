@@ -26,6 +26,7 @@ os.environ.setdefault("QT_API", "pyside6")
 
 pytest.importorskip("qtpy")
 
+from qtpy.QtCore import QCoreApplication, QEvent, Qt  # noqa: E402
 from qtpy.QtWidgets import QMessageBox  # noqa: E402
 
 from DisplayCAL import config  # noqa: E402
@@ -65,6 +66,46 @@ def _spin_until(qapp, predicate, timeout_s=30.0):
         qapp.processEvents()
         time.sleep(0.005)
     return predicate()
+
+
+@pytest.mark.parametrize("fails", [False, True])
+def test_call_thread_notifies_after_native_thread_finishes(qapp, fails):
+    """Check that done is emitted on the owning thread after run returns."""
+    unwinding = threading.Event()
+    release = threading.Event()
+    error = ValueError("connection failed")
+
+    def call():
+        if fails:
+            raise error
+        return 42
+
+    class FinishingThread(pgs._CallThread):
+        def run(self):
+            super().run()
+            unwinding.set()
+            release.wait(5)
+
+    thread = FinishingThread(call)
+    results = []
+    owner = threading.get_ident()
+    thread.done.connect(
+        lambda value: results.append(
+            (value, thread.isFinished(), threading.get_ident())
+        ),
+        Qt.DirectConnection,
+    )
+    try:
+        thread.start()
+        assert unwinding.wait(5)
+        QCoreApplication.sendPostedEvents(None, QEvent.MetaCall)
+        assert results == []
+        release.set()
+        assert _spin_until(qapp, lambda: results)
+        assert results == [(error if fails else 42, True, owner)]
+    finally:
+        release.set()
+        assert thread.wait(5000)
 
 
 def _record_threads(monkeypatch, module, name):
@@ -215,11 +256,8 @@ class TestPrismaHostDialog:
         assert _spin_until(qapp, lambda: dialog.result() == pgs.QDialog.Accepted)
         assert getcfg("patterngenerator.prisma.preset") == presets[-1]
 
-
     def test_threads_are_parented_to_dialog(self, qapp, worker, monkeypatch):
-        # _on_host_checked() drops the only reference to the check thread
-        # while it is still finishing, an unparented QThread destroyed while
-        # running aborts the whole application (#1062)
+        # The dialog owns both threads as QObject children (#1062).
         fake_pg = _FakePatternGenerator()
         worker.patterngenerator = fake_pg
         monkeypatch.setattr(pgs.socket, "gethostbyname", lambda host: "1.2.3.4")
@@ -542,9 +580,7 @@ class TestLut3DAPIInstallController:
         assert shown == ["nope"]
 
     def test_thread_is_parented_to_controller(self, qapp, worker, monkeypatch):
-        # _on_install_done() drops the only reference while the thread is still
-        # finishing, an unparented QThread destroyed while running aborts the
-        # whole application, e.g. right after installing a 3D LUT (#1062)
+        # The controller owns the thread as a QObject child (#1062).
         monkeypatch.setattr(pgs, "connect_patterngenerator", lambda *a, **k: True)
         monkeypatch.setattr(
             worker, "install_3dlut", lambda path, filename: Info("done")

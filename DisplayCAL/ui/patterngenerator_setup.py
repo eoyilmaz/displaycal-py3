@@ -45,7 +45,7 @@ from collections.abc import Callable
 from time import localtime, strftime
 from typing import TYPE_CHECKING
 
-from qtpy.QtCore import QObject, Qt, QThread, QTimer, Signal
+from qtpy.QtCore import QObject, Qt, QThread, QTimer, Signal, Slot
 from qtpy.QtWidgets import (
     QComboBox,
     QDialog,
@@ -72,7 +72,7 @@ if TYPE_CHECKING:
 class _CallThread(QThread):
     """Run a zero-argument callable off the GUI thread."""
 
-    #: Emitted with the callable's return value, or an ``Exception`` instance.
+    #: Delivers the return value or exception on the owning thread after completion.
     done = Signal(object)
 
     def __init__(
@@ -85,6 +85,7 @@ class _CallThread(QThread):
         #: -- as :func:`connect_madvr` does -- can read the outcome without
         #: needing a delivered (necessarily queued, cross-thread) signal.
         self.result: object = None
+        self.finished.connect(self._deliver_result)
 
     def run(self) -> None:
         try:
@@ -92,7 +93,13 @@ class _CallThread(QThread):
         except Exception as exception:  # noqa: BLE001  (reported on GUI thread)
             result = exception
         self.result = result
-        self.done.emit(result)
+
+    @Slot()
+    def _deliver_result(self) -> None:
+        # Receivers may release the last reference to this QThread. Deliver
+        # on its owning GUI thread only after native thread cleanup is done.
+        self.wait()
+        self.done.emit(self.result)
 
 
 def prisma_upload_filename(lut3d_path: str) -> str:
@@ -490,9 +497,7 @@ class Lut3DAPIInstallController(QObject):
         self._progress.setCancelButton(None)
         self._progress.setWindowModality(Qt.WindowModal)
         self._progress.show()
-        # Parented: _on_install_done drops the reference while the thread is
-        # still finishing, and an unparented QThread destroyed while running
-        # aborts the whole application
+        # The controller owns the thread as a QObject child.
         self._thread = _CallThread(
             lambda: self._worker.install_3dlut(self._lut3d_path, filename),
             parent=self,

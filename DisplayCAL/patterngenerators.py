@@ -441,7 +441,9 @@ class PrismaPatternGeneratorClient(GenHTTPPatternGeneratorClient):
             self._threads.append(thread)
             thread.start()
         except OSError as exception:
-            print(f"PrismaPatternGeneratorClient: UDP Port {port:d}: {exception:s}")
+            sock.close()
+            self.listening = bool(self._cast_sockets)
+            print(f"PrismaPatternGeneratorClient: UDP Port {port:d}: {exception}")
 
     def _cast_receive_handler(self, sock: socket, host: str, port: int) -> None:
         """Receive broadcast messages from Prisma devices.

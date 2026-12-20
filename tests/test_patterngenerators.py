@@ -1,0 +1,37 @@
+import errno
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+from DisplayCAL import patterngenerators
+
+
+def test_prisma_reports_failed_discovery_bind(monkeypatch, capsys):
+    listener = Mock()
+    listener.bind.side_effect = OSError(errno.EADDRINUSE, "Address already in use")
+    thread = Mock()
+    monkeypatch.setattr(patterngenerators, "socket", Mock(return_value=listener))
+    monkeypatch.setattr(patterngenerators, "threading", SimpleNamespace(Thread=thread))
+    client = patterngenerators.PrismaPatternGeneratorClient("previous.local")
+
+    client.listen()
+
+    listener.close.assert_called_once_with()
+    thread.assert_not_called()
+    assert not client.listening
+    assert "Address already in use" in capsys.readouterr().out
+
+
+def test_prisma_starts_discovery_after_successful_bind(monkeypatch):
+    listener = Mock()
+    receiver = Mock()
+    thread = Mock(return_value=receiver)
+    monkeypatch.setattr(patterngenerators, "socket", Mock(return_value=listener))
+    monkeypatch.setattr(patterngenerators, "threading", SimpleNamespace(Thread=thread))
+    client = patterngenerators.PrismaPatternGeneratorClient("previous.local")
+
+    client.listen()
+
+    listener.bind.assert_called_once_with(("", client.broadcast_response_port))
+    listener.close.assert_not_called()
+    receiver.start.assert_called_once_with()
+    assert client.listening

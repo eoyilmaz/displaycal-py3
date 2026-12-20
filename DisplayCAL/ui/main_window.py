@@ -9153,9 +9153,7 @@ class MainWindow(BaseWindow):
             return
         self._install_3dlut(lut3d_path, file_format, is_prisma)
 
-    def _confirm_3dlut_videolut_nonlinear(
-        self, file_format: str, is_prisma: bool
-    ) -> bool:
+    def _confirm_3dlut_videolut_nonlinear(self, file_format: str) -> bool:
         """Warn if the 3D LUT and the video card gamma table both calibrate.
 
         Qt port of the videoLUT check in ``LUT3DMixin.lut3d_create_handler``:
@@ -9164,11 +9162,11 @@ class MainWindow(BaseWindow):
         display's video card gamma table is non-linear too, the calibration
         would be applied twice, so ask before saving or installing. See
         :func:`lut3d_settings.videolut_nonlinear_for_profile` for how the
-        target display is picked.
+        target display is picked. Like wx, it is only called for 3D LUTs that
+        are copied to a file, not for the madVR or Prisma API installs.
 
         Args:
             file_format: ``3dlut.format`` at creation time.
-            is_prisma: Whether the 3D LUT goes to a Prisma.
 
         Returns:
             True to go on with saving or installing, False if cancelled.
@@ -9188,11 +9186,7 @@ class MainWindow(BaseWindow):
             os.path.join(tempdir, "temp.cal"),
         ):
             return True
-        ok_key = (
-            "3dlut.install"
-            if file_format == "ReShade" or is_prisma
-            else "3dlut.save_as"
-        )
+        ok_key = "3dlut.install" if file_format == "ReShade" else "3dlut.save_as"
         box = QMessageBox(self)
         box.setWindowTitle(APPNAME)
         box.setIcon(QMessageBox.Warning)
@@ -9224,8 +9218,6 @@ class MainWindow(BaseWindow):
             is_prisma: Whether ``3dlut.format``/size/bitdepth currently match
                 Prisma's fixed requirements (:func:`config.check_3dlut_format`).
         """
-        if not self._confirm_3dlut_videolut_nonlinear(file_format, is_prisma):
-            return
         madtpg = getattr(self.worker, "madtpg", None)
         install_via_api = (
             file_format == "madVR"
@@ -9241,6 +9233,8 @@ class MainWindow(BaseWindow):
             controller.finished.connect(self._on_lut3d_api_install_finished)
             self._lut3d_api_install_controller = controller
             controller.run()
+            return
+        if not self._confirm_3dlut_videolut_nonlinear(file_format):
             return
         dst_path = self._prompt_3dlut_copy_destination(file_format, lut3d_path)
         if not dst_path:

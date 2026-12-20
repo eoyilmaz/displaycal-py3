@@ -942,3 +942,50 @@ def test_videolut_nonlinear_unreadable_gamma_table_no_warning(fake_videolut, tmp
         is False
     )
     assert worker.saved == [1]
+
+
+@pytest.mark.parametrize(
+    "cal_name,expected", [("linear.cal", False), ("test.cal", True)]
+)
+def test_videolut_nonlinear_reads_real_cal_file(
+    monkeypatch, tmp_path, cal_name, expected
+):
+    """The real ``cal_to_fake_profile()`` and ``vcgt.is_linear()`` path."""
+    source = os.path.join(os.path.dirname(l3d.__file__), cal_name)
+    monkeypatch.setattr(l3d.config, "is_virtual_display", lambda i: False)
+
+    class _Worker:
+        display_names = ["Monitor A"]
+        lut_access = [True]
+
+        def save_current_video_lut(self, display_no, outfilename, silent=False):
+            with open(source, "rb") as src, open(outfilename, "wb") as dst:
+                dst.write(src.read())
+            return True
+
+    tempcal = str(tmp_path / "temp.cal")
+
+    assert l3d.videolut_nonlinear_for_profile(_Worker(), "Monitor A", tempcal) is (
+        expected
+    )
+    assert not os.path.exists(tempcal)
+
+
+@pytest.mark.parametrize("fail_in", ["save", "parse"])
+def test_videolut_nonlinear_gamma_table_exception_skipped(
+    fake_videolut, monkeypatch, tmp_path, fail_in
+):
+    """A gamma table read or parse error doesn't stop the 3D LUT (#182)."""
+    worker = fake_videolut(["Monitor A", "Monitor B"], {0: False, 1: False})
+    tempcal = str(tmp_path / "temp.cal")
+
+    def broken(*args, **kwargs):
+        raise ValueError("corrupt dispwin output")
+
+    if fail_in == "save":
+        monkeypatch.setattr(worker, "save_current_video_lut", broken)
+    else:
+        monkeypatch.setattr(l3d, "cal_to_fake_profile", broken)
+
+    assert l3d.videolut_nonlinear_for_profile(worker, "Monitor A", tempcal) is False
+    assert not os.path.exists(tempcal)

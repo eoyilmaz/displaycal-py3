@@ -698,7 +698,8 @@ def videolut_nonlinear_for_profile(
     model description, excluding madVR. If no display matches and there is
     exactly one real (non-virtual) display, that display is assumed to be the
     target. The warning is only due if one of the target displays has a
-    readable video card gamma table that is non-linear.
+    readable video card gamma table that is non-linear. A gamma table that
+    can't be read or parsed is skipped.
 
     Args:
         worker: The worker, for its ``display_names``, ``lut_access`` and
@@ -728,9 +729,21 @@ def videolut_nonlinear_for_profile(
         for i in targets:
             if i >= len(lut_access) or not lut_access[i]:
                 continue
-            if worker.save_current_video_lut(i + 1, tempcal, silent=True) is not True:
+            try:
+                if (
+                    worker.save_current_video_lut(i + 1, tempcal, silent=True)
+                    is not True
+                ):
+                    continue
+                profile = cal_to_fake_profile(tempcal)
+            except Exception as exception:
+                # A gamma table that can't be read or parsed is not a reason
+                # to stop saving or installing the 3D LUT, so skip it.
+                print(
+                    f"Could not read the video card gamma table of display "
+                    f"{i + 1}: {exception}"
+                )
                 continue
-            profile = cal_to_fake_profile(tempcal)
             vcgt = profile.tags.get("vcgt") if profile else None
             if vcgt is not None and not vcgt.is_linear():
                 return True

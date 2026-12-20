@@ -4395,6 +4395,11 @@ class _FakeLut3DAPISignal:
         self._slot = slot
 
 
+def _skip_videolut_check(window, monkeypatch):
+    """Keep ``_install_3dlut()`` from reading the real gamma tables (#182)."""
+    monkeypatch.setattr(window, "_confirm_3dlut_videolut_nonlinear", lambda fmt: True)
+
+
 def test_install_3dlut_madvr_runs_api_install_controller(window, monkeypatch):
     setcfg("3dlut.trc", "gamma2.2")
     created = []
@@ -4467,6 +4472,7 @@ def test_on_lut3d_api_install_finished_clears_controller(window):
 
 
 def test_install_3dlut_plain_format_prompts_and_copies(window, monkeypatch, tmp_path):
+    _skip_videolut_check(window, monkeypatch)
     src = tmp_path / "lut.cube"
     src.write_bytes(b"lut data")
     dst = tmp_path / "dest.cube"
@@ -4483,6 +4489,7 @@ def test_install_3dlut_plain_format_prompts_and_copies(window, monkeypatch, tmp_
 
 
 def test_install_3dlut_cancelled_prompt_does_not_copy(window, monkeypatch, tmp_path):
+    _skip_videolut_check(window, monkeypatch)
     src = tmp_path / "lut.cube"
     src.write_bytes(b"lut data")
     monkeypatch.setattr(window, "_prompt_3dlut_copy_destination", lambda fmt, path: "")
@@ -4497,6 +4504,7 @@ def test_install_3dlut_cancelled_prompt_does_not_copy(window, monkeypatch, tmp_p
 
 
 def test_install_3dlut_copy_oserror_shows_critical(window, monkeypatch, tmp_path):
+    _skip_videolut_check(window, monkeypatch)
     src = tmp_path / "lut.cube"
     src.write_bytes(b"lut data")
     dst = tmp_path / "dest.cube"
@@ -4546,7 +4554,7 @@ def test_confirm_3dlut_videolut_linear_no_dialog(window, monkeypatch, tmp_path):
     boxes = []
     monkeypatch.setattr(mw, "QMessageBox", lambda *a: boxes.append(a))
 
-    assert window._confirm_3dlut_videolut_nonlinear("cube", False) is True
+    assert window._confirm_3dlut_videolut_nonlinear("cube") is True
     assert calls == [
         (window.worker, "Monitor A", os.path.join(str(tmp_path), "temp.cal"))
     ]
@@ -4569,9 +4577,9 @@ def test_confirm_3dlut_videolut_nonlinear_asks(
             boxes.append(self)
 
     monkeypatch.setattr(mw, "QMessageBox", _Box)
-    _FakeTwoButtonMessageBox.clicked_role = clicked_role
+    monkeypatch.setattr(_FakeTwoButtonMessageBox, "clicked_role", clicked_role)
 
-    assert window._confirm_3dlut_videolut_nonlinear("cube", False) is expected
+    assert window._confirm_3dlut_videolut_nonlinear("cube") is expected
     assert len(boxes) == 1
     assert boxes[0].text == lang.getstr("3dlut.1dlut.videolut.nonlinear")
     assert boxes[0]._buttons[_Box.AcceptRole][0] == lang.getstr("3dlut.save_as")
@@ -4590,9 +4598,9 @@ def test_confirm_3dlut_videolut_nonlinear_reshade_uses_install_wording(
             boxes.append(self)
 
     monkeypatch.setattr(mw, "QMessageBox", _Box)
-    _FakeTwoButtonMessageBox.clicked_role = "accept"
+    monkeypatch.setattr(_FakeTwoButtonMessageBox, "clicked_role", "accept")
 
-    window._confirm_3dlut_videolut_nonlinear("ReShade", False)
+    window._confirm_3dlut_videolut_nonlinear("ReShade")
 
     assert boxes[0]._buttons[_Box.AcceptRole][0] == lang.getstr("3dlut.install")
 
@@ -4607,8 +4615,36 @@ def test_confirm_3dlut_videolut_skipped(
     setcfg("3dlut.output.profile.apply_cal", apply_cal)
     calls = _patch_videolut_check(window, monkeypatch, tmp_path, nonlinear=True)
 
-    assert window._confirm_3dlut_videolut_nonlinear(file_format, False) is True
+    assert window._confirm_3dlut_videolut_nonlinear(file_format) is True
     assert calls == []
+
+
+@pytest.mark.parametrize(
+    "file_format,is_prisma", [("madVR", False), ("3dl", True)]
+)
+def test_install_3dlut_api_install_skips_videolut_check(
+    window, monkeypatch, file_format, is_prisma
+):
+    """Like wx, the madVR and Prisma API installs aren't checked."""
+
+    class _FakeController:
+        def __init__(self, worker, lut3d_path, is_prisma, parent):
+            self.finished = _FakeLut3DAPISignal()
+
+        def run(self) -> None:
+            pass
+
+    monkeypatch.setattr(mw, "Lut3DAPIInstallController", _FakeController)
+    checks = []
+    monkeypatch.setattr(
+        window,
+        "_confirm_3dlut_videolut_nonlinear",
+        lambda fmt: checks.append(fmt) or True,
+    )
+
+    window._install_3dlut("/tmp/lut.3dlut", file_format, is_prisma)
+
+    assert checks == []
 
 
 def test_install_3dlut_videolut_warning_cancelled_does_not_copy(
@@ -4617,7 +4653,7 @@ def test_install_3dlut_videolut_warning_cancelled_does_not_copy(
     src = tmp_path / "lut.cube"
     src.write_bytes(b"lut data")
     monkeypatch.setattr(
-        window, "_confirm_3dlut_videolut_nonlinear", lambda fmt, prisma: False
+        window, "_confirm_3dlut_videolut_nonlinear", lambda fmt: False
     )
     prompts = []
     monkeypatch.setattr(

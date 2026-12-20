@@ -203,6 +203,38 @@ def test_shutdown_survives_worker_abandoning_log_write_lock(monkeypatch, worker)
             thread.join(5)
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Requires a POSIX pipe descriptor")
+@pytest.mark.parametrize("partial_frame", [False, True])
+def test_shutdown_with_an_extra_log_writer(wcs_manager, partial_frame):
+    """A surviving pipe writer must not block WCS shutdown."""
+    wcs_manager._stop_worker()
+    assert not wcs_manager._worker_process.is_alive()
+    queue = wcs_manager._log_queue
+    extra_writer = os.dup(queue._writer.fileno())
+    listener = wcs_manager._log_listener._thread
+    shutdown = threading.Thread(target=wcs_manager.shutdown, daemon=True)
+
+    try:
+        if partial_frame:
+            os.write(extra_writer, struct.pack("!i", 8) + b"x")
+        shutdown.start()
+        shutdown.join(5)
+        assert not shutdown.is_alive()
+        if partial_frame:
+            assert listener.is_alive()
+            assert not queue._reader.closed
+        else:
+            assert not listener.is_alive()
+            assert queue._reader.closed
+    finally:
+        os.close(extra_writer)
+        shutdown.join(5)
+
+    wcs_manager.shutdown()
+    assert not listener.is_alive()
+    assert queue._reader.closed
+
+
 def test_shutdown_can_retry_if_worker_survives(wcs_manager):
     """A live writer must not block shutdown or prevent a later cleanup."""
     worker = wcs_manager._worker_process

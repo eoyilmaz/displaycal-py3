@@ -302,30 +302,46 @@ class _WCSLogListener(QueueListener):
         self._closing = threading.Event()
 
     def dequeue(self, block: bool) -> Any:  # noqa: ANN401
-        """Treat end-of-stream after shutdown as the stop marker."""
-        try:
-            return super().dequeue(block)
-        except (EOFError, OSError):
-            if not self._closing.is_set():
-                raise
-            # A terminated worker can leave a partial frame on the pipe.
-            return self._sentinel
+        """Drain records until shutdown reaches EOF or an empty pipe."""
+        while True:
+            try:
+                return self.queue.get(block=block, timeout=0.1 if block else None)
+            except Empty:
+                if self._closing.is_set():
+                    return self._sentinel
+                if not block:
+                    raise
+            except (EOFError, OSError):
+                if not self._closing.is_set():
+                    raise
+                # A terminated worker can leave a partial frame on the pipe.
+                return self._sentinel
 
     def enqueue_sentinel(self) -> None:
-        """Signal EOF without acquiring the worker's queue write lock."""
+        """Request shutdown without acquiring the worker's queue write lock."""
         self._closing.set()
-        # Only the worker writes logs. Once it is gone, closing the parent's
-        # unused write endpoint also unblocks reads of an incomplete message.
+        # Close the parent's writer to signal EOF, including to a read
+        # already in progress. A duplicate writer can still delay EOF.
         self.queue._writer.close()
 
-    def stop(self) -> None:
-        """Join the listener and close the parent queue endpoints."""
-        super().stop()
+    def stop(self) -> bool:
+        """Close the parent endpoints once the listener has stopped."""
+        self.enqueue_sentinel()
+        thread = self._thread
+        if thread is not None:
+            thread.join(timeout=2.0)
+            if thread.is_alive():
+                # Queue.get's timeout only bounds the wait for readability.
+                # An incomplete frame with another writer can stall the read.
+                return False
+            self._thread = None
+
         # Queue.close() only closes the pipe through a local feeder thread.
         # The reader process never starts one for the log queue.
         self.queue._reader.close()
         self.queue.close()
         self.queue.join_thread()
+        return True
 
 
 class WCSManager:
@@ -601,7 +617,11 @@ class WCSManager:
                 and self._response_listener_thread.is_alive()
             ):
                 self._response_listener_thread.join(timeout=2.0)
-            self._log_listener.stop()
+            if not self._log_listener.stop():
+                logger.warning(
+                    "WCS log listener is still running; cleanup can be retried"
+                )
+                return False
             self._shutdown_complete = True
             logger.info("WCSManager shut down complete")
             return True

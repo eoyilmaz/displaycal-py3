@@ -132,6 +132,14 @@ class TestPrismaUploadFilename:
 
 
 class TestPrismaHostDialog:
+    @pytest.fixture(autouse=True)
+    def _preserve_prisma_preferences(self):
+        settings = ("patterngenerator.prisma.host", "patterngenerator.prisma.preset")
+        original = {name: getcfg(name, fallback=False, raw=True) for name in settings}
+        yield
+        for name, value in original.items():
+            setcfg(name, value)
+
     def test_discovered_client_added_to_combo(self, qapp, worker):
         fake_pg = _FakePatternGenerator()
         worker.patterngenerator = fake_pg

@@ -420,9 +420,9 @@ class PrismaPatternGeneratorClient(GenHTTPPatternGeneratorClient):
 
     def listen(self) -> None:
         """Start listening for Prisma devices on the local network."""
-        self.listening = True
         port = self.broadcast_response_port
         if (self.broadcast_ip, port) in self._cast_sockets:
+            self.listening = True
             return
         sock = socket(AF_INET, SOCK_DGRAM)
         sock.setsockopt(SOL_SOCKET, SO_REUSEADDR, 1)
@@ -430,20 +430,22 @@ class PrismaPatternGeneratorClient(GenHTTPPatternGeneratorClient):
         sock.settimeout(0)
         try:
             sock.bind(("", port))
-            thread = threading.Thread(
-                target=self._cast_receive_handler,
-                name=(
-                    "PrismaPatternGeneratorClient.BroadcastHandler["
-                    f"{self.broadcast_ip}:{port}]"
-                ),
-                args=(sock, self.broadcast_ip, port),
-            )
-            self._threads.append(thread)
-            thread.start()
         except OSError as exception:
             sock.close()
-            self.listening = bool(self._cast_sockets)
             print(f"PrismaPatternGeneratorClient: UDP Port {port:d}: {exception}")
+            return
+
+        self.listening = True
+        thread = threading.Thread(
+            target=self._cast_receive_handler,
+            name=(
+                "PrismaPatternGeneratorClient.BroadcastHandler["
+                f"{self.broadcast_ip}:{port}]"
+            ),
+            args=(sock, self.broadcast_ip, port),
+        )
+        self._threads.append(thread)
+        thread.start()
 
     def _cast_receive_handler(self, sock: socket, host: str, port: int) -> None:
         """Receive broadcast messages from Prisma devices.

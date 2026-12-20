@@ -35,3 +35,27 @@ def test_prisma_starts_discovery_after_successful_bind(monkeypatch):
     listener.close.assert_not_called()
     receiver.start.assert_called_once_with()
     assert client.listening
+
+
+def test_failed_second_bind_keeps_starting_receiver_enabled(monkeypatch):
+    first_socket = Mock()
+    second_socket = Mock()
+    second_socket.bind.side_effect = OSError(errno.EADDRINUSE, "Address already in use")
+    receiver = Mock()
+    thread = Mock(return_value=receiver)
+    monkeypatch.setattr(
+        patterngenerators, "socket", Mock(side_effect=[first_socket, second_socket])
+    )
+    monkeypatch.setattr(patterngenerators, "threading", SimpleNamespace(Thread=thread))
+    client = patterngenerators.PrismaPatternGeneratorClient("previous.local")
+
+    client.listen()
+    assert client.listening
+    # The receiver thread has started but has not yet registered its socket.
+    assert not client._cast_sockets
+    client.listen()
+
+    assert client.listening
+    receiver.start.assert_called_once_with()
+    first_socket.close.assert_not_called()
+    second_socket.close.assert_called_once_with()

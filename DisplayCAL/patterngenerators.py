@@ -29,6 +29,7 @@ from socket import (
     socket,
 )
 from socketserver import TCPServer, ThreadingMixIn
+from threading import Lock
 from time import sleep
 from typing import TYPE_CHECKING, Any, TextIO
 
@@ -411,21 +412,42 @@ class PrismaPatternGeneratorClient(GenHTTPPatternGeneratorClient):
         self.broadcast_request_port = 7737
         self.broadcast_response_port = 7747
         self.debug = 0
-        self.listening = False
+        self._listen_lock = Lock()
+        self._listen_state_lock = Lock()
+        self._listen_generation = 0
+        self._listening = False
         self._event_handlers = {"on_client_added": []}
         self.broadcast_ip = "255.255.255.255"
         self.prismas = {}
         self._size = 10
         self._enable_processing = True
 
+    @property
+    def listening(self) -> bool:
+        """Return whether discovery has been started and not stopped."""
+        return self._listening
+
+    @listening.setter
+    def listening(self, value: bool) -> None:
+        with self._listen_state_lock:
+            if not value:
+                self._listen_generation += 1
+            self._listening = value
+
     def listen(self) -> None:
         """Start listening for Prisma devices on the local network."""
-        with _lock:
+        with self._listen_state_lock:
+            generation = self._listen_generation
+
+        with self._listen_lock:
+            with self._listen_state_lock:
+                # A stop also cancels starts waiting on another bind.
+                if generation != self._listen_generation:
+                    return
+                was_listening = self._listening
+                self._listening = True
+
             host, port = self.broadcast_ip, self.broadcast_response_port
-            was_listening = self.listening
-            # Publish the start before binding so a concurrent stop can win.
-            if not was_listening:
-                self.listening = True
             if (host, port) in self._cast_sockets:
                 return
 
@@ -447,7 +469,9 @@ class PrismaPatternGeneratorClient(GenHTTPPatternGeneratorClient):
                     return
             except (OSError, RuntimeError) as exception:
                 if not was_listening:
-                    self.listening = False
+                    with self._listen_state_lock:
+                        if generation == self._listen_generation:
+                            self._listening = False
                 if sock is not None:
                     sock.close()
                 if isinstance(exception, RuntimeError):

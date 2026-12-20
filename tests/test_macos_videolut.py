@@ -217,15 +217,16 @@ def test_reload_macos_videoluts_applies_all_displays_in_one_call():
 
 
 def test_get_macos_display_identity():
-    """The CoreGraphics id and vendor/product numbers are returned by index."""
+    """The CoreGraphics id and vendor/product/serial numbers are returned by index."""
     cg = mock.Mock()
     cg.CGDisplayVendorNumber.side_effect = {2: 0x09D1, 3: 0x1E6D}.get
     cg.CGDisplayModelNumber.side_effect = {2: 0x8048, 3: 0x5CBB}.get
+    cg.CGDisplaySerialNumber.side_effect = {2: 1234, 3: 0}.get
     with mock.patch(
         "DisplayCAL.worker._macos_active_display_ids", return_value=(cg, [2, 3])
     ):
-        assert get_macos_display_identity(0) == (2, 0x09D1, 0x8048)
-        assert get_macos_display_identity(1) == (3, 0x1E6D, 0x5CBB)
+        assert get_macos_display_identity(0) == (2, 0x09D1, 0x8048, 1234)
+        assert get_macos_display_identity(1) == (3, 0x1E6D, 0x5CBB, 0)
         assert get_macos_display_identity(2) is None
 
 

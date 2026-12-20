@@ -72,8 +72,12 @@ from DisplayCAL.profile_loader import calibration_management_isenabled
 from DisplayCAL.ui.application import Application
 from DisplayCAL.ui.assets import get_theme_pixmap, pil_to_qpixmap, rotate_hue
 from DisplayCAL.ui.scripting import ScriptingHostMixin
+from DisplayCAL.ui.tools.tray_notification import TrayNotification
 
 _BITDEPTHS = (8, 10, 12, 14, 16)
+
+#: End of the class name of the hidden window Qt creates for a tray icon
+_QT_TRAY_WINDOW_CLASS_SUFFIX = "TrayIconMessageWindowClass"
 
 #: Tooltip for menu items whose dialog has not been ported to Qt yet (see
 #: module docstring's list of deferred follow-ups). Not run through
@@ -237,6 +241,7 @@ class ApplyProfilesTrayIcon(QSystemTrayIcon):
         self._balloon_text: str | None = None
         self._balloon_icon = QSystemTrayIcon.MessageIcon.Information
         self._notification_shown = False
+        self._notification: TrayNotification | None = None
         self.setToolTip(pl.get_title())
         self._menu = QMenu()
         self._menu.aboutToShow.connect(self._rebuild_menu)
@@ -273,6 +278,10 @@ class ApplyProfilesTrayIcon(QSystemTrayIcon):
         """
         pl = self.pl
         menu = self._menu
+        # clear() deletes the actions but keeps the submenus, a new bitdepth
+        # submenu would pile up on every right-click
+        for submenu in menu.findChildren(QMenu):
+            submenu.deleteLater()
         menu.clear()
 
         blocked = pl._is_displaycal_running() or pl._is_other_running(False)
@@ -534,11 +543,52 @@ class ApplyProfilesTrayIcon(QSystemTrayIcon):
             text = self.pl.get_notification_text()
         if not show_notification:
             return
+        if sys.platform == "win32":
+            self._show_popup(text, toggle)
+            return
         if toggle and self._notification_shown:
             self._notification_shown = False
             return
         self.showMessage(self.pl.get_title(), text, icon)
         self._notification_shown = True
+
+    def _show_popup(self, text: str, toggle: bool) -> None:
+        """Show ``text`` in a :class:`TrayNotification` next to the tray.
+
+        Same as wx on Windows: a new notification replaces the one showing,
+        and a click on the tray icon while one is showing just hides it.
+
+        Args:
+            text (str): The text to display.
+            toggle (bool): Only hide the notification if one is showing.
+        """
+        showing = self._notification is not None and not self._notification.fading_out
+        self.dismiss_popup()
+        if toggle and showing:
+            return
+        notification = TrayNotification(
+            self.icon().pixmap(16, 16),
+            self.pl.get_title(),
+            text,
+            anchor=self.geometry(),
+        )
+        notification.dismissed.connect(lambda: self._on_popup_dismissed(notification))
+        self._notification = notification
+
+    def dismiss_popup(self) -> None:
+        """Fade out the notification popup, if one is showing."""
+        if self._notification is not None:
+            self._notification.fade_out()
+
+    def _on_popup_dismissed(self, notification: TrayNotification) -> None:
+        """Forget and delete a notification popup that has faded out.
+
+        Args:
+            notification (TrayNotification): The popup.
+        """
+        if self._notification is notification:
+            self._notification = None
+        notification.deleteLater()
 
 
 class QtProfileLoader(profile_loader.ProfileLoader):
@@ -580,10 +630,18 @@ class QtProfileLoader(profile_loader.ProfileLoader):
             # tray menu's own _is_other_running() checks) excludes our own
             # process by pid.
             self._pid = os.getpid()
+            # The GUI thread, whose native windows _check_keep_running() counts
+            self._tid = threading.current_thread().ident
             # Also matches wx's setup_taskbar_icon(): the inherited
             # calibration-loading logic sets/reads the gamma ramps via gdi32.
             if exception := self._init_gdi32():
                 self.notify([], [str(exception)], show_notification=True)
+            self._setup_madvr(
+                lambda message: self.notify([], [message], show_notification=True)
+            )
+            self._log_own_native_windows()
+            # Count the tray's window now, so that losing it is noticed
+            self._check_keep_running()
             self._check_display_conf_thread = threading.Thread(
                 target=self._check_display_conf_wrapper,
                 name="DisplayConfigurationMonitoring",
@@ -643,26 +701,61 @@ class QtProfileLoader(profile_loader.ProfileLoader):
             self.tray.animate()
 
     def _enumerate_own_top_level_windows(self) -> list:
-        r"""Qt override: list this process's own top-level, non-dialog widgets.
+        """Qt override: list the native windows whose loss means "exit".
 
-        Mirrors the wx default's intent (notice when something external has
-        closed one of our windows, as a hint to comply and exit) using
-        ``QApplication.topLevelWidgets()`` instead of wx's window
-        enumeration; ``QDialog``\ s (Exceptions, Profile Associations, ...)
-        are excluded just like wx excludes ``wx.Dialog``\ s, so opening/
-        closing one of those doesn't look like an external close request.
+        Called every 0.25 s from the hot-plug monitoring thread by the
+        inherited :meth:`~DisplayCAL.profile_loader.ProfileLoader._check_keep_running`,
+        which shuts the daemon down when the count drops. That happens when
+        something sends us ``WM_CLOSE``, e.g. the uninstaller's
+        ``taskkill /im DisplayCAL-apply-profiles.exe``: Windows then destroys
+        the tray icon's hidden message window.
+
+        Only native windows are counted, asked from Windows, never Qt's own
+        widget list: that isn't safe to read from another thread, and it
+        changes whenever a menu, tooltip or notification comes and goes, which
+        made the daemon quit on a tray right-click (#1016).
 
         Returns:
-            list: The process's own top-level, non-dialog widgets.
+            list: The window class names, empty off Windows.
         """
-        app = QApplication.instance()
-        if app is None:
+        if sys.platform != "win32" or not getattr(self, "_tid", None):
             return []
-        return [
-            widget
-            for widget in app.topLevelWidgets()
-            if not isinstance(widget, QDialog)
-        ]
+        return self._enumerate_own_native_windows()
+
+    def _enumerate_own_windows_callback(self, hwnd: int, windowlist: list) -> None:
+        """Qt override: also count the Qt tray icon's message window.
+
+        Qt names its window classes ``Qt<version>TrayIconMessageWindowClass``
+        (e.g. ``Qt6113TrayIconMessageWindowClass``), so match the ends.
+
+        Args:
+            hwnd (int): The handle of the window.
+            windowlist (list): The list to append the window class names to.
+        """
+        import win32gui
+
+        cls = win32gui.GetClassName(hwnd)
+        if cls.startswith("Qt") and cls.endswith(_QT_TRAY_WINDOW_CLASS_SUFFIX):
+            windowlist.append(cls)
+        else:
+            super()._enumerate_own_windows_callback(hwnd, windowlist)
+
+    def _log_own_native_windows(self) -> None:
+        """Log the GUI thread's native window classes and which ones count."""
+        import win32gui
+
+        classes = []
+        try:
+            win32gui.EnumThreadWindows(
+                self._tid,
+                lambda hwnd, _: classes.append(win32gui.GetClassName(hwnd)),
+                None,
+            )
+        except Exception as exception:
+            print("Could not enumerate own windows:", exception)
+            return
+        print("Own native windows:", ", ".join(classes) or "none")
+        print("Watched native windows:", self._enumerate_own_native_windows())
 
     def _request_forced_shutdown(self) -> None:
         """Qt override: quit immediately, without the confirmation prompt.
@@ -677,6 +770,7 @@ class QtProfileLoader(profile_loader.ProfileLoader):
     def _teardown_ui(self) -> None:
         """Hide the tray icon and stop the IPC host."""
         if self.tray is not None:
+            self.tray.dismiss_popup()
             self.tray.hide()
         if getattr(self, "host", None):
             self.host.stop_listening()
@@ -769,6 +863,14 @@ class QtProfileLoader(profile_loader.ProfileLoader):
         ):
             QMessageBox.critical(None, self.get_title(), "\n".join(errors))
         return errors
+
+    def _show_error_dialog(self, exception: Exception) -> None:
+        """Qt override: show an error in a message box.
+
+        Args:
+            exception (Exception): The error to show.
+        """
+        QMessageBox.critical(None, self.get_title(), str(exception))
 
     def _set_profile_associations(self, event: object = None) -> None:
         """Open the Qt profile-associations dialog.
@@ -978,6 +1080,10 @@ def main() -> int:
 
     # Before loading the language files, so that errors get a Qt dialog (#1144)
     app = Application.get_or_create()
+    # The daemon has no main window, only a tray icon, so closing a dialog
+    # (Exceptions, Profile Associations, the quit confirmation, ...) would
+    # otherwise close the last window and quit it (#1016)
+    app.setQuitOnLastWindowClosed(False)
     lang.init()
     # profile_loader.py defers binding its own module-level ``lang`` name until
     # its wx ``main()`` runs (avoids a circular import at module load time);

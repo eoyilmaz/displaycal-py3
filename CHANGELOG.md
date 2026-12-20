@@ -4,7 +4,7 @@ All notable changes to DisplayCAL since the Python 3 port (3.9.x) are listed her
 
 The changelog of the original Python 2 DisplayCAL by Florian Höch (3.8.9.3 and earlier) is kept in [CHANGELOG-legacy.html](CHANGELOG-legacy.html).
 
-## 3.10.0 - Unreleased
+## [3.10.0](https://github.com/eoyilmaz/displaycal-py3/releases/tag/3.10.0) - 2026-12-19
 
 DisplayCAL 3.10.0 is the first release that ships a second user interface built on Qt (PySide6), next to the existing wxPython one. Almost every window has been ported, and we'd like you to start using it. This release also drops Python 3.9 and 3.10, and fixes a long list of crashes and accuracy issues reported since 3.9.19.
 
@@ -14,6 +14,7 @@ DisplayCAL 3.10.0 is the first release that ships a second user interface built 
   - To try it, accept the offer DisplayCAL shows on startup, or enable **Options > Advanced > Use Qt user interface (experimental)** and restart DisplayCAL. You can switch back the same way from the Qt UI. The `--qt` / `--wx` command line flags and the `DISPLAYCAL_UI=qt` / `DISPLAYCAL_UI=wx` environment variable override the setting for a single launch.
   - **Roadmap:** in 3.10.x wx stays the default and Qt is opt-in. In 3.11.x Qt becomes the default and wx is still available. DisplayCAL 4.0 will be Qt only.
   - Please [report](https://github.com/eoyilmaz/displaycal-py3/issues/new?template=bug_report.yml) anything that looks or behaves differently from the wx UI, and choose "Qt" as the user interface in the bug report.
+  - Thanks to everyone who tried the nightly builds, the issues found there are fixed: file paths on Windows ([#1029](https://github.com/eoyilmaz/displaycal-py3/pull/1029)), the install profile window staying open ([#1033](https://github.com/eoyilmaz/displaycal-py3/pull/1033)), a new run overwriting the previous run's profile ([#1034](https://github.com/eoyilmaz/displaycal-py3/pull/1034)), the log window font ([#1048](https://github.com/eoyilmaz/displaycal-py3/pull/1048)), crashes caused by background threads ([#1063](https://github.com/eoyilmaz/displaycal-py3/pull/1063), [#1142](https://github.com/eoyilmaz/displaycal-py3/pull/1142)), wx dialogs appearing inside the Qt UI ([#1067](https://github.com/eoyilmaz/displaycal-py3/pull/1067), [#1143](https://github.com/eoyilmaz/displaycal-py3/pull/1143), [#1145](https://github.com/eoyilmaz/displaycal-py3/pull/1145)), the measurement window opening on the wrong display ([#1073](https://github.com/eoyilmaz/displaycal-py3/pull/1073)), quitting from the Dock on macOS, during the splash screen, or without running the exit handler ([#1091](https://github.com/eoyilmaz/displaycal-py3/pull/1091), [#1092](https://github.com/eoyilmaz/displaycal-py3/pull/1092), [#1093](https://github.com/eoyilmaz/displaycal-py3/pull/1093)), unreadable message boxes over the dark progress dialog ([#1164](https://github.com/eoyilmaz/displaycal-py3/pull/1164)), and the profile loader tray icon on Windows ([#1120](https://github.com/eoyilmaz/displaycal-py3/pull/1120), [#1165](https://github.com/eoyilmaz/displaycal-py3/pull/1165)). (by @eoyilmaz, @labby245 and @ferazambuja)
 - **Python 3.11 is now the minimum.** Python 3.9 and 3.10 are no longer supported. ([#1001](https://github.com/eoyilmaz/displaycal-py3/pull/1001) by @eoyilmaz)
 - **The DEB and RPM packages install offline.** All Python dependencies are bundled as wheels, so installing no longer downloads or compiles anything. ([#1012](https://github.com/eoyilmaz/displaycal-py3/pull/1012) by @eoyilmaz)
 - **The RPM package installs on openSUSE Tumbleweed and Leap 16.** It depends on library sonames instead of Fedora's package names, so the same RPM works on Fedora and openSUSE. ([#1022](https://github.com/eoyilmaz/displaycal-py3/issues/1022) by @eoyilmaz)
@@ -26,6 +27,8 @@ DisplayCAL 3.10.0 is the first release that ships a second user interface built 
 - The colorimeter correction web-check dialog columns can be sorted. ([#959](https://github.com/eoyilmaz/displaycal-py3/pull/959) by @eoyilmaz)
 - Hardened the import of iColorDisplay `DeviceCorrections.txt` files. ([#1002](https://github.com/eoyilmaz/displaycal-py3/pull/1002) by @eoyilmaz)
 - The Spyder 2024 OLED and Mini-LED measurement modes are refused with an explanation on ArgyllCMS 3.5.0 and older, which can't handle them. ([#1008](https://github.com/eoyilmaz/displaycal-py3/pull/1008) by @eoyilmaz)
+- The Windows Profile Loader logs the Advanced Color (HDR) state of each display and which profile association it used, which makes HDR/SDR profile problems much easier to diagnose. ([#1150](https://github.com/eoyilmaz/displaycal-py3/pull/1150) by @eoyilmaz)
+- The profile information shows the manufacturer signature as text. ([#1136](https://github.com/eoyilmaz/displaycal-py3/pull/1136) by @eoyilmaz)
 
 ### 🐛 Bug Fixes
 
@@ -46,6 +49,16 @@ DisplayCAL 3.10.0 is the first release that ships a second user interface built 
 - `print()` output is written to the log file again in the packaged builds, which makes bug reports much more useful. ([#1009](https://github.com/eoyilmaz/displaycal-py3/pull/1009) by @eoyilmaz)
 - Fixed a crash closing the Visual Whitepoint Editor, and an error when floating its control panel. ([#905](https://github.com/eoyilmaz/displaycal-py3/pull/905), [#907](https://github.com/eoyilmaz/displaycal-py3/pull/907) by @eoyilmaz)
 - Fixed the display uniformity measurement hanging. ([#948](https://github.com/eoyilmaz/displaycal-py3/pull/948) by @eoyilmaz)
+- Fixed measuring with an `.icc` or `.icm` file as the testchart, broken since 3.9.18. ([#1154](https://github.com/eoyilmaz/displaycal-py3/pull/1154) by @XLR-Security)
+- Fixed the measurements of a run being deleted when creating the profile failed. ([#1055](https://github.com/eoyilmaz/displaycal-py3/pull/1055) by @labby245)
+- Fixed a measurement getting stuck at an ArgyllCMS prompt when a keystroke didn't reach it. Failed keystrokes are now retried. ([#1161](https://github.com/eoyilmaz/displaycal-py3/pull/1161) by @eoyilmaz)
+- Fixed `print()` output going to the wrong log file, or nowhere, once a session or interaction log was opened. ([#1057](https://github.com/eoyilmaz/displaycal-py3/pull/1057) by @labby245)
+- Fixed a crash in the colorimeter correction creation window. ([#1097](https://github.com/eoyilmaz/displaycal-py3/pull/1097) by @cfelicio)
+- Fixed ArgyllCMS's reference files not being found when the ArgyllCMS tools are symlinks (as with Homebrew) or only found on the `PATH`. ([#1094](https://github.com/eoyilmaz/displaycal-py3/pull/1094) by @labby245)
+- Fixed profile descriptions stored as UTF-16 being shown as garbled text. ([#1095](https://github.com/eoyilmaz/displaycal-py3/pull/1095) by @labby245)
+- Fixed reading and writing profiles with a `pseq` (profile sequence) tag, reading some `desc` tags, and writing `mluc` tags with more than one language. ([#1132](https://github.com/eoyilmaz/displaycal-py3/pull/1132), [#1135](https://github.com/eoyilmaz/displaycal-py3/pull/1135) by @eoyilmaz, [#1126](https://github.com/eoyilmaz/displaycal-py3/pull/1126) by @drake127)
+- Fixed the colour math cache never being used, which also leaked memory with every conversion. ([#1146](https://github.com/eoyilmaz/displaycal-py3/pull/1146) by @ferazambuja)
+- Fixed the "ArgyllCMS not found" dialog being wider than the screen. ([#1065](https://github.com/eoyilmaz/displaycal-py3/pull/1065) by @labby245)
 
 #### 🪟 Windows
 
@@ -53,11 +66,24 @@ DisplayCAL 3.10.0 is the first release that ships a second user interface built 
 - Fixed measurements failing with a cryptic CGATS error when ArgyllCMS reports an invalid reading as `-nan(ind)`. ([#1014](https://github.com/eoyilmaz/displaycal-py3/pull/1014) by @eoyilmaz)
 - Fixed ArgyllCMS tools failing to start on some Windows 11 systems because attaching the console was aborted instead of retried. ([#994](https://github.com/eoyilmaz/displaycal-py3/pull/994) by @antoniohqueiroz)
 - The profile loader retries reading the ICC profile after a failure instead of giving up. ([#977](https://github.com/eoyilmaz/displaycal-py3/pull/977) by @Xare123)
+- Fixed profile creation failing with "concurrent send_bytes() calls are not supported". ([#1044](https://github.com/eoyilmaz/displaycal-py3/pull/1044) by @ferazambuja)
+- Fixed "Set as default" in the profile associations dialog doing nothing on Windows 11 25H2. ([#1118](https://github.com/eoyilmaz/displaycal-py3/pull/1118) by @eoyilmaz)
+- Fixed the profile loader showing a display as "Unknown" and dropping its profile after the display was switched off and on. ([#1098](https://github.com/eoyilmaz/displaycal-py3/pull/1098) by @cfelicio)
+- Fixed the installer not creating the profile loader's scheduled task and the calibration management steps failing. ([#1096](https://github.com/eoyilmaz/displaycal-py3/pull/1096) by @cfelicio)
+- Fixed exporting the profile loader's scheduled task. ([#1103](https://github.com/eoyilmaz/displaycal-py3/pull/1103) by @lcy639)
+- Fixed starting the profile loader again sometimes refusing to start after closing the running one. ([#1167](https://github.com/eoyilmaz/displaycal-py3/pull/1167) by @eoyilmaz)
+- Fixed DisplayCAL started from the `displaycal.exe` launcher of a `pip` or `uv` install saying that it was already running. ([#1071](https://github.com/eoyilmaz/displaycal-py3/pull/1071) by @labby245)
+- Fixed checking a protected folder for write access taking minutes. ([#1061](https://github.com/eoyilmaz/displaycal-py3/pull/1061) by @labby245)
+- Fixed long paths given as `Path` objects, and a crash writing characters the console can't show to the log. ([#1059](https://github.com/eoyilmaz/displaycal-py3/pull/1059), [#1053](https://github.com/eoyilmaz/displaycal-py3/pull/1053) by @labby245)
 
 #### 🍎 macOS
 
 - Fixed displays with the same resolution being mixed up, by identifying them by their CoreGraphics display ID. ([#1005](https://github.com/eoyilmaz/displaycal-py3/pull/1005) by @eoyilmaz)
 - Fixed the colorimeter correction web-check finding nothing for Apple built-in displays. ([#961](https://github.com/eoyilmaz/displaycal-py3/pull/961) by @eoyilmaz)
+- Fixed displays turning black or flickering while a profile is installed on multi-display setups. ([#1030](https://github.com/eoyilmaz/displaycal-py3/pull/1030) by @eoyilmaz)
+- Fixed reading the current display profile failing with AppleScript error -1728. It is now read through ColorSync. ([#1089](https://github.com/eoyilmaz/displaycal-py3/pull/1089) by @labby245)
+- Fixed an iMac's built-in display being named after an external display. ([#1159](https://github.com/eoyilmaz/displaycal-py3/pull/1159) by @eoyilmaz)
+- Fixed ArgyllCMS probing the Mac's Bluetooth incoming port when looking for instruments. ([#1090](https://github.com/eoyilmaz/displaycal-py3/pull/1090) by @labby245)
 
 #### 🐧 Linux
 
@@ -68,6 +94,9 @@ DisplayCAL 3.10.0 is the first release that ships a second user interface built 
 - Fixed the profile creation worker processes aborting on Linux, by starting them with `spawn` instead of `fork`. ([#1013](https://github.com/eoyilmaz/displaycal-py3/pull/1013) by @eoyilmaz)
 - Fixed the AppImage and Flatpak builds. ([#963](https://github.com/eoyilmaz/displaycal-py3/pull/963), [#1000](https://github.com/eoyilmaz/displaycal-py3/pull/1000) by @eoyilmaz)
 - Fixed the Debian package shipping a stray `debian` Python module. ([#1003](https://github.com/eoyilmaz/displaycal-py3/pull/1003) by @eoyilmaz)
+- Fixed displays being matched to the wrong EDID on multi-display setups. ([#1101](https://github.com/eoyilmaz/displaycal-py3/pull/1101) by @drake127)
+- Fixed the UI freezing when DisplayCAL opens a file or folder with `xdg-open`. ([#1102](https://github.com/eoyilmaz/displaycal-py3/pull/1102) by @drake127)
+- Fixed reading the display profile from the X root window's `_ICC_PROFILE` atom, and handling colord's "not found" errors. ([#1127](https://github.com/eoyilmaz/displaycal-py3/pull/1127), [#1124](https://github.com/eoyilmaz/displaycal-py3/pull/1124) by @drake127)
 
 ### 🛠️ Packaging and Development
 
@@ -76,10 +105,13 @@ DisplayCAL 3.10.0 is the first release that ships a second user interface built 
 - Fixed the `pip` console-script entry points pointing at functions that didn't exist. ([#833](https://github.com/eoyilmaz/displaycal-py3/pull/833) by @eoyilmaz)
 - The changelog is now this Markdown file; the pre-3.9 history moved to `CHANGELOG-legacy.html`. ([#1017](https://github.com/eoyilmaz/displaycal-py3/issues/1017) by @eoyilmaz)
 - Release downloads come with a signed build provenance attestation, so you can check that a file was built by the release workflow from the tagged source with `gh attestation verify <file> -R eoyilmaz/displaycal-py3`. ([#1017](https://github.com/eoyilmaz/displaycal-py3/issues/1017) by @eoyilmaz)
+- Wheels no longer install the GUI launchers twice, and declare `requests` as a dependency. ([#1125](https://github.com/eoyilmaz/displaycal-py3/pull/1125), [#1148](https://github.com/eoyilmaz/displaycal-py3/pull/1148) by @drake127)
+- Fixed the nightly AppImage and Flatpak builds, and the macOS builds no longer install gtk+3 from Homebrew. ([#1116](https://github.com/eoyilmaz/displaycal-py3/pull/1116), [#1163](https://github.com/eoyilmaz/displaycal-py3/pull/1163) by @eoyilmaz)
+- Added a ruff Linting Check workflow, and made the CI and the test suite more reliable. ([#1122](https://github.com/eoyilmaz/displaycal-py3/pull/1122), [#1129](https://github.com/eoyilmaz/displaycal-py3/pull/1129), [#1025](https://github.com/eoyilmaz/displaycal-py3/pull/1025), [#1036](https://github.com/eoyilmaz/displaycal-py3/pull/1036), [#1108](https://github.com/eoyilmaz/displaycal-py3/pull/1108), [#1110](https://github.com/eoyilmaz/displaycal-py3/pull/1110), [#1139](https://github.com/eoyilmaz/displaycal-py3/pull/1139), [#1113](https://github.com/eoyilmaz/displaycal-py3/pull/1113), [#1138](https://github.com/eoyilmaz/displaycal-py3/pull/1138), [#1069](https://github.com/eoyilmaz/displaycal-py3/pull/1069) by @eoyilmaz, @labby245)
 
 ### 🙏 Thanks
 
-Thanks to everyone who contributed to this release, including @ahjulstad, @Xare123, @mkiera, @voidvideo and @antoniohqueiroz for their first contributions.
+Thanks to everyone who contributed to this release, including @ahjulstad, @Xare123, @mkiera, @voidvideo, @antoniohqueiroz, @ferazambuja, @labby245, @cfelicio, @drake127, @lcy639 and @XLR-Security for their first contributions.
 
 ## [3.9.19](https://github.com/eoyilmaz/displaycal-py3/releases/tag/3.9.19) - 2026-07-13
 

@@ -9153,6 +9153,49 @@ class MainWindow(BaseWindow):
             return
         self._install_3dlut(lut3d_path, file_format, is_prisma)
 
+    def _confirm_3dlut_videolut_nonlinear(self, file_format: str) -> bool:
+        """Warn if the 3D LUT and the video card gamma table both calibrate.
+
+        Qt port of the videoLUT check in ``LUT3DMixin.lut3d_create_handler``:
+        when the 3D LUT has the profile's calibration applied
+        (``3dlut.output.profile.apply_cal``, not madVR) and the target
+        display's video card gamma table is non-linear too, the calibration
+        would be applied twice, so ask before saving or installing. See
+        :func:`lut3d_settings.videolut_nonlinear_for_profile` for how the
+        target display is picked. Like wx, it is only called for 3D LUTs that
+        are copied to a file, not for the madVR or Prisma API installs.
+
+        Args:
+            file_format: ``3dlut.format`` at creation time.
+
+        Returns:
+            True to go on with saving or installing, False if cancelled.
+        """
+        if file_format == "madVR" or not getcfg("3dlut.output.profile.apply_cal"):
+            return True
+        profile_out = config.get_current_profile()
+        if not profile_out:
+            return True
+        tempdir = self.worker.create_tempdir()
+        if isinstance(tempdir, Exception):
+            message_box.critical(self, APPNAME, str(tempdir))
+            return False
+        if not lut3d_settings.videolut_nonlinear_for_profile(
+            self.worker,
+            profile_out.getDeviceModelDescription(),
+            os.path.join(tempdir, "temp.cal"),
+        ):
+            return True
+        ok_key = "3dlut.install" if file_format == "ReShade" else "3dlut.save_as"
+        box = QMessageBox(self)
+        box.setWindowTitle(APPNAME)
+        box.setIcon(QMessageBox.Warning)
+        box.setText(lang.getstr("3dlut.1dlut.videolut.nonlinear"))
+        ok_button = box.addButton(lang.getstr(ok_key), QMessageBox.AcceptRole)
+        box.addButton(lang.getstr("cancel"), QMessageBox.RejectRole)
+        message_box.exec_box(box)
+        return box.clickedButton() is ok_button
+
     def _install_3dlut(
         self, lut3d_path: str, file_format: str, is_prisma: bool
     ) -> None:
@@ -9190,6 +9233,8 @@ class MainWindow(BaseWindow):
             controller.finished.connect(self._on_lut3d_api_install_finished)
             self._lut3d_api_install_controller = controller
             controller.run()
+            return
+        if not self._confirm_3dlut_videolut_nonlinear(file_format):
             return
         dst_path = self._prompt_3dlut_copy_destination(file_format, lut3d_path)
         if not dst_path:

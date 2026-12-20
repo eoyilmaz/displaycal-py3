@@ -23,6 +23,7 @@ from DisplayCAL import (
     colormath,
     config,
     floatspin,
+    lut3d_settings,
     worker,
     xh_bitmapctrls,
     xh_filebrowsebutton,
@@ -31,7 +32,6 @@ from DisplayCAL import (
 from DisplayCAL import (
     localization as lang,
 )
-from DisplayCAL.argyll_cgats import cal_to_fake_profile
 from DisplayCAL.argyll_names import VIDEO_ENCODINGS
 from DisplayCAL.config import (
     DEFAULTS,
@@ -775,24 +775,9 @@ class LUT3DMixin:
                         return
                     tempcal = os.path.join(tempdir, "temp.cal")
                     cancel = False
-                    real_displays_count = 0
-                    show_nonlinear_videolut_warning = False
-                    for i, display_name in enumerate(self.worker.display_names):
-                        if (
-                            display_name == profile_display_name
-                            and display_name != "madVR"
-                            and self.worker.lut_access[i]
-                            and self.worker.save_current_video_lut(
-                                i + 1, tempcal, silent=True
-                            )
-                            is True
-                            and not cal_to_fake_profile(tempcal).tags.vcgt.is_linear()
-                        ):
-                            show_nonlinear_videolut_warning = True
-                            break
-                        if not config.is_virtual_display(i):
-                            real_displays_count += 1
-                    if show_nonlinear_videolut_warning or real_displays_count == 1:
+                    if lut3d_settings.videolut_nonlinear_for_profile(
+                        self.worker, profile_display_name, tempcal
+                    ):
                         if copy_from_path:
                             confirm = lang.getstr("3dlut.save_as")
                         else:
@@ -805,8 +790,6 @@ class LUT3DMixin:
                             confirm=confirm,
                         ):
                             cancel = True
-                    if os.path.isfile(tempcal):
-                        os.remove(tempcal)
                     if cancel:
                         return
                 if ext == "ReShade":

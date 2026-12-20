@@ -91,7 +91,6 @@ if sys.platform == "win32":
     import winreg
 
     import pywintypes
-    import win32api
     import win32gui
     import win32process
     import win32ts
@@ -1175,7 +1174,15 @@ class ProfileAssociationsDialog(InfoDialog):
                 if event and not isinstance(event, wx.TimerEvent):
                     wx.Bell()
                 return
-        _display, _edid, _moninfo, device = monitor
+        _display, _edid, moninfo, device = monitor
+        if not device and moninfo and "Device" in moninfo:
+            device = get_active_display_device(moninfo["Device"])
+            if device:
+                dindex = self.display_ctrl.GetSelection()
+                if -1 < dindex < len(self.monitors):
+                    display, edid = get_display_name_edid(device, moninfo, dindex)
+                    self.monitors[dindex] = (display, edid, moninfo, device)
+                    self.display_ctrl.SetString(dindex, display)
         if not device:
             if event and not isinstance(event, wx.TimerEvent):
                 wx.Bell()
@@ -1929,6 +1936,7 @@ class ProfileLoader:
     # Consecutive failed reads of a display profile before its linear
     # fallback is cached instead of retried on every poll
     PROFILE_READ_RETRIES = 10
+    UNRESOLVED_DISPLAY_RETRIES = 4
 
     def __init__(self) -> None:
         self._bootstrap_app()
@@ -1943,6 +1951,7 @@ class ProfileLoader:
         self._tray_active = False
         self._active_displays = []
         self._display_changed_event = False
+        self._unresolved_display_retries = 0
         self.monitors = []  # Display devices that can be represented as ON
         self.display_devices = {}  # All display devices
         self.child_devices_count = {}
@@ -2059,6 +2068,35 @@ class ProfileLoader:
             # is left as a one-shot and does not enter the watch loop.
             self._macos_watch()
 
+    def _setup_madvr(self, show_error: Callable[[str], object]) -> None:
+        """Listen for madVR/madTPG instances (Windows only).
+
+        Shared by the wx and the Qt tray. madVR resets the video card gamma
+        ramps itself, so calibration loading pauses while it is connected
+        (see :meth:`_madvr_connection_callback`).
+
+        Args:
+            show_error (Callable[[str], object]): Shows an error message to
+                the user, called on the GUI thread.
+        """
+        if not self.use_madhcnet:
+            return
+        try:
+            self.madvr = madvr.MadTPG()
+        except Exception as exception:
+            print(exception)
+            if str(exception) != lang.getstr("madvr.not_found"):
+                show_error(str(exception))
+        else:
+            self.madvr.add_connection_callback(
+                self._madvr_connection_callback, None, "madVR"
+            )
+            self.madvr.add_connection_callback(
+                self._madvr_connection_callback, None, "madTPG"
+            )
+            self.madvr.listen()
+            self.madvr.announce()
+
     def _init_gdi32(self) -> None | Exception:
         """Load gdi32 for direct video card gamma ramp access (Windows only).
 
@@ -2097,22 +2135,7 @@ class ProfileLoader:
         if exception := self._init_gdi32():
             self.taskbar_icon.show_notification(str(exception))
 
-        if self.use_madhcnet:
-            try:
-                self.madvr = madvr.MadTPG()
-            except Exception as exception:
-                print(exception)
-                if str(exception) != lang.getstr("madvr.not_found"):
-                    self.taskbar_icon.show_notification(str(exception))
-            else:
-                self.madvr.add_connection_callback(
-                    self._madvr_connection_callback, None, "madVR"
-                )
-                self.madvr.add_connection_callback(
-                    self._madvr_connection_callback, None, "madTPG"
-                )
-                self.madvr.listen()
-                self.madvr.announce()
+        self._setup_madvr(self.taskbar_icon.show_notification)
 
         self.frame = PLFrame(self)
         self.frame.listen()
@@ -2701,12 +2724,23 @@ class ProfileLoader:
             run_as_admin(cmd, loader_args)
         except pywintypes.error as exception:
             if exception.args[0] != winerror.ERROR_CANCELLED:
-                show_result_dialog(exception)
+                self._show_error_dialog(exception)
         else:
             self.shutdown()
-            wx.CallLater(50, self.exit)
+            self._post_to_gui_thread_delayed(50, self.exit)
             return True
         return False
+
+    def _show_error_dialog(self, exception: Exception) -> None:
+        """Toolkit-specific hook: show an error to the user in a dialog.
+
+        This default (wx) implementation uses ``show_result_dialog``.
+        Overridden by toolkit subclasses (e.g. the Qt port).
+
+        Args:
+            exception (Exception): The error to show.
+        """
+        show_result_dialog(exception)
 
     def exit(self, event: None | wx.Event = None) -> None:
         """Exit the application.
@@ -2874,12 +2908,7 @@ class ProfileLoader:
         Returns:
             list: The window handles/objects currently considered "ours".
         """
-        windows = []
-        # print '-' * 79
-        with contextlib.suppress(pywintypes.error):
-            win32gui.EnumThreadWindows(
-                self._tid, self._enumerate_own_windows_callback, windows
-            )
+        windows = self._enumerate_own_native_windows()
         windows.extend(
             [
                 window
@@ -2891,6 +2920,32 @@ class ProfileLoader:
         )
         return windows
 
+    def _enumerate_own_native_windows(self) -> list[str]:
+        """List the window classes of the GUI thread's own native windows.
+
+        Only the classes in :attr:`_OWN_WINDOW_CLASSES` (and madTools' message
+        windows) count. Safe to call from any thread: it asks Windows, not the
+        UI toolkit.
+
+        Returns:
+            list[str]: One window class name per window.
+        """
+        windows = []
+        with contextlib.suppress(pywintypes.error):
+            win32gui.EnumThreadWindows(
+                self._tid, self._enumerate_own_windows_callback, windows
+            )
+        return windows
+
+    #: Window classes counted by :meth:`_enumerate_own_native_windows`
+    _OWN_WINDOW_CLASSES: tuple[str, ...] = (
+        "madHcNetQueueWindow",
+        "wxTLWHiddenParent",
+        "wxTimerHiddenWindow",
+        "wxDisplayHiddenWindow",
+        "SysTrayIcon",
+    )
+
     def _enumerate_own_windows_callback(self, hwnd: int, windowlist: list) -> None:
         """Callback for enumerating own windows.
 
@@ -2899,14 +2954,9 @@ class ProfileLoader:
             windowlist (list): The list to append the window class names to.
         """
         cls = win32gui.GetClassName(hwnd)
-        # print cls
-        if cls in (
-            "madHcNetQueueWindow",
-            "wxTLWHiddenParent",
-            "wxTimerHiddenWindow",
-            "wxDisplayHiddenWindow",
-            "SysTrayIcon",
-        ) or cls.startswith("madToolsMsgHandlerWindow"):
+        if cls in self._OWN_WINDOW_CLASSES or cls.startswith(
+            "madToolsMsgHandlerWindow"
+        ):
             windowlist.append(cls)
 
     def _display_changed(self, event: wx.Event) -> None:
@@ -2921,11 +2971,15 @@ class ProfileLoader:
 
     def _process_display_changed(self) -> None:
         """Process a display changed event."""
+        # Allow Windows display subsystem and GPU driver to settle
+        # (DPCD negotiation, EDID handshaking) after hot-plug / monitor power-on.
+        time.sleep(0.5)
         if self.lock.locked():
             print("ProcessDisplayChangedEvent: Waiting to acquire lock...")
         with self.lock:
             print("ProcessDisplayChangedEvent: Acquired lock")
             self._display_changed_event = True
+            self._unresolved_display_retries = 0
             self._next = True
             if getattr(self, "profile_associations_dlg", None):
                 self._post_to_gui_thread_delayed(
@@ -2963,9 +3017,23 @@ class ProfileLoader:
         """
         # Check registry if display configuration changed (e.g. if a display
         # was added/removed, and not just the resolution changed)
-        if not (first_run or self._display_changed_event):
+        has_unresolved_device = any(
+            device is None
+            for _display, _edid, _moninfo, device in getattr(self, "monitors", [])
+        )
+        retry_unresolved = (
+            has_unresolved_device
+            and getattr(self, "_unresolved_display_retries", 0)
+            < self.UNRESOLVED_DISPLAY_RETRIES
+        )
+        if not (first_run or self._display_changed_event or retry_unresolved):
             # Not first run and no prior display changed event
             return False
+        if not dry_run:
+            if first_run or self._display_changed_event:
+                self._unresolved_display_retries = 0
+            elif retry_unresolved:
+                self._unresolved_display_retries += 1
         has_display_changed = False
         ts = time.time()
         key_name = r"SYSTEM\CurrentControlSet\Control\GraphicsDrivers\Configuration"
@@ -3033,6 +3101,13 @@ class ProfileLoader:
         if not dry_run:
             # Display conf or resolution change
             self._enumerate_monitors()
+            if not any(
+                device is None
+                for _display, _edid, _moninfo, device in getattr(self, "monitors", [])
+            ):
+                self._unresolved_display_retries = 0
+                if retry_unresolved:
+                    has_display_changed = True
         if has_display_changed:
             # First run or display conf change, not just resolution
             if not (first_run or dry_run):
@@ -3114,7 +3189,7 @@ class ProfileLoader:
             if timestamp >= midnight:
                 self.reload_count = 0
                 self._timestamp = timestamp
-            self._handle_profile_updates(
+            displaycal_running = self._handle_profile_updates(
                 first_run,
                 apply_profiles,
                 displaycal_running,
@@ -4127,7 +4202,7 @@ class ProfileLoader:
         errors: list[str],
         idle: bool,
         profile_associations_changed: bool,
-    ) -> None:
+    ) -> bool:
         """Handle profile updates and notify user.
 
         Args:
@@ -4139,6 +4214,11 @@ class ProfileLoader:
             idle (bool): Indicates if the system is idle.
             profile_associations_changed (bool): Indicates if profile
                 associations changed.
+
+        Returns:
+            bool: Whether DisplayCAL is running now. The caller must keep it
+                and pass it back in on the next call, otherwise a change is
+                reported again on every cycle.
         """
         if results or errors:
             if results:
@@ -4181,6 +4261,7 @@ class ProfileLoader:
                 apply_profiles != self.__apply_profiles or profile_associations_changed
             ):
                 self._post_to_gui_thread(self._refresh_visual_state)
+        return displaycal_running
 
     def shutdown(self) -> None:
         """Shut down the profile loader."""
@@ -4274,7 +4355,7 @@ class ProfileLoader:
                     ),
                     "Gamma ramp hack activated.",
                 )
-            device = get_active_display_device(moninfo["Device"])
+            device = get_active_display_device(moninfo["Device"], max_retries=4)
             if device:
                 self._active_displays.append(device.DeviceKey)
             debug_print(
@@ -4308,14 +4389,7 @@ class ProfileLoader:
                     i, moninfo["Device"]
                 )
             )
-            try:
-                device0 = win32api.EnumDisplayDevices(moninfo["Device"], 0)
-            except pywintypes.error as exception:
-                print(
-                    f"EnumDisplayDevices({moninfo['Device']!r}, 0) failed:",
-                    exception,
-                )
-                device0 = None
+            device0 = get_first_display_device(moninfo["Device"])
             if device0:
                 debug_print(
                     f"Monitor {i:d} 1st display device name:", device0.DeviceName
@@ -4361,7 +4435,7 @@ class ProfileLoader:
     def _print_display_device_info(self) -> None:
         """Print information about display devices."""
         for display, _edid, device, device0 in self.display_devices.values():
-            if device0 and device.DeviceKey == device0.DeviceKey:
+            if device0 and device and device.DeviceKey == device0.DeviceKey:
                 device_name = "\\".join(device.DeviceName.split("\\")[:-1])
                 print(
                     self.adapters.get(
@@ -4372,7 +4446,7 @@ class ProfileLoader:
             if len(display_parts) > 1:
                 info = display_parts[1].split(" - ", 1)
                 display_parts[1] = "@" + " ".join(info[:1])
-            if not device.StateFlags & DISPLAY_DEVICE_ACTIVE:
+            if device and not device.StateFlags & DISPLAY_DEVICE_ACTIVE:
                 display_parts.append(" ({})".format(lang.getstr("deactivated")))
             print("  |-", "".join(display_parts))
 
@@ -4661,7 +4735,9 @@ class ProfileLoader:
                     )
                     print(msg)
                     self.notify([msg], [], True, show_notification=False)
-                wx.CallAfter(wx.CallLater, 1500, self._check_madvr_reset_cal, args)
+                self._post_to_gui_thread_delayed(
+                    1500, self._check_madvr_reset_cal, args
+                )
             elif args in self._madvr_instances:
                 self._madvr_instances.remove(args)
                 print("madVR instance disconnected:", "PID", pid, filename)

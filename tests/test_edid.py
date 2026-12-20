@@ -821,6 +821,110 @@ def test_get_edid_darwin_multi_display_index_fallback(monkeypatch, patch_subproc
     assert result1 == _U28E590_EDID
 
 
+def _edid_identity(edid, serial=None):
+    """Return the CoreGraphics-style (vendor, product, serial) of a raw EDID."""
+    return (
+        int.from_bytes(edid[8:10], "big"),
+        int.from_bytes(edid[10:12], "little"),
+        int.from_bytes(edid[12:16], "little") if serial is None else serial,
+    )
+
+
+def test_edid_identity_matches_parse_edid():
+    """The identity helpers agree with parse_edid()'s fields."""
+    from DisplayCAL.edid import _edid_serial, _edid_vendor_product
+
+    parsed = parse_edid(_U28E590_EDID)
+    vendor_id, product_id = _edid_vendor_product(_U28E590_EDID)
+    assert product_id == parsed["product_id"]
+    assert _edid_serial(_U28E590_EDID) == parsed["serial_32"]
+    # Big-endian compressed ASCII manufacturer id, as CGDisplayVendorNumber()
+    letters = "".join(
+        chr(((vendor_id >> shift) & 0x1F) + ord("A") - 1) for shift in (10, 5, 0)
+    )
+    assert letters == parsed["manufacturer_id"]
+
+
+def test_get_edid_darwin_identity_match_out_of_order(monkeypatch, patch_subprocess):
+    """get_edid_darwin() matches by identity, not by the ioreg order."""
+    monkeypatch.setattr("DisplayCAL.edid.subprocess", patch_subprocess)
+    patch_subprocess.output["ioreg-cIODisplay-S-w0"] = _make_ioreg_output(
+        _U28E590_HEX, _VP2768A_HEX
+    )
+
+    result = get_edid_darwin(
+        "Display #1", display_no=0, identity=_edid_identity(_VP2768A_EDID)
+    )
+
+    assert result == _VP2768A_EDID
+
+
+def test_get_edid_darwin_identity_without_ioreg_edid(monkeypatch, patch_subprocess):
+    """A display without an ioreg EDID doesn't get another display's (#1151).
+
+    The built-in display of an iMac has no ``IODisplayEDID``, so with the
+    displays in dispwin order Dell, built-in, AOC the index fallback picked the
+    AOC's EDID for the built-in display.
+    """
+    monkeypatch.setattr("DisplayCAL.edid.subprocess", patch_subprocess)
+    patch_subprocess.output["ioreg-cIODisplay-S-w0"] = _make_ioreg_output(
+        _VP2768A_HEX, _U28E590_HEX
+    )
+
+    result = get_edid_darwin(
+        "Built-in Retina Display", display_no=1, identity=(0x0610, 0xAE31, 0)
+    )
+
+    assert result is None
+
+
+def test_get_edid_darwin_identity_serial_match(monkeypatch, patch_subprocess):
+    """Two displays of the same model are told apart by the serial number."""
+    other = bytearray(_U28E590_EDID)
+    other[12:16] = (4242).to_bytes(4, "little")
+    other = bytes(other)
+    monkeypatch.setattr("DisplayCAL.edid.subprocess", patch_subprocess)
+    patch_subprocess.output["ioreg-cIODisplay-S-w0"] = _make_ioreg_output(
+        _U28E590_HEX, other.hex()
+    )
+
+    result = get_edid_darwin(
+        "U28E590", display_no=0, identity=_edid_identity(_U28E590_EDID, 4242)
+    )
+
+    assert result == other
+
+
+def test_get_edid_darwin_identity_same_model_unknown_serial(
+    monkeypatch, patch_subprocess
+):
+    """A vendor/product match is used when the serial number doesn't match."""
+    monkeypatch.setattr("DisplayCAL.edid.subprocess", patch_subprocess)
+    patch_subprocess.output["ioreg-cIODisplay-S-w0"] = _make_ioreg_output(
+        _VP2768A_HEX, _U28E590_HEX
+    )
+
+    result = get_edid_darwin(
+        "Display #1", display_no=0, identity=_edid_identity(_U28E590_EDID, 0)
+    )
+
+    assert result == _U28E590_EDID
+
+
+def test_get_edid_passes_identity_on_darwin(monkeypatch):
+    """get_edid() passes the identity through to get_edid_darwin()."""
+    calls = []
+
+    def fake_get_edid_darwin(display_name, display_no, identity):
+        calls.append((display_name, display_no, identity))
+
+    monkeypatch.setattr("DisplayCAL.edid.sys.platform", "darwin")
+    monkeypatch.setattr("DisplayCAL.edid.get_edid_darwin", fake_get_edid_darwin)
+
+    assert get_edid(1, "Name", identity=(1, 2, 3)) == {}
+    assert calls == [("Name", 1, (1, 2, 3))]
+
+
 # ---------------------------------------------------------------------------
 # Linux (xrandr) fallback tests
 # ---------------------------------------------------------------------------

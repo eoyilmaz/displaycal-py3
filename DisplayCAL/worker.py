@@ -326,6 +326,9 @@ INST_CAL_MSGS = [
     "Change filter on instrument to",
 ]
 USE_WPOPEN = 0
+# How often a keystroke that keeps failing to send is logged in full, see
+# Worker._send_pending_buffer()
+SEND_FAILURE_LOG_INTERVAL = 10
 
 keycodes = {
     wx.WXK_NUMPAD0: ord("0"),
@@ -2362,10 +2365,11 @@ def _macos_active_display_ids(max_displays=16):
 
 
 def get_macos_display_identity(display_index, max_displays=16):
-    """Return the CoreGraphics id and EDID vendor/product numbers of a display.
+    """Return the CoreGraphics id and EDID vendor/product/serial of a display.
 
     Used to tell apart displays that share the same resolution when matching
-    them against system_profiler output (issue #991).
+    them against system_profiler output (issue #991), and to match a display
+    to its ioreg EDID (issue #1151).
 
     Args:
         display_index (int): Zero-based display index (CoreGraphics/dispwin
@@ -2373,15 +2377,19 @@ def get_macos_display_identity(display_index, max_displays=16):
         max_displays (int): Maximum number of active displays to enumerate.
 
     Returns:
-        None | tuple[int, int, int]: The ``(display_id, vendor_id,
-            product_id)``, or None if CoreGraphics is unavailable or the index
-            is out of range.
+        None | tuple[int, int, int, int]: The ``(display_id, vendor_id,
+            product_id, serial_number)``, or None if CoreGraphics is
+            unavailable or the index is out of range.
     """
     cg, ids = _macos_active_display_ids(max_displays)
     if cg is None or not 0 <= display_index < len(ids):
         return None
     display_id = ids[display_index]
-    for func_name in ("CGDisplayVendorNumber", "CGDisplayModelNumber"):
+    for func_name in (
+        "CGDisplayVendorNumber",
+        "CGDisplayModelNumber",
+        "CGDisplaySerialNumber",
+    ):
         func = getattr(cg, func_name)
         func.argtypes = [ctypes.c_uint32]
         func.restype = ctypes.c_uint32
@@ -2389,6 +2397,7 @@ def get_macos_display_identity(display_index, max_displays=16):
         display_id,
         cg.CGDisplayVendorNumber(display_id),
         cg.CGDisplayModelNumber(display_id),
+        cg.CGDisplaySerialNumber(display_id),
     )
 
 
@@ -2972,6 +2981,7 @@ class Worker(WorkerBase):
         self._patterngenerator_wait = False
 
         self.send_buffer = None
+        self._send_failures = 0
         self.partial_data = ""
         self.owner = owner  # owner should be a wxFrame or similar
         if sys.platform == "win32":
@@ -6920,11 +6930,17 @@ END_DATA
                             display += " [PRIMARY]"
                     original_display = display
                     # Get monitor descriptions from EDID
+                    identity = ()
+                    if sys.platform == "darwin":
+                        # The CoreGraphics id and EDID vendor/product/serial
+                        # of the display, to match it to its EDID and its
+                        # system_profiler entry (issues #991, #1151)
+                        identity = get_macos_display_identity(i) or ()
                     try:
                         # Important: display_name must be given for get_edid
                         # under Mac OS X, but it doesn't hurt to always
                         # include it
-                        edid = get_edid(i, display_name)
+                        edid = get_edid(i, display_name, identity=identity[1:])
                     except Exception as exception:
                         suppress_errors = (SystemError, TypeError, ValueError, WMIError)
                         if sys.platform == "win32":
@@ -6968,9 +6984,8 @@ END_DATA
                             # vendor/product so that two displays with the
                             # same resolution aren't both given the first
                             # one's name (issue #991)
-                            identity = get_macos_display_identity(i) or ()
                             sp_name = get_display_name_from_system_profiler(
-                                rect.width, rect.height, *identity
+                                rect.width, rect.height, *identity[:3]
                             )
                             if sp_name:
                                 generic_desc = [sp_name]
@@ -8397,6 +8412,10 @@ BEGIN_DATA
                     pwdsent = False
                     authfailed = False
                     eof = False
+                    # Counts failed sends of the pending keystroke (see
+                    # _send_pending_buffer), so it is retried on the next
+                    # expect() timeout instead of being lost.
+                    self._send_failures = 0
                     while 1:
                         if loop < 1 and sudo:
                             curpatterns = ["Password:", *patterns]
@@ -8418,6 +8437,17 @@ BEGIN_DATA
                                 if eof:
                                     break
                                 eof = True
+                            elif (
+                                self.measure_cmd
+                                and self.send_buffer is not None
+                                and (self._send_failures or self.subprocess_abort)
+                            ):
+                                # A silent subprocess (e.g. dispread waiting
+                                # at a "hit a key" prompt) never produces a
+                                # pattern match, so deliver a keystroke that
+                                # failed before, or the abort keys
+                                # quit_terminate_cmd() queues, here.
+                                self._send_pending_buffer(cmdname)
                             continue
                         if self.subprocess.after == "Password:" and loop < 1 and sudo:
                             if pwdsent:
@@ -8464,11 +8494,7 @@ BEGIN_DATA
                                 ):
                                     # Restore madTPG OSD and fullscreen
                                     self.madtpg_restore_settings(False)
-                                self.log(
-                                    f"{APPNAME}: Sending buffer: {self.send_buffer}"
-                                )
-                                self._safe_send(self.send_buffer)
-                                self.send_buffer = None
+                                self._send_pending_buffer(cmdname)
                         if not self.subprocess.isalive():
                             break
                         loop += 1
@@ -15495,6 +15521,7 @@ BEGIN_DATA
             if isinstance(result, Exception):
                 return result, None
             try:
+                ti3_lines = None
                 if ext.lower() in (".icc", ".icm"):
                     try:
                         profile = ICCProfile(filename + ext)
@@ -15507,28 +15534,17 @@ BEGIN_DATA
                             ),
                             None,
                         )
-                    ti3 = BytesIO(
-                        profile.tags.get("CIED", b"") or profile.tags.get("targ", b"")
+                    # The measurement data the profile was made from, CTI3 format
+                    embedded_ti3 = profile.tags.get("CIED", b"") or profile.tags.get(
+                        "targ", b""
                     )
+                    ti3_lines = [line.strip() for line in BytesIO(embedded_ti3)]
                 elif ext.lower() == ".ti1":
                     shutil.copyfile(f"{filename}{ext}", f"{inoutfile}.ti1")
                 else:  # ti3
                     try:
-                        if ext.lower() != ".ti1":
-                            with open(f"{filename}{ext}", "rb") as ti3:
-                                ti3_lines = [line.strip() for line in ti3]
-                            if b"CTI3" not in ti3_lines:
-                                return (
-                                    Error(
-                                        lang.getstr(
-                                            "error.testchart.invalid",
-                                            getcfg("testchart.file"),
-                                        )
-                                    ),
-                                    None,
-                                )
-                            with open(f"{inoutfile}.ti1", "wb") as ti1:
-                                ti1.write(ti3_to_ti1(ti3_lines))
+                        with open(f"{filename}{ext}", "rb") as ti3:
+                            ti3_lines = [line.strip() for line in ti3]
                     except Exception:
                         return (
                             Error(
@@ -15538,6 +15554,19 @@ BEGIN_DATA
                             ),
                             None,
                         )
+                if ti3_lines is not None:
+                    if b"CTI3" not in ti3_lines:
+                        return (
+                            Error(
+                                lang.getstr(
+                                    "error.testchart.invalid",
+                                    getcfg("testchart.file"),
+                                )
+                            ),
+                            None,
+                        )
+                    with open(f"{inoutfile}.ti1", "wb") as ti1:
+                        ti1.write(ti3_to_ti1(ti3_lines))
             except Exception as exception:
                 localized_error_message = lang.getstr(
                     "error.testchart.creation_failed", f"{inoutfile}.ti1"
@@ -16361,20 +16390,66 @@ BEGIN_DATA
         self.send_buffer = data
         return True
 
-    def _safe_send(self, data, retry=3, obfuscate=False):
+    def _send_pending_buffer(self, cmdname):
+        """Send ``self.send_buffer`` to the current subprocess.
+
+        The buffer is only cleared once the keystroke was actually delivered,
+        so a failed send (e.g. wexpect intermittently failing to attach to the
+        child console on Windows 11, see issue #990) is retried by the caller
+        instead of being silently dropped, which would leave the subprocess
+        waiting at its prompt forever (issue #1156).
+
+        A send that keeps failing is retried on every ``expect()`` timeout, so
+        only the first and every ``SEND_FAILURE_LOG_INTERVAL``-th failed
+        attempt are logged in full, to keep the log from growing with a
+        traceback per attempt.
+
+        Args:
+            cmdname (str): Name of the running command, for the log.
+
+        Returns:
+            bool: True if the keystroke was sent, False otherwise.
+        """
+        data = self.send_buffer
+        failures = self._send_failures
+        verbose = failures % SEND_FAILURE_LOG_INTERVAL == 0
+        if verbose:
+            self.log(f"{APPNAME}: Sending buffer: {data}")
+        if not self._safe_send(data, quiet=not verbose):
+            self._send_failures = failures + 1
+            if verbose:
+                self.log(
+                    f"{APPNAME}: Warning - couldn't send key(s) {data!r} to "
+                    f"{cmdname} (attempt {failures + 1:d}), will retry"
+                )
+            return False
+        if failures:
+            self.log(
+                f"{APPNAME}: Sent key(s) {data!r} to {cmdname} after "
+                f"{failures:d} failed attempt(s)"
+            )
+        self._send_failures = 0
+        if self.send_buffer == data:
+            # Another thread may have queued a different keystroke meanwhile.
+            self.send_buffer = None
+        return True
+
+    def _safe_send(self, data, retry=3, obfuscate=False, quiet=False):
         """Safely send a keystroke to the current subprocess.
 
         Args:
             data (str): Data to send to the subprocess.
             retry (int): Number of times to retry sending the data.
             obfuscate (bool): If True, obfuscate the data in the log output.
+            quiet (bool): If True, don't log the attempts and their errors.
 
         Returns:
             bool: True if the data was sent successfully, False otherwise.
         """
         for i in range(retry):
             logbytes = "***" if obfuscate else data
-            self.logger.info(f"Sending key(s) {logbytes} ({i + 1:d})")
+            if not quiet:
+                self.logger.info(f"Sending key(s) {logbytes} ({i + 1:d})")
             try:
                 if sys.platform == "win32":
                     # directly send the bytes_ without encoding to anything
@@ -16383,7 +16458,8 @@ BEGIN_DATA
                     # for Linux and MacOS encode to bytes
                     self.subprocess.send(data.encode())
             except Exception as exception:
-                self.logger.exception(f"Exception: {exception}")
+                if not quiet:
+                    self.logger.exception(f"Exception: {exception}")
             else:
                 return True
             sleep(0.25)

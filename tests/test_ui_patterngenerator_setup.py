@@ -160,6 +160,50 @@ class TestPrismaHostDialog:
         assert fake_pg.connected is True
         assert getcfg("patterngenerator.prisma.host") == "prisma.local"
 
+    def test_cancelling_pending_check_ignores_late_success(
+        self, qapp, worker, monkeypatch, tmp_path
+    ):
+        fake_pg = _FakePatternGenerator()
+        worker.patterngenerator = fake_pg
+        entered = threading.Event()
+        release = threading.Event()
+
+        def connect():
+            entered.set()
+            if not release.wait(5):
+                raise TimeoutError("test did not release the connection")
+            fake_pg.connected = True
+
+        monkeypatch.setattr(fake_pg, "connect", connect)
+        monkeypatch.setattr(pgs.socket, "gethostbyname", lambda host: "1.2.3.4")
+        setcfg("patterngenerator.prisma.host", "previous.local")
+        presets = config.VALID_VALUES["patterngenerator.prisma.preset"]
+        setcfg("patterngenerator.prisma.preset", presets[0])
+        lut_path = tmp_path / "lut.3dlut"
+        lut_path.write_bytes(b"x")
+        dialog = pgs.PrismaHostDialog(worker, "title", True, str(lut_path))
+        dialog.host_ctrl.setCurrentText("cancelled.local")
+        dialog.preset_ctrl.setCurrentText(presets[-1])
+        results = []
+        dialog.finished.connect(results.append)
+        dialog._check_and_accept()
+        thread = dialog._check_thread
+        try:
+            assert entered.wait(5)
+            dialog.buttons.button(pgs.QDialogButtonBox.Cancel).click()
+            assert results == [pgs.QDialog.Rejected]
+        finally:
+            release.set()
+            assert thread.wait(5000)
+            assert dialog._discover_thread.wait(5000)
+
+        assert _spin_until(qapp, lambda: dialog._check_thread is None)
+        assert fake_pg.connected
+        assert results == [pgs.QDialog.Rejected]
+        assert dialog.result() == pgs.QDialog.Rejected
+        assert getcfg("patterngenerator.prisma.host") == "previous.local"
+        assert getcfg("patterngenerator.prisma.preset") == presets[0]
+
     def test_check_and_accept_failure_shows_error_and_reenables_ok(
         self, qapp, worker, monkeypatch
     ):

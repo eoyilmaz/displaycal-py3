@@ -216,7 +216,7 @@ class PrismaHostDialog(QDialog):
 
     def _check_and_accept(self) -> None:
         host = self.host_ctrl.currentText()
-        if not host or self._checking:
+        if not host or self._check_thread is not None:
             return
         self._checking = True
         self.error_label.setText(lang.getstr("please_wait"))
@@ -236,8 +236,10 @@ class PrismaHostDialog(QDialog):
         return ip
 
     def _on_host_checked(self, result: object) -> None:
-        self._checking = False
         self._check_thread = None
+        if not self._checking:
+            return
+        self._checking = False
         if isinstance(result, Exception):
             self.error_label.setStyleSheet("color: #cc0000")
             if isinstance(result, socket.gaierror):
@@ -250,6 +252,8 @@ class PrismaHostDialog(QDialog):
 
     def done(self, result: int) -> None:
         """Stop the pattern generator listening, then close the dialog."""
+        # A pending connection can finish after the dialog has closed.
+        self._checking = False
         if self._worker.patterngenerator:
             self._worker.patterngenerator.listening = False
         if result == QDialog.Accepted:

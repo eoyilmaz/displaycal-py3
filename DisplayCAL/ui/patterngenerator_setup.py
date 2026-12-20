@@ -66,6 +66,8 @@ from DisplayCAL.ui import message_box
 from DisplayCAL.util_io import LineCache
 
 if TYPE_CHECKING:
+    from http.client import HTTPConnection
+
     from DisplayCAL.worker import Worker
 
 
@@ -136,7 +138,6 @@ class PrismaHostDialog(QDialog):
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
-        self._worker = worker
         self._upload = upload
         self._checking = False
         self._check_thread: _CallThread | None = None
@@ -186,11 +187,10 @@ class PrismaHostDialog(QDialog):
         self._client_discovered.connect(self._on_client_discovered)
         self._update_ok_enabled()
 
-        if worker.patterngenerator:
-            worker.patterngenerator.disconnect_client()
-        else:
+        if not worker.patterngenerator:
             worker.setup_patterngenerator()
-        worker.patterngenerator.bind(
+        self._patterngenerator = worker.patterngenerator
+        self._patterngenerator.bind(
             "on_client_added",
             lambda addr_client: self._client_discovered.emit(addr_client[1]["name"]),
         )
@@ -198,8 +198,8 @@ class PrismaHostDialog(QDialog):
         self._discover_thread.start()
 
     def _discover(self) -> None:
-        self._worker.patterngenerator.listen()
-        self._worker.patterngenerator.announce()
+        self._patterngenerator.listen()
+        self._patterngenerator.announce()
 
     def _on_client_discovered(self, name: str) -> None:
         if sys.platform != "win32" and not name.endswith(".local"):
@@ -211,7 +211,7 @@ class PrismaHostDialog(QDialog):
 
     def _update_ok_enabled(self) -> None:
         self.buttons.button(QDialogButtonBox.Ok).setEnabled(
-            bool(self.host_ctrl.currentText())
+            bool(self.host_ctrl.currentText()) and self._check_thread is None
         )
 
     def _check_and_accept(self) -> None:
@@ -219,6 +219,7 @@ class PrismaHostDialog(QDialog):
         if not host or self._check_thread is not None:
             return
         self._checking = True
+        self.host_ctrl.setEnabled(False)
         self.error_label.setText(lang.getstr("please_wait"))
         self.error_label.setStyleSheet("")
         self.buttons.button(QDialogButtonBox.Ok).setEnabled(False)
@@ -226,18 +227,18 @@ class PrismaHostDialog(QDialog):
         self._check_thread.done.connect(self._on_host_checked)
         self._check_thread.start()
 
-    def _check_host(self, host: str) -> str | Exception:
-        try:
-            ip = socket.gethostbyname(host)
-            self._worker.patterngenerator.host = ip
-            self._worker.patterngenerator.connect()
-        except OSError as exception:
-            return exception
-        return ip
+    def _check_host(self, host: str) -> tuple[str, HTTPConnection]:
+        ip = socket.gethostbyname(host)
+        return host, self._patterngenerator.open_connection(ip)
 
-    def _on_host_checked(self, result: object) -> None:
+    def _on_host_checked(self, result: tuple[str, HTTPConnection] | Exception) -> None:
         self._check_thread = None
+        self.host_ctrl.setEnabled(True)
         if not self._checking:
+            if not isinstance(result, Exception):
+                _, connection = result
+                connection.close()
+            self._update_ok_enabled()
             return
         self._checking = False
         if isinstance(result, Exception):
@@ -248,14 +249,18 @@ class PrismaHostDialog(QDialog):
                 self.error_label.setText(str(result))
             self._update_ok_enabled()
         else:
+            host, connection = result
+            self._patterngenerator.disconnect_client()
+            self._patterngenerator.host = self._patterngenerator.ip = connection.host
+            self._patterngenerator.conn = connection
+            self.host_ctrl.setCurrentText(host)
             self.accept()
 
     def done(self, result: int) -> None:
         """Stop the pattern generator listening, then close the dialog."""
         # A pending connection can finish after the dialog has closed.
         self._checking = False
-        if self._worker.patterngenerator:
-            self._worker.patterngenerator.listening = False
+        self._patterngenerator.listening = False
         if result == QDialog.Accepted:
             setcfg("patterngenerator.prisma.host", self.host_ctrl.currentText())
             if self._upload and self.preset_ctrl is not None:

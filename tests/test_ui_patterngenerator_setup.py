@@ -17,6 +17,7 @@ import socket
 import sys
 import threading
 import time
+from types import SimpleNamespace
 
 import pytest
 
@@ -32,6 +33,7 @@ from DisplayCAL import config  # noqa: E402
 from DisplayCAL import localization as lang  # noqa: E402
 from DisplayCAL.config import getcfg, setcfg  # noqa: E402
 from DisplayCAL.debughelpers import Error, Info  # noqa: E402
+from DisplayCAL.patterngenerators import PrismaPatternGeneratorClient  # noqa: E402
 from DisplayCAL.ui import patterngenerator_setup as pgs  # noqa: E402
 from DisplayCAL.worker import Worker  # noqa: E402
 
@@ -102,8 +104,9 @@ class _FakePatternGenerator:
     def announce(self) -> None:
         pass
 
-    def connect(self) -> None:
+    def open_connection(self, ip):
         self.connected = True
+        return SimpleNamespace(host=ip, close=lambda: None)
 
     def emit_client_added(self, name: str) -> None:
         for handler in self._handlers.get("on_client_added", []):
@@ -176,13 +179,15 @@ class TestPrismaHostDialog:
         entered = threading.Event()
         release = threading.Event()
 
-        def connect():
+        open_connection = fake_pg.open_connection
+
+        def connect(ip):
             entered.set()
             if not release.wait(5):
                 raise TimeoutError("test did not release the connection")
-            fake_pg.connected = True
+            return open_connection(ip)
 
-        monkeypatch.setattr(fake_pg, "connect", connect)
+        monkeypatch.setattr(fake_pg, "open_connection", connect)
         monkeypatch.setattr(pgs.socket, "gethostbyname", lambda host: "1.2.3.4")
         setcfg("patterngenerator.prisma.host", "previous.local")
         presets = config.VALID_VALUES["patterngenerator.prisma.preset"]
@@ -211,6 +216,77 @@ class TestPrismaHostDialog:
         assert dialog.result() == pgs.QDialog.Rejected
         assert getcfg("patterngenerator.prisma.host") == "previous.local"
         assert getcfg("patterngenerator.prisma.preset") == presets[0]
+
+    def test_cancelled_connection_is_closed_without_touching_another_attempt(
+        self, qapp, worker, monkeypatch
+    ):
+        first_ip, second_ip = "192.0.2.1", "192.0.2.2"
+        entered = threading.Event()
+        release = threading.Event()
+        connections = {}
+
+        class Connection:
+            def __init__(self, host, port):
+                self.host = host
+                self.closed = False
+                connections[host] = self
+
+            def connect(self):
+                if self.host == first_ip:
+                    entered.set()
+                    if not release.wait(5):
+                        raise TimeoutError("test did not release the connection")
+
+            def close(self):
+                self.closed = True
+
+        client = PrismaPatternGeneratorClient("previous.local")
+        previous_connection = Connection("192.0.2.3", 80)
+        client.conn = previous_connection
+        worker.patterngenerator = client
+        monkeypatch.setattr(client, "listen", lambda: None)
+        monkeypatch.setattr(client, "announce", lambda: None)
+        monkeypatch.setattr(client, "_shutdown", lambda: None)
+        monkeypatch.setattr("http.client.HTTPConnection", Connection)
+        monkeypatch.setattr(
+            pgs.socket,
+            "gethostbyname",
+            {
+                "first.local": first_ip,
+                "second.local": second_ip,
+                first_ip: first_ip,
+                second_ip: second_ip,
+            }.__getitem__,
+        )
+        first = pgs.PrismaHostDialog(worker, "title", upload=False)
+        first.host_ctrl.setCurrentText("first.local")
+        first._check_and_accept()
+        first_thread = first._check_thread
+        second = None
+        try:
+            assert entered.wait(5)
+            first.reject()
+            assert client.host == "previous.local"
+            assert client.conn is previous_connection
+            assert not previous_connection.closed
+            second = pgs.PrismaHostDialog(worker, "title", upload=False)
+            second.host_ctrl.setCurrentText("second.local")
+            second._check_and_accept()
+            assert _spin_until(qapp, lambda: second.result() == pgs.QDialog.Accepted)
+            assert client.conn is connections[second_ip]
+        finally:
+            release.set()
+            assert first_thread.wait(5000)
+            assert first._discover_thread.wait(5000)
+            if second is not None:
+                assert second._discover_thread.wait(5000)
+
+        assert _spin_until(qapp, lambda: first._check_thread is None)
+        assert connections[first_ip].closed
+        assert previous_connection.closed
+        assert not connections[second_ip].closed
+        assert client.conn is connections[second_ip]
+        assert getcfg("patterngenerator.prisma.host") == "second.local"
 
     def test_check_and_accept_failure_shows_error_and_reenables_ok(
         self, qapp, worker, monkeypatch
@@ -266,7 +342,6 @@ class TestPrismaHostDialog:
 
         assert _spin_until(qapp, lambda: dialog.result() == pgs.QDialog.Accepted)
         assert getcfg("patterngenerator.prisma.preset") == presets[-1]
-
 
     def test_threads_are_parented_to_dialog(self, qapp, worker, monkeypatch):
         # _on_host_checked() drops the only reference to the check thread

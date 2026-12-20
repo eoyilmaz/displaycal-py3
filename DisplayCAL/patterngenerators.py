@@ -170,14 +170,24 @@ class GenHTTPPatternGeneratorClient:
         """
         # Override this method in subclass!
 
+    def open_connection(self, ip: str) -> http.client.HTTPConnection:
+        """Open a connection to a resolved address without changing the client."""
+        connection = http.client.HTTPConnection(ip, self.port)
+        try:
+            connection.connect()
+        except (OSError, http.client.HTTPException):
+            connection.close()
+            raise
+        return connection
+
     def connect(self) -> None:
         """Connect to the pattern generator server."""
         self.ip = gethostbyname(self.host)
-        self.conn = http.client.HTTPConnection(self.ip, self.port)
         try:
-            self.conn.connect()
+            self.conn = self.open_connection(self.ip)
         except (OSError, http.client.HTTPException):
-            del self.conn
+            if hasattr(self, "conn"):
+                del self.conn
             raise
 
     def disconnect_client(self) -> None:

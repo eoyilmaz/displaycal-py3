@@ -752,3 +752,240 @@ def test_resolve_lut3d_path_info_simulation_profile_skipped_when_unchanged(tmp_p
     )
     assert info.simulation_profile is None
     assert info.mr_option_changed is False
+
+
+# -- videolut_nonlinear_for_profile (#182) -------------------------------------
+
+
+class _FakeVcgt:
+    def __init__(self, linear: bool) -> None:
+        self.linear = linear
+
+    def is_linear(self) -> bool:
+        return self.linear
+
+
+class _FakeCalProfile:
+    def __init__(self, linear: bool) -> None:
+        self.tags = {"vcgt": _FakeVcgt(linear)}
+
+
+class _FakeVideoLUTWorker:
+    """Worker stand-in, ``linear`` maps a display index to its gamma table."""
+
+    def __init__(self, display_names, linear, lut_access=None, save_ok=True):
+        self.display_names = display_names
+        self.linear = linear
+        self.lut_access = (
+            lut_access if lut_access is not None else [True] * len(display_names)
+        )
+        self.save_ok = save_ok
+        self.saved = []
+
+    def save_current_video_lut(self, display_no, outfilename, silent=False):
+        self.saved.append(display_no)
+        if not self.save_ok:
+            return Exception("dispwin failed")
+        with open(outfilename, "w") as cal:
+            cal.write(str(display_no - 1))
+        return True
+
+
+@pytest.fixture
+def fake_videolut(monkeypatch):
+    """Patch the virtual display check and the .cal parsing.
+
+    The fake ``.cal`` file holds the display index, the returned profile's
+    gamma table is linear or not as the worker's ``linear`` mapping says.
+    """
+    virtual = set()
+    state = {"worker": None}
+
+    monkeypatch.setattr(l3d.config, "is_virtual_display", lambda i: i in virtual)
+
+    def fake_cal_to_fake_profile(path):
+        with open(path) as cal:
+            index = int(cal.read())
+        return _FakeCalProfile(state["worker"].linear[index])
+
+    monkeypatch.setattr(l3d, "cal_to_fake_profile", fake_cal_to_fake_profile)
+
+    def make(*args, virtual_displays=(), **kwargs):
+        virtual.update(virtual_displays)
+        state["worker"] = _FakeVideoLUTWorker(*args, **kwargs)
+        return state["worker"]
+
+    return make
+
+
+def test_videolut_nonlinear_single_display_linear_no_warning(fake_videolut, tmp_path):
+    """The #182 false positive, one real display with a linear gamma table."""
+    worker = fake_videolut(["Monitor A"], {0: True})
+    tempcal = str(tmp_path / "temp.cal")
+
+    assert l3d.videolut_nonlinear_for_profile(worker, "Monitor A", tempcal) is False
+    assert worker.saved == [1]
+    assert not os.path.exists(tempcal)
+
+
+def test_videolut_nonlinear_single_display_name_mismatch_linear_no_warning(
+    fake_videolut, tmp_path
+):
+    worker = fake_videolut(["Monitor A"], {0: True})
+
+    assert (
+        l3d.videolut_nonlinear_for_profile(
+            worker, "Other name", str(tmp_path / "temp.cal")
+        )
+        is False
+    )
+    assert worker.saved == [1]
+
+
+def test_videolut_nonlinear_single_display_name_mismatch_nonlinear_warns(
+    fake_videolut, tmp_path
+):
+    """With a single real display it is assumed to be the target."""
+    worker = fake_videolut(["Monitor A"], {0: False})
+
+    assert (
+        l3d.videolut_nonlinear_for_profile(
+            worker, "Other name", str(tmp_path / "temp.cal")
+        )
+        is True
+    )
+
+
+def test_videolut_nonlinear_matching_display_nonlinear_warns(fake_videolut, tmp_path):
+    worker = fake_videolut(["Monitor A", "Monitor B"], {0: True, 1: False})
+    tempcal = str(tmp_path / "temp.cal")
+
+    assert l3d.videolut_nonlinear_for_profile(worker, "Monitor B", tempcal) is True
+    assert worker.saved == [2]
+    assert not os.path.exists(tempcal)
+
+
+def test_videolut_nonlinear_only_checks_matching_display(fake_videolut, tmp_path):
+    worker = fake_videolut(["Monitor A", "Monitor B"], {0: False, 1: True})
+
+    assert (
+        l3d.videolut_nonlinear_for_profile(
+            worker, "Monitor B", str(tmp_path / "temp.cal")
+        )
+        is False
+    )
+    assert worker.saved == [2]
+
+
+def test_videolut_nonlinear_several_displays_no_match_no_warning(
+    fake_videolut, tmp_path
+):
+    """Without a matching name the target can't be told apart."""
+    worker = fake_videolut(["Monitor A", "Monitor B"], {0: False, 1: False})
+
+    assert (
+        l3d.videolut_nonlinear_for_profile(
+            worker, "Other name", str(tmp_path / "temp.cal")
+        )
+        is False
+    )
+    assert worker.saved == []
+
+
+def test_videolut_nonlinear_virtual_displays_not_counted(fake_videolut, tmp_path):
+    worker = fake_videolut(
+        ["Monitor A", "Web @ localhost"], {0: False, 1: True}, virtual_displays={1}
+    )
+
+    assert (
+        l3d.videolut_nonlinear_for_profile(
+            worker, "Other name", str(tmp_path / "temp.cal")
+        )
+        is True
+    )
+    assert worker.saved == [1]
+
+
+def test_videolut_nonlinear_skips_madvr(fake_videolut, tmp_path):
+    worker = fake_videolut(
+        ["madVR", "Monitor A", "Monitor B"],
+        {0: False, 1: True, 2: True},
+        virtual_displays={0},
+    )
+
+    assert (
+        l3d.videolut_nonlinear_for_profile(worker, "madVR", str(tmp_path / "temp.cal"))
+        is False
+    )
+    assert worker.saved == []
+
+
+def test_videolut_nonlinear_skips_display_without_lut_access(fake_videolut, tmp_path):
+    worker = fake_videolut(["Monitor A"], {0: False}, lut_access=[False])
+
+    assert (
+        l3d.videolut_nonlinear_for_profile(
+            worker, "Monitor A", str(tmp_path / "temp.cal")
+        )
+        is False
+    )
+    assert worker.saved == []
+
+
+def test_videolut_nonlinear_unreadable_gamma_table_no_warning(fake_videolut, tmp_path):
+    worker = fake_videolut(["Monitor A"], {0: False}, save_ok=False)
+
+    assert (
+        l3d.videolut_nonlinear_for_profile(
+            worker, "Monitor A", str(tmp_path / "temp.cal")
+        )
+        is False
+    )
+    assert worker.saved == [1]
+
+
+@pytest.mark.parametrize(
+    "cal_name,expected", [("linear.cal", False), ("test.cal", True)]
+)
+def test_videolut_nonlinear_reads_real_cal_file(
+    monkeypatch, tmp_path, cal_name, expected
+):
+    """The real ``cal_to_fake_profile()`` and ``vcgt.is_linear()`` path."""
+    source = os.path.join(os.path.dirname(l3d.__file__), cal_name)
+    monkeypatch.setattr(l3d.config, "is_virtual_display", lambda i: False)
+
+    class _Worker:
+        display_names = ["Monitor A"]
+        lut_access = [True]
+
+        def save_current_video_lut(self, display_no, outfilename, silent=False):
+            with open(source, "rb") as src, open(outfilename, "wb") as dst:
+                dst.write(src.read())
+            return True
+
+    tempcal = str(tmp_path / "temp.cal")
+
+    assert l3d.videolut_nonlinear_for_profile(_Worker(), "Monitor A", tempcal) is (
+        expected
+    )
+    assert not os.path.exists(tempcal)
+
+
+@pytest.mark.parametrize("fail_in", ["save", "parse"])
+def test_videolut_nonlinear_gamma_table_exception_skipped(
+    fake_videolut, monkeypatch, tmp_path, fail_in
+):
+    """A gamma table read or parse error doesn't stop the 3D LUT (#182)."""
+    worker = fake_videolut(["Monitor A", "Monitor B"], {0: False, 1: False})
+    tempcal = str(tmp_path / "temp.cal")
+
+    def broken(*args, **kwargs):
+        raise ValueError("corrupt dispwin output")
+
+    if fail_in == "save":
+        monkeypatch.setattr(worker, "save_current_video_lut", broken)
+    else:
+        monkeypatch.setattr(l3d, "cal_to_fake_profile", broken)
+
+    assert l3d.videolut_nonlinear_for_profile(worker, "Monitor A", tempcal) is False
+    assert not os.path.exists(tempcal)

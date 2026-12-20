@@ -27,6 +27,11 @@ detection + shader patching. The madVR/Prisma **API** install path
 :mod:`DisplayCAL.ui.main_window` shows a not-yet-available notice for that
 branch instead, matching the CCXX-info-button precedent.
 
+Also includes :func:`videolut_nonlinear_for_profile`, the check behind the
+"video card gamma table is non-linear" warning shown before saving or
+installing a 3D LUT with the calibration applied, shared by the wx and Qt
+UIs.
+
 Not reproduced: ``XYZbpout`` (the last measured/loaded profile's output black
 point) which wx factors into ``lut3d_show_trc_controls``'s black-output-offset
 row visibility; this port treats it as always ``[0, 0, 0]`` (its value before
@@ -44,8 +49,9 @@ import shutil
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from DisplayCAL import colormath
+from DisplayCAL import colormath, config
 from DisplayCAL.argyll import argyll_version_at_least
+from DisplayCAL.argyll_cgats import cal_to_fake_profile
 from DisplayCAL.argyll_names import VIDEO_ENCODINGS
 from DisplayCAL.config import PROFILE_EXT, get_data_path
 from DisplayCAL.meta import NAME as APPNAME
@@ -676,3 +682,72 @@ def resolve_lut3d_path_info(
         devlink_changed=devlink_changed,
         simulation_profile=simulation_profile,
     )
+
+
+def videolut_nonlinear_for_profile(
+    worker: Worker, profile_display_name: str, tempcal: str
+) -> bool:
+    """Check if the target display's video card gamma table is non-linear.
+
+    Used before saving or installing a 3D LUT that has the profile's 1D LUT
+    calibration applied: if the video card gamma table of the display the
+    profile belongs to is non-linear too, the calibration would be applied
+    twice, so the caller warns the user.
+
+    The target displays are the ones whose name matches the profile's device
+    model description, excluding madVR. If no display matches and there is
+    exactly one real (non-virtual) display, that display is assumed to be the
+    target. The warning is only due if one of the target displays has a
+    readable video card gamma table that is non-linear. A gamma table that
+    can't be read or parsed is skipped.
+
+    Args:
+        worker: The worker, for its ``display_names``, ``lut_access`` and
+            ``save_current_video_lut()``.
+        profile_display_name: The output profile's device model description.
+        tempcal: A temporary ``.cal`` path to read the gamma tables into, it
+            is removed before returning.
+
+    Returns:
+        True if the warning about the non-linear video card gamma table should
+        be shown, False otherwise.
+    """
+    display_names = list(worker.display_names)
+    lut_access = list(getattr(worker, "lut_access", []) or [])
+    targets = [
+        i
+        for i, display_name in enumerate(display_names)
+        if display_name == profile_display_name and display_name != "madVR"
+    ]
+    if not targets:
+        real_displays = [
+            i for i in range(len(display_names)) if not config.is_virtual_display(i)
+        ]
+        if len(real_displays) == 1:
+            targets = real_displays
+    try:
+        for i in targets:
+            if i >= len(lut_access) or not lut_access[i]:
+                continue
+            try:
+                if (
+                    worker.save_current_video_lut(i + 1, tempcal, silent=True)
+                    is not True
+                ):
+                    continue
+                profile = cal_to_fake_profile(tempcal)
+            except Exception as exception:
+                # A gamma table that can't be read or parsed is not a reason
+                # to stop saving or installing the 3D LUT, so skip it.
+                print(
+                    f"Could not read the video card gamma table of display "
+                    f"{i + 1}: {exception}"
+                )
+                continue
+            vcgt = profile.tags.get("vcgt") if profile else None
+            if vcgt is not None and not vcgt.is_linear():
+                return True
+        return False
+    finally:
+        if os.path.isfile(tempcal):
+            os.remove(tempcal)

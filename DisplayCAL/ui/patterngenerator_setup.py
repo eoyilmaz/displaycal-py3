@@ -219,7 +219,6 @@ class PrismaHostDialog(QDialog):
         if not host or self._check_thread is not None:
             return
         self._checking = True
-        self.host_ctrl.setEnabled(False)
         self.error_label.setText(lang.getstr("please_wait"))
         self.error_label.setStyleSheet("")
         self.buttons.button(QDialogButtonBox.Ok).setEnabled(False)
@@ -232,8 +231,11 @@ class PrismaHostDialog(QDialog):
         return host, self._patterngenerator.open_connection(ip)
 
     def _on_host_checked(self, result: tuple[str, HTTPConnection] | Exception) -> None:
+        if self._check_thread is not None:
+            # The queued result owns the connection until we adopt or close
+            # it. The parented thread must not retain another reference.
+            self._check_thread.result = None
         self._check_thread = None
-        self.host_ctrl.setEnabled(True)
         if not self._checking:
             if not isinstance(result, Exception):
                 _, connection = result

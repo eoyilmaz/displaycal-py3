@@ -27,6 +27,8 @@ os.environ.setdefault("QT_API", "pyside6")
 
 pytest.importorskip("qtpy")
 
+from qtpy.QtCore import Qt  # noqa: E402
+from qtpy.QtTest import QTest  # noqa: E402
 from qtpy.QtWidgets import QMessageBox  # noqa: E402
 
 from DisplayCAL import config  # noqa: E402
@@ -272,7 +274,9 @@ class TestPrismaHostDialog:
             second = pgs.PrismaHostDialog(worker, "title", upload=False)
             second.host_ctrl.setCurrentText("second.local")
             second._check_and_accept()
+            second_thread = second._check_thread
             assert _spin_until(qapp, lambda: second.result() == pgs.QDialog.Accepted)
+            assert second_thread.result is None
             assert client.conn is connections[second_ip]
         finally:
             release.set()
@@ -282,6 +286,7 @@ class TestPrismaHostDialog:
                 assert second._discover_thread.wait(5000)
 
         assert _spin_until(qapp, lambda: first._check_thread is None)
+        assert first_thread.result is None
         assert connections[first_ip].closed
         assert previous_connection.closed
         assert not connections[second_ip].closed
@@ -300,15 +305,33 @@ class TestPrismaHostDialog:
         monkeypatch.setattr(pgs.socket, "gethostbyname", _raise)
         dialog = pgs.PrismaHostDialog(worker, "title", upload=False, parent=None)
         dialog.host_ctrl.setCurrentText("bad-host")
+        dialog.show()
+        dialog.activateWindow()
+        dialog.host_ctrl.setFocus()
+        qapp.processEvents()
 
-        dialog._check_and_accept()
+        try:
+            dialog._check_and_accept()
 
-        assert _spin_until(
-            qapp, lambda: dialog.error_label.text() != lang.getstr("please_wait")
-        )
-        assert dialog.error_label.text() == lang.getstr("host.invalid.lookup_failed")
-        assert dialog.result() != pgs.QDialog.Accepted
-        assert dialog.buttons.button(pgs.QDialogButtonBox.Ok).isEnabled()
+            assert _spin_until(
+                qapp, lambda: dialog.error_label.text() != lang.getstr("please_wait")
+            )
+            assert dialog.error_label.text() == lang.getstr(
+                "host.invalid.lookup_failed"
+            )
+            assert dialog.result() != pgs.QDialog.Accepted
+            assert dialog.buttons.button(pgs.QDialogButtonBox.Ok).isEnabled()
+            dialog.host_ctrl.lineEdit().setCursorPosition(len("bad-host"))
+            QTest.keyClicks(qapp.focusWidget(), "x")
+            assert dialog.host_ctrl.currentText() == "bad-hostx"
+
+            monkeypatch.setattr(pgs.socket, "gethostbyname", lambda host: "1.2.3.4")
+            QTest.keyClick(qapp.focusWidget(), Qt.Key_Return)
+            assert _spin_until(qapp, lambda: dialog.result() == pgs.QDialog.Accepted)
+            assert getcfg("patterngenerator.prisma.host") == "bad-hostx"
+        finally:
+            dialog.reject()
+            assert dialog._discover_thread.wait(5000)
 
     def test_upload_shows_preset_and_filename(self, qapp, worker, tmp_path):
         fake_pg = _FakePatternGenerator()

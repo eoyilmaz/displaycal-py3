@@ -475,12 +475,21 @@ class PrismaPatternGeneratorClient(GenHTTPPatternGeneratorClient):
             )
         try:
             while True:
-                with _lock:
-                    if not self.listening:
-                        self._close_cast_receiver(sock, host, port)
-                        break
                 try:
-                    data, addr = sock.recvfrom(4096)
+                    with _lock:
+                        if not self.listening:
+                            self._close_cast_receiver(sock, host, port)
+                            break
+                        try:
+                            data, addr = sock.recvfrom(4096)
+                        except TimeoutError:
+                            raise
+                        except OSError as exception:
+                            # Retire a failed socket before another listen()
+                            # can see its registration. The read is nonblocking.
+                            if exception.errno != errno.EWOULDBLOCK:
+                                self._close_cast_receiver(sock, host, port)
+                            raise
                 except TimeoutError as exception:
                     print(
                         "PrismaPatternGeneratorClient: In receiver thread for "

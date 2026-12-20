@@ -123,3 +123,43 @@ def test_prisma_listen_while_receiver_is_closing():
         for thread in client._threads:
             thread.join(5)
     assert not client._cast_sockets
+
+
+def test_prisma_can_reopen_while_fatal_receive_error_is_reported(monkeypatch):
+    failed = Mock(wraps=socket.socket(socket.AF_INET, socket.SOCK_DGRAM))
+    replacement = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    failed.recvfrom.side_effect = OSError(errno.ENETDOWN, "Network is down")
+    monkeypatch.setattr(
+        patterngenerators, "socket", Mock(side_effect=[failed, replacement])
+    )
+    reporting = threading.Event()
+    release = threading.Event()
+
+    def report(*message):
+        if any(isinstance(value, OSError) for value in message):
+            reporting.set()
+            assert release.wait(5)
+
+    monkeypatch.setattr(patterngenerators, "print", report, raising=False)
+    client = patterngenerators.PrismaPatternGeneratorClient("127.0.0.1")
+    client.broadcast_response_port = 0
+    client.listen()
+    original = client._threads[0]
+
+    try:
+        assert reporting.wait(5)
+        client.listening = False
+        client.listen()
+        release.set()
+        original.join(5)
+        assert not original.is_alive()
+        assert client.listening
+        assert list(client._cast_sockets.values()) == [replacement]
+        assert sum(thread.is_alive() for thread in client._threads) == 1
+    finally:
+        release.set()
+        client.listening = False
+        for thread in client._threads:
+            thread.join(5)
+        replacement.close()
+    assert not client._cast_sockets

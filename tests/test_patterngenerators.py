@@ -1,4 +1,6 @@
 import errno
+import socket
+import threading
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -51,11 +53,73 @@ def test_failed_second_bind_keeps_starting_receiver_enabled(monkeypatch):
 
     client.listen()
     assert client.listening
-    # The receiver thread has started but has not yet registered its socket.
-    assert not client._cast_sockets
+    # A failed bind for a second port must not disable the first receiver.
+    client.broadcast_response_port += 1
     client.listen()
 
     assert client.listening
     receiver.start.assert_called_once_with()
     first_socket.close.assert_not_called()
     second_socket.close.assert_called_once_with()
+
+
+def test_prisma_listen_while_receiver_is_closing():
+    client = patterngenerators.PrismaPatternGeneratorClient("127.0.0.1")
+    client.broadcast_response_port = 0
+    registered = threading.Event()
+    exiting = threading.Event()
+    release = threading.Event()
+
+    class ReceiverSockets(dict):
+        def __setitem__(self, key, value):
+            super().__setitem__(key, value)
+            registered.set()
+
+        def pop(self, key):
+            exiting.set()
+            assert release.wait(5)
+            return super().pop(key)
+
+    client._cast_sockets = ReceiverSockets()
+    client.listen()
+    original = client._threads[0]
+    entered = threading.Event()
+    restarted = threading.Event()
+
+    def restart():
+        entered.set()
+        client.listen()
+        restarted.set()
+
+    caller = threading.Thread(target=restart)
+    try:
+        assert registered.wait(5)
+        client.listening = False
+        assert exiting.wait(5)
+        caller.start()
+        assert entered.wait(5)
+        # Let the old implementation return with the stale registration.
+        # A synchronized restart cannot return until cleanup is released.
+        restarted.wait(0.25)
+        release.set()
+        caller.join(5)
+        assert not caller.is_alive()
+        original.join(5)
+        assert not original.is_alive()
+        assert sum(thread.is_alive() for thread in client._threads) == 1
+        assert len(client._cast_sockets) == 1
+        active_socket = next(iter(client._cast_sockets.values()))
+        received = threading.Event()
+        client.bind("on_client_added", lambda event: received.set())
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as advertiser:
+            message = client.prod_oem + b"Prisma".ljust(24, b"\0")
+            advertiser.sendto(message, ("127.0.0.1", active_socket.getsockname()[1]))
+        assert received.wait(5)
+    finally:
+        release.set()
+        if caller.ident is not None:
+            caller.join(5)
+        client.listening = False
+        for thread in client._threads:
+            thread.join(5)
+    assert not client._cast_sockets

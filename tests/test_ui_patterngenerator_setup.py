@@ -164,7 +164,8 @@ class TestPrismaHostDialog:
         finally:
             fake_pg.listening = False
 
-    def test_first_advertisement_preserves_typed_host(self, qapp, worker):
+    @pytest.mark.parametrize("select_text", [False, True])
+    def test_first_advertisement_preserves_typed_host(self, qapp, worker, select_text):
         fake_pg = _FakePatternGenerator()
         worker.patterngenerator = fake_pg
         setcfg("patterngenerator.prisma.host", None)
@@ -173,11 +174,14 @@ class TestPrismaHostDialog:
         dialog.host_ctrl.setEditText("typed.local")
         editor = dialog.host_ctrl.lineEdit()
         editor.setCursorPosition(3)
+        if select_text:
+            editor.setSelection(6, -3)
 
         fake_pg.emit_client_added("discovered")
 
         assert dialog.host_ctrl.currentText() == "typed.local"
         assert editor.cursorPosition() == 3
+        assert editor.selectedText() == ("ed." if select_text else "")
 
     @pytest.mark.parametrize("destroy_parent", [False, True])
     def test_closed_dialog_no_longer_receives_discovery(

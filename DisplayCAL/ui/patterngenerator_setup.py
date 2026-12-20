@@ -230,10 +230,20 @@ class PrismaHostDialog(QDialog):
             typed_host = self.host_ctrl.currentText()
             editor = self.host_ctrl.lineEdit()
             cursor = editor.cursorPosition()
+            selection_start, selection_end = (
+                editor.selectionStart(),
+                editor.selectionEnd(),
+            )
             self.host_ctrl.addItem(name)
             if typed_host and self.host_ctrl.currentText() != typed_host:
                 self.host_ctrl.setEditText(typed_host)
-                editor.setCursorPosition(cursor)
+                if selection_start < 0:
+                    editor.setCursorPosition(cursor)
+                else:
+                    anchor = (
+                        selection_end if cursor == selection_start else selection_start
+                    )
+                    editor.setSelection(anchor, cursor - anchor)
         if not self.host_ctrl.currentText():
             self.host_ctrl.setCurrentIndex(0)
 

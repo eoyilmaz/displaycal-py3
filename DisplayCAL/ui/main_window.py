@@ -9153,6 +9153,55 @@ class MainWindow(BaseWindow):
             return
         self._install_3dlut(lut3d_path, file_format, is_prisma)
 
+    def _confirm_3dlut_videolut_nonlinear(
+        self, file_format: str, is_prisma: bool
+    ) -> bool:
+        """Warn if the 3D LUT and the video card gamma table both calibrate.
+
+        Qt port of the videoLUT check in ``LUT3DMixin.lut3d_create_handler``:
+        when the 3D LUT has the profile's calibration applied
+        (``3dlut.output.profile.apply_cal``, not madVR) and the target
+        display's video card gamma table is non-linear too, the calibration
+        would be applied twice, so ask before saving or installing. See
+        :func:`lut3d_settings.videolut_nonlinear_for_profile` for how the
+        target display is picked.
+
+        Args:
+            file_format: ``3dlut.format`` at creation time.
+            is_prisma: Whether the 3D LUT goes to a Prisma.
+
+        Returns:
+            True to go on with saving or installing, False if cancelled.
+        """
+        if file_format == "madVR" or not getcfg("3dlut.output.profile.apply_cal"):
+            return True
+        profile_out = config.get_current_profile()
+        if not profile_out:
+            return True
+        tempdir = self.worker.create_tempdir()
+        if isinstance(tempdir, Exception):
+            message_box.critical(self, APPNAME, str(tempdir))
+            return False
+        if not lut3d_settings.videolut_nonlinear_for_profile(
+            self.worker,
+            profile_out.getDeviceModelDescription(),
+            os.path.join(tempdir, "temp.cal"),
+        ):
+            return True
+        ok_key = (
+            "3dlut.install"
+            if file_format == "ReShade" or is_prisma
+            else "3dlut.save_as"
+        )
+        box = QMessageBox(self)
+        box.setWindowTitle(APPNAME)
+        box.setIcon(QMessageBox.Warning)
+        box.setText(lang.getstr("3dlut.1dlut.videolut.nonlinear"))
+        ok_button = box.addButton(lang.getstr(ok_key), QMessageBox.AcceptRole)
+        box.addButton(lang.getstr("cancel"), QMessageBox.RejectRole)
+        message_box.exec_box(box)
+        return box.clickedButton() is ok_button
+
     def _install_3dlut(
         self, lut3d_path: str, file_format: str, is_prisma: bool
     ) -> None:
@@ -9175,6 +9224,8 @@ class MainWindow(BaseWindow):
             is_prisma: Whether ``3dlut.format``/size/bitdepth currently match
                 Prisma's fixed requirements (:func:`config.check_3dlut_format`).
         """
+        if not self._confirm_3dlut_videolut_nonlinear(file_format, is_prisma):
+            return
         madtpg = getattr(self.worker, "madtpg", None)
         install_via_api = (
             file_format == "madVR"

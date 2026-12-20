@@ -207,7 +207,7 @@ class PrismaHostDialog(QDialog):
             if dialog is not None:
                 name = addr_client[1]["name"]
                 # A receiver already selected for dispatch may race Qt teardown.
-                with suppress(RuntimeError):
+                with suppress(RuntimeError, TypeError):
                     dialog._client_discovered.emit(name)
 
         def unsubscribe() -> None:
@@ -228,6 +228,7 @@ class PrismaHostDialog(QDialog):
             name += ".local"
         if self.host_ctrl.findText(name) < 0:
             typed_host = self.host_ctrl.currentText()
+            previous_index = self.host_ctrl.currentIndex()
             editor = self.host_ctrl.lineEdit()
             cursor = editor.cursorPosition()
             selection_start, selection_end = (
@@ -236,6 +237,7 @@ class PrismaHostDialog(QDialog):
             )
             self.host_ctrl.addItem(name)
             if typed_host and self.host_ctrl.currentText() != typed_host:
+                self.host_ctrl.setCurrentIndex(previous_index)
                 self.host_ctrl.setEditText(typed_host)
                 if selection_start < 0:
                     editor.setCursorPosition(cursor)

@@ -42,8 +42,10 @@ import os
 import socket
 import sys
 from collections.abc import Callable
+from contextlib import suppress
 from time import localtime, strftime
 from typing import TYPE_CHECKING
+from weakref import ref
 
 from qtpy.QtCore import QObject, Qt, QThread, QTimer, Signal
 from qtpy.QtWidgets import (
@@ -190,22 +192,48 @@ class PrismaHostDialog(QDialog):
         if not worker.patterngenerator:
             worker.setup_patterngenerator()
         self._patterngenerator = worker.patterngenerator
-        self._patterngenerator.bind(
-            "on_client_added",
-            lambda addr_client: self._client_discovered.emit(addr_client[1]["name"]),
+        self._unsubscribe_discovery: Callable[[], None] | None = (
+            self._subscribe_to_discovery()
         )
         self._discover_thread = _CallThread(self._discover, parent=self)
         self._discover_thread.start()
+
+    def _subscribe_to_discovery(self) -> Callable[[], None]:
+        dialog_ref = ref(self)
+        client = self._patterngenerator
+
+        def relay(addr_client: tuple) -> None:
+            dialog = dialog_ref()
+            if dialog is not None:
+                name = addr_client[1]["name"]
+                # A receiver already selected for dispatch may race Qt teardown.
+                with suppress(RuntimeError):
+                    dialog._client_discovered.emit(name)
+
+        def unsubscribe() -> None:
+            client.unbind("on_client_added", relay)
+
+        client.bind("on_client_added", relay)
+        self.destroyed.connect(unsubscribe)
+        return unsubscribe
 
     def _discover(self) -> None:
         self._patterngenerator.listen()
         self._patterngenerator.announce()
 
     def _on_client_discovered(self, name: str) -> None:
+        if self._unsubscribe_discovery is None:
+            return
         if sys.platform != "win32" and not name.endswith(".local"):
             name += ".local"
         if self.host_ctrl.findText(name) < 0:
+            typed_host = self.host_ctrl.currentText()
+            editor = self.host_ctrl.lineEdit()
+            cursor = editor.cursorPosition()
             self.host_ctrl.addItem(name)
+            if typed_host and self.host_ctrl.currentText() != typed_host:
+                self.host_ctrl.setEditText(typed_host)
+                editor.setCursorPosition(cursor)
         if not self.host_ctrl.currentText():
             self.host_ctrl.setCurrentIndex(0)
 
@@ -262,6 +290,9 @@ class PrismaHostDialog(QDialog):
         """Stop the pattern generator listening, then close the dialog."""
         # A pending connection can finish after the dialog has closed.
         self._checking = False
+        if self._unsubscribe_discovery is not None:
+            self._unsubscribe_discovery()
+            self._unsubscribe_discovery = None
         self._patterngenerator.listening = False
         if result == QDialog.Accepted:
             setcfg("patterngenerator.prisma.host", self.host_ctrl.currentText())

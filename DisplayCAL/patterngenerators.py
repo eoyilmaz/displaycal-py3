@@ -563,7 +563,7 @@ class PrismaPatternGeneratorClient(GenHTTPPatternGeneratorClient):
         """
         if self.debug:
             print("PrismaPatternGeneratorClient: Dispatching", event_name)
-        for handler in self._event_handlers.get(event_name, []):
+        for handler in tuple(self._event_handlers.get(event_name, ())):
             handler(event_data)
 
     def _get_rgb(

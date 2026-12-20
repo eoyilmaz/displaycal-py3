@@ -27,9 +27,9 @@ os.environ.setdefault("QT_API", "pyside6")
 
 pytest.importorskip("qtpy")
 
-from qtpy.QtCore import Qt  # noqa: E402
+from qtpy.QtCore import QCoreApplication, QEvent, Qt  # noqa: E402
 from qtpy.QtTest import QTest  # noqa: E402
-from qtpy.QtWidgets import QMessageBox  # noqa: E402
+from qtpy.QtWidgets import QMessageBox, QWidget  # noqa: E402
 
 from DisplayCAL import config  # noqa: E402
 from DisplayCAL import localization as lang  # noqa: E402
@@ -97,6 +97,11 @@ class _FakePatternGenerator:
     def bind(self, event_name, handler) -> None:
         self._handlers.setdefault(event_name, []).append(handler)
 
+    def unbind(self, event_name, handler):
+        handlers = self._handlers.get(event_name, [])
+        if handler in handlers:
+            handlers.remove(handler)
+
     def disconnect_client(self) -> None:
         self.listening = False
 
@@ -158,6 +163,57 @@ class TestPrismaHostDialog:
             assert dialog.host_ctrl.currentText() == expected
         finally:
             fake_pg.listening = False
+
+    def test_first_advertisement_preserves_typed_host(self, qapp, worker):
+        fake_pg = _FakePatternGenerator()
+        worker.patterngenerator = fake_pg
+        setcfg("patterngenerator.prisma.host", None)
+        dialog = pgs.PrismaHostDialog(worker, "title", upload=False)
+        assert dialog._discover_thread.wait(5000)
+        dialog.host_ctrl.setEditText("typed.local")
+        editor = dialog.host_ctrl.lineEdit()
+        editor.setCursorPosition(3)
+
+        fake_pg.emit_client_added("discovered")
+
+        assert dialog.host_ctrl.currentText() == "typed.local"
+        assert editor.cursorPosition() == 3
+
+    @pytest.mark.parametrize("destroy_parent", [False, True])
+    def test_closed_dialog_no_longer_receives_discovery(
+        self, qapp, worker, monkeypatch, destroy_parent
+    ):
+        client = PrismaPatternGeneratorClient("previous.local")
+        worker.patterngenerator = client
+        monkeypatch.setattr(client, "listen", lambda: None)
+        monkeypatch.setattr(client, "announce", lambda: None)
+        parent = QWidget()
+        first = pgs.PrismaHostDialog(worker, "title", upload=False, parent=parent)
+        assert first._discover_thread.wait(5000)
+
+        def advertise(name):
+            client._dispatch_event("on_client_added", (None, {"name": name}))
+
+        if destroy_parent:
+            parent.deleteLater()
+            QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+        else:
+            # Queue delivery from the discovery thread before closing.
+            announcer = threading.Thread(target=advertise, args=("queued",))
+            announcer.start()
+            announcer.join(5)
+            assert not announcer.is_alive()
+            first.reject()
+            qapp.processEvents()
+            queued = "queued" if sys.platform == "win32" else "queued.local"
+            assert first.host_ctrl.findText(queued) == -1
+
+        second = pgs.PrismaHostDialog(worker, "title", upload=False)
+        assert second._discover_thread.wait(5000)
+        advertise("discovered")
+        expected = "discovered" if sys.platform == "win32" else "discovered.local"
+        assert second.host_ctrl.findText(expected) >= 0
+        assert len(client._event_handlers["on_client_added"]) == 1
 
     def test_check_and_accept_success(self, qapp, worker, monkeypatch):
         fake_pg = _FakePatternGenerator()

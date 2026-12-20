@@ -530,7 +530,7 @@ class PrismaPatternGeneratorClient(GenHTTPPatternGeneratorClient):
 
     def unbind(
         self, event_name: str, handler: None | Callable = None
-    ) -> None | Callable:
+    ) -> None | Callable | list[Callable]:
         """Unbind (remove) a handler from an event.
 
         If handler is None, remove all handlers for the event.
@@ -541,17 +541,17 @@ class PrismaPatternGeneratorClient(GenHTTPPatternGeneratorClient):
                 None, remove all handlers for the event. Defaults to None.
 
         Returns:
-            None | Callable: The removed handler if it was found, or None if no
-                handler was found for the event.
+            The removed handler, all removed handlers if none was specified,
+            or None if there was nothing to remove.
         """
-        if event_name not in self._event_handlers:
-            return None
+        if handler is None:
+            return self._event_handlers.pop(event_name, None)
 
-        if handler in self._event_handlers[event_name]:
-            self._event_handlers[event_name].remove(handler)
+        handlers = self._event_handlers.get(event_name, [])
+        if handler in handlers:
+            handlers.remove(handler)
             return handler
-
-        return self._event_handlers.pop(event_name)
+        return None
 
     def _dispatch_event(self, event_name: str, event_data: None | Any = None) -> None:  # noqa: ANN401
         """Dispatch events.

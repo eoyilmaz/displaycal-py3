@@ -187,6 +187,8 @@ class TestPrismaHostDialog:
         worker.patterngenerator = client
         monkeypatch.setattr(client, "listen", lambda: None)
         monkeypatch.setattr(client, "announce", lambda: None)
+        other_events = []
+        client.bind("on_client_added", other_events.append)
         parent = QWidget()
         first = pgs.PrismaHostDialog(worker, "title", upload=False, parent=parent)
         assert first._discover_thread.wait(5000)
@@ -210,10 +212,14 @@ class TestPrismaHostDialog:
 
         second = pgs.PrismaHostDialog(worker, "title", upload=False)
         assert second._discover_thread.wait(5000)
+        if not destroy_parent:
+            parent.deleteLater()
+            QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
         advertise("discovered")
         expected = "discovered" if sys.platform == "win32" else "discovered.local"
         assert second.host_ctrl.findText(expected) >= 0
-        assert len(client._event_handlers["on_client_added"]) == 1
+        assert other_events[-1] == (None, {"name": "discovered"})
+        assert len(client._event_handlers["on_client_added"]) == 2
 
     def test_check_and_accept_success(self, qapp, worker, monkeypatch):
         fake_pg = _FakePatternGenerator()

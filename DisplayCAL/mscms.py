@@ -294,6 +294,40 @@ def _wcs_worker_process(
             logger.removeHandler(handler)
 
 
+class _WCSLogListener(QueueListener):
+    """Drain the worker log queue to EOF when the manager shuts down."""
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self._closing = threading.Event()
+
+    def dequeue(self, block: bool) -> Any:  # noqa: ANN401
+        """Treat end-of-stream after shutdown as the stop marker."""
+        try:
+            return super().dequeue(block)
+        except (EOFError, OSError):
+            if not self._closing.is_set():
+                raise
+            # A terminated worker can leave a partial frame on the pipe.
+            return self._sentinel
+
+    def enqueue_sentinel(self) -> None:
+        """Signal EOF without acquiring the worker's queue write lock."""
+        self._closing.set()
+        # Only the worker writes logs. Once it is gone, closing the parent's
+        # unused write endpoint also unblocks reads of an incomplete message.
+        self.queue._writer.close()
+
+    def stop(self) -> None:
+        """Join the listener and close the parent queue endpoints."""
+        super().stop()
+        # Queue.close() only closes the pipe through a local feeder thread.
+        # The reader process never starts one for the log queue.
+        self.queue._reader.close()
+        self.queue.close()
+        self.queue.join_thread()
+
+
 class WCSManager:
     """WCSManager class.
 
@@ -318,19 +352,20 @@ class WCSManager:
         self.request_timeout = request_timeout
 
         self._lock = Lock()
+        self._lifecycle_lock = Lock()
         self._worker_process: None | Process = None
         self._request_queue: None | RequestType = Queue()
         self._response_queue: None | ResponseType = Queue()
         self._log_queue: Queue[Any] = Queue()
-        self._log_listener: None | QueueListener = None
         self._pending_requests: dict[str, PendingType] = {}
         self._shutdown_event = threading.Event()
+        self._shutdown_complete = False
         self._wcs_calls_made = 0
 
         self._response_listener_thread: None | Thread = None
 
         handlers = logger.handlers if logger.handlers else [logging.StreamHandler()]
-        self._log_listener = QueueListener(
+        self._log_listener = _WCSLogListener(
             self._log_queue, *handlers, respect_handler_level=True
         )
         self._log_listener.start()
@@ -421,8 +456,11 @@ class WCSManager:
                 f"{num_handles}>{self.handle_threshold}. "
                 "Restarting worker process"
             )
-            self._stop_worker()
-            self._start_worker()
+            with self._lifecycle_lock:
+                if self._shutdown_event.is_set():
+                    return
+                self._stop_worker()
+                self._start_worker()
             logger.info("WCSWorker restarted successfully")
         else:
             logger.debug(f"Current child process open handles: {num_handles}")
@@ -540,25 +578,38 @@ class WCSManager:
         return req_data.get("result")
 
     def shutdown(self) -> None:
-        """Shutdowns the worker process and listener thread."""
-        if self._shutdown_event.is_set():
-            logger.debug("WCSManager is already set to shut down")
-            return
-        logger.info("Shutting down WCSManager...")
-        self._shutdown_event.set()
+        """Stop the manager and unregister automatic cleanup once complete."""
+        if self._shutdown():
+            atexit.unregister(self._atexit_shutdown)
 
-        logger.debug("Stopping worker process and threads")
-        self._stop_worker()
+    def _shutdown(self) -> bool:
+        """Release resources and report whether cleanup completed."""
+        with self._lifecycle_lock:
+            if self._shutdown_complete:
+                return True
+            logger.info("Shutting down WCSManager...")
+            self._shutdown_event.set()
 
-        if self._response_listener_thread and self._response_listener_thread.is_alive():
-            self._response_listener_thread.join(timeout=2.0)
-        logger.info("WCSManager shut down complete")
+            self._stop_worker()
+            if self._worker_process and self._worker_process.is_alive():
+                # EOF is impossible while the worker still holds the writer.
+                # Keep the log reader and allow a later shutdown to retry.
+                return False
+
+            if (
+                self._response_listener_thread
+                and self._response_listener_thread.is_alive()
+            ):
+                self._response_listener_thread.join(timeout=2.0)
+            self._log_listener.stop()
+            self._shutdown_complete = True
+            logger.info("WCSManager shut down complete")
+            return True
 
     def _atexit_shutdown(self) -> None:
         """Shutdown handler for atexit to ensure cleanup on normal interpreter exit."""
-        if not self._shutdown_event.is_set():
-            logger.info("WCSManager: atexit triggered shutdown")
-            self.shutdown()
+        # Mutating atexit's registry from a cleanup callback is undefined.
+        self._shutdown()
 
     def associate_color_profile_with_device(
         self, scope: WCS_PROF_SCOPE, profile_name: str, device_key: str

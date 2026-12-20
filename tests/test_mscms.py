@@ -1,5 +1,14 @@
 # Standard Library Imports
+import atexit
+import gc
+import logging
+import os
+import struct
+import sys
+import threading
+import weakref
 from queue import Empty
+from types import SimpleNamespace
 from unittest.mock import patch
 
 # Third Party Imports
@@ -69,6 +78,25 @@ def _oserror_wcs_worker_process(request_queue, response_queue, log_queue):
         response_queue.put(response)
 
 
+def _log_on_shutdown(request_queue, response_queue, log_queue):
+    assert request_queue.get(timeout=5) is None
+    log_queue.put(
+        logging.makeLogRecord({"msg": "worker stopped", "levelno": logging.INFO})
+    )
+
+
+def _die_holding_log_lock(request_queue, response_queue, log_queue):
+    with log_queue._wlock:
+        os._exit(1)
+
+
+def _die_after_partial_log_write(request_queue, response_queue, log_queue):
+    with log_queue._wlock:
+        # Write a queue frame header and only part of the payload.
+        os.write(log_queue._writer.fileno(), struct.pack("!i", 8) + b"x")
+        os._exit(1)
+
+
 @pytest.fixture
 def wcs_manager():
     original_worker = mscms_module._wcs_worker_process
@@ -87,6 +115,148 @@ def wcs_manager():
 
 def test_manager_initialization(wcs_manager):
     assert wcs_manager._worker_process.is_alive()
+
+
+@pytest.mark.parametrize("automatic", [False, True])
+def test_shutdown_releases_log_listener(wcs_manager, automatic):
+    """A stopped manager must not retain its logging thread and queue."""
+    listener_thread = wcs_manager._log_listener._thread
+    try:
+        if automatic:
+            wcs_manager._atexit_shutdown()
+        else:
+            wcs_manager.shutdown()
+        assert not listener_thread.is_alive()
+        assert wcs_manager._log_queue._closed
+        assert wcs_manager._log_queue._reader.closed
+        assert wcs_manager._log_queue._writer.closed
+        feeder = wcs_manager._log_queue._thread
+        assert feeder is None or not feeder.is_alive()
+    finally:
+        # Leave no diagnostic thread behind when checking the unfixed code.
+        if listener_thread.is_alive():
+            wcs_manager._log_listener.stop()
+
+
+def test_shutdown_does_not_retain_manager_until_process_exit(monkeypatch):
+    """An explicitly stopped manager can release its process and queue handles."""
+    monkeypatch.setattr(mscms_module, "_wcs_worker_process", _mock_wcs_worker_process)
+    manager = mscms_module.WCSManager()
+    reference = weakref.ref(manager)
+    manager.shutdown()
+    del manager
+    gc.collect()
+    try:
+        assert reference() is None
+    finally:
+        # Clean up the old atexit registration and listener on a failing run.
+        retained = reference()
+        if retained is not None:
+            atexit.unregister(retained._atexit_shutdown)
+            if retained._log_listener._thread is not None:
+                retained._log_listener.stop()
+
+
+def test_shutdown_drains_worker_logs(monkeypatch, caplog):
+    """Keep complete records queued by the worker just before it exits."""
+    monkeypatch.setattr(mscms_module, "_wcs_worker_process", _log_on_shutdown)
+    monkeypatch.setattr(mscms_module.logger, "handlers", [caplog.handler])
+    manager = mscms_module.WCSManager()
+    manager.shutdown()
+
+    assert "worker stopped" in caplog.messages
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows queues have no write lock")
+@pytest.mark.parametrize(
+    "worker", [_die_holding_log_lock, _die_after_partial_log_write]
+)
+def test_shutdown_survives_worker_abandoning_log_write_lock(monkeypatch, worker):
+    """Either an abandoned lock or a partial frame must permit shutdown."""
+    monkeypatch.setattr(mscms_module, "_wcs_worker_process", worker)
+    manager = mscms_module.WCSManager()
+    manager._worker_process.join(5)
+    assert manager._worker_process.exitcode == 1
+    finished = threading.Event()
+    errors = []
+
+    def shutdown():
+        try:
+            manager.shutdown()
+        except Exception as error:
+            errors.append(error)
+        finally:
+            finished.set()
+
+    thread = threading.Thread(target=shutdown, daemon=True)
+    thread.start()
+    try:
+        assert finished.wait(5)
+        assert errors == []
+        assert manager._log_listener._thread is None
+    finally:
+        if thread.is_alive():
+            # Unblock the older implementations on a failing run.
+            manager._log_queue._wlock.release()
+            if worker is _die_after_partial_log_write:
+                manager._log_queue._writer.close()
+            thread.join(5)
+
+
+def test_shutdown_can_retry_if_worker_survives(wcs_manager):
+    """A live writer must not block shutdown or prevent a later cleanup."""
+    worker = wcs_manager._worker_process
+    listener = wcs_manager._log_listener._thread
+    shutdown = threading.Thread(target=wcs_manager.shutdown, daemon=True)
+
+    try:
+        # Model a worker surviving the bounded stop, without waiting for
+        # termination timeouts or depending on platform signal handling.
+        with patch.object(wcs_manager, "_stop_worker"):
+            shutdown.start()
+            shutdown.join(2)
+        assert not shutdown.is_alive()
+        assert worker.is_alive()
+        assert listener.is_alive()
+    finally:
+        wcs_manager._stop_worker()
+        shutdown.join(5)
+
+    wcs_manager.shutdown()
+    assert not listener.is_alive()
+    assert wcs_manager._log_queue._reader.closed
+
+
+def test_handle_check_cannot_restart_a_stopped_manager(wcs_manager, monkeypatch):
+    """An in-flight handle check must leave the stopped worker stopped."""
+    checking = threading.Event()
+    release = threading.Event()
+
+    def num_handles():
+        checking.set()
+        release.wait(5)
+        return wcs_manager.handle_threshold + 1
+
+    monkeypatch.setattr(
+        mscms_module.psutil,
+        "Process",
+        lambda pid: SimpleNamespace(num_handles=num_handles),
+    )
+    worker = wcs_manager._worker_process
+    with patch.object(wcs_manager, "_start_worker") as start_worker:
+        check = threading.Thread(target=wcs_manager._handle_check_worker, daemon=True)
+        check.start()
+        try:
+            assert checking.wait(5)
+            wcs_manager.shutdown()
+        finally:
+            release.set()
+            check.join(5)
+
+    assert not check.is_alive()
+    start_worker.assert_not_called()
+    assert not worker.is_alive()
+    assert wcs_manager._shutdown_event.is_set()
 
 
 def test_successful_method_call(wcs_manager):

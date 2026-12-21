@@ -6,7 +6,7 @@ connectivity-check flow, ``connect_madvr``'s fast/slow/cancel paths,
 ``connect_patterngenerator``'s dispatch, ``connect_live_patterngenerator``'s
 already-connected/wait/cancel paths (Resolve/Web @ localhost/Chromecast, used
 by the visual whitepoint editor's live patch streaming), and
-``Lut3DAPIInstallController``. Real sockets/madTPG are never touched --
+``Lut3DAPIInstallController``. Prisma reset uses a gated loopback HTTP peer. Elsewhere,
 ``Worker.madtpg_connect``/``Worker.setup_patterngenerator`` and the pattern
 generator's own ``listen``/``announce``/``connect``/``wait`` are stubbed with
 fakes. See ``DisplayCAL/ui/MAINFRAME_PORT_PLAN.md``.
@@ -17,6 +17,8 @@ import socket
 import sys
 import threading
 import time
+from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
 
 import pytest
@@ -27,7 +29,7 @@ os.environ.setdefault("QT_API", "pyside6")
 
 pytest.importorskip("qtpy")
 
-from qtpy.QtCore import QCoreApplication, QEvent, Qt  # noqa: E402
+from qtpy.QtCore import QCoreApplication, QEvent, Qt, QTimer  # noqa: E402
 from qtpy.QtTest import QTest  # noqa: E402
 from qtpy.QtWidgets import QMessageBox, QWidget  # noqa: E402
 
@@ -71,6 +73,11 @@ def _spin_until(qapp, predicate, timeout_s=30.0):
     return predicate()
 
 
+def _join(thread):
+    thread.join(5)
+    assert not thread.is_alive()
+
+
 def _record_threads(monkeypatch, module, name):
     """Replace ``module.<name>`` with a subclass recording every instance."""
     created = []
@@ -83,6 +90,48 @@ def _record_threads(monkeypatch, module, name):
 
     monkeypatch.setattr(module, name, _RecordingThread)
     return created
+
+
+@contextmanager
+def _prisma_reset_peer():
+    """Hold the old peer's reset response until the test releases it."""
+    resetting = threading.Event()
+    release = threading.Event()
+    requests = []
+
+    class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def do_GET(self):
+            requests.append((self.client_address, self.path))
+            if self.path == "/window?m=off&sz=10":
+                resetting.set()
+                release.wait(3)
+                body = b'{"off":"Ok"}'
+            else:
+                body = b'{"win1":"Ok"}'
+            try:
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            except OSError:
+                # A timed-out or cancelled reset can close its socket first.
+                pass
+
+        def log_message(self, *args):
+            pass
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        thread = threading.Thread(target=server.serve_forever, args=(0.01,))
+        thread.start()
+        try:
+            yield server.server_port, resetting, release, requests
+        finally:
+            release.set()
+            server.shutdown()
+            thread.join(5)
+            assert not thread.is_alive()
 
 
 class _FakePatternGenerator:
@@ -102,11 +151,13 @@ class _FakePatternGenerator:
         if handler in handlers:
             handlers.remove(handler)
 
-    def disconnect_client(self) -> None:
-        self.listening = False
+    def disconnect_client(self, *, cancelled=None) -> None:
+        if cancelled is None or not cancelled():
+            self.listening = False
 
-    def listen(self) -> None:
-        self.listening = True
+    def listen(self, *, cancelled=None) -> None:
+        if cancelled is None or not cancelled():
+            self.listening = True
 
     def announce(self) -> None:
         pass
@@ -170,7 +221,7 @@ class TestPrismaHostDialog:
         worker.patterngenerator = fake_pg
         setcfg("patterngenerator.prisma.host", None)
         dialog = pgs.PrismaHostDialog(worker, "title", upload=False)
-        assert dialog._discover_thread.wait(5000)
+        _join(dialog._discover_thread)
         dialog.host_ctrl.setEditText("typed.local")
         editor = dialog.host_ctrl.lineEdit()
         editor.setCursorPosition(3)
@@ -191,10 +242,10 @@ class TestPrismaHostDialog:
     ):
         client = PrismaPatternGeneratorClient("previous.local")
         worker.patterngenerator = client
-        monkeypatch.setattr(client, "listen", lambda: None)
+        monkeypatch.setattr(client, "listen", lambda **kwargs: None)
         monkeypatch.setattr(client, "announce", lambda: None)
         dialog = pgs.PrismaHostDialog(worker, "title", upload=False)
-        assert dialog._discover_thread.wait(5000)
+        _join(dialog._discover_thread)
 
         def invalid_signal(name):
             raise TypeError("signal only accepts 0 argument(s), 1 given")
@@ -216,13 +267,13 @@ class TestPrismaHostDialog:
     ):
         client = PrismaPatternGeneratorClient("previous.local")
         worker.patterngenerator = client
-        monkeypatch.setattr(client, "listen", lambda: None)
+        monkeypatch.setattr(client, "listen", lambda **kwargs: None)
         monkeypatch.setattr(client, "announce", lambda: None)
         other_events = []
         client.bind("on_client_added", other_events.append)
         parent = QWidget()
         first = pgs.PrismaHostDialog(worker, "title", upload=False, parent=parent)
-        assert first._discover_thread.wait(5000)
+        _join(first._discover_thread)
 
         def advertise(name):
             client._dispatch_event("on_client_added", (None, {"name": name}))
@@ -242,7 +293,7 @@ class TestPrismaHostDialog:
             assert first.host_ctrl.findText(queued) == -1
 
         second = pgs.PrismaHostDialog(worker, "title", upload=False)
-        assert second._discover_thread.wait(5000)
+        _join(second._discover_thread)
         if not destroy_parent:
             parent.deleteLater()
             QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
@@ -266,21 +317,137 @@ class TestPrismaHostDialog:
         assert fake_pg.connected is True
         assert getcfg("patterngenerator.prisma.host") == "prisma.local"
 
-    def test_cancelling_pending_check_ignores_late_success(
-        self, qapp, worker, monkeypatch, tmp_path
+    @pytest.mark.parametrize(
+        "outcome", ["accept", "cancel", "destroy", "retry", "timeout"]
+    )
+    def test_reset_keeps_gui_responsive_before_adoption(
+        self, qapp, worker, monkeypatch, outcome
+    ):
+        host = "127.0.0.1"
+        setcfg("patterngenerator.prisma.host", "previous.local")
+        with _prisma_reset_peer() as (port, resetting, release, requests):
+            client = PrismaPatternGeneratorClient(host, port)
+            worker.patterngenerator = client
+            monkeypatch.setattr(client, "listen", lambda **kwargs: None)
+            monkeypatch.setattr(client, "announce", lambda: None)
+            client.connect()
+            old = client.conn
+            old_address = old.sock.getsockname()
+            checked = []
+            checks = []
+            open_connection = client.open_connection
+
+            def track_connection(*args, **kwargs):
+                connection = open_connection(*args, **kwargs)
+                checks.append(threading.current_thread())
+                checked.append(connection)
+                return connection
+
+            monkeypatch.setattr(client, "open_connection", track_connection)
+            parent = QWidget()
+            dialog = pgs.PrismaHostDialog(worker, "title", upload=False, parent=parent)
+            dialog.host_ctrl.setCurrentText(host)
+            results = []
+            dialog.finished.connect(results.append)
+
+            heartbeats = []
+            timer = QTimer()
+
+            def heartbeat():
+                if resetting.is_set():
+                    heartbeats.append(time.monotonic())
+
+            timer.timeout.connect(heartbeat)
+            timer.start(25)
+            started = time.monotonic()
+            try:
+                dialog._check_and_accept()
+                assert _spin_until(qapp, lambda: heartbeats, timeout_s=1)
+                assert heartbeats[0] - started < 1
+                assert results == []
+                assert getattr(client, "conn", None) is not checked[0]
+                assert requests == [(old_address, "/window?m=off&sz=10")]
+
+                if outcome == "accept":
+                    release.set()
+                elif outcome in ("cancel", "retry"):
+                    dialog.buttons.button(pgs.QDialogButtonBox.Cancel).click()
+                    assert results == [pgs.QDialog.Rejected]
+                elif outcome == "destroy":
+                    parent.deleteLater()
+                    QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+                if outcome == "retry":
+                    retry = pgs.PrismaHostDialog(
+                        worker, "title", upload=False, parent=parent
+                    )
+                    retry.host_ctrl.setCurrentText(host)
+                    retry._check_and_accept()
+                    assert _spin_until(qapp, lambda: len(checked) == 2, timeout_s=1)
+                    assert not _spin_until(
+                        qapp,
+                        lambda: retry.result() == pgs.QDialog.Accepted,
+                        timeout_s=0.1,
+                    )
+                    assert requests == [(old_address, "/window?m=off&sz=10")]
+                    release.set()
+                    assert _spin_until(
+                        qapp, lambda: retry.result() == pgs.QDialog.Accepted
+                    )
+                    assert checked[0].sock is None
+                    assert client.conn is checked[1]
+                    assert requests == [(old_address, "/window?m=off&sz=10")]
+                elif outcome in ("cancel", "destroy"):
+                    assert _spin_until(
+                        qapp, lambda: checked[0].sock is None, timeout_s=2
+                    )
+                    assert old.sock is None
+                    assert getattr(client, "conn", None) is None
+                    assert getcfg("patterngenerator.prisma.host") == "previous.local"
+                    assert pgs.QDialog.Accepted not in results
+                else:
+                    assert _spin_until(qapp, lambda: results, timeout_s=2)
+                    assert results == [pgs.QDialog.Accepted]
+                    assert old.sock is None
+                    assert client.conn is checked[0]
+                    assert getcfg("patterngenerator.prisma.host") == host
+                    new_address = client.conn.sock.getsockname()
+                    client.invoke("window", "win1")
+                    assert requests == [
+                        (old_address, "/window?m=off&sz=10"),
+                        (new_address, "/window?m=win1"),
+                    ]
+            finally:
+                timer.stop()
+                release.set()
+                for thread in checks:
+                    _join(thread)
+                for connection in checked:
+                    connection.close()
+                old.close()
+                if hasattr(client, "conn"):
+                    del client.conn
+
+    @pytest.mark.parametrize("outcome", ["cancel", "destroy", "destroy_with_result"])
+    def test_closing_dialog_discards_unadopted_connection(
+        self, qapp, worker, monkeypatch, tmp_path, outcome
     ):
         fake_pg = _FakePatternGenerator()
         worker.patterngenerator = fake_pg
         entered = threading.Event()
         release = threading.Event()
+        closed = threading.Event()
+        checks = []
 
         open_connection = fake_pg.open_connection
 
         def connect(ip):
+            checks.append(threading.current_thread())
             entered.set()
             if not release.wait(5):
                 raise TimeoutError("test did not release the connection")
-            return open_connection(ip)
+            connection = open_connection(ip)
+            connection.close = closed.set
+            return connection
 
         monkeypatch.setattr(fake_pg, "open_connection", connect)
         monkeypatch.setattr(pgs.socket, "gethostbyname", lambda host: "1.2.3.4")
@@ -289,26 +456,35 @@ class TestPrismaHostDialog:
         setcfg("patterngenerator.prisma.preset", presets[0])
         lut_path = tmp_path / "lut.3dlut"
         lut_path.write_bytes(b"x")
-        dialog = pgs.PrismaHostDialog(worker, "title", True, str(lut_path))
+        parent = QWidget()
+        dialog = pgs.PrismaHostDialog(worker, "title", True, str(lut_path), parent)
+        _join(dialog._discover_thread)
         dialog.host_ctrl.setCurrentText("cancelled.local")
         dialog.preset_ctrl.setCurrentText(presets[-1])
         results = []
         dialog.finished.connect(results.append)
         dialog._check_and_accept()
-        thread = dialog._check_thread
         try:
             assert entered.wait(5)
-            dialog.buttons.button(pgs.QDialogButtonBox.Cancel).click()
-            assert results == [pgs.QDialog.Rejected]
+            if outcome == "cancel":
+                dialog.buttons.button(pgs.QDialogButtonBox.Cancel).click()
+                assert results == [pgs.QDialog.Rejected]
+            else:
+                if outcome == "destroy_with_result":
+                    release.set()
+                    _join(checks[0])
+                    assert not closed.is_set()
+                parent.deleteLater()
+                QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
         finally:
             release.set()
-            assert thread.wait(5000)
-            assert dialog._discover_thread.wait(5000)
+            for thread in checks:
+                _join(thread)
 
-        assert _spin_until(qapp, lambda: dialog._check_thread is None)
         assert fake_pg.connected
-        assert results == [pgs.QDialog.Rejected]
-        assert dialog.result() == pgs.QDialog.Rejected
+        assert closed.is_set()
+        assert pgs.QDialog.Accepted not in results
+        assert not hasattr(fake_pg, "conn")
         assert getcfg("patterngenerator.prisma.host") == "previous.local"
         assert getcfg("patterngenerator.prisma.preset") == presets[0]
 
@@ -319,6 +495,7 @@ class TestPrismaHostDialog:
         entered = threading.Event()
         release = threading.Event()
         connections = {}
+        checks = []
 
         class Connection:
             def __init__(self, host, port):
@@ -328,6 +505,7 @@ class TestPrismaHostDialog:
 
             def connect(self):
                 if self.host == first_ip:
+                    checks.append(threading.current_thread())
                     entered.set()
                     if not release.wait(5):
                         raise TimeoutError("test did not release the connection")
@@ -339,9 +517,9 @@ class TestPrismaHostDialog:
         previous_connection = Connection("192.0.2.3", 80)
         client.conn = previous_connection
         worker.patterngenerator = client
-        monkeypatch.setattr(client, "listen", lambda: None)
+        monkeypatch.setattr(client, "listen", lambda **kwargs: None)
         monkeypatch.setattr(client, "announce", lambda: None)
-        monkeypatch.setattr(client, "_shutdown", lambda: None)
+        monkeypatch.setattr(client, "_shutdown", lambda connection: None)
         monkeypatch.setattr("http.client.HTTPConnection", Connection)
         monkeypatch.setattr(
             pgs.socket,
@@ -356,7 +534,6 @@ class TestPrismaHostDialog:
         first = pgs.PrismaHostDialog(worker, "title", upload=False)
         first.host_ctrl.setCurrentText("first.local")
         first._check_and_accept()
-        first_thread = first._check_thread
         second = None
         try:
             assert entered.wait(5)
@@ -367,19 +544,16 @@ class TestPrismaHostDialog:
             second = pgs.PrismaHostDialog(worker, "title", upload=False)
             second.host_ctrl.setCurrentText("second.local")
             second._check_and_accept()
-            second_thread = second._check_thread
             assert _spin_until(qapp, lambda: second.result() == pgs.QDialog.Accepted)
-            assert second_thread.result is None
             assert client.conn is connections[second_ip]
         finally:
             release.set()
-            assert first_thread.wait(5000)
-            assert first._discover_thread.wait(5000)
+            for thread in checks:
+                _join(thread)
+            _join(first._discover_thread)
             if second is not None:
-                assert second._discover_thread.wait(5000)
+                _join(second._discover_thread)
 
-        assert _spin_until(qapp, lambda: first._check_thread is None)
-        assert first_thread.result is None
         assert connections[first_ip].closed
         assert previous_connection.closed
         assert not connections[second_ip].closed
@@ -424,7 +598,7 @@ class TestPrismaHostDialog:
             assert getcfg("patterngenerator.prisma.host") == "bad-hostx"
         finally:
             dialog.reject()
-            assert dialog._discover_thread.wait(5000)
+            _join(dialog._discover_thread)
 
     def test_upload_shows_preset_and_filename(self, qapp, worker, tmp_path):
         fake_pg = _FakePatternGenerator()
@@ -458,27 +632,6 @@ class TestPrismaHostDialog:
 
         assert _spin_until(qapp, lambda: dialog.result() == pgs.QDialog.Accepted)
         assert getcfg("patterngenerator.prisma.preset") == presets[-1]
-
-    def test_threads_are_parented_to_dialog(self, qapp, worker, monkeypatch):
-        # _on_host_checked() drops the only reference to the check thread
-        # while it is still finishing, an unparented QThread destroyed while
-        # running aborts the whole application (#1062)
-        fake_pg = _FakePatternGenerator()
-        worker.patterngenerator = fake_pg
-        monkeypatch.setattr(pgs.socket, "gethostbyname", lambda host: "1.2.3.4")
-        threads = _record_threads(monkeypatch, pgs, "_CallThread")
-        dialog = pgs.PrismaHostDialog(worker, "title", upload=False, parent=None)
-        dialog.host_ctrl.setCurrentText("prisma.local")
-
-        dialog._check_and_accept()
-
-        assert _spin_until(qapp, lambda: dialog.result() == pgs.QDialog.Accepted)
-        assert dialog._check_thread is None
-        # The discover thread, then the host check thread
-        assert len(threads) == 2
-        for thread in threads:
-            assert thread.parent() is dialog
-            thread.wait()
 
 
 class TestConnectMadvr:

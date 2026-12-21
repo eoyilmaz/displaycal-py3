@@ -1,12 +1,80 @@
 import errno
+import http.client
 import socket
 import threading
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from threading import Event, Thread
 from types import SimpleNamespace
 from unittest.mock import Mock
 
 from DisplayCAL import patterngenerators
+
+
+def test_prisma_disconnect_limits_trickling_response(monkeypatch):
+    monkeypatch.setattr(patterngenerators, "PRISMA_RESET_TIMEOUT", 0.25)
+    client = patterngenerators.PrismaPatternGeneratorClient("127.0.0.1")
+    connection = client.conn = http.client.HTTPConnection(client.host)
+    request = []
+    reset_seen = Event()
+    stop = Event()
+    local, peer = socket.socketpair()
+    with local, peer:
+        connection.sock = local
+
+        def respond():
+            peer.settimeout(2)
+            try:
+                with peer.makefile("rb") as stream:
+                    request.append(stream.readline())
+                    while stream.readline() not in (b"\r\n", b""):
+                        pass
+                reset_seen.set()
+                # HTTPConnection hands a closing response's socket to the
+                # response object. The reset deadline must still interrupt it.
+                peer.sendall(b"HTTP/1.0 200 OK\r\nContent-Length: 1000\r\n\r\n")
+                while not stop.wait(0.02):
+                    peer.sendall(b"x")
+            except OSError:
+                pass
+
+        server = Thread(target=respond)
+        disconnect = Thread(target=client.disconnect_client)
+        server.start()
+        disconnect.start()
+        try:
+            assert reset_seen.wait(2)
+            disconnect.join(1)
+            assert not disconnect.is_alive()
+            assert connection.sock is None
+            assert not hasattr(client, "conn")
+        finally:
+            stop.set()
+            with suppress(OSError):
+                peer.shutdown(socket.SHUT_RDWR)
+            server.join(3)
+            disconnect.join(3)
+            assert not server.is_alive()
+            assert not disconnect.is_alive()
+
+    assert request == [b"GET /window?m=off&sz=10 HTTP/1.1\r\n"]
+
+
+def test_disconnect_skips_reset_without_a_prisma_connection(monkeypatch):
+    prisma = patterngenerators.PrismaPatternGeneratorClient("127.0.0.1")
+    reset = Mock()
+    monkeypatch.setattr(prisma, "_shutdown", reset)
+    prisma.disconnect_client()
+    reset.assert_not_called()
+
+    generic = patterngenerators.GenHTTPPatternGeneratorClient("127.0.0.1", 80, 8)
+    connection = generic.conn = http.client.HTTPConnection(generic.host)
+    local, peer = socket.socketpair()
+    with local, peer:
+        connection.sock = local
+        peer.settimeout(1)
+        generic.disconnect_client()
+        assert peer.recv(1024) == b""
+        assert not hasattr(generic, "conn")
 
 
 def test_prisma_reports_failed_discovery_bind(monkeypatch, capsys):

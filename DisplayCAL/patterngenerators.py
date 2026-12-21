@@ -48,10 +48,12 @@ if TYPE_CHECKING:
 _lock = threading.RLock()
 
 
-HTTP_DISCONNECT_WAIT_TIMEOUT = 1.0
 PRISMA_DEFAULT_PORT = 80
-PRISMA_PATCH_TIMEOUT = 1.0
+# A patch can issue two requests, each with a new connection on HTTP/1.0.
+PRISMA_PATCH_TIMEOUT = 2.0
 PRISMA_RESET_TIMEOUT = 1.0
+# Leave time for the request to close its socket and release the lock.
+HTTP_DISCONNECT_WAIT_TIMEOUT = PRISMA_PATCH_TIMEOUT + 0.25
 RESOLVE_LS_DEFAULT_BITS = 8
 RESOLVE_DEFAULT_PORT = 20002
 RESOLVE_DEFAULT_BITS = 10
@@ -836,6 +838,10 @@ class PrismaPatternGeneratorClient(GenHTTPPatternGeneratorClient):
         raw = resp.read()
         if isinstance(validate, dict):
             data = json.loads(raw)
+            if not isinstance(data, dict):
+                raise http.client.HTTPException(
+                    lang.getstr("response.invalid", (self.host, raw))
+                )
             components = urllib.parse.urlparse(url)
             # api = components.path[1:]
             query = urllib.parse.parse_qs(components.query)

@@ -1339,10 +1339,12 @@ def test_visual_whitepoint_editor_prisma_disable_processing_error_shows_critical
         "cancel-before",
         "cancel-busy",
         "cancel-after",
+        "upload-cancel-busy",
         "upload-cancel",
         "upload-accept",
         "accept",
-        "busy",
+        "silent-retry",
+        "upload-trickle-retry",
     ],
 )
 def test_prisma_reset_with_open_whitepoint_editor(
@@ -1350,9 +1352,17 @@ def test_prisma_reset_with_open_whitepoint_editor(
 ):
     from qtpy.QtCore import QTimer
 
-    from DisplayCAL.patterngenerators import PrismaPatternGeneratorClient
+    from DisplayCAL import patterngenerators
     from DisplayCAL.ui import patterngenerator_setup as pgs
 
+    retry = outcome.endswith("-retry")
+    cancel_busy = outcome.endswith("cancel-busy")
+    patch_pending = retry or cancel_busy or outcome == "accept"
+    if retry:
+        # Exercise a switch attempt that loses the wait for the lock, followed
+        # by a successful attempt while the old peer is still holding its reply.
+        monkeypatch.setattr(patterngenerators, "HTTP_DISCONNECT_WAIT_TIMEOUT", 0.2)
+        monkeypatch.setattr(patterngenerators, "PRISMA_PATCH_TIMEOUT", 1.0)
     requests = []
     release_patch = threading.Event()
     release_reset = threading.Event()
@@ -1371,6 +1381,18 @@ def test_prisma_reset_with_open_whitepoint_editor(
             elif (
                 method == "color" and requests.count((self.client_address, method)) == 2
             ):
+                if outcome == "upload-trickle-retry":
+                    body = b'{"color":"Ok"}'.ljust(10000)
+                    with suppress(OSError):
+                        self.send_response(200)
+                        self.send_header("Content-Length", str(len(body)))
+                        self.end_headers()
+                        sent = 0
+                        while not release_patch.wait(0.02):
+                            self.wfile.write(body[sent : sent + 1])
+                            sent += 1
+                        self.wfile.write(body[sent:])
+                    return
                 release_patch.wait(4)
             body = f'{{"{method}":"Ok"}}'.encode()
             with suppress(OSError):
@@ -1392,7 +1414,9 @@ def test_prisma_reset_with_open_whitepoint_editor(
     with ThreadingHTTPServer(("127.0.0.1", 0), Peer) as peer:
         server = threading.Thread(target=peer.serve_forever, args=(0.01,))
         server.start()
-        client = PrismaPatternGeneratorClient("127.0.0.1", peer.server_port)
+        client = patterngenerators.PrismaPatternGeneratorClient(
+            "127.0.0.1", peer.server_port
+        )
         checked = []
         check_threads = []
         modal_errors = []
@@ -1423,7 +1447,7 @@ def test_prisma_reset_with_open_whitepoint_editor(
                 return requests.count((old_address, "color"))
 
             assert wait_for(lambda: patch_count() == 1)
-            if outcome in ("accept", "busy", "cancel-busy"):
+            if patch_pending:
                 slider = editor.area_size_slider
                 step = 1 if slider.value() == slider.minimum() else -1
                 slider.setValue(slider.value() + step)
@@ -1441,16 +1465,24 @@ def test_prisma_reset_with_open_whitepoint_editor(
                     try:
                         dialog.host_ctrl.setCurrentText("127.0.0.1")
                         ok = dialog.buttons.button(pgs.QDialogButtonBox.Ok)
+                        previous_checks = len(checked)
                         dialog._check_and_accept()
-                        assert wait_for(lambda: checked), dialog.error_label.text()
-                        if outcome in ("accept", "cancel-busy"):
+                        assert wait_for(lambda: len(checked) > previous_checks), (
+                            dialog.error_label.text()
+                        )
+                        if retry and len(checked) == 2:
+                            assert wait_for(
+                                lambda: dialog.result() == pgs.QDialog.Accepted
+                            ), dialog.error_label.text()
+                            return
+                        if outcome == "accept" or cancel_busy:
                             # Keep the dialog open while the old socket has
                             # an outstanding patch response.
                             assert not wait_for(lambda: not dialog.isVisible(), 0.1)
                             assert client.conn is old
-                        if outcome in ("cancel-before", "cancel-busy"):
+                        if outcome == "cancel-before" or cancel_busy:
                             assert client.conn is old
-                        elif outcome == "busy":
+                        elif retry:
                             assert wait_for(ok.isEnabled)
                             assert "Timed out" in dialog.error_label.text()
                             assert client.conn is old
@@ -1479,6 +1511,11 @@ def test_prisma_reset_with_open_whitepoint_editor(
                 return result
 
             monkeypatch.setattr(pgs.PrismaHostDialog, "exec_", drive_dialog)
+
+            def open_for_editor():
+                window._visual_whitepoint_editor_btn_handler()
+
+            open_modal = open_for_editor
             if outcome.startswith("upload-"):
 
                 def install_lut(*args):
@@ -1487,13 +1524,47 @@ def test_prisma_reset_with_open_whitepoint_editor(
                 monkeypatch.setattr(window.worker, "install_3dlut", install_lut)
                 lut_path = tmp_path / "test.3dlut"
                 lut_path.touch()
-                window._install_3dlut(str(lut_path), "Prisma", is_prisma=True)
-            else:
-                window._visual_whitepoint_editor_btn_handler()
+
+                def open_for_upload():
+                    window._install_3dlut(str(lut_path), "Prisma", is_prisma=True)
+
+                open_modal = open_for_upload
+            open_modal()
             assert window._visual_whitepoint_editor_window is editor
             assert editor.isVisible()
 
-            if outcome in ("cancel-before", "cancel-busy", "busy"):
+            if retry:
+                assert checked[0].sock is None
+                assert wait_for(lambda: editor._streamer is None)
+                assert editor.bg_area.isVisible()
+                assert old.sock is None and not hasattr(client, "conn")
+                assert wait_for(lambda: not streamer._thread.is_alive())
+                assert patch_count() == 2
+                assert (old_address, "off") not in requests
+                before_retry = len(requests)
+
+                open_modal()
+                assert client.conn is checked[1]
+                new_address = client.conn.sock.getsockname()
+                if outcome.startswith("upload-"):
+                    assert wait_for(
+                        lambda: window._lut3d_api_install_controller is None
+                    )
+                    expected = [(new_address, "settings")]
+                    assert editor.bg_area.isVisible()
+                else:
+                    assert wait_for(lambda: (new_address, "win1") in requests)
+                    expected = [
+                        (new_address, "win2"),
+                        (new_address, "color"),
+                        (new_address, "win1"),
+                    ]
+                    assert not editor.bg_area.isVisible()
+                # A queued send from the failed stream cannot reach either peer.
+                client.send_on_connection(old, (0, 0, 0), (0, 0, 0))
+                assert requests[before_retry:] == expected
+                assert old.sock is None
+            elif outcome == "cancel-before" or cancel_busy:
                 release_patch.set()
                 release_candidate.set()
                 assert wait_for(lambda: checked[0].sock is None)
@@ -1508,7 +1579,8 @@ def test_prisma_reset_with_open_whitepoint_editor(
                 new_address = client.conn.sock.getsockname()
                 assert wait_for(lambda: (new_address, "color") in requests)
                 reset_index = requests.index((old_address, "off"))
-                assert requests[reset_index - 1 : reset_index + 3] == [
+                assert requests[reset_index - 2 : reset_index + 3] == [
+                    (old_address, "color"),
                     (old_address, "win1"),
                     (old_address, "off"),
                     (new_address, "win2"),

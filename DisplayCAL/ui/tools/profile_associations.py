@@ -46,6 +46,7 @@ from qtpy.QtWidgets import (
     QHeaderView,
     QLabel,
     QPushButton,
+    QSizePolicy,
     QStyle,
     QTableWidget,
     QTableWidgetItem,
@@ -68,15 +69,16 @@ from DisplayCAL.util_list import natsort_key_factory
 from DisplayCAL.util_os import is_superuser, safe_glob
 
 if sys.platform == "win32":
-    from DisplayCAL.icc_profile import (
-        _winreg_get_display_profiles,
-        _winreg_get_display_profiles_by_slot,
+    from DisplayCAL.icc_profile import _winreg_get_display_profiles
+    from DisplayCAL.icc_profile.display_profile.windows import (
+        get_display_profile_associations,
+        uses_advanced_color_associations,
     )
     from DisplayCAL.util_win import (
         USE_REGISTRY,
         enable_per_user_profiles,
+        get_advanced_color_state,
         get_first_display_device,
-        is_advanced_color_enabled,
         per_user_profiles_isenabled,
     )
 
@@ -188,7 +190,9 @@ class ProfileAssociationsDialog(QDialog):
         self.monitors: list = []
         self.profiles: list[str] = []
         self.current_user = False
-        self.advanced_color = False
+        # True when Advanced Color is active but ICMProfileAC is empty, so
+        # the SDR list is shown read-only as the in-effect fallback (#1119).
+        self.fallback_mode = False
         self._identification_overlays: dict = {}
         self._profile_info_window = None
 
@@ -228,6 +232,25 @@ class ProfileAssociationsDialog(QDialog):
             settings_row.addWidget(self.warn_icon)
             settings_row.addWidget(self.warn_label, 1)
 
+        # Shown when the display is in Advanced Color mode but has no
+        # ICMProfileAC association, so the SDR list is in effect (#1119).
+        self.fallback_icon = QLabel()
+        self.fallback_icon.setPixmap(get_theme_pixmap(16, "dialog-warning"))
+        self.fallback_icon.setAlignment(Qt.AlignmentFlag.AlignTop)
+        self.fallback_icon.setSizePolicy(
+            QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed
+        )
+        self.fallback_icon.hide()
+        self.fallback_label = QLabel(
+            lang.getstr("profile_associations.advanced_color_fallback")
+        )
+        self.fallback_label.setWordWrap(True)
+        self.fallback_label.setStyleSheet("color: #F07F00; font-style: italic;")
+        self.fallback_label.hide()
+        fallback_row = QHBoxLayout()
+        fallback_row.addWidget(self.fallback_icon)
+        fallback_row.addWidget(self.fallback_label, 1)
+
         self.profiles_table = QTableWidget(0, 2)
         self.profiles_table.setHorizontalHeaderLabels(
             [lang.getstr("description"), lang.getstr("filename")]
@@ -264,10 +287,14 @@ class ProfileAssociationsDialog(QDialog):
         self.add_btn = QPushButton(lang.getstr("add"))
         self.add_btn.clicked.connect(self.add_profile)
         self.remove_btn = QPushButton(lang.getstr("remove"))
+        self.remove_btn.setAttribute(Qt.WidgetAttribute.WA_AlwaysShowToolTips, True)
         self.remove_btn.clicked.connect(self.remove_profile)
         self.profile_info_btn = QPushButton(lang.getstr("profile.info"))
         self.profile_info_btn.clicked.connect(self.show_profile_info)
         self.set_as_default_btn = QPushButton(lang.getstr("set_as_default"))
+        self.set_as_default_btn.setAttribute(
+            Qt.WidgetAttribute.WA_AlwaysShowToolTips, True
+        )
         self.set_as_default_btn.clicked.connect(self.set_as_default)
         self.close_btn = QPushButton(lang.getstr("close"))
         self.close_btn.setDefault(True)
@@ -287,6 +314,7 @@ class ProfileAssociationsDialog(QDialog):
         layout.addLayout(display_row)
         if settings_row is not None:
             layout.addLayout(settings_row)
+        layout.addLayout(fallback_row)
         layout.addWidget(self.profiles_table, 1)
         layout.addWidget(self.fix_profile_associations_cb)
         layout.addLayout(button_row)
@@ -319,9 +347,13 @@ class ProfileAssociationsDialog(QDialog):
     def _on_selection_changed(self) -> None:
         has_selection = bool(self.profiles_table.selectedItems())
         row = self.profiles_table.currentRow()
-        self.remove_btn.setEnabled(has_selection)
+        # Editing SDR entries via legacy WCS APIs while HDR is active can
+        # wipe ICMProfile and miswrite into ICMProfileAC on Windows 11, so
+        # keep Remove / Set as default disabled in the AC->SDR fallback state.
+        can_edit = has_selection and not self.fallback_mode
+        self.remove_btn.setEnabled(can_edit)
         self.profile_info_btn.setEnabled(has_selection)
-        self.set_as_default_btn.setEnabled(has_selection and row > 0)
+        self.set_as_default_btn.setEnabled(can_edit and row > 0)
 
     def _on_display_changed(self, _index: int) -> None:
         self.update_profiles()
@@ -428,14 +460,30 @@ class ProfileAssociationsDialog(QDialog):
             scope_changed = False
         monkey = device.DeviceKey.split("\\")[-2:]
         gdi_device = _moninfo.get("Device") if _moninfo else None
-        advanced_color = bool(gdi_device and is_advanced_color_enabled(gdi_device))
-        self.advanced_color = advanced_color
-        slot = "ICMProfileAC" if advanced_color else "ICMProfile"
-        profiles = list(
-            _winreg_get_display_profiles_by_slot(monkey, current_user)[slot]
+        advanced_color = uses_advanced_color_associations(gdi_device)
+        slot, profiles = get_display_profile_associations(
+            monkey, current_user, advanced_color
         )
-        profiles.reverse()
-        profiles_changed = profiles != self.profiles
+        show_fallback = advanced_color and slot == "ICMProfile"
+        fallback_changed = show_fallback != self.fallback_mode
+        self.fallback_mode = show_fallback
+        if show_fallback:
+            color_mode = get_advanced_color_state(gdi_device)[1] if gdi_device else None
+            key = {
+                "HDR": "profile_associations.advanced_color_fallback.hdr",
+                "WCG": "profile_associations.advanced_color_fallback.wcg",
+            }.get(color_mode, "profile_associations.advanced_color_fallback")
+            self.fallback_label.setText(lang.getstr(key))
+        self.fallback_icon.setVisible(show_fallback)
+        self.fallback_label.setVisible(show_fallback)
+        tooltip = (
+            lang.getstr("profile_associations.advanced_color_fallback.tooltip")
+            if show_fallback
+            else ""
+        )
+        self.remove_btn.setToolTip(tooltip)
+        self.set_as_default_btn.setToolTip(tooltip)
+        profiles_changed = profiles != self.profiles or fallback_changed
         if profiles_changed:
             self.profiles = profiles
             self.disable_btns()
@@ -592,6 +640,8 @@ class ProfileAssociationsDialog(QDialog):
 
     def remove_profile(self) -> None:
         """Remove the selected profile from the monitor."""
+        if self.fallback_mode:
+            return
         if self.remove_btn.property("authNeeded"):
             if self.pl.elevate():
                 self.close()
@@ -602,6 +652,8 @@ class ProfileAssociationsDialog(QDialog):
 
     def set_as_default(self) -> None:
         """Set the selected profile as the default for the monitor."""
+        if self.fallback_mode:
+            return
         if self.set_as_default_btn.property("authNeeded"):
             if self.pl.elevate():
                 self.close()
@@ -627,7 +679,7 @@ class ProfileAssociationsDialog(QDialog):
             return
         _display, _edid, moninfo, device = self.monitors[dindex]
         gdi_device = moninfo.get("Device") if moninfo else None
-        advanced_color = bool(gdi_device and is_advanced_color_enabled(gdi_device))
+        advanced_color = uses_advanced_color_associations(gdi_device)
         device0 = get_first_display_device(moninfo["Device"])
         if device0 and device:
             self._update_device(
@@ -671,6 +723,9 @@ class ProfileAssociationsDialog(QDialog):
             # call WcsSetUsePerUserProfiles instead of setting the underlying
             # registry value directly). Only re-associate SDR (`ICMProfile`)
             # entries so Advanced Color profiles are not copied into SDR (#1119).
+            # This is intentional: in Advanced Color mode the user scope then
+            # has no ICMProfileAC association, so the dialog shows the SDR
+            # list as the fallback in effect until one is added.
             monkey = devicekey.split("\\")[-2:]
             profiles = _winreg_get_display_profiles(
                 monkey, True, exclude_advanced_color=True

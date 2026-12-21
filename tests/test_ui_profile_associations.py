@@ -185,6 +185,26 @@ class _FakeDevice:
         self.DeviceKey = device_key
 
 
+def _patch_associations(monkeypatch, advanced_color, sdr, ac, color_mode=None):
+    """Patch the Advanced Color state and the registry association lists."""
+    from DisplayCAL.icc_profile.display_profile import windows as dp_windows
+
+    monkeypatch.setattr(
+        pa, "uses_advanced_color_associations", lambda gdi: advanced_color
+    )
+    monkeypatch.setattr(
+        pa, "get_advanced_color_state", lambda gdi: (advanced_color, color_mode)
+    )
+    monkeypatch.setattr(
+        dp_windows,
+        "_winreg_get_display_profiles_by_slot",
+        lambda monkey, current_user=False: {
+            "ICMProfile": list(sdr),
+            "ICMProfileAC": list(ac),
+        },
+    )
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows profile slot tests")
 def test_update_profiles_lists_only_sdr_slot_when_advanced_color_off(qapp, monkeypatch):
     """In SDR mode, ICMProfileAC entries must not appear or steal (Default) (#1119)."""
@@ -193,14 +213,11 @@ def test_update_profiles_lists_only_sdr_slot_when_advanced_color_off(qapp, monke
     )
     mon = ("Display 1", None, {"Device": r"\\.\DISPLAY1"}, dev)
     monkeypatch.setattr(pa, "per_user_profiles_isenabled", lambda devicekey=None: True)
-    monkeypatch.setattr(pa, "is_advanced_color_enabled", lambda gdi: False)
-    monkeypatch.setattr(
-        pa,
-        "_winreg_get_display_profiles_by_slot",
-        lambda monkey, cu: {
-            "ICMProfile": ["sdr_older.icc", "sdr_default.icc"],
-            "ICMProfileAC": ["hdr_profile.icc"],
-        },
+    _patch_associations(
+        monkeypatch,
+        False,
+        sdr=["sdr_older.icc", "sdr_default.icc"],
+        ac=["hdr_profile.icc"],
     )
     monkeypatch.setattr(pa, "get_profile_desc", lambda p, *_a: p)
 
@@ -210,6 +227,11 @@ def test_update_profiles_lists_only_sdr_slot_when_advanced_color_off(qapp, monke
         assert dialog.profiles_table.rowCount() == 2
         assert dialog.profiles_table.item(0, 0).text().startswith("sdr_default.icc (")
         assert dialog.profiles_table.item(1, 0).text() == "sdr_older.icc"
+        assert not dialog.fallback_mode
+        assert dialog.fallback_icon.isHidden()
+        assert dialog.fallback_label.isHidden()
+        assert dialog.remove_btn.toolTip() == ""
+        assert dialog.set_as_default_btn.toolTip() == ""
     finally:
         dialog.close()
 
@@ -224,15 +246,12 @@ def test_update_profiles_and_actions_use_ac_slot_when_advanced_color_on(
     )
     mon = ("Display 1", None, {"Device": r"\\.\DISPLAY1"}, dev)
     monkeypatch.setattr(pa, "per_user_profiles_isenabled", lambda devicekey=None: True)
-    monkeypatch.setattr(pa, "is_advanced_color_enabled", lambda gdi: True)
     monkeypatch.setattr(pa, "get_first_display_device", lambda gdi: dev)
-    monkeypatch.setattr(
-        pa,
-        "_winreg_get_display_profiles_by_slot",
-        lambda monkey, cu: {
-            "ICMProfile": ["sdr_default.icc"],
-            "ICMProfileAC": ["hdr_older.icc", "hdr_default.icc"],
-        },
+    _patch_associations(
+        monkeypatch,
+        True,
+        sdr=["sdr_default.icc"],
+        ac=["hdr_older.icc", "hdr_default.icc"],
     )
     monkeypatch.setattr(pa, "get_profile_desc", lambda p, *_a: p)
 
@@ -249,6 +268,11 @@ def test_update_profiles_and_actions_use_ac_slot_when_advanced_color_on(
     try:
         assert dialog.profiles == ["hdr_default.icc", "hdr_older.icc"]
         assert dialog.profiles_table.item(0, 0).text().startswith("hdr_default.icc (")
+        assert not dialog.fallback_mode
+        assert dialog.fallback_icon.isHidden()
+        assert dialog.fallback_label.isHidden()
+        assert dialog.remove_btn.toolTip() == ""
+        assert dialog.set_as_default_btn.toolTip() == ""
 
         dialog.profiles_table.selectRow(1)
         dialog.set_as_default()
@@ -280,6 +304,104 @@ def test_update_profiles_and_actions_use_ac_slot_when_advanced_color_on(
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows profile slot tests")
+def test_update_profiles_shows_sdr_fallback_when_ac_slot_empty(qapp, monkeypatch):
+    """An empty ICMProfileAC shows the SDR list read-only, with a warning (#1119).
+
+    Remove and Set as default stay disabled so legacy WCS APIs are not called
+    while Advanced Color is active, while Profile information and Add still
+    work (Add associates into ICMProfileAC).
+    """
+    dev = _FakeDevice(
+        r"\Registry\Machine\System\CurrentControlSet\Control\Class\{guid}\0001"
+    )
+    mon = ("Display 1", None, {"Device": r"\\.\DISPLAY1"}, dev)
+    monkeypatch.setattr(pa, "per_user_profiles_isenabled", lambda devicekey=None: True)
+    monkeypatch.setattr(pa, "get_first_display_device", lambda gdi: dev)
+    _patch_associations(
+        monkeypatch, True, sdr=["sdr_older.icc", "sdr_default.icc"], ac=[]
+    )
+    monkeypatch.setattr(pa, "get_profile_desc", lambda p, *_a: p)
+
+    set_calls = []
+    unset_calls = []
+    monkeypatch.setattr(
+        pa, "set_display_profile", lambda *a, **kw: set_calls.append((a, kw))
+    )
+    monkeypatch.setattr(
+        pa, "unset_display_profile", lambda *a, **kw: unset_calls.append((a, kw))
+    )
+
+    dialog = _make_dialog(qapp, pl=_StubPL(monitors=[mon]))
+    try:
+        assert dialog.profiles == ["sdr_default.icc", "sdr_older.icc"]
+        assert dialog.fallback_mode
+        assert not dialog.fallback_icon.isHidden()
+        assert not dialog.fallback_label.isHidden()
+        expected_tooltip = pa.lang.getstr(
+            "profile_associations.advanced_color_fallback.tooltip"
+        )
+        assert dialog.remove_btn.toolTip() == expected_tooltip
+        assert dialog.set_as_default_btn.toolTip() == expected_tooltip
+
+        dialog.profiles_table.selectRow(1)
+        assert dialog.profile_info_btn.isEnabled()
+        assert not dialog.remove_btn.isEnabled()
+        assert not dialog.set_as_default_btn.isEnabled()
+
+        dialog.set_as_default()
+        dialog.remove_profile()
+        assert set_calls == []
+        assert unset_calls == []
+
+        # What add_profile() does once a profile was picked.
+        dialog.set_profile("new_hdr.icc")
+        assert set_calls == [
+            (
+                ("new_hdr.icc",),
+                {
+                    "devicekey": dev.DeviceKey,
+                    "advanced_color": True,
+                    "gdi_device_name": r"\\.\DISPLAY1",
+                },
+            )
+        ]
+    finally:
+        dialog.close()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows profile slot tests")
+@pytest.mark.parametrize(
+    ("color_mode", "expected_key"),
+    [
+        ("HDR", "profile_associations.advanced_color_fallback.hdr"),
+        ("WCG", "profile_associations.advanced_color_fallback.wcg"),
+        (None, "profile_associations.advanced_color_fallback"),
+    ],
+)
+def test_update_profiles_fallback_warning_is_mode_specific(
+    qapp, monkeypatch, color_mode, expected_key
+):
+    """Fallback warning names HDR vs Auto Color Management (WCG) (#1119)."""
+    dev = _FakeDevice(
+        r"\Registry\Machine\System\CurrentControlSet\Control\Class\{guid}\0001"
+    )
+    mon = ("Display 1", None, {"Device": r"\\.\DISPLAY1"}, dev)
+    monkeypatch.setattr(pa, "per_user_profiles_isenabled", lambda devicekey=None: True)
+    _patch_associations(
+        monkeypatch, True, sdr=["sdr_default.icc"], ac=[], color_mode=color_mode
+    )
+    monkeypatch.setattr(pa, "get_profile_desc", lambda p, *_a: p)
+
+    dialog = _make_dialog(qapp, pl=_StubPL(monitors=[mon]))
+    try:
+        assert not dialog.fallback_icon.isHidden()
+        assert not dialog.fallback_label.isHidden()
+        assert dialog.fallback_label.text() == pa.lang.getstr(expected_key)
+    finally:
+        dialog.close()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows profile slot tests")
 def test_enable_per_user_profiles_reassociates_only_sdr_entries(qapp, monkeypatch):
     """Enabling 'Use my settings' must not copy ICMProfileAC entries into SDR (#1119)."""
     dev_key = r"\Registry\Machine\System\CurrentControlSet\Control\Class\{guid}\0001"
@@ -290,12 +412,16 @@ def test_enable_per_user_profiles_reassociates_only_sdr_entries(qapp, monkeypatc
 
     def _fake_winreg(monkey, current_user=False, exclude_advanced_color=False):
         winreg_calls.append((monkey, current_user, exclude_advanced_color))
-        return ["sdr_only.icc"] if exclude_advanced_color else ["sdr_only.icc", "hdr.icc"]
+        return (
+            ["sdr_only.icc"] if exclude_advanced_color else ["sdr_only.icc", "hdr.icc"]
+        )
 
     monkeypatch.setattr(pa, "_winreg_get_display_profiles", _fake_winreg)
     enabled_calls = []
     monkeypatch.setattr(
-        pa, "enable_per_user_profiles", lambda val, devicekey=None: enabled_calls.append(val)
+        pa,
+        "enable_per_user_profiles",
+        lambda val, devicekey=None: enabled_calls.append(val),
     )
     reassoc_calls = []
     monkeypatch.setattr(

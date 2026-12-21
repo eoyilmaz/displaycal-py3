@@ -6,6 +6,7 @@ import ctypes
 import ntpath
 import os
 import sys
+import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -28,11 +29,14 @@ if sys.platform == "win32":
 
     from DisplayCAL import util_win
     from DisplayCAL.mscms import WCSManagerProxy
+    from DisplayCAL.mscms_wrapper import display_color_profile_apis_available
 
     # WCS only available under Vista and later
     mscms = None if sys.getwindowsversion() < (6,) else WCSManagerProxy()
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from DisplayCAL.icc_profile import ICCProfile
 
 
@@ -608,8 +612,133 @@ def _wcs_unset_display_profile(
     return profile_name not in profiles
 
 
+class AdvancedColorAssociationError(OSError):
+    """An Advanced Color (ICMProfileAC) association could not be changed."""
+
+
+# How often and how long to wait for an Advanced Color association change to
+# show up in the registry before reporting that it didn't happen.
+_ADVANCED_COLOR_VERIFY_ATTEMPTS = 5
+_ADVANCED_COLOR_VERIFY_DELAY = 0.2
+
+
+def uses_advanced_color_associations(gdi_device_name: None | str) -> bool:
+    r"""Return whether a display's associations are managed in ICMProfileAC.
+
+    That is the case if the display is in an Advanced Color mode (HDR or Auto
+    Color Management) and Windows has the display color profile APIs needed to
+    manage the ``ICMProfileAC`` list. Windows 10 reports HDR as Advanced Color
+    too, but doesn't use ``ICMProfileAC`` or export those APIs, so its
+    associations stay in the SDR ``ICMProfile`` list (#1119).
+
+    Args:
+        gdi_device_name (None | str): The GDI device name of the display, e.g.
+            ``'\\.\DISPLAY1'``.
+
+    Returns:
+        bool: True if ``ICMProfileAC`` should be listed and changed, False if
+            ``ICMProfile`` should.
+    """
+    return bool(
+        gdi_device_name
+        and display_color_profile_apis_available()
+        and util_win.is_advanced_color_enabled(gdi_device_name)
+    )
+
+
+def get_display_profile_associations(
+    monkey: list,
+    current_user: bool = False,
+    advanced_color: bool = False,
+) -> tuple[str, list[str]]:
+    """Return the association list that is in effect for a display.
+
+    This follows the same rules as get_display_profile_windows() for the
+    association list the dialog manages (see
+    uses_advanced_color_associations()), so a profile associations dialog
+    shows what the Profile Loader applies: in Advanced Color mode the
+    ``ICMProfileAC`` list, or the ``ICMProfile`` list if ``ICMProfileAC`` is
+    empty (#1119), otherwise the ``ICMProfile`` list.
+
+    Args:
+        monkey (list): Registry key path components for the display.
+        current_user (bool): If True, use the per-user associations, otherwise
+            the system-wide ones.
+        advanced_color (bool): Whether the display's associations are managed
+            in ``ICMProfileAC``, see uses_advanced_color_associations().
+
+    Returns:
+        tuple[str, list[str]]: The slot in effect, "ICMProfile" or
+            "ICMProfileAC", and its profile file names, default first.
+    """
+    selection = _winreg_get_display_profile_selection(
+        monkey, current_user, advanced_color_active=advanced_color
+    )
+    slot = selection.slot or selection.preferred_slot
+    if slot == "ICMProfileAC":
+        filenames = list(selection.ac_filenames)
+    else:
+        filenames = list(selection.sdr_filenames)
+    filenames.reverse()
+    return slot, filenames
+
+
+def _advanced_color_target(
+    devicekey: str, gdi_device_name: None | str
+) -> tuple[str, int, int, int]:
+    """Resolve the GDI name and DisplayConfig target for an AC association.
+
+    Raises:
+        AdvancedColorAssociationError: If the display or its active
+            DisplayConfig path can't be found.
+    """
+    gdi_name = gdi_device_name or util_win.get_gdi_device_name_for_devicekey(
+        str(devicekey)
+    )
+    if not gdi_name:
+        raise AdvancedColorAssociationError(
+            f"Could not find the display of device {devicekey}"
+        )
+    source = util_win.get_display_config_source(gdi_name)
+    if not source:
+        raise AdvancedColorAssociationError(
+            f"Could not find the active display configuration of {gdi_name}"
+        )
+    return gdi_name, *source
+
+
+def _wait_for_advanced_color_profiles(
+    devicekey: str,
+    scope: int,
+    done: Callable[[list[str]], bool],
+) -> bool:
+    """Wait until the ICMProfileAC list of a display satisfies ``done``.
+
+    Args:
+        devicekey (str): The device key of the display.
+        scope (int): The WCS profile management scope that was changed.
+        done (Callable[[list[str]], bool]): Called with the lower cased
+            ``ICMProfileAC`` file names, default last.
+
+    Returns:
+        bool: Whether ``done`` returned True before the attempts ran out.
+    """
+    monkey = str(devicekey).split("\\")[-2:]
+    current_user = scope == WCS_PROFILE_MANAGEMENT_SCOPE["CURRENT_USER"]
+    for attempt in range(_ADVANCED_COLOR_VERIFY_ATTEMPTS):
+        if attempt:
+            time.sleep(_ADVANCED_COLOR_VERIFY_DELAY)
+        filenames = _winreg_get_display_profiles_by_slot(monkey, current_user)[
+            "ICMProfileAC"
+        ]
+        if done([ntpath.basename(filename).lower() for filename in filenames]):
+            return True
+    return False
+
+
 def _wcs_set_advanced_color_display_profile(
-    gdi_device_name: str,
+    devicekey: str,
+    gdi_device_name: None | str,
     profile_name: str,
     scope: int = WCS_PROFILE_MANAGEMENT_SCOPE["CURRENT_USER"],
 ) -> bool:
@@ -620,18 +749,26 @@ def _wcs_set_advanced_color_display_profile(
     ``ColorProfileSetDisplayDefaultAssociation`` with
     ``CPST_EXTENDED_DISPLAY_COLOR_MODE``), which manage the ``ICMProfileAC`` slot
     that legacy ``WcsAssociateColorProfileWithDevice`` does not support (#1119).
+
+    The APIs can report success without changing anything, so the result is
+    read back from the registry, the same list the Profile Loader uses.
+
+    Raises:
+        AdvancedColorAssociationError: If the display configuration can't be
+            found, or the profile isn't the Advanced Color default afterwards.
     """
-    source = util_win.get_display_config_source(gdi_device_name)
-    if not source:
-        return False
-    adapter_low, adapter_high, source_id = source
+    gdi_name, adapter_low, adapter_high, source_id = _advanced_color_target(
+        devicekey, gdi_device_name
+    )
     mscms.add_display_color_profile_association(
         scope,
         profile_name,
         adapter_low,
         adapter_high,
         source_id,
-        set_as_default=True,
+        # Made the default by set_display_default_color_profile_association()
+        # below, which also covers a profile that is already associated.
+        set_as_default=False,
         associate_as_advanced_color=True,
     )
     mscms.set_display_default_color_profile_association(
@@ -643,19 +780,32 @@ def _wcs_set_advanced_color_display_profile(
         c_prof_type=COLORPROFILETYPE.CPT_ICC,
         c_prof_subtype=COLORPROFILESUBTYPE.CPST_EXTENDED_DISPLAY_COLOR_MODE,
     )
-    return True
+    name = ntpath.basename(profile_name).lower()
+    if _wait_for_advanced_color_profiles(
+        devicekey, scope, lambda filenames: filenames[-1:] == [name]
+    ):
+        return True
+    raise AdvancedColorAssociationError(
+        f"Windows reported success, but {profile_name} is not the default "
+        f"Advanced Color profile of {gdi_name}"
+    )
 
 
 def _wcs_unset_advanced_color_display_profile(
-    gdi_device_name: str,
+    devicekey: str,
+    gdi_device_name: None | str,
     profile_name: str,
     scope: int = WCS_PROFILE_MANAGEMENT_SCOPE["CURRENT_USER"],
 ) -> bool:
-    """Disassociate an Advanced Color (ICMProfileAC) display profile (#1119)."""
-    source = util_win.get_display_config_source(gdi_device_name)
-    if not source:
-        return False
-    adapter_low, adapter_high, source_id = source
+    """Disassociate an Advanced Color (ICMProfileAC) display profile (#1119).
+
+    Raises:
+        AdvancedColorAssociationError: If the display configuration can't be
+            found, or the profile is still associated afterwards.
+    """
+    gdi_name, adapter_low, adapter_high, source_id = _advanced_color_target(
+        devicekey, gdi_device_name
+    )
     mscms.remove_display_color_profile_association(
         scope,
         profile_name,
@@ -664,7 +814,15 @@ def _wcs_unset_advanced_color_display_profile(
         source_id,
         dissociate_advanced_color=True,
     )
-    return True
+    name = ntpath.basename(profile_name).lower()
+    if _wait_for_advanced_color_profiles(
+        devicekey, scope, lambda filenames: name not in filenames
+    ):
+        return True
+    raise AdvancedColorAssociationError(
+        f"Windows reported success, but {profile_name} is still an Advanced "
+        f"Color profile of {gdi_name}"
+    )
 
 
 def set_display_profile(
@@ -689,6 +847,10 @@ def set_display_profile(
             ``'\\.\DISPLAY1'``) used to resolve DisplayConfig IDs for
             Advanced Color operations.
 
+    Raises:
+        AdvancedColorAssociationError: If ``advanced_color`` is True and the
+            Advanced Color association could not be changed.
+
     Returns:
         bool: True if the profile was set successfully, False otherwise.
     """
@@ -705,13 +867,8 @@ def set_display_profile(
         else:
             scope = WCS_PROFILE_MANAGEMENT_SCOPE["SYSTEM_WIDE"]
         if advanced_color:
-            gdi_name = gdi_device_name or util_win.get_gdi_device_name_for_devicekey(
-                str(devicekey)
-            )
-            if not gdi_name:
-                return False
             return _wcs_set_advanced_color_display_profile(
-                gdi_name, profile_name, scope
+                str(devicekey), gdi_device_name, profile_name, scope
             )
         return _wcs_set_display_profile(str(devicekey), profile_name, scope)
     # TODO: Implement for XP
@@ -749,6 +906,10 @@ def unset_display_profile(
             ``'\\.\DISPLAY1'``) used to resolve DisplayConfig IDs for
             Advanced Color operations.
 
+    Raises:
+        AdvancedColorAssociationError: If ``advanced_color`` is True and the
+            Advanced Color association could not be changed.
+
     Returns:
         bool: True if the profile was unset successfully, False otherwise.
     """
@@ -765,13 +926,8 @@ def unset_display_profile(
         else:
             scope = WCS_PROFILE_MANAGEMENT_SCOPE["SYSTEM_WIDE"]
         if advanced_color:
-            gdi_name = gdi_device_name or util_win.get_gdi_device_name_for_devicekey(
-                str(devicekey)
-            )
-            if not gdi_name:
-                return False
             return _wcs_unset_advanced_color_display_profile(
-                gdi_name, profile_name, scope
+                str(devicekey), gdi_device_name, profile_name, scope
             )
         return _wcs_unset_display_profile(str(devicekey), profile_name, scope)
     # TODO: Implement for XP

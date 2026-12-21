@@ -96,12 +96,11 @@ if sys.platform == "win32":
     import win32ts
     import winerror
 
-    from DisplayCAL.icc_profile import (
-        _winreg_get_display_profiles,
-        _winreg_get_display_profiles_by_slot,
-    )
+    from DisplayCAL.icc_profile import _winreg_get_display_profiles
     from DisplayCAL.icc_profile.display_profile.windows import (
+        get_display_profile_associations,
         get_last_display_profile_selection,
+        uses_advanced_color_associations,
     )
     from DisplayCAL.systrayicon import Menu, MenuItem, SysTrayIcon
     from DisplayCAL.util_win import (
@@ -112,12 +111,12 @@ if sys.platform == "win32":
         enable_per_user_profiles,
         get_active_display_device,
         get_active_display_devices,
+        get_advanced_color_state,
         get_display_devices,
         get_file_info,
         get_first_display_device,
         get_process_filename,
         get_real_display_devices_info,
-        is_advanced_color_enabled,
         per_user_profiles_isenabled,
         run_as_admin,
     )
@@ -646,7 +645,9 @@ class ProfileAssociationsDialog(InfoDialog):
         self.profile_info = {}
         self.profiles = []
         self.current_user = False
-        self.advanced_color = False
+        # True when Advanced Color is active but ICMProfileAC is empty, so
+        # the SDR list is shown read-only as the in-effect fallback (#1119).
+        self.fallback_mode = False
         self.display_identification_frames = {}
         InfoDialog.__init__(
             self,
@@ -727,6 +728,22 @@ class ProfileAssociationsDialog(InfoDialog):
             self.warning.Hide()
         else:
             dlg.sizer3.Add((1, 12))
+        # Shown when the display is in Advanced Color mode but has no
+        # ICMProfileAC association, so the SDR list is in effect (#1119).
+        dlg.fallback_bmp = wx.StaticBitmap(dlg, -1, get_icon(16, "dialog-warning"))
+        dlg.fallback_text = wx.StaticText(
+            dlg, -1, lang.getstr("profile_associations.advanced_color_fallback")
+        )
+        dlg.fallback_text.ForegroundColour = "#F07F00"
+        dlg.fallback_text.SetFont(dlg.fallback_text.GetFont().Italic())
+        self._fallback_wrap = int(620 * scale)
+        dlg.fallback_text.Wrap(self._fallback_wrap)
+        fallback_sizer = wx.BoxSizer(wx.HORIZONTAL)
+        fallback_sizer.Add(dlg.fallback_bmp, 0, wx.TOP, border=2)
+        fallback_sizer.Add(dlg.fallback_text, 1, wx.LEFT, border=4)
+        dlg.sizer3.Add(fallback_sizer, flag=wx.BOTTOM | wx.EXPAND, border=8)
+        dlg.fallback_bmp.Hide()
+        dlg.fallback_text.Hide()
         list_panel = wx.Panel(dlg, -1)
         list_panel.BackgroundColour = wx.SystemSettings.GetColour(wx.SYS_COLOUR_3DLIGHT)
         list_panel.Sizer = wx.BoxSizer(wx.HORIZONTAL)
@@ -747,8 +764,10 @@ class ProfileAssociationsDialog(InfoDialog):
         list_ctrl.Bind(
             wx.EVT_LIST_ITEM_SELECTED,
             lambda e: (
-                dlg.remove_btn.Enable(),
-                dlg.set_as_default_btn.Enable(e.GetIndex() > 0),
+                dlg.remove_btn.Enable(not dlg.fallback_mode),
+                dlg.set_as_default_btn.Enable(
+                    not dlg.fallback_mode and e.GetIndex() > 0
+                ),
                 dlg.profile_info_btn.Enable(),
             ),
         )
@@ -976,6 +995,8 @@ class ProfileAssociationsDialog(InfoDialog):
         Args:
             event (wx.Event): The event that triggered this method.
         """
+        if self.fallback_mode:
+            return
         if self.remove_btn.GetAuthNeeded():
             if self.pl.elevate():
                 self.EndModal(wx.ID_CANCEL)
@@ -994,6 +1015,8 @@ class ProfileAssociationsDialog(InfoDialog):
         Args:
             event (wx.Event): The event that triggered this method.
         """
+        if self.fallback_mode:
+            return
         if self.set_as_default_btn.GetAuthNeeded():
             if self.pl.elevate():
                 self.EndModal(wx.ID_CANCEL)
@@ -1027,7 +1050,7 @@ class ProfileAssociationsDialog(InfoDialog):
         dindex = self.display_ctrl.GetSelection()
         display, edid, moninfo, device = self.monitors[dindex]
         gdi_device = moninfo.get("Device") if moninfo else None
-        advanced_color = bool(gdi_device and is_advanced_color_enabled(gdi_device))
+        advanced_color = uses_advanced_color_associations(gdi_device)
         device0 = get_first_display_device(moninfo["Device"])
         if device0 and device:
             self._update_device(
@@ -1083,7 +1106,10 @@ class ProfileAssociationsDialog(InfoDialog):
             # was set (but only if we call WcsSetUsePerUserProfiles
             # instead of setting the underlying registry value directly).
             # Only re-associate SDR (`ICMProfile`) entries so Advanced Color
-            # profiles are not copied into the SDR list (#1119).
+            # profiles are not copied into the SDR list (#1119). This is
+            # intentional: in Advanced Color mode the user scope then has no
+            # ICMProfileAC association, so the dialog shows the SDR list as
+            # the fallback in effect until one is added.
             monkey = devicekey.split("\\")[-2:]
             profiles = _winreg_get_display_profiles(
                 monkey, True, exclude_advanced_color=True
@@ -1214,15 +1240,39 @@ class ProfileAssociationsDialog(InfoDialog):
             current_user = False
             scope_changed = False
         monkey = device.DeviceKey.split("\\")[-2:]
-        gdi_device = _moninfo.get("Device") if _moninfo else None
-        advanced_color = bool(gdi_device and is_advanced_color_enabled(gdi_device))
-        self.advanced_color = advanced_color
-        slot = "ICMProfileAC" if advanced_color else "ICMProfile"
-        profiles = list(
-            _winreg_get_display_profiles_by_slot(monkey, current_user)[slot]
+        gdi_device = moninfo.get("Device") if moninfo else None
+        advanced_color = uses_advanced_color_associations(gdi_device)
+        slot, profiles = get_display_profile_associations(
+            monkey, current_user, advanced_color
         )
-        profiles.reverse()
-        profiles_changed = profiles != self.profiles
+        show_fallback = advanced_color and slot == "ICMProfile"
+        mode_changed = show_fallback != self.fallback_mode
+        self.fallback_mode = show_fallback
+        fallback_changed = show_fallback != self.fallback_text.IsShown()
+        if show_fallback:
+            color_mode = get_advanced_color_state(gdi_device)[1] if gdi_device else None
+            key = {
+                "HDR": "profile_associations.advanced_color_fallback.hdr",
+                "WCG": "profile_associations.advanced_color_fallback.wcg",
+            }.get(color_mode, "profile_associations.advanced_color_fallback")
+            label = lang.getstr(key)
+            if label != self.fallback_text.GetLabel():
+                self.fallback_text.SetLabel(label)
+                self.fallback_text.Wrap(self._fallback_wrap)
+                fallback_changed = True
+        if fallback_changed:
+            self.fallback_bmp.Show(show_fallback)
+            self.fallback_text.Show(show_fallback)
+            tooltip = (
+                lang.getstr("profile_associations.advanced_color_fallback.tooltip")
+                if show_fallback
+                else None
+            )
+            self.remove_btn.SetToolTip(tooltip)
+            self.set_as_default_btn.SetToolTip(tooltip)
+            self.sizer0.SetSizeHints(self)
+            self.sizer0.Layout()
+        profiles_changed = profiles != self.profiles or mode_changed
         if profiles_changed:
             self.profiles_ctrl.Freeze()
             self.profiles = profiles

@@ -15,7 +15,6 @@ from DisplayCAL.icc_profile.display_profile.linux import get_display_profile_lin
 from DisplayCAL.icc_profile.display_profile.macos import get_display_profile_macos
 from DisplayCAL.icc_profile.display_profile.windows import (
     _winreg_get_display_profiles,
-    _winreg_get_display_profiles_by_slot,
     get_display_profile_windows,
     set_display_profile,
     unset_display_profile,
@@ -26,7 +25,6 @@ if TYPE_CHECKING:
 
 __all__ = [
     "_winreg_get_display_profiles",
-    "_winreg_get_display_profiles_by_slot",
     "get_display_profile",
     "get_display_profile_linux",
     "get_display_profile_macos",

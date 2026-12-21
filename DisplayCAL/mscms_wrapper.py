@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ctypes
+import functools
 from collections.abc import Callable
 from ctypes import (
     POINTER,
@@ -36,6 +37,18 @@ from DisplayCAL.mscms_types import (
 #  + WcsGetDefaultColorProfileSize (leaks)
 #  + WcsGetUsePerUserProfiles (leaks)
 #  + WcsSetUsePerUserProfiles
+#  + ColorProfileAddDisplayAssociation (Windows 11, optional)
+#  + ColorProfileRemoveDisplayAssociation (Windows 11, optional)
+#  + ColorProfileSetDisplayDefaultAssociation (Windows 11, optional)
+
+# The display color profile APIs that manage the Advanced Color
+# (``ICMProfileAC``) association list. Older Windows versions, including
+# Windows 10 with HDR on, don't export them (#1119).
+DISPLAY_COLOR_PROFILE_FUNCTIONS = (
+    "ColorProfileAddDisplayAssociation",
+    "ColorProfileRemoveDisplayAssociation",
+    "ColorProfileSetDisplayDefaultAssociation",
+)
 
 dwResolutionArray = DWORD * 2  # noqa: N816
 dwAttributesArray = DWORD * 2  # noqa: N816
@@ -128,6 +141,23 @@ def _errcheck_args_ret(result: Any, func: Callable[..., Any], args: Any) -> Any:
     if not result and errno != WIN_ERRNO_SUCCESS:
         raise WinError(errno)
     return args
+
+
+@functools.cache
+def display_color_profile_apis_available() -> bool:
+    """Return whether mscms exports the Windows 11 display color profile APIs.
+
+    These are needed to manage the Advanced Color (``ICMProfileAC``)
+    association list, see ``DISPLAY_COLOR_PROFILE_FUNCTIONS``.
+
+    Returns:
+        bool: True if all of them are exported, False otherwise.
+    """
+    try:
+        dll = ctypes.windll.mscms
+    except (AttributeError, OSError):
+        return False
+    return all(hasattr(dll, name) for name in DISPLAY_COLOR_PROFILE_FUNCTIONS)
 
 
 def _errcheck_hresult(result: Any, func: Callable[..., Any], args: Any) -> Any:  # noqa: ANN401

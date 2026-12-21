@@ -173,8 +173,13 @@ def retry(
     retries: int = 5,
     base_delay: float = 0.1,
     retry_on: tuple[type[Exception], ...] = (Exception,),
+    no_retry_on: tuple[type[Exception], ...] = (),
 ) -> Callable[[Callable[F_Spec, F_Return]], Callable[F_Spec, F_Return]]:
-    """A simple retry decorator with exponential backoff for specified exceptions."""
+    """A simple retry decorator with exponential backoff for specified exceptions.
+
+    Exceptions in ``no_retry_on`` are raised right away, even if they are
+    subclasses of ``retry_on`` ones.
+    """
 
     def real_retry(func: Callable[F_Spec, F_Return]) -> Callable[F_Spec, F_Return]:
         @wraps(func)
@@ -196,6 +201,8 @@ def retry(
 
                 try:
                     return func(*args, **kwargs)
+                except no_retry_on:
+                    raise
                 except retry_on as e:
                     attempt += 1
                     last_exception = e
@@ -461,7 +468,9 @@ class WCSManager:
 
         logger.debug("Response listener thread loop finished")
 
-    @retry(retry_on=(RuntimeError, TimeoutError))
+    # NotImplementedError is a RuntimeError subclass, but retrying a call to
+    # an API the OS doesn't have only delays the error (#1119).
+    @retry(retry_on=(RuntimeError, TimeoutError), no_retry_on=(NotImplementedError,))
     def _call_wcs_method(self, method_name: str, *args: Any, **kwargs: Any) -> Any:  # noqa: ANN401
         if self._shutdown_event.is_set():
             raise WCSManagerShutdownError("WCSManager is set to shut down")

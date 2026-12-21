@@ -164,7 +164,8 @@ class TestPrismaHostDialog:
         finally:
             fake_pg.listening = False
 
-    def test_first_advertisement_preserves_typed_host(self, qapp, worker):
+    @pytest.mark.parametrize("select_text", [False, True])
+    def test_first_advertisement_preserves_typed_host(self, qapp, worker, select_text):
         fake_pg = _FakePatternGenerator()
         worker.patterngenerator = fake_pg
         setcfg("patterngenerator.prisma.host", None)
@@ -173,11 +174,41 @@ class TestPrismaHostDialog:
         dialog.host_ctrl.setEditText("typed.local")
         editor = dialog.host_ctrl.lineEdit()
         editor.setCursorPosition(3)
+        if select_text:
+            editor.setSelection(6, -3)
 
         fake_pg.emit_client_added("discovered")
 
         assert dialog.host_ctrl.currentText() == "typed.local"
         assert editor.cursorPosition() == 3
+        assert editor.selectedText() == ("ed." if select_text else "")
+        QTest.keyClick(editor, Qt.Key_Down)
+        expected = "discovered" if sys.platform == "win32" else "discovered.local"
+        assert dialog.host_ctrl.currentText() == expected
+
+    def test_discovery_relay_tolerates_signal_during_teardown(
+        self, qapp, worker, monkeypatch
+    ):
+        client = PrismaPatternGeneratorClient("previous.local")
+        worker.patterngenerator = client
+        monkeypatch.setattr(client, "listen", lambda: None)
+        monkeypatch.setattr(client, "announce", lambda: None)
+        dialog = pgs.PrismaHostDialog(worker, "title", upload=False)
+        assert dialog._discover_thread.wait(5000)
+
+        def invalid_signal(name):
+            raise TypeError("signal only accepts 0 argument(s), 1 given")
+
+        monkeypatch.setattr(
+            dialog, "_client_discovered", SimpleNamespace(emit=invalid_signal)
+        )
+        received = []
+        client.bind("on_client_added", received.append)
+
+        event = (None, {"name": "discovered"})
+        client._dispatch_event("on_client_added", event)
+
+        assert received == [event]
 
     @pytest.mark.parametrize("destroy_parent", [False, True])
     def test_closed_dialog_no_longer_receives_discovery(

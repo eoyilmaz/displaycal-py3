@@ -1322,6 +1322,74 @@ class TestLut3DAPIInstallController:
         assert _spin_until(qapp, lambda: results)
         assert shown == ["nope"]
 
+    def test_deleting_controller_unblocks_surviving_window(
+        self, qapp, worker, monkeypatch
+    ):
+        parent = QWidget()
+        parent.show()
+        started = threading.Event()
+        release = threading.Event()
+        threads = _record_threads(monkeypatch, pgs, "Thread")
+        results = []
+
+        def install(*args):
+            started.set()
+            release.wait(3)
+            return Info("done")
+
+        monkeypatch.setattr(pgs, "connect_patterngenerator", lambda *a, **k: True)
+        monkeypatch.setattr(worker, "install_3dlut", install)
+        monkeypatch.setattr(
+            pgs.message_box, "information", lambda *a: results.append(a)
+        )
+        controller = pgs.Lut3DAPIInstallController(worker, "lut.3dl", False, parent)
+        controller.finished.connect(lambda: results.append(True))
+        try:
+            controller.run()
+            assert started.wait(3)
+            assert controller._progress.isVisible()
+
+            controller.deleteLater()
+            QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+            assert not any(
+                dialog.isVisible()
+                for dialog in parent.findChildren(pgs.QProgressDialog)
+            )
+            assert parent.isVisible()
+
+            release.set()
+            _join(threads[0])
+            QCoreApplication.processEvents()
+            assert results == []
+        finally:
+            release.set()
+            for thread in threads:
+                _join(thread)
+            parent.close()
+            parent.deleteLater()
+
+    def test_worker_exit_completes_with_error(self, qapp, worker, monkeypatch):
+        def install(*args):
+            raise SystemExit("worker exited")
+
+        monkeypatch.setattr(pgs, "connect_patterngenerator", lambda *a, **k: True)
+        monkeypatch.setattr(worker, "install_3dlut", install)
+        shown = []
+        monkeypatch.setattr(pgs.message_box, "critical", lambda *a: shown.append(a[2]))
+        controller = pgs.Lut3DAPIInstallController(worker, "lut.3dl", False)
+        finished = []
+        controller.finished.connect(lambda: finished.append(True))
+        try:
+            controller.run()
+            assert _spin_until(qapp, lambda: finished, timeout_s=1)
+            assert finished == [True]
+            assert shown == ["worker exited"]
+            assert controller._progress is None
+        finally:
+            if controller._progress is not None:
+                controller._progress.close()
+            controller.deleteLater()
+
     def test_deleting_parent_during_install_does_not_abort(self):
         # Exercise the native destructor in a subprocess: Qt aborts the
         # process if the active thread is owned by the deleted parent.

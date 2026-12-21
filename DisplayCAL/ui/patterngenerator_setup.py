@@ -646,6 +646,8 @@ class Lut3DAPIInstallController(QObject):
         self._progress.setWindowTitle(APPNAME)
         self._progress.setCancelButton(None)
         self._progress.setWindowModality(Qt.WindowModal)
+        self._progress.setAttribute(Qt.WA_DeleteOnClose)
+        self.destroyed.connect(self._progress.close)
         self._progress.show()
         # Only the GUI timer belongs to this controller. The in-flight I/O
         # can finish even if Qt deletes the window and its children.
@@ -657,6 +659,8 @@ class Lut3DAPIInstallController(QObject):
                 outcome = install()
             except Exception as exception:  # noqa: BLE001 (reported on GUI thread)
                 outcome = exception
+            except BaseException as exception:
+                outcome = RuntimeError(str(exception) or type(exception).__name__)
             pending.set_result(outcome)
 
         try:

@@ -1368,6 +1368,44 @@ class TestLut3DAPIInstallController:
             parent.close()
             parent.deleteLater()
 
+    def test_dismissing_progress_preserves_result(self, qapp, worker, monkeypatch):
+        started = threading.Event()
+        release = threading.Event()
+        results = []
+        threads = _record_threads(monkeypatch, pgs, "Thread")
+
+        def install(*args):
+            started.set()
+            release.wait(3)
+            return Info("done")
+
+        monkeypatch.setattr(pgs, "connect_patterngenerator", lambda *a, **k: True)
+        monkeypatch.setattr(worker, "install_3dlut", install)
+        monkeypatch.setattr(
+            pgs.message_box, "information", lambda *a: results.append(a[2])
+        )
+        controller = pgs.Lut3DAPIInstallController(worker, "lut.3dl", False)
+        controller.finished.connect(lambda: results.append("finished"))
+        try:
+            controller.run()
+            assert started.wait(3)
+            progress = controller._progress
+            assert progress.isVisible()
+            QTest.keyClick(progress, Qt.Key_Escape)
+            QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+            assert results == []
+
+            release.set()
+            _join(threads[0])
+            assert _spin_until(qapp, lambda: results, timeout_s=1)
+            assert results == ["done", "finished"]
+        finally:
+            release.set()
+            for thread in threads:
+                _join(thread)
+            controller.deleteLater()
+            QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+
     def test_worker_exit_completes_with_error(self, qapp, worker, monkeypatch):
         def install(*args):
             raise SystemExit("worker exited")

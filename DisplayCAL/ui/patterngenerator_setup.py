@@ -648,6 +648,7 @@ class Lut3DAPIInstallController(QObject):
         self._progress.setWindowModality(Qt.WindowModal)
         self._progress.setAttribute(Qt.WA_DeleteOnClose)
         self.destroyed.connect(self._progress.close)
+        self._progress.destroyed.connect(self._clear_progress)
         self._progress.show()
         # Only the GUI timer belongs to this controller. The in-flight I/O
         # can finish even if Qt deletes the window and its children.
@@ -677,10 +678,15 @@ class Lut3DAPIInstallController(QObject):
         self._install_result = None
         self._on_install_done(pending.result())
 
+    def _clear_progress(self) -> None:
+        """Discard the dialog reference if it is dismissed during upload."""
+        self._progress = None
+
     def _on_install_done(self, result: object) -> None:
-        if self._progress is not None:
-            self._progress.close()
-            self._progress = None
+        progress, self._progress = self._progress, None
+        if progress is not None:
+            progress.destroyed.disconnect(self._clear_progress)
+            progress.close()
         title = lang.getstr("3dlut.install")
         if isinstance(result, Info):
             message_box.information(self._parent, title, str(result))

@@ -609,7 +609,10 @@ class Lut3DAPIInstallController(QObject):
         self._lut3d_path = lut3d_path
         self._is_prisma = is_prisma
         self._parent = parent
-        self._thread: _CallThread | None = None
+        self._install_result: Future[object] | None = None
+        self._install_timer = QTimer(self)
+        self._install_timer.setInterval(20)
+        self._install_timer.timeout.connect(self._poll_install_result)
         self._progress: QProgressDialog | None = None
         self._destroyed = Event()
         self.destroyed.connect(self._destroyed.set)
@@ -644,20 +647,33 @@ class Lut3DAPIInstallController(QObject):
         self._progress.setCancelButton(None)
         self._progress.setWindowModality(Qt.WindowModal)
         self._progress.show()
-        # Parented: _on_install_done drops the reference while the thread is
-        # still finishing, and an unparented QThread destroyed while running
-        # aborts the whole application
-        self._thread = _CallThread(
-            install,
-            parent=self,
-        )
-        self._thread.done.connect(self._on_install_done)
-        self._thread.start()
+        # Only the GUI timer belongs to this controller. The in-flight I/O
+        # can finish even if Qt deletes the window and its children.
+        pending: Future[object] = Future()
+        self._install_result = pending
+
+        def run_install() -> None:
+            try:
+                outcome = install()
+            except Exception as exception:  # noqa: BLE001 (reported on GUI thread)
+                outcome = exception
+            pending.set_result(outcome)
+
+        try:
+            Thread(target=run_install, name="Lut3DAPIInstall", daemon=True).start()
+        except RuntimeError as exception:
+            pending.set_result(exception)
+        self._install_timer.start()
+
+    def _poll_install_result(self) -> None:
+        pending = self._install_result
+        if pending is None or not pending.done():
+            return
+        self._install_timer.stop()
+        self._install_result = None
+        self._on_install_done(pending.result())
 
     def _on_install_done(self, result: object) -> None:
-        if self._thread is not None:
-            self._thread.wait()
-        self._thread = None
         if self._progress is not None:
             self._progress.close()
             self._progress = None

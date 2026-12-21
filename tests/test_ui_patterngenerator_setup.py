@@ -13,6 +13,7 @@ See ``DisplayCAL/ui/MAINFRAME_PORT_PLAN.md``.
 
 import os
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -1261,7 +1262,7 @@ class TestLut3DAPIInstallController:
         monkeypatch.setattr(
             QMessageBox, "critical", lambda *a: shown.append(("error", a[2]))
         )
-        threads = _record_threads(monkeypatch, pgs, "_CallThread")
+        threads = _record_threads(monkeypatch, pgs, "Thread")
         with _prisma_upload_peer(close) as (port, connections, requests):
             client = PrismaPatternGeneratorClient("127.0.0.1", port)
             worker.patterngenerator = client
@@ -1300,7 +1301,7 @@ class TestLut3DAPIInstallController:
                 assert lut_path.read_bytes() in requests[2][2]
             finally:
                 for thread in threads:
-                    assert thread.wait(5000)
+                    _join(thread)
                 client.disconnect_client()
 
     def test_install_error_shows_critical_message(self, qapp, worker, monkeypatch):
@@ -1321,26 +1322,63 @@ class TestLut3DAPIInstallController:
         assert _spin_until(qapp, lambda: results)
         assert shown == ["nope"]
 
-    def test_thread_is_parented_to_controller(self, qapp, worker, monkeypatch):
-        # _on_install_done() drops the only reference while the thread is still
-        # finishing, an unparented QThread destroyed while running aborts the
-        # whole application, e.g. right after installing a 3D LUT (#1062)
-        monkeypatch.setattr(pgs, "connect_patterngenerator", lambda *a, **k: True)
-        monkeypatch.setattr(
-            worker, "install_3dlut", lambda path, filename: Info("done")
-        )
-        monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: None)
-        threads = _record_threads(monkeypatch, pgs, "_CallThread")
-        controller = pgs.Lut3DAPIInstallController(
-            worker, "/tmp/lut.3dlut", False, None
-        )
-        results = []
-        controller.finished.connect(lambda: results.append(True))
+    def test_deleting_parent_during_install_does_not_abort(self):
+        # Exercise the native destructor in a subprocess: Qt aborts the
+        # process if the active thread is owned by the deleted parent.
+        probe = """
+import threading
+from types import SimpleNamespace
 
-        controller.run()
+from qtpy.QtCore import QCoreApplication, QEvent
+from qtpy.QtWidgets import QApplication, QWidget
 
-        assert _spin_until(qapp, lambda: results)
-        assert controller._thread is None
-        assert len(threads) == 1
-        assert threads[0].parent() is controller
-        threads[0].wait()
+from DisplayCAL.debughelpers import Info
+from DisplayCAL.ui import patterngenerator_setup as pgs
+
+app = QApplication([])
+parent = QWidget()
+started = threading.Event()
+release = threading.Event()
+ended = threading.Event()
+dialogs = []
+completed = []
+threads = []
+
+class RecordingThread(threading.Thread):
+    def start(self):
+        threads.append(self)
+        super().start()
+
+def install(*args):
+    started.set()
+    assert release.wait(5)
+    ended.set()
+    return Info("done")
+
+pgs.connect_patterngenerator = lambda *args, **kwargs: True
+pgs.message_box.information = lambda *args: dialogs.append(args)
+pgs.Thread = RecordingThread
+controller = pgs.Lut3DAPIInstallController(
+    SimpleNamespace(install_3dlut=install), "/tmp/lut.3dlut", False, parent
+)
+controller.finished.connect(lambda: completed.append(True))
+controller.run()
+assert started.wait(5)
+try:
+    parent.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+    assert not ended.is_set()
+finally:
+    release.set()
+assert ended.wait(5)
+if threads:
+    threads[0].join(5)
+    assert not threads[0].is_alive()
+QCoreApplication.processEvents()
+assert not dialogs
+assert not completed
+"""
+        result = subprocess.run(
+            [sys.executable, "-c", probe], capture_output=True, text=True, timeout=15
+        )
+        assert result.returncode == 0, result.stderr

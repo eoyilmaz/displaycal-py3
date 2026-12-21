@@ -46,6 +46,7 @@ if TYPE_CHECKING:
 _lock = threading.RLock()
 
 
+HTTP_DISCONNECT_WAIT_TIMEOUT = 1.0
 PRISMA_DEFAULT_PORT = 80
 PRISMA_RESET_TIMEOUT = 1.0
 RESOLVE_LS_DEFAULT_BITS = 8
@@ -114,7 +115,7 @@ class GenHTTPPatternGeneratorClient:
         self.bits = bits
         self.use_video_levels = use_video_levels
         self.logfile = logfile
-        self._disconnect_lock = Lock()
+        self._connection_lock = Lock()
 
     def wait(self) -> None:
         """Wait for the pattern generator server to be available."""
@@ -195,7 +196,11 @@ class GenHTTPPatternGeneratorClient:
 
     def disconnect_client(self, *, cancelled: Callable[[], bool] | None = None) -> None:
         """Disconnect the current client, unless a waiting caller cancelled."""
-        with self._disconnect_lock:
+        # A streaming request already using this HTTP connection must finish
+        # before it can carry the reset. A stuck request leaves it in place.
+        if not self._connection_lock.acquire(timeout=HTTP_DISCONNECT_WAIT_TIMEOUT):
+            raise TimeoutError("Timed out waiting for the pattern generator connection")
+        try:
             if cancelled is not None and cancelled():
                 return
             self.listening = False
@@ -206,6 +211,8 @@ class GenHTTPPatternGeneratorClient:
                     self._shutdown(connection)
                 finally:
                     connection.close()
+        finally:
+            self._connection_lock.release()
 
     def send(
         self,
@@ -883,6 +890,18 @@ class PrismaPatternGeneratorClient(GenHTTPPatternGeneratorClient):
                 "null".
         """
         self.invoke("Prisma", "setPrismaVue", {"a": value, "t": "null"})
+
+    def send_on_connection(
+        self,
+        connection: http.client.HTTPConnection,
+        rgb: tuple[float, float, float],
+        bgrgb: tuple[float, float, float],
+        **geometry: float,
+    ) -> None:
+        """Stream a patch only on the connection chosen when streaming began."""
+        with self._connection_lock:
+            if getattr(self, "conn", None) is connection:
+                self.send(rgb, bgrgb, **geometry)
 
     def send(
         self,

@@ -47,11 +47,12 @@ import re
 import sys
 import threading
 from collections.abc import Callable
+from functools import partial
 from math import atan2, cos, pi, sin, sqrt
 from time import sleep
 from typing import TYPE_CHECKING, ClassVar
 
-from qtpy.QtCore import QObject, QPoint, QRect, Qt, Signal
+from qtpy.QtCore import QObject, QPoint, QRect, Qt, QTimer, Signal
 from qtpy.QtGui import QColor, QIcon, QImage, QLinearGradient, QPainter, QPen, QPixmap
 from qtpy.QtWidgets import (
     QGridLayout,
@@ -85,6 +86,7 @@ from DisplayCAL.icc_profile import (
     get_display_profile,
 )
 from DisplayCAL.meta import NAME as APPNAME
+from DisplayCAL.patterngenerators import PrismaPatternGeneratorClient
 from DisplayCAL.ui.application import Application
 from DisplayCAL.ui.assets import get_theme_pixmap
 from DisplayCAL.ui.base_window import BaseWindow
@@ -873,12 +875,11 @@ class _PatternGeneratorStreamer:
     the last one, the window would be destroyed outside the GUI thread (#1140).
 
     Args:
-        patterngenerator: A pattern-generator client exposing
-            ``send(rgb, bgrgb, x=, y=, w=, h=)``.
+        send: A callable accepting ``(rgb, bgrgb, x=, y=, w=, h=)``.
     """
 
-    def __init__(self, patterngenerator) -> None:
-        self._patterngenerator = patterngenerator
+    def __init__(self, send: Callable[..., None]) -> None:
+        self._send = send
         self._event = threading.Event()
         self._running = True
         self._config = ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 0.0, 0.0, 1.0)
@@ -921,7 +922,7 @@ class _PatternGeneratorStreamer:
                 if not self._running:
                     break
                 rgb, bgrgb, x, y, size = self._config
-                self._patterngenerator.send(rgb, bgrgb, x=x, y=y, w=size, h=size)
+                self._send(rgb, bgrgb, x=x, y=y, w=size, h=size)
             sleep(0.05)
 
 
@@ -957,6 +958,10 @@ class VisualWhitepointEditorWindow(BaseWindow):
         self._float_window: _FloatingControlsWindow | None = None
         self._patterngenerator = None
         self._streamer: _PatternGeneratorStreamer | None = None
+        self._prisma_connection = None
+        self._prisma_timer = QTimer(self)
+        self._prisma_timer.setInterval(50)
+        self._prisma_timer.timeout.connect(self._check_prisma_connection)
 
         cfg_x, cfg_y, cfg_scale = (
             float(v)
@@ -1284,11 +1289,29 @@ class VisualWhitepointEditorWindow(BaseWindow):
         if self._streamer is not None:
             self._streamer.stop()
             self._streamer = None
+        self._prisma_timer.stop()
+        self._prisma_connection = None
+        send = None
+        if isinstance(patterngenerator, PrismaPatternGeneratorClient):
+            connection = getattr(patterngenerator, "conn", None)
+            if connection is None:
+                patterngenerator = None
+            else:
+                self._prisma_connection = connection
+                send = partial(patterngenerator.send_on_connection, connection)
+                self._prisma_timer.start()
+        elif patterngenerator is not None:
+            send = patterngenerator.send
         self._patterngenerator = patterngenerator
         self.bg_area.setVisible(patterngenerator is None)
-        if patterngenerator is not None:
-            self._streamer = _PatternGeneratorStreamer(patterngenerator)
+        if send is not None:
+            self._streamer = _PatternGeneratorStreamer(send)
             self._update_patterngenerator()
+
+    def _check_prisma_connection(self) -> None:
+        """Restore the local patch if any caller retires the attached socket."""
+        if getattr(self._patterngenerator, "conn", None) is not self._prisma_connection:
+            self.set_patterngenerator(None)
 
     @staticmethod
     def _center_slider(slider: QSlider) -> None:
@@ -1447,6 +1470,8 @@ class VisualWhitepointEditorWindow(BaseWindow):
         if self._streamer is not None:
             self._streamer.stop()
             self._streamer = None
+        self._prisma_timer.stop()
+        self._prisma_connection = None
         # Only Chromecast disconnects on close (a per-session device
         # connection); Prisma/Resolve/Web stay connected for reuse, mirroring
         # wx's ``Bind(wx.EVT_CLOSE, self.patterngenerator_disconnect)``, which

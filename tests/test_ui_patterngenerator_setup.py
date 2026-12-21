@@ -21,7 +21,6 @@ from contextlib import contextmanager
 from http.client import NotConnected
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
-from uuid import UUID
 
 import pytest
 
@@ -37,7 +36,6 @@ from qtpy.QtWidgets import QMessageBox, QWidget  # noqa: E402
 
 from DisplayCAL import config  # noqa: E402
 from DisplayCAL import localization as lang  # noqa: E402
-from DisplayCAL import util_http  # noqa: E402
 from DisplayCAL.config import getcfg, setcfg  # noqa: E402
 from DisplayCAL.debughelpers import Error, Info  # noqa: E402
 from DisplayCAL.patterngenerators import PrismaPatternGeneratorClient  # noqa: E402
@@ -71,9 +69,6 @@ def worker(qapp):
 @pytest.fixture
 def prisma_display(monkeypatch):
     monkeypatch.setattr(config, "get_display_name", lambda *a, **k: "Prisma")
-    # The encoder's boundary fix is reviewed separately from upload ownership.
-    boundary_id = UUID(bytes=b"0123456789abcdef")
-    monkeypatch.setattr(util_http, "uuid", SimpleNamespace(uuid1=lambda: boundary_id))
     settings = {
         "patterngenerator.prisma.host": "127.0.0.1",
         "patterngenerator.prisma.port": 80,

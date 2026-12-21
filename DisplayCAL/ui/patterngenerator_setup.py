@@ -611,6 +611,8 @@ class Lut3DAPIInstallController(QObject):
         self._parent = parent
         self._thread: _CallThread | None = None
         self._progress: QProgressDialog | None = None
+        self._destroyed = Event()
+        self.destroyed.connect(self._destroyed.set)
 
     def run(self) -> None:
         """Connect the pattern generator, then install the 3D LUT."""
@@ -622,6 +624,9 @@ class Lut3DAPIInstallController(QObject):
             lut3d_path=self._lut3d_path,
             upload=self._is_prisma,
         )
+        # The connection dialog runs a nested event loop that may delete us.
+        if self._destroyed.is_set():
+            return
         if result is None or result is False:
             self.finished.emit()
             return
@@ -650,6 +655,8 @@ class Lut3DAPIInstallController(QObject):
         self._thread.start()
 
     def _on_install_done(self, result: object) -> None:
+        if self._thread is not None:
+            self._thread.wait()
         self._thread = None
         if self._progress is not None:
             self._progress.close()
@@ -659,4 +666,6 @@ class Lut3DAPIInstallController(QObject):
             message_box.information(self._parent, title, str(result))
         elif isinstance(result, Exception):
             message_box.critical(self._parent, title, str(result))
-        self.finished.emit()
+        # The result dialog may delete the parent and this controller.
+        if not self._destroyed.is_set():
+            self.finished.emit()

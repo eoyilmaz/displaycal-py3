@@ -1125,6 +1125,36 @@ class TestConnectLivePatterngenerator:
 
 
 class TestLut3DAPIInstallController:
+    @pytest.mark.parametrize("phase", ["connect", "success", "error"])
+    def test_parent_destroyed_while_dialog_is_open(
+        self, qapp, worker, monkeypatch, phase
+    ):
+        parent = QWidget()
+        controller = pgs.Lut3DAPIInstallController(
+            worker, "/tmp/lut.3dlut", False, parent
+        )
+        completed = []
+        dialogs = []
+        controller.finished.connect(lambda: completed.append(True))
+
+        def close_parent(*args, **kwargs):
+            dialogs.append(True)
+            parent.deleteLater()
+            QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+
+        if phase == "connect":
+            monkeypatch.setattr(pgs, "connect_patterngenerator", close_parent)
+            controller.run()
+        elif phase == "success":
+            monkeypatch.setattr(pgs.message_box, "information", close_parent)
+            controller._on_install_done(Info("installed"))
+        else:
+            monkeypatch.setattr(pgs.message_box, "critical", close_parent)
+            controller._on_install_done(OSError("upload failed"))
+
+        assert dialogs == [True]
+        assert completed == []
+
     def test_cancelled_connect_finishes_without_install(
         self, qapp, worker, monkeypatch
     ):

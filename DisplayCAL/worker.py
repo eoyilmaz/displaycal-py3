@@ -10756,18 +10756,25 @@ BEGIN_DATA
             get_argyll_util("spyd4en"), args, asroot
         )
 
-    def install_3dlut(self, path, filename=None):
+    def install_3dlut(
+        self,
+        path,
+        filename=None,
+        *,
+        prisma_connection: http.client.HTTPConnection | None = None,
+    ):
         """Install 3D LUT from file.
 
         Args:
             path (str): Path to the 3D LUT file.
-            filename (str, optional): Filename to use for the 3D LUT. If not
-                provided, the filename will be derived from the path.
+            filename (str, optional): Destination filename for Prisma uploads.
+            prisma_connection: The connection checked for this Qt Prisma upload.
+                Without one, Prisma opens a fresh connection before uploading.
 
         Returns:
-            Exception: If an error occurs during the installation.
+            Info | Exception: The outcome to display to the user.
         """
-        if getcfg("3dlut.format") == "madVR" and madvr:
+        if prisma_connection is None and getcfg("3dlut.format") == "madVR" and madvr:
             # Install (load) 3D LUT using madTPG
             print(path)
             hdr_to_sdr = not getcfg("3dlut.hdr_display")
@@ -10811,103 +10818,107 @@ BEGIN_DATA
                 return exception
         elif config.get_display_name(None, True) == "Prisma":
             try:
-                # Use Prisma HTTP REST interface to upload 3D LUT
                 if not self.patterngenerator:
                     self.setup_patterngenerator()
-                self.patterngenerator.connect()
-                # Check preset. If it has a custom LUT assigned, we delete the
-                # currently assigned LUT before uploading, unless its filename
-                # is the same as the LUT to be uploaded, in which case it will
-                # be simply overwritten, and unless the custom LUT is still
-                # assigned to another preset as well.
-                presetname = getcfg("patterngenerator.prisma.preset")
-                if False:
-                    # NEVER?
-                    # Check all presets for currently assigned LUT
-                    # Check the preset we're going to use for the upload last
-                    presetnames = [
-                        name
-                        for name in config.VALID_VALUES[
-                            "patterngenerator.prisma.preset"
-                        ]
-                        if name != presetname
-                    ]
-                else:
-                    # Check only the preset we're going to use for the upload
-                    presetnames = []
-                presetnames.append(presetname)
-                assigned_luts = {}
-                for presetname in presetnames:
-                    self.log("Loading Prisma preset", presetname)
-                    preset = self.patterngenerator.load_preset(presetname)
-                    assigned_lut = preset["v"].get("cube", "")
-                    if assigned_lut not in assigned_luts:
-                        assigned_luts[assigned_lut] = 0
-                    assigned_luts[assigned_lut] += 1
-                # Only remove the currently assigned custom LUT if it's not
-                # assigned to another preset
-                if (
-                    assigned_lut.lower().endswith(".3dl")
-                    and assigned_luts[assigned_lut] == 1
-                ):
-                    remove = preset["v"]["cube"]
-                else:
-                    remove = False
-                # Check total size of installed 3D LUTs. The Prisma has 1 MB of
-                # custom LUT storage, which is enough for 15 67 KB LUTs.
-                maxsize = 1024 * 67 * 15
-                installed = self.patterngenerator.get_installed_3dluts()
-                rawlen = len(installed["raw"])
-                size = 0
-                numinstalled = 0
-                for table in installed["v"]["tables"]:
-                    if table.get("n") != remove:
-                        size += table.get("s", 0)
-                        numinstalled += 1
-                    else:
-                        rawlen -= len(
-                            '{{"n":"{}", "s":{:d}}},'.format(
-                                table["n"], table.get("s", 0)
-                            )
-                        )
-                filesize = os.stat(path).st_size
-                size_exceeded = size + filesize > maxsize
-                # NOTE that the total number of 3D LUT slots seems to be limited
-                # to 32, which includes built-in LUTs.
-                maxluts = 32
-                luts_exceeded = numinstalled >= maxluts
-                if size_exceeded or luts_exceeded:
-                    if size_exceeded:
-                        missing = size + filesize - maxsize
-                    elif luts_exceeded:
-                        missing = filesize * (numinstalled + 1 - maxluts)
-                    else:
-                        missing = size + filesize - 1024 * 67 * 2
-                    raise Error(
-                        lang.getstr(
-                            "3dlut.holder.out_of_memory",
-                            (
-                                getcfg("patterngenerator.prisma.host"),
-                                round(missing / 1024.0),
-                                getcfg("patterngenerator.prisma.host"),
-                                "Prisma",
-                            ),
-                        )
+                client = self.patterngenerator
+                with client.lut_upload_connection(prisma_connection):
+                    self._install_prisma_3dlut(
+                        client,
+                        path,
+                        filename,
+                        retry_closed_connection=prisma_connection is not None,
                     )
-                if remove and remove != filename:
-                    self.log("Removing currently assigned LUT", remove)
-                    self.patterngenerator.remove_3dlut(remove)
-                self.log("Uploading LUT", path, "as", filename)
-                self.patterngenerator.load_3dlut_file(path, filename)
-                self.log("Setting LUT", filename)
-                self.patterngenerator.set_3dlut(filename)
-                self.log("Setting PrismaVue to zero")
-                self.patterngenerator.set_prismavue(0)
             except Exception as exception:
                 return exception
             return Info(lang.getstr("3dlut.install.success"))
         else:
             return Error(lang.getstr("3dlut.install.unsupported"))
+
+    def _install_prisma_3dlut(self, client, path, filename, *, retry_closed_connection):
+        """Upload the LUT and assign it to the selected Prisma preset."""
+        # Check preset. If it has a custom LUT assigned, we delete the
+        # currently assigned LUT before uploading, unless its filename
+        # is the same as the LUT to be uploaded, in which case it will
+        # be simply overwritten, and unless the custom LUT is still
+        # assigned to another preset as well.
+        presetname = getcfg("patterngenerator.prisma.preset")
+        if False:
+            # NEVER?
+            # Check all presets for currently assigned LUT
+            # Check the preset we're going to use for the upload last
+            presetnames = [
+                name
+                for name in config.VALID_VALUES["patterngenerator.prisma.preset"]
+                if name != presetname
+            ]
+        else:
+            # Check only the preset we're going to use for the upload
+            presetnames = []
+        presetnames.append(presetname)
+        assigned_luts = {}
+        for presetname in presetnames:
+            self.log("Loading Prisma preset", presetname)
+            preset = client.load_preset(
+                presetname, retry_closed_connection=retry_closed_connection
+            )
+            assigned_lut = preset["v"].get("cube", "")
+            if assigned_lut not in assigned_luts:
+                assigned_luts[assigned_lut] = 0
+            assigned_luts[assigned_lut] += 1
+        # Only remove the currently assigned custom LUT if it's not
+        # assigned to another preset
+        if assigned_lut.lower().endswith(".3dl") and assigned_luts[assigned_lut] == 1:
+            remove = preset["v"]["cube"]
+        else:
+            remove = False
+        # Check total size of installed 3D LUTs. The Prisma has 1 MB of
+        # custom LUT storage, which is enough for 15 67 KB LUTs.
+        maxsize = 1024 * 67 * 15
+        installed = client.get_installed_3dluts()
+        rawlen = len(installed["raw"])
+        size = 0
+        numinstalled = 0
+        for table in installed["v"]["tables"]:
+            if table.get("n") != remove:
+                size += table.get("s", 0)
+                numinstalled += 1
+            else:
+                rawlen -= len(
+                    '{{"n":"{}", "s":{:d}}},'.format(table["n"], table.get("s", 0))
+                )
+        filesize = os.stat(path).st_size
+        size_exceeded = size + filesize > maxsize
+        # NOTE that the total number of 3D LUT slots seems to be limited
+        # to 32, which includes built-in LUTs.
+        maxluts = 32
+        luts_exceeded = numinstalled >= maxluts
+        if size_exceeded or luts_exceeded:
+            if size_exceeded:
+                missing = size + filesize - maxsize
+            elif luts_exceeded:
+                missing = filesize * (numinstalled + 1 - maxluts)
+            else:
+                missing = size + filesize - 1024 * 67 * 2
+            raise Error(
+                lang.getstr(
+                    "3dlut.holder.out_of_memory",
+                    (
+                        getcfg("patterngenerator.prisma.host"),
+                        round(missing / 1024.0),
+                        getcfg("patterngenerator.prisma.host"),
+                        "Prisma",
+                    ),
+                )
+            )
+        if remove and remove != filename:
+            self.log("Removing currently assigned LUT", remove)
+            client.remove_3dlut(remove)
+        self.log("Uploading LUT", path, "as", filename)
+        client.load_3dlut_file(path, filename)
+        self.log("Setting LUT", filename)
+        client.set_3dlut(filename)
+        self.log("Setting PrismaVue to zero")
+        client.set_prismavue(0)
 
     def install_profile(
         self, profile_path, capture_output=True, skip_scripts=False, silent=False

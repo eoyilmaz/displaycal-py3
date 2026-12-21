@@ -6,10 +6,9 @@ connectivity-check flow, ``connect_madvr``'s fast/slow/cancel paths,
 ``connect_patterngenerator``'s dispatch, ``connect_live_patterngenerator``'s
 already-connected/wait/cancel paths (Resolve/Web @ localhost/Chromecast, used
 by the visual whitepoint editor's live patch streaming), and
-``Lut3DAPIInstallController``. Prisma reset uses a gated loopback HTTP peer. Elsewhere,
-``Worker.madtpg_connect``/``Worker.setup_patterngenerator`` and the pattern
-generator's own ``listen``/``announce``/``connect``/``wait`` are stubbed with
-fakes. See ``DisplayCAL/ui/MAINFRAME_PORT_PLAN.md``.
+``Lut3DAPIInstallController``. Prisma reset and upload exercise loopback HTTP
+peers. Tests stub discovery and use fakes for the other pattern generators.
+See ``DisplayCAL/ui/MAINFRAME_PORT_PLAN.md``.
 """
 
 import os
@@ -18,6 +17,7 @@ import sys
 import threading
 import time
 from contextlib import contextmanager
+from http.client import NotConnected
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
 
@@ -63,6 +63,23 @@ def _init_config():
 @pytest.fixture
 def worker(qapp):
     return Worker()
+
+
+@pytest.fixture
+def prisma_display(monkeypatch):
+    monkeypatch.setattr(config, "get_display_name", lambda *a, **k: "Prisma")
+    settings = {
+        "patterngenerator.prisma.host": "127.0.0.1",
+        "patterngenerator.prisma.port": 80,
+        "patterngenerator.prisma.preset": "Custom-1",
+        "3dlut.format": "3dl",
+    }
+    original = {name: getcfg(name, fallback=False, raw=True) for name in settings}
+    for name, value in settings.items():
+        setcfg(name, value)
+    yield
+    for name, value in original.items():
+        setcfg(name, value)
 
 
 def _spin_until(qapp, predicate, timeout_s=30.0):
@@ -134,6 +151,125 @@ def _prisma_reset_peer():
             assert not thread.is_alive()
 
 
+@contextmanager
+def _prisma_upload_peer(close=""):
+    """Record every accepted socket and request from a real Prisma upload."""
+    connections = []
+    requests = []
+
+    class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def handle(self):
+            if close == "idle" and self.client_address == connections[0]:
+                return
+            super().handle()
+
+        def do_GET(self):
+            requests.append((self.client_address, self.path, b""))
+            body = {
+                "/Prisma?m=loadPreset&n=Custom-1": b'{"v":{"cube":""}}',
+                "/Cube?m=list": b'{"list":"Ok","v":{"tables":[]}}',
+                "/window?m=off&sz=10": b'{"off":"Ok"}',
+                "/Prisma?m=setPrismaVue&a=0&t=null": b'{"setPrismaVue":"Ok"}',
+            }.get(self.path, b'{"setCube":"Ok"}')
+            self.reply(body)
+
+        def do_POST(self):
+            body = self.rfile.read(int(self.headers["Content-Length"]))
+            requests.append((self.client_address, self.path, body))
+            if close == "upload":
+                self.close_connection = True
+                return
+            self.reply(b"")
+
+        def reply(self, body):
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            if close == "response":
+                self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    class Server(ThreadingHTTPServer):
+        def get_request(self):
+            sock, address = super().get_request()
+            connections.append(address)
+            return sock, address
+
+    with Server(("127.0.0.1", 0), Handler) as server:
+        thread = threading.Thread(target=server.serve_forever, args=(0.01,))
+        thread.start()
+        try:
+            yield server.server_port, connections, requests
+        finally:
+            server.shutdown()
+            _join(thread)
+
+
+@pytest.mark.parametrize("previous", [None, "same-peer", "other-peer"])
+def test_prisma_install_without_checked_connection(
+    worker, tmp_path, prisma_display, previous
+):
+    lut_path = tmp_path / "direct.3dl"
+    lut_path.write_bytes(b"prisma LUT test data")
+
+    with (
+        _prisma_upload_peer() as (port, connections, requests),
+        _prisma_upload_peer() as (old_port, _, old_requests),
+    ):
+        setcfg("patterngenerator.prisma.port", port)
+        if previous is not None:
+            client = PrismaPatternGeneratorClient(
+                "127.0.0.1", old_port if previous == "other-peer" else port
+            )
+            worker.patterngenerator = client
+            client.connect()
+            old = client.conn
+            client.port = port
+        try:
+            result = worker.install_3dlut(str(lut_path), "direct.3dl")
+            assert isinstance(result, Info)
+            assert len(connections) == (2 if previous == "same-peer" else 1)
+            assert {address for address, _, _ in requests} == {connections[-1]}
+            assert requests[0][1] == "/Prisma?m=loadPreset&n=Custom-1"
+            assert requests[-2][1] == "/Prisma?m=setCube&n=direct.3dl&f=null"
+            if previous is not None:
+                assert old.sock is None
+                assert old_requests == []
+        finally:
+            if worker.patterngenerator is not None:
+                worker.patterngenerator.disconnect_client()
+
+
+@pytest.mark.parametrize("change", ["replace-connection", "change-endpoint"])
+def test_prisma_install_rejects_a_changed_handoff(
+    worker, tmp_path, prisma_display, change
+):
+    with _prisma_upload_peer() as (port, _, requests):
+        client = PrismaPatternGeneratorClient("127.0.0.1", port)
+        worker.patterngenerator = client
+        checked = client.open_connection(client.host)
+        client.adopt_connection(checked)
+        if change == "replace-connection":
+            client.connect()
+        else:
+            client.port = port - 1
+        current = client.conn
+        try:
+            result = worker.install_3dlut(
+                str(tmp_path / "unused.3dl"), "unused.3dl", prisma_connection=checked
+            )
+            assert isinstance(result, NotConnected)
+            assert client.conn is current
+            assert requests == []
+        finally:
+            client.disconnect_client()
+
+
 class _FakePatternGenerator:
     """Minimal stand-in for ``PrismaPatternGeneratorClient``."""
 
@@ -165,6 +301,10 @@ class _FakePatternGenerator:
     def open_connection(self, ip):
         self.connected = True
         return SimpleNamespace(host=ip, close=lambda: None)
+
+    def adopt_connection(self, connection):
+        self.host = self.ip = connection.host
+        self.conn = connection
 
     def emit_client_added(self, name: str) -> None:
         for handler in self._handlers.get("on_client_added", []):
@@ -900,14 +1040,19 @@ class TestLut3DAPIInstallController:
         assert shown == ["done"]
 
     def test_prisma_install_passes_upload_filename(self, qapp, worker, monkeypatch):
+        connection = object()
         monkeypatch.setattr(
-            pgs, "connect_patterngenerator", lambda *a, **k: "upload.3dl"
+            pgs,
+            "connect_patterngenerator",
+            lambda *a, **k: pgs._PrismaUpload("upload.3dl", connection),
         )
         received = []
         monkeypatch.setattr(
             worker,
             "install_3dlut",
-            lambda path, filename: received.append((path, filename)) or Info("ok"),
+            lambda path, filename, *, prisma_connection: (
+                received.append((path, filename, prisma_connection)) or Info("ok")
+            ),
         )
         monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: None)
         controller = pgs.Lut3DAPIInstallController(worker, "/tmp/lut.3dlut", True, None)
@@ -917,7 +1062,74 @@ class TestLut3DAPIInstallController:
         controller.run()
 
         assert _spin_until(qapp, lambda: results)
-        assert received == [("/tmp/lut.3dlut", "upload.3dl")]
+        assert received == [("/tmp/lut.3dlut", "upload.3dl", connection)]
+
+    @pytest.mark.parametrize("close", ["", "idle", "response", "upload"])
+    def test_prisma_install_uses_checked_connection(
+        self, qapp, worker, monkeypatch, tmp_path, prisma_display, close
+    ):
+        lut_path = tmp_path / "test.3dl"
+        lut_path.write_bytes(b"prisma LUT test data")
+        filename = pgs.prisma_upload_filename(str(lut_path))
+        exec_dialog = pgs.PrismaHostDialog.exec_
+        checked = []
+        shown = []
+
+        def choose_host(dialog):
+            dialog.accepted.connect(
+                lambda: checked.append(worker.patterngenerator.conn.sock.getsockname())
+            )
+            QTimer.singleShot(0, dialog._check_and_accept)
+            return exec_dialog(dialog)
+
+        monkeypatch.setattr(pgs.PrismaHostDialog, "exec_", choose_host)
+        monkeypatch.setattr(
+            QMessageBox, "information", lambda *a: shown.append(("info", a[2]))
+        )
+        monkeypatch.setattr(
+            QMessageBox, "critical", lambda *a: shown.append(("error", a[2]))
+        )
+        threads = _record_threads(monkeypatch, pgs, "_CallThread")
+        with _prisma_upload_peer(close) as (port, connections, requests):
+            client = PrismaPatternGeneratorClient("127.0.0.1", port)
+            worker.patterngenerator = client
+            monkeypatch.setattr(client, "listen", lambda **kwargs: None)
+            monkeypatch.setattr(client, "announce", lambda: None)
+            controller = pgs.Lut3DAPIInstallController(worker, str(lut_path), True)
+            finished = []
+            controller.finished.connect(lambda: finished.append(True))
+            try:
+                controller.run()
+                assert _spin_until(qapp, lambda: finished)
+                assert checked == connections[:1]
+                assert requests[0][:2] == (
+                    connections[1 if close == "idle" else 0],
+                    "/Prisma?m=loadPreset&n=Custom-1",
+                )
+                expected_paths = [
+                    "/Prisma?m=loadPreset&n=Custom-1",
+                    "/Cube?m=list",
+                    "/fwupload",
+                ]
+                if close == "upload":
+                    assert shown[0][0] == "error"
+                    assert not hasattr(client, "conn")
+                else:
+                    expected_paths.extend(
+                        [
+                            f"/Prisma?m=setCube&n={filename}&f=null",
+                            "/Prisma?m=setPrismaVue&a=0&t=null",
+                        ]
+                    )
+                    assert shown == [("info", lang.getstr("3dlut.install.success"))]
+                assert [path for _, path, _ in requests] == expected_paths
+                assert len(connections) == {"idle": 2, "response": 5}.get(close, 1)
+                assert f'filename="{filename}"'.encode() in requests[2][2]
+                assert lut_path.read_bytes() in requests[2][2]
+            finally:
+                for thread in threads:
+                    assert thread.wait(5000)
+                client.disconnect_client()
 
     def test_install_error_shows_critical_message(self, qapp, worker, monkeypatch):
         monkeypatch.setattr(pgs, "connect_patterngenerator", lambda *a, **k: True)

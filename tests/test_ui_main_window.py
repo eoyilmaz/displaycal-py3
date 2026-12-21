@@ -1518,7 +1518,8 @@ def test_prisma_reset_with_open_whitepoint_editor(
             open_modal = open_for_editor
             if outcome.startswith("upload-"):
 
-                def install_lut(*args):
+                def install_lut(path, filename, *, prisma_connection):
+                    assert prisma_connection is client.conn
                     client.invoke("Prisma", "settings")
 
                 monkeypatch.setattr(window.worker, "install_3dlut", install_lut)

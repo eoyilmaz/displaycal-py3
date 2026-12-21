@@ -720,6 +720,16 @@ class PrismaPatternGeneratorClient(GenHTTPPatternGeneratorClient):
                 return
             sock.settimeout(remaining)
 
+            connection.request("GET", "/window?m=off&sz=10")
+            # No caller needs the acknowledgment at interpreter exit, when
+            # starting a watchdog thread can hang or raise.
+            if sys.is_finalizing():
+                return
+
+            remaining = deadline - monotonic()
+            if remaining <= 0:
+                return
+
             def interrupt() -> None:
                 with contextlib.suppress(OSError):
                     sock.shutdown(SHUT_RDWR)
@@ -730,7 +740,6 @@ class PrismaPatternGeneratorClient(GenHTTPPatternGeneratorClient):
             timer.daemon = True
             timer.start()
             try:
-                connection.request("GET", "/window?m=off&sz=10")
                 with connection.getresponse() as response:
                     response.read()
             finally:

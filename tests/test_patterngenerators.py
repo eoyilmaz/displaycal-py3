@@ -1,6 +1,8 @@
 import errno
 import http.client
 import socket
+import subprocess
+import sys
 import threading
 from contextlib import contextmanager, suppress
 from threading import Event, Thread
@@ -8,6 +10,24 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 from DisplayCAL import patterngenerators
+
+
+def test_prisma_subprocess_exit_sends_reset_to_silent_peer():
+    with socket.create_server(("127.0.0.1", 0)) as listener:
+        port = listener.getsockname()[1]
+        script = f"""
+from DisplayCAL.patterngenerators import PrismaPatternGeneratorClient
+
+client = PrismaPatternGeneratorClient("127.0.0.1", port={port})
+client.conn = client.open_connection("127.0.0.1")
+"""
+        subprocess.run([sys.executable, "-c", script], check=True, timeout=5)
+        listener.settimeout(2)
+        peer, _ = listener.accept()
+        with peer:
+            peer.settimeout(2)
+            with peer.makefile("rb") as stream:
+                assert stream.readline() == b"GET /window?m=off&sz=10 HTTP/1.1\r\n"
 
 
 def test_prisma_disconnect_limits_trickling_response(monkeypatch):

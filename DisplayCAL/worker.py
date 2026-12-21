@@ -47,7 +47,7 @@ from functools import partial
 from hashlib import md5, sha256
 from io import BytesIO
 from pathlib import Path
-from threading import current_thread, main_thread
+from threading import Lock, current_thread, main_thread
 from time import sleep, strftime, time
 from typing import Any, ClassVar
 
@@ -3066,6 +3066,7 @@ class Worker(WorkerBase):
         self._detecting_video_levels = False
         self._detected_output_levels = False
         self._patterngenerators = {}
+        self._prisma_owner_lock = Lock()
         self._progress_dlgs = {}
         self._progress_wnd = None
         self._pwdstr = ""
@@ -10821,7 +10822,9 @@ BEGIN_DATA
                 if not self.patterngenerator:
                     self.setup_patterngenerator()
                 client = self.patterngenerator
-                with client.lut_upload_connection(prisma_connection):
+                with client.lut_upload_connection(
+                    prisma_connection, owner=self._prisma_upload_owner(client)
+                ):
                     self._install_prisma_3dlut(
                         client,
                         path,
@@ -10833,6 +10836,14 @@ BEGIN_DATA
             return Info(lang.getstr("3dlut.install.success"))
         else:
             return Error(lang.getstr("3dlut.install.unsupported"))
+
+    @contextlib.contextmanager
+    def _prisma_upload_owner(self, client):
+        """Reserve the Prisma registry entry for the upload transaction."""
+        with self._prisma_owner_lock:
+            if self.patterngenerator is not client:
+                raise http.client.NotConnected("The Prisma upload client changed")
+            yield
 
     def _install_prisma_3dlut(self, client, path, filename, *, retry_closed_connection):
         """Upload the LUT and assign it to the selected Prisma preset."""
@@ -14940,7 +14951,18 @@ BEGIN_DATA
                 WebWinHTTPPatternGeneratorServer.
         """
         pgname = config.get_display_name()
-        self._patterngenerators[pgname] = patterngenerator
+        if pgname == "Prisma":
+            # Setup may run on the GUI thread while the worker performs I/O.
+            if not self._prisma_owner_lock.acquire(blocking=False):
+                raise OSError(
+                    "Cannot replace the Prisma client during a Prisma LUT upload"
+                )
+            try:
+                self._patterngenerators[pgname] = patterngenerator
+            finally:
+                self._prisma_owner_lock.release()
+        else:
+            self._patterngenerators[pgname] = patterngenerator
 
     @property
     def patterngenerators(self):

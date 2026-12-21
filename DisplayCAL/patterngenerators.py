@@ -46,6 +46,7 @@ if TYPE_CHECKING:
 
 
 _lock = threading.RLock()
+_ANY_CONNECTION = object()
 
 
 PRISMA_DEFAULT_PORT = 80
@@ -250,15 +251,25 @@ class GenHTTPPatternGeneratorClient:
                 del self.conn
             self.conn = self.open_connection(self.ip)
 
-    def disconnect_client(self, *, cancelled: Callable[[], bool] | None = None) -> None:
-        """Disconnect the current client, unless a waiting caller cancelled."""
-        self._disconnect(self._shutdown, cancelled=cancelled)
+    def disconnect_client(
+        self,
+        *,
+        cancelled: Callable[[], bool] | None = None,
+        expected_connection: object = _ANY_CONNECTION,
+    ) -> None:
+        """Disconnect unless cancelled, rejecting a change of expected peer."""
+        self._disconnect(
+            self._shutdown,
+            cancelled=cancelled,
+            expected_connection=expected_connection,
+        )
 
     def _disconnect(
         self,
         shutdown: Callable[[http.client.HTTPConnection], None],
         *,
         cancelled: Callable[[], bool] | None = None,
+        expected_connection: object = _ANY_CONNECTION,
     ) -> None:
         # A streaming request already using this HTTP connection must finish
         # before the connection can be retired.
@@ -267,8 +278,15 @@ class GenHTTPPatternGeneratorClient:
         try:
             if cancelled is not None and cancelled():
                 return
-            self.listening = False
             connection = getattr(self, "conn", None)
+            if (
+                expected_connection is not _ANY_CONNECTION
+                and connection is not expected_connection
+            ):
+                raise OSError(
+                    "Pattern generator connection changed during the host check"
+                )
+            self.listening = False
             if connection is not None:
                 del self.conn
                 try:
@@ -516,10 +534,15 @@ class PrismaPatternGeneratorClient(GenHTTPPatternGeneratorClient):
 
     @contextlib.contextmanager
     def lut_upload_connection(
-        self, checked: http.client.HTTPConnection | None
+        self,
+        checked: http.client.HTTPConnection | None,
+        *,
+        owner: contextlib.AbstractContextManager[None],
     ) -> Iterator[None]:
         """Keep one peer selected throughout the LUT upload."""
-        with self._connection_lock:
+        # Check ownership after waiting for the client, before opening or
+        # writing to a socket. Keep the worker's client reserved until done.
+        with self._connection_lock, owner:
             if checked is None:
                 self.connect()
             elif (

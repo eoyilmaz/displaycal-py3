@@ -20,6 +20,7 @@ from contextlib import contextmanager
 from http.client import NotConnected
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
+from uuid import UUID
 
 import pytest
 
@@ -35,6 +36,7 @@ from qtpy.QtWidgets import QMessageBox, QWidget  # noqa: E402
 
 from DisplayCAL import config  # noqa: E402
 from DisplayCAL import localization as lang  # noqa: E402
+from DisplayCAL import util_http  # noqa: E402
 from DisplayCAL.config import getcfg, setcfg  # noqa: E402
 from DisplayCAL.debughelpers import Error, Info  # noqa: E402
 from DisplayCAL.patterngenerators import PrismaPatternGeneratorClient  # noqa: E402
@@ -68,6 +70,9 @@ def worker(qapp):
 @pytest.fixture
 def prisma_display(monkeypatch):
     monkeypatch.setattr(config, "get_display_name", lambda *a, **k: "Prisma")
+    # The encoder's boundary fix is reviewed separately from upload ownership.
+    boundary_id = UUID(bytes=b"0123456789abcdef")
+    monkeypatch.setattr(util_http, "uuid", SimpleNamespace(uuid1=lambda: boundary_id))
     settings = {
         "patterngenerator.prisma.host": "127.0.0.1",
         "patterngenerator.prisma.port": 80,
@@ -270,6 +275,143 @@ def test_prisma_install_rejects_a_changed_handoff(
             client.disconnect_client()
 
 
+def test_prisma_host_check_does_not_retire_newer_connection(
+    prisma_display, monkeypatch
+):
+    with _prisma_upload_peer() as (port, _, requests):
+        client = PrismaPatternGeneratorClient("127.0.0.1", port)
+        client.connect()
+        candidate_ready = threading.Event()
+        resume_check = threading.Event()
+        open_connection = client.open_connection
+        candidates = []
+
+        def open_candidate(ip):
+            connection = open_connection(ip)
+            if threading.current_thread().name == "PrismaHostCheck":
+                candidates.append(connection)
+                candidate_ready.set()
+                resume_check.wait(5)
+            return connection
+
+        monkeypatch.setattr(client, "open_connection", open_candidate)
+        threads = _record_threads(monkeypatch, pgs, "Thread")
+        check = pgs._PrismaHostCheck(client)
+        try:
+            check.start(client.host)
+            assert candidate_ready.wait(5)
+            client.connect()
+            replacement = client.conn
+            resume_check.set()
+            _join(threads[0])
+            result = check.take_result()
+            assert isinstance(result, OSError)
+            assert client.conn is replacement
+            assert replacement.sock is not None
+            assert candidates[0].sock is None
+            assert requests == []
+        finally:
+            resume_check.set()
+            for thread in threads:
+                _join(thread)
+            for candidate in candidates:
+                candidate.close()
+            client.disconnect_client()
+
+
+@pytest.mark.parametrize("replace", [False, True])
+def test_prisma_upload_rechecks_owner_after_waiting_for_connection(
+    worker, tmp_path, prisma_display, monkeypatch, replace
+):
+    path = tmp_path / "test.3dl"
+    path.write_bytes(b"test LUT")
+    with _prisma_upload_peer() as (port, _, requests):
+        client = PrismaPatternGeneratorClient("127.0.0.1", port)
+        replacement = PrismaPatternGeneratorClient(client.host, port)
+        worker.patterngenerator = client
+        client.connect()
+        checked = client.conn
+        waiting = threading.Event()
+        upload_connection = client.lut_upload_connection
+        results = []
+
+        def observe_connection_wait(*args, **kwargs):
+            waiting.set()
+            return upload_connection(*args, **kwargs)
+
+        def install():
+            results.append(
+                worker.install_3dlut(str(path), path.name, prisma_connection=checked)
+            )
+
+        monkeypatch.setattr(client, "lut_upload_connection", observe_connection_wait)
+        thread = threading.Thread(target=install)
+        try:
+            with client._connection_lock:
+                thread.start()
+                assert waiting.wait(5)
+                if replace:
+                    worker.patterngenerator = replacement
+            _join(thread)
+            assert client.conn is checked
+            if replace:
+                assert isinstance(results[0], NotConnected)
+                assert requests == []
+            else:
+                assert isinstance(results[0], Info)
+                assert [request for _, request, _ in requests].count("/fwupload") == 1
+        finally:
+            _join(thread)
+            client.disconnect_client()
+
+
+def test_prisma_client_cannot_be_replaced_during_upload(
+    worker, tmp_path, prisma_display, monkeypatch
+):
+    path = tmp_path / "test.3dl"
+    path.write_bytes(b"test LUT")
+    with _prisma_upload_peer() as (port, _, requests):
+        client = PrismaPatternGeneratorClient("127.0.0.1", port)
+        replacement = PrismaPatternGeneratorClient(client.host, port)
+        worker.patterngenerator = client
+        client.connect()
+        install = worker._install_prisma_3dlut
+        uploading = threading.Event()
+        resume_upload = threading.Event()
+        results = []
+
+        def pause_upload(*args, **kwargs):
+            uploading.set()
+            assert resume_upload.wait(5)
+            install(*args, **kwargs)
+
+        def upload():
+            results.append(
+                worker.install_3dlut(
+                    str(path), path.name, prisma_connection=client.conn
+                )
+            )
+
+        monkeypatch.setattr(worker, "_install_prisma_3dlut", pause_upload)
+        thread = threading.Thread(target=upload)
+        thread.start()
+        try:
+            assert uploading.wait(5)
+            with pytest.raises(OSError, match="Prisma LUT upload"):
+                worker.patterngenerator = replacement
+            assert worker.patterngenerator is client
+            resume_upload.set()
+            _join(thread)
+            assert isinstance(results[0], Info)
+            assert [request for _, request, _ in requests].count("/fwupload") == 1
+            worker.patterngenerator = replacement
+            assert worker.patterngenerator is replacement
+        finally:
+            resume_upload.set()
+            _join(thread)
+            client.disconnect_client()
+
+
 class _FakePatternGenerator:
     """Minimal stand-in for ``PrismaPatternGeneratorClient``."""
 
@@ -287,7 +429,7 @@ class _FakePatternGenerator:
         if handler in handlers:
             handlers.remove(handler)
 
-    def disconnect_client(self, *, cancelled=None) -> None:
+    def disconnect_client(self, *, cancelled=None, expected_connection=None) -> None:
         if cancelled is None or not cancelled():
             self.listening = False
 

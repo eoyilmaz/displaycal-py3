@@ -116,9 +116,10 @@ class _PrismaHostCheck:
         # This future carries the result. It stays cancellable while the
         # daemon thread is in DNS, connect or reset.
         pending = self._pending = Future()
+        previous = getattr(self._client, "conn", None)
         thread = Thread(
             target=self._run,
-            args=(host, pending),
+            args=(host, pending, previous),
             name="PrismaHostCheck",
             daemon=True,
         )
@@ -128,7 +129,10 @@ class _PrismaHostCheck:
             pending.set_result(exception)
 
     def _run(
-        self, host: str, pending: Future[tuple[str, HTTPConnection] | Exception]
+        self,
+        host: str,
+        pending: Future[tuple[str, HTTPConnection] | Exception],
+        previous: HTTPConnection | None,
     ) -> None:
         try:
             ip = socket.gethostbyname(host)
@@ -136,7 +140,9 @@ class _PrismaHostCheck:
                 return
             connection = self._client.open_connection(ip)
             try:
-                self._client.disconnect_client(cancelled=pending.cancelled)
+                self._client.disconnect_client(
+                    cancelled=pending.cancelled, expected_connection=previous
+                )
             except Exception:
                 connection.close()
                 raise

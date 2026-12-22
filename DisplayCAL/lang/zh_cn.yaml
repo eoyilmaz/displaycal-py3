@@ -3084,6 +3084,18 @@
 "profile_associations": |-
   配置文件关联...
 
+"profile_associations.advanced_color_fallback": |-
+  Advanced Color 已开启，但此显示器未关联任何 Advanced Color 配置文件，因此下方显示的 SDR 配置文件为只读。请关闭 Advanced Color 以管理 SDR 配置文件，或单击“添加”以关联 Advanced Color 配置文件。
+
+"profile_associations.advanced_color_fallback.hdr": |-
+  Windows HDR 已开启，但此显示器未关联任何 HDR / Advanced Color 配置文件，因此下方显示的 SDR 配置文件为只读。请关闭 HDR 以管理 SDR 配置文件，或单击“添加”以关联 HDR / Advanced Color 配置文件。
+
+"profile_associations.advanced_color_fallback.tooltip": |-
+  请关闭 HDR 或自动颜色管理以更改 SDR 配置文件关联，或单击“添加”以关联 Advanced Color 配置文件。
+
+"profile_associations.advanced_color_fallback.wcg": |-
+  Windows 自动颜色管理 (WCG) 已开启，但此显示器未关联任何 Advanced Color 配置文件，因此下方显示的 SDR 配置文件为只读。请关闭自动颜色管理以管理 SDR 配置文件，或单击“添加”以关联 Advanced Color 配置文件。
+
 "profile_associations.changing_system_defaults.warning": |-
   当前更改为系统默认值
 

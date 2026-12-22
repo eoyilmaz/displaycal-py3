@@ -758,6 +758,54 @@ def test_import_session_archive_producer_returns_extracted_file_extension(
     )
 
 
+@pytest.mark.parametrize("accept", (False, True), ids=("cancel", "confirm"))
+def test_settings_dropdown_confirms_discarding_unsaved_changes(
+    data_files, mainframe: MainFrame, monkeypatch: pytest.MonkeyPatch, accept: bool
+) -> None:
+    """A manual settings selection only replaces unsaved changes after confirmation."""
+    path = str(
+        data_files[
+            "UP2516D #1 2022-03-20 02-08 D6500 2.2 F-S XYZLUT+MTX.cal"
+        ].absolute()
+    )
+    ctrl = mainframe.calibration_file_ctrl
+    original_items = ctrl.GetItems()
+    original_selection = ctrl.GetSelection()
+    monkeypatch.setattr(mainframe, "recent_cals", ["", path])
+    monkeypatch.setattr(display_cal, "check_set_argyll_bin", lambda: True)
+    old_values = {
+        key: getcfg(key, False)
+        for key in ("calibration.file", "last_cal_or_icc_path", "settings.changed")
+    }
+    dialog = MagicMock()
+    dialog.ShowModal.return_value = wx.ID_OK if accept else wx.ID_CANCEL
+    confirm = MagicMock(return_value=dialog)
+    monkeypatch.setattr(display_cal, "ConfirmDialog", confirm)
+    try:
+        setcfg("calibration.file", None)
+        setcfg("last_cal_or_icc_path", None)
+        previous_path = getcfg("last_cal_or_icc_path")
+        setcfg("settings.changed", 1)
+        ctrl.SetItems(["* Current", os.path.basename(path)])
+        ctrl.SetSelection(1)
+        event = wx.CommandEvent(wx.EVT_CHOICE.typeId, ctrl.GetId())
+        event.SetEventObject(ctrl)
+        event.SetInt(1)
+        assert ctrl.GetEventHandler().ProcessEvent(event)
+
+        confirm.assert_called_once()
+        assert confirm.call_args.kwargs["msg"] == lang.getstr("warning.discard_changes")
+        assert getcfg("last_cal_or_icc_path") == (path if accept else previous_path)
+        assert getcfg("settings.changed") == (0 if accept else 1)
+        expected_selection = os.path.basename(path) if accept else "* Current"
+        assert ctrl.GetStringSelection() == expected_selection
+    finally:
+        for key, value in old_values.items():
+            setcfg(key, value)
+        ctrl.SetItems(original_items)
+        ctrl.SetSelection(original_selection)
+
+
 def test_load_cal_handler_proceeds_for_cal_files_with_no_profile(
     data_files, mainframe: MainFrame, monkeypatch
 ) -> None:

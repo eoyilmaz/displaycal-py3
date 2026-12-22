@@ -59,14 +59,20 @@ def test_get_argyll_util(setup_argyll):
     assert result == expected_result
 
 
-def test_get_argyll_version_string_1(setup_argyll):
+def test_get_argyll_version_string_1(tmp_path, monkeypatch):
     """Test get_argyll_version_string() function."""
-    config.initcfg()
+    utility = str(tmp_path / f"ccxxmake{config.EXE_EXT}")
+    monkeypatch.setattr("DisplayCAL.argyll.getcfg", lambda name: str(tmp_path))
+    monkeypatch.setattr("DisplayCAL.argyll.check_set_argyll_bin", lambda paths: True)
+    monkeypatch.setattr(
+        "DisplayCAL.argyll.get_argyll_util", lambda name, paths: utility
+    )
     # Replacing communicate alone still launches a real utility whose pipes
     # are never drained and whose process is never reaped.
     with patch("DisplayCAL.argyll.sp.Popen") as popen:
         popen.return_value.communicate.return_value = SUBPROCESS_COM
         result = get_argyll_version_string("ccxxmake")
+        popen.return_value.communicate.assert_called_once()
     expected_result = "2.3.0"
     assert result == expected_result
 

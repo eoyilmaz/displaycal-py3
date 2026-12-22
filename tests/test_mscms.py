@@ -1,4 +1,5 @@
 # Standard Library Imports
+import sys
 from queue import Empty
 from unittest.mock import patch
 
@@ -185,3 +186,74 @@ def test_wcs_proxy_singleton(clean_wcs_proxy):
         proxy.get_calibration_management_state()
 
         assert proxy._instance == proxy2._instance
+
+
+def test_retry_does_not_retry_no_retry_on_subclass():
+    """NotImplementedError isn't retried although it is a RuntimeError (#1119)."""
+    calls = []
+
+    @mscms_module.retry(
+        retries=5,
+        base_delay=0,
+        retry_on=(RuntimeError,),
+        no_retry_on=(NotImplementedError,),
+    )
+    def missing_api():
+        calls.append(1)
+        raise NotImplementedError("not available on this OS")
+
+    with pytest.raises(NotImplementedError):
+        missing_api()
+    assert len(calls) == 1
+
+
+def test_retry_still_retries_other_retry_on_errors():
+    """Other RuntimeErrors are still retried."""
+    calls = []
+
+    @mscms_module.retry(
+        retries=2,
+        base_delay=0,
+        retry_on=(RuntimeError,),
+        no_retry_on=(NotImplementedError,),
+    )
+    def flaky():
+        calls.append(1)
+        if len(calls) < 3:
+            raise RuntimeError("IPC hiccup")
+        return "ok"
+
+    assert flaky() == "ok"
+    assert len(calls) == 3
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="mscms_wrapper is Windows only")
+@pytest.mark.parametrize(
+    ("exported", "expected"),
+    [
+        (
+            (
+                "ColorProfileAddDisplayAssociation",
+                "ColorProfileRemoveDisplayAssociation",
+                "ColorProfileSetDisplayDefaultAssociation",
+            ),
+            True,
+        ),
+        # e.g. Windows 10: none or only some of them are exported.
+        ((), False),
+        (("ColorProfileAddDisplayAssociation",), False),
+    ],
+)
+def test_display_color_profile_apis_available(monkeypatch, exported, expected):
+    """The Advanced Color APIs count as available only if all are exported (#1119)."""
+    from types import SimpleNamespace
+
+    from DisplayCAL import mscms_wrapper
+
+    fake_windll = SimpleNamespace(mscms=SimpleNamespace(**dict.fromkeys(exported)))
+    monkeypatch.setattr(mscms_wrapper.ctypes, "windll", fake_windll)
+    mscms_wrapper.display_color_profile_apis_available.cache_clear()
+    try:
+        assert mscms_wrapper.display_color_profile_apis_available() is expected
+    finally:
+        mscms_wrapper.display_color_profile_apis_available.cache_clear()

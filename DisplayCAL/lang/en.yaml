@@ -2081,6 +2081,14 @@
   Update profile
 "profile_associations": |-
   Profile associations...
+"profile_associations.advanced_color_fallback": |-
+  Advanced Color is on, but no Advanced Color profile is associated with this display, so the SDR profiles shown below are read-only. Turn off Advanced Color to manage SDR profiles, or click Add to associate an Advanced Color profile.
+"profile_associations.advanced_color_fallback.hdr": |-
+  Windows HDR is on, but no HDR / Advanced Color profile is associated with this display, so the SDR profiles shown below are read-only. Turn off HDR to manage SDR profiles, or click Add to associate an HDR / Advanced Color profile.
+"profile_associations.advanced_color_fallback.tooltip": |-
+  Turn off HDR or Auto Color Management to change SDR profile associations, or click Add to associate an Advanced Color profile.
+"profile_associations.advanced_color_fallback.wcg": |-
+  Windows Auto Color Management (WCG) is on, but no Advanced Color profile is associated with this display, so the SDR profiles shown below are read-only. Turn off Auto Color Management to manage SDR profiles, or click Add to associate an Advanced Color profile.
 "profile_associations.changing_system_defaults.warning": |-
   You are currently changing system defaults
 "profile_associations.use_my_settings": |-

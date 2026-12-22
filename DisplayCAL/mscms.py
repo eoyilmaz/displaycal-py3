@@ -173,8 +173,13 @@ def retry(
     retries: int = 5,
     base_delay: float = 0.1,
     retry_on: tuple[type[Exception], ...] = (Exception,),
+    no_retry_on: tuple[type[Exception], ...] = (),
 ) -> Callable[[Callable[F_Spec, F_Return]], Callable[F_Spec, F_Return]]:
-    """A simple retry decorator with exponential backoff for specified exceptions."""
+    """A simple retry decorator with exponential backoff for specified exceptions.
+
+    Exceptions in ``no_retry_on`` are raised right away, even if they are
+    subclasses of ``retry_on`` ones.
+    """
 
     def real_retry(func: Callable[F_Spec, F_Return]) -> Callable[F_Spec, F_Return]:
         @wraps(func)
@@ -196,6 +201,8 @@ def retry(
 
                 try:
                     return func(*args, **kwargs)
+                except no_retry_on:
+                    raise
                 except retry_on as e:
                     attempt += 1
                     last_exception = e
@@ -518,7 +525,9 @@ class WCSManager:
 
         logger.debug("Response listener thread loop finished")
 
-    @retry(retry_on=(RuntimeError, TimeoutError))
+    # NotImplementedError is a RuntimeError subclass, but retrying a call to
+    # an API the OS doesn't have only delays the error (#1119).
+    @retry(retry_on=(RuntimeError, TimeoutError), no_retry_on=(NotImplementedError,))
     def _call_wcs_method(self, method_name: str, *args: Any, **kwargs: Any) -> Any:  # noqa: ANN401
         if self._shutdown_event.is_set():
             raise WCSManagerShutdownError("WCSManager is set to shut down")
@@ -917,6 +926,72 @@ class WCSManager:
         """
         self._call_wcs_method(
             "SetUsePerUserProfiles", device_key, new_state, device_class
+        )
+
+    def add_display_color_profile_association(
+        self,
+        scope: WCS_PROF_SCOPE,
+        profile_name: str,
+        adapter_id_low: int,
+        adapter_id_high: int,
+        source_id: int,
+        set_as_default: bool = True,
+        associate_as_advanced_color: bool = False,
+    ) -> None:
+        """Associate a color profile with a display (SDR or Advanced Color)."""
+        self._call_wcs_method(
+            "AddDisplayColorProfileAssociation",
+            scope,
+            profile_name,
+            adapter_id_low,
+            adapter_id_high,
+            source_id,
+            set_as_default,
+            associate_as_advanced_color,
+        )
+
+    def remove_display_color_profile_association(
+        self,
+        scope: WCS_PROF_SCOPE,
+        profile_name: str,
+        adapter_id_low: int,
+        adapter_id_high: int,
+        source_id: int,
+        dissociate_advanced_color: bool = False,
+    ) -> None:
+        """Remove a color profile association from a display (SDR or Advanced Color)."""
+        self._call_wcs_method(
+            "RemoveDisplayColorProfileAssociation",
+            scope,
+            profile_name,
+            adapter_id_low,
+            adapter_id_high,
+            source_id,
+            dissociate_advanced_color,
+        )
+
+    def set_display_default_color_profile_association(
+        self,
+        scope: WCS_PROF_SCOPE,
+        profile_name: str,
+        adapter_id_low: int,
+        adapter_id_high: int,
+        source_id: int,
+        c_prof_type: COLORPROFILETYPE = COLORPROFILETYPE.CPT_ICC,
+        c_prof_subtype: COLORPROFILESUBTYPE = (
+            COLORPROFILESUBTYPE.CPST_STANDARD_DISPLAY_COLOR_MODE
+        ),
+    ) -> None:
+        """Set the default color profile for a display (SDR or Advanced Color)."""
+        self._call_wcs_method(
+            "SetDisplayDefaultColorProfileAssociation",
+            scope,
+            profile_name,
+            adapter_id_low,
+            adapter_id_high,
+            source_id,
+            c_prof_type,
+            c_prof_subtype,
         )
 
 

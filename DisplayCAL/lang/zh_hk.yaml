@@ -3094,6 +3094,18 @@
 "profile_associations": |-
   描述檔關聯...
 
+"profile_associations.advanced_color_fallback": |-
+  Advanced Color 已開啟，但這個顯示器沒有關聯任何 Advanced Color 描述檔，因此下方顯示的 SDR 描述檔為唯讀。請關閉 Advanced Color 以管理 SDR 描述檔，或按一下「加入」以關聯 Advanced Color 描述檔。
+
+"profile_associations.advanced_color_fallback.hdr": |-
+  Windows HDR 已開啟，但這個顯示器沒有關聯任何 HDR / Advanced Color 描述檔，因此下方顯示的 SDR 描述檔為唯讀。請關閉 HDR 以管理 SDR 描述檔，或按一下「加入」以關聯 HDR / Advanced Color 描述檔。
+
+"profile_associations.advanced_color_fallback.tooltip": |-
+  請關閉 HDR 或自動色彩管理以變更 SDR 描述檔關聯，或按一下「加入」以關聯 Advanced Color 描述檔。
+
+"profile_associations.advanced_color_fallback.wcg": |-
+  Windows 自動色彩管理 (WCG) 已開啟，但這個顯示器沒有關聯任何 Advanced Color 描述檔，因此下方顯示的 SDR 描述檔為唯讀。請關閉自動色彩管理以管理 SDR 描述檔，或按一下「加入」以關聯 Advanced Color 描述檔。
+
 "profile_associations.changing_system_defaults.warning": |-
   你現在正在變更系統預設值。
 

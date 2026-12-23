@@ -6,7 +6,9 @@ fixture. Display/port enumeration is stubbed so the tests need no Argyll install
 See ``DisplayCAL/ui/MAINFRAME_PORT_PLAN.md`` (Stage 3).
 """
 
+import configparser
 import os
+import pathlib
 import shutil
 import sys
 import threading
@@ -117,6 +119,31 @@ def _init_config():
     # the stub worker's empty lut_access on Linux.
     for key in ("use_separate_lut_access", "display_lut.link", "display_lut.number"):
         setcfg(key, config.DEFAULTS[key])
+
+
+@pytest.fixture(autouse=True)
+def config_file():
+    """Path of the config file, restored after the test.
+
+    Closing a ``MainWindow`` saves the config, which a later ``initcfg()`` of
+    another test would read.
+    """
+    path = pathlib.Path(config.CONFIG_HOME, f"{config.APPBASENAME}.ini")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    saved = path.read_bytes() if path.exists() else None
+    yield path
+    if saved is None:
+        path.unlink(missing_ok=True)
+    else:
+        path.write_bytes(saved)
+
+
+def _stored_config(path):
+    """Return the options in the config file, as the next start reads them."""
+    parser = configparser.RawConfigParser()
+    parser.optionxform = str
+    parser.read(path, encoding="utf-8")
+    return dict(parser["Default"])
 
 
 @pytest.fixture
@@ -5627,7 +5654,7 @@ def test_picking_new_settings_resets_the_report_output_profile(window, recent_fi
 
 @pytest.mark.parametrize("changed", (0, 1))
 def test_picking_a_missing_file_removes_it_from_the_list(
-    window, monkeypatch, recent_files, changed
+    window, monkeypatch, recent_files, config_file, changed
 ):
     """The loaded file stays selected, so delete acts on what is shown (#1185)."""
     current, missing = recent_files
@@ -5652,11 +5679,14 @@ def test_picking_a_missing_file_removes_it_from_the_list(
     # What the next start builds the list from
     assert missing not in mw.calibration_file.build_recent_calibrations()[0]
     assert current in mw.calibration_file.build_recent_calibrations()[0]
+    stored = _stored_config(config_file)["recent_cals"].split(os.pathsep)
+    assert missing not in stored
+    assert current in stored
 
 
 @pytest.mark.parametrize("delete_profile", (True, False))
 def test_deleted_file_stays_out_of_the_stored_list(
-    window, monkeypatch, recent_files, delete_profile
+    window, monkeypatch, recent_files, config_file, delete_profile
 ):
     """A deleted file doesn't come back after a restart (#1185)."""
     deleted, other = recent_files
@@ -5680,6 +5710,79 @@ def test_deleted_file_stays_out_of_the_stored_list(
     assert (deleted in stored) is not delete_profile
     assert (deleted in window.recent_cals) is not delete_profile
     assert other in stored
+    if delete_profile:
+        # Also on disk, without closing the window or loading another file
+        stored = _stored_config(config_file)
+        assert deleted not in stored["recent_cals"].split(os.pathsep)
+        assert other in stored["recent_cals"].split(os.pathsep)
+        assert stored["settings.changed"] == "1"
+    # Quitting doesn't bring it back, or lose a file that was kept
+    window.close()
+    stored = _stored_config(config_file)["recent_cals"].split(os.pathsep)
+    assert (deleted in stored) is not delete_profile
+    assert other in stored
+
+
+def test_closing_the_window_saves_the_config(window, config_file):
+    """Settings changed right before quitting aren't lost (#1185)."""
+    config_file.unlink(missing_ok=True)
+    setcfg("profile.name", "changed right before quitting")
+
+    window.close()
+
+    stored = _stored_config(config_file)
+    assert stored["profile.name"] == "changed right before quitting"
+
+
+@pytest.fixture
+def saved_position():
+    """Restore the stored window position after the test."""
+    keys = ("position.x", "position.y")
+    saved = [getcfg(key, False) for key in keys]
+    yield
+    for key, value in zip(keys, saved, strict=True):
+        setcfg(key, value)
+
+
+def test_window_position_is_restored_by_the_next_start(
+    window, config_file, saved_position
+):
+    """The position was stored under an unknown option, which isn't saved."""
+    window.show()
+    window.move(37, 41)
+    window.close()
+
+    stored = _stored_config(config_file)
+    assert (stored["position.x"], stored["position.y"]) == ("37", "41")
+    window._position_restored = False
+    window.move(0, 0)
+    window.show()
+    assert (window.pos().x(), window.pos().y()) == (37, 41)
+
+
+def test_window_position_off_screen_is_not_restored(window, saved_position):
+    """The display the window was on may be disconnected."""
+    setcfg("position.x", 20000)
+    setcfg("position.y", 20000)
+
+    window.show()
+
+    assert mw.QApplication.screenAt(window.frameGeometry().center()) is not None
+
+
+@pytest.mark.parametrize("state", ("isMinimized", "isMaximized", "isFullScreen"))
+def test_window_position_is_not_saved_in_other_window_states(
+    window, monkeypatch, saved_position, state
+):
+    window.show()
+    setcfg("position.x", 37)
+    setcfg("position.y", 41)
+    window.move(5, 6)
+    monkeypatch.setattr(window, state, lambda: True)
+
+    window.save_position()
+
+    assert (getcfg("position.x"), getcfg("position.y")) == (37, 41)
 
 
 def test_load_calibration_file_missing_path_is_noop(window):

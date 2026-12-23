@@ -127,7 +127,7 @@ from hashlib import md5
 from io import StringIO
 from typing import TYPE_CHECKING
 
-from qtpy.QtCore import QEvent, QSize, Qt, QThread, QTimer, Signal
+from qtpy.QtCore import QEvent, QPoint, QSize, Qt, QThread, QTimer, Signal
 from qtpy.QtGui import QAction, QActionGroup, QColor, QIcon, QPainter, QPixmap
 from qtpy.QtWidgets import (
     QApplication,
@@ -296,7 +296,7 @@ from DisplayCAL.worker import (
 )
 
 if TYPE_CHECKING:
-    from qtpy.QtGui import QPaintEvent, QScreen, QShowEvent
+    from qtpy.QtGui import QCloseEvent, QPaintEvent, QScreen, QShowEvent
 
 
 #: The settings tabs, in order: ``(config-ish key, icon name, label key)``.
@@ -10490,7 +10490,7 @@ class MainWindow(BaseWindow):
             self._apply_vcgt(True, silent=True)
 
     def _remove_recent_calibration(self, path: str) -> None:
-        """Remove a file from the recent list, also from the stored one.
+        """Remove a file from the recent list and save the configuration.
 
         Args:
             path (str): The path to remove.
@@ -10500,6 +10500,7 @@ class MainWindow(BaseWindow):
             self.recent_cals, self.presets
         )
         setcfg("recent_cals", os.pathsep.join(unpreseted))
+        writecfg()
 
     def _confirm_discard_changes(self) -> bool:
         """Ask whether to discard the unsaved settings, if there are any.
@@ -10948,9 +10949,9 @@ class MainWindow(BaseWindow):
                 + "\n\n"
                 + "\n".join(os.path.basename(path) for path in orphaned),
             )
+        setcfg("settings.changed", 1)
         if not os.path.exists(cal):
             self._remove_recent_calibration(cal)
-        setcfg("settings.changed", 1)
         self.update_controls()
 
     # -- misc --------------------------------------------------------------
@@ -10961,6 +10962,38 @@ class MainWindow(BaseWindow):
         The window is rebuilt (not retranslated live) on language change, so this
         is a no-op hook matching the other Qt windows' ``setup_language``.
         """
+
+    @property
+    def _pos_prefix(self) -> str:
+        """Share the ``position.*`` keys with the wx main window.
+
+        Returns:
+            str: The config key prefix.
+        """
+        return "position"
+
+    def restore_position(self) -> bool:
+        """Restore the saved position, unless it isn't on a screen any more.
+
+        Returns:
+            bool: True if the saved position was applied, False if there is none
+            or if the title bar would be out of reach there.
+        """
+        if not super().restore_position():
+            return False
+        frame = self.frameGeometry()
+        title_bar = QPoint(frame.center().x(), frame.top() + 10)
+        return QApplication.screenAt(title_bar) is not None
+
+    def save_position(self) -> None:
+        """Store the position, unless it isn't one the user moved the window to."""
+        if (
+            self._position_restored
+            and not self.isMinimized()
+            and not self.isMaximized()
+            and not self.isFullScreen()
+        ):
+            super().save_position()
 
     def showEvent(self, event: QShowEvent) -> None:  # noqa: N802 (Qt override)
         """Restore the saved position the first time the window is shown.
@@ -10977,6 +11010,15 @@ class MainWindow(BaseWindow):
             self._position_restored = True
             if not self.restore_position():
                 self._center_on_screen()
+
+    def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802 (Qt override)
+        """Save the configuration when the window is closed, like wx does.
+
+        Args:
+            event (QCloseEvent): The Qt close event.
+        """
+        super().closeEvent(event)
+        writecfg()
 
 
 def main() -> int:

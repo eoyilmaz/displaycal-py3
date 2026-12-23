@@ -12,6 +12,7 @@ import sys
 import threading
 import time
 from contextlib import suppress
+from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
 
@@ -1348,13 +1349,18 @@ def test_visual_whitepoint_editor_prisma_disable_processing_error_shows_critical
     ],
 )
 def test_prisma_reset_with_open_whitepoint_editor(
-    window, qapp, monkeypatch, tmp_path, outcome
+    window, qapp, monkeypatch, tmp_path, request, outcome
 ):
     from qtpy.QtCore import QTimer
 
     from DisplayCAL import patterngenerators
     from DisplayCAL.ui import patterngenerator_setup as pgs
 
+    # Accepting the dialog saves the host, put the preference back afterwards.
+    host_setting = "patterngenerator.prisma.host"
+    request.addfinalizer(
+        partial(setcfg, host_setting, getcfg(host_setting, fallback=False, raw=True))
+    )
     retry = outcome.endswith("-retry")
     cancel_busy = outcome.endswith("cancel-busy")
     patch_pending = retry or cancel_busy or outcome == "accept"

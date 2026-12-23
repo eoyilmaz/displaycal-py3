@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import faulthandler
 import io
 import os
 import pickle
 import signal
+import struct
 import sys
+import tempfile
 import threading
 import time
 from typing import TYPE_CHECKING
@@ -344,6 +347,34 @@ def _use_pool(pool: NonDaemonicPool) -> None:
     time.sleep(1)
 
 
+def _shut_down(pool: NonDaemonicPool, shutdown: str) -> None:
+    """Shut down the pool, fail with the stacks of all threads if it hangs."""
+
+    def stop() -> None:
+        getattr(pool, shutdown)()
+        pool.join()
+
+    thread = threading.Thread(target=stop, daemon=True)
+    thread.start()
+    thread.join(20)
+    if thread.is_alive():
+        # faulthandler needs a real file
+        with tempfile.TemporaryFile("w+") as stacks:
+            faulthandler.dump_traceback(stacks, all_threads=True)
+            stacks.seek(0)
+            pytest.fail(f"{shutdown}() is blocked:\n{stacks.read()}")
+    assert all(proc.exitcode is not None for proc in pool._all_workers)
+    for handler in (pool._worker_handler, pool._task_handler, pool._result_handler):
+        assert not handler.is_alive()
+
+
+def _kill_workers(pool: NonDaemonicPool) -> None:
+    """Kill all workers that are still running."""
+    for proc in pool._all_workers:
+        if proc.exitcode is None:
+            proc.kill()
+
+
 @pytest.mark.parametrize("shutdown", ("finish", "terminate"))
 def test_pool_shutdown_does_not_wait_for_the_lock_of_a_dead_worker(
     monkeypatch, shutdown
@@ -370,19 +401,46 @@ def test_pool_shutdown_does_not_wait_for_the_lock_of_a_dead_worker(
         if shutdown == "finish":
             pool._cache.clear()
 
-        def stop() -> None:
-            getattr(pool, shutdown)()
-            pool.join()
-
-        thread = threading.Thread(target=stop, daemon=True)
-        thread.start()
-        thread.join(20)
-        assert not thread.is_alive()
-        assert all(proc.exitcode is not None for proc in pool._all_workers)
+        _shut_down(pool, shutdown)
     finally:
-        for proc in pool._all_workers:
-            if proc.exitcode is None:
-                proc.kill()
+        _kill_workers(pool)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the queue has no write lock")
+@pytest.mark.parametrize("partial_result", (False, True), ids=("whole", "partial"))
+@pytest.mark.parametrize("shutdown", ("finish", "terminate"))
+def test_pool_shutdown_with_orphaned_result_lock(monkeypatch, shutdown, partial_result):
+    """A worker that died while it was sending a result doesn't block (#1207)."""
+    monkeypatch.setattr(multiprocess, "POOL_SHUTDOWN_TIMEOUT", 1)
+    pool = NonDaemonicPool(2)
+    try:
+        assert pool.apply_async(abs, (-1,)).get(20) == 1
+        # Nobody releases the lock, like after the death of its owner
+        assert pool._outqueue._wlock.acquire(timeout=5)
+        if partial_result:
+            # The size of the message without the message
+            os.write(pool._outqueue._writer.fileno(), struct.pack("!i", 1000))
+        _shut_down(pool, shutdown)
+    finally:
+        _kill_workers(pool)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="needs a byte stream")
+def test_pool_terminate_with_partially_read_task():
+    """A task that no worker can read doesn't block the task handler."""
+    pool = NonDaemonicPool(1)
+    try:
+        assert pool.apply_async(abs, (-1,)).get(20) == 1
+        worker = pool._pool[0]
+        # Too large for the pipe, so the task handler is blocked
+        os.kill(worker.pid, signal.SIGSTOP)
+        pool.apply_async(len, (bytes(1024 * 1024),))
+        assert pool._inqueue._reader.poll(5)
+        os.read(pool._inqueue._reader.fileno(), 100)
+        worker.kill()
+        _shut_down(pool, "terminate")
+    finally:
+        _kill_workers(pool)
 
 
 def test_pool_finish_lets_the_workers_exit_on_their_own():

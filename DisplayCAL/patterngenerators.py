@@ -30,7 +30,7 @@ from socket import (
 )
 from socketserver import TCPServer, ThreadingMixIn
 from threading import Lock
-from time import sleep
+from time import monotonic, sleep
 from typing import TYPE_CHECKING, Any, TextIO
 
 from DisplayCAL import localization as lang
@@ -47,6 +47,7 @@ _lock = threading.RLock()
 
 
 PRISMA_DEFAULT_PORT = 80
+PRISMA_RESET_TIMEOUT = 1.0
 RESOLVE_LS_DEFAULT_BITS = 8
 RESOLVE_DEFAULT_PORT = 20002
 RESOLVE_DEFAULT_BITS = 10
@@ -113,6 +114,7 @@ class GenHTTPPatternGeneratorClient:
         self.bits = bits
         self.use_video_levels = use_video_levels
         self.logfile = logfile
+        self._disconnect_lock = Lock()
 
     def wait(self) -> None:
         """Wait for the pattern generator server to be available."""
@@ -157,7 +159,7 @@ class GenHTTPPatternGeneratorClient:
                 return self._validate(resp, url, validate)
             raise http.client.HTTPException(f"{resp.status} {resp.reason}")
 
-    def _shutdown(self) -> None:
+    def _shutdown(self, connection: http.client.HTTPConnection) -> None:
         """Shutdown the pattern generator device connection."""
         # Override this method in subclass!
 
@@ -191,13 +193,19 @@ class GenHTTPPatternGeneratorClient:
                 del self.conn
             raise
 
-    def disconnect_client(self) -> None:
-        """Disconnect the current client and clean up resources."""
-        self.listening = False
-        if hasattr(self, "conn"):
-            self._shutdown()
-            self.conn.close()
-            del self.conn
+    def disconnect_client(self, *, cancelled: Callable[[], bool] | None = None) -> None:
+        """Disconnect the current client, unless a waiting caller cancelled."""
+        with self._disconnect_lock:
+            if cancelled is not None and cancelled():
+                return
+            self.listening = False
+            connection = getattr(self, "conn", None)
+            if connection is not None:
+                del self.conn
+                try:
+                    self._shutdown(connection)
+                finally:
+                    connection.close()
 
     def send(
         self,
@@ -434,15 +442,17 @@ class PrismaPatternGeneratorClient(GenHTTPPatternGeneratorClient):
                 self._listen_generation += 1
             self._listening = value
 
-    def listen(self) -> None:
-        """Start listening for Prisma devices on the local network."""
+    def listen(self, *, cancelled: Callable[[], bool] | None = None) -> None:
+        """Start listening for Prisma devices unless discovery was cancelled."""
         with self._listen_state_lock:
             generation = self._listen_generation
 
         with self._listen_lock:
             with self._listen_state_lock:
                 # A stop also cancels starts waiting on another bind.
-                if generation != self._listen_generation:
+                if generation != self._listen_generation or (
+                    cancelled is not None and cancelled()
+                ):
                     return
                 was_listening = self._listening
                 self._listening = True
@@ -695,10 +705,46 @@ class PrismaPatternGeneratorClient(GenHTTPPatternGeneratorClient):
             validate = {method: "Ok"}
         return self._request("GET", url, validate=validate)
 
-    def _shutdown(self) -> None:
-        """Shutdown the Prisma device connection."""
+    def _shutdown(self, connection: http.client.HTTPConnection) -> None:
+        """Attempt to reset the retired Prisma connection within a deadline."""
         with contextlib.suppress(Exception):
-            self.invoke("window", "off", {"sz": 10})
+            deadline = monotonic() + PRISMA_RESET_TIMEOUT
+            if connection.sock is None:
+                # HTTP/1.0 can close the previous socket after an ordinary
+                # command. The connection still knows the old, resolved peer.
+                connection.timeout = PRISMA_RESET_TIMEOUT
+                connection.connect()
+            sock = connection.sock
+            remaining = deadline - monotonic()
+            if remaining <= 0:
+                return
+            sock.settimeout(remaining)
+
+            connection.request("GET", "/window?m=off&sz=10")
+            # No caller needs the acknowledgment at interpreter exit, when
+            # starting a watchdog thread can hang or raise.
+            if sys.is_finalizing():
+                return
+
+            remaining = deadline - monotonic()
+            if remaining <= 0:
+                return
+
+            def interrupt() -> None:
+                with contextlib.suppress(OSError):
+                    sock.shutdown(SHUT_RDWR)
+
+            # A socket timeout only bounds inactivity. Shut the socket down
+            # at the deadline even if the peer keeps trickling response bytes.
+            timer = threading.Timer(remaining, interrupt)
+            timer.daemon = True
+            timer.start()
+            try:
+                with connection.getresponse() as response:
+                    response.read()
+            finally:
+                timer.cancel()
+                timer.join()
 
     def _validate(
         self, resp: HTTPResponse, url: str, validate: str | dict

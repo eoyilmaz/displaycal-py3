@@ -260,6 +260,47 @@ def test_button_focus_updates_tracked_index(window):
     assert window.index == 2
 
 
+@pytest.fixture
+def shown_window(window, qapp):
+    """A visible, active grid, so that Qt really moves the keyboard focus."""
+    window.show()
+    window.activateWindow()
+    _spin(qapp, 50)
+    window.parse_txt("key to take a reading\n")
+    return window
+
+
+@pytest.mark.parametrize("index", range(4))
+def test_click_measures_clicked_swatch_when_focus_moves(shown_window, index):
+    # Disabling the focused button makes Qt focus the next enabled one, which
+    # must not redirect the running measurement to that swatch (issue #1192).
+    from qtpy.QtCore import Qt
+    from qtpy.QtTest import QTest
+
+    QTest.mouseClick(shown_window.buttons[index], Qt.MouseButton.LeftButton)
+    assert shown_window.index == index
+    assert shown_window.results == {index: []}
+    assert "rgb(255, 255, 255)" in shown_window.panels[index].styleSheet()
+
+
+def test_clicking_through_all_swatches_records_every_result(shown_window, monkeypatch):
+    from qtpy.QtCore import Qt
+    from qtpy.QtTest import QTest
+
+    finished = []
+    monkeypatch.setattr(shown_window, "_finish_all", lambda: finished.append(True))
+    for index in range(4):
+        QTest.mouseClick(shown_window.buttons[index], Qt.MouseButton.LeftButton)
+        for _ in range(4):
+            shown_window.parse_txt("Result is XYZ: 50.000000 50.000000 50.000000")
+            shown_window.parse_txt("key to take a reading\n")
+        assert shown_window.index == index
+    assert {k: len(v) for k, v in shown_window.results.items()} == dict.fromkeys(
+        range(4), 4
+    )
+    assert finished == [True]
+
+
 # --- geometry ------------------------------------------------------------
 
 

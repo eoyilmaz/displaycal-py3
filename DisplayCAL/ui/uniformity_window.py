@@ -283,8 +283,12 @@ class UniformityWindow(BaseWindow):
     def _on_button_focus(self, index: int) -> None:
         """Track which swatch a bare keypress should apply to.
 
-        See :class:`_SwatchButton`.
+        See :class:`_SwatchButton`. Ignored while measuring: disabling the
+        focused button makes Qt focus the next enabled one, which must not
+        redirect the running measurement to another swatch (issue #1192).
         """
+        if self.is_measuring:
+            return
         self.index = index
 
     def _start_measure(self, index: int) -> None:

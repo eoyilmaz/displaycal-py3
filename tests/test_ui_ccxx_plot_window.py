@@ -157,6 +157,8 @@ class TestMainWindowHandler:
         # in test_ui_main_window.py's stub_worker fixture).
         monkeypatch.setattr(config, "get_display_profile", lambda *a, **k: None)
         saved = dict(config.CFG["Default"])
+        # Closing the window must not save the config of this test
+        monkeypatch.setattr("DisplayCAL.ui.main_window.writecfg", lambda: True)
         win = MainWindow()
         try:
             yield win

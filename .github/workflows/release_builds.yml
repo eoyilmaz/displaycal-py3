@@ -127,9 +127,6 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Install dependencies (${{ matrix.os }}-${{ matrix.architecture }})
-        run: brew install create-dmg
-
       - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v6
         with:
@@ -237,8 +234,8 @@ jobs:
           xattr -cr "$STAGING_DIR/DisplayCAL"
           ln -s /Applications "$STAGING_DIR/Applications"
 
-          create-dmg \
-            --volname "DisplayCAL-${{ github.ref_name }}" \
+          misc/build_macos_dmg.sh \
+            "DisplayCAL-${{ github.ref_name }}" \
             "dist/DisplayCAL-${{ github.ref_name }}-macOS-${TARGET_ARCH}.dmg" \
             "$STAGING_DIR"
 

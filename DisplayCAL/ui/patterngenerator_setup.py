@@ -41,8 +41,11 @@ from __future__ import annotations
 import os
 import socket
 import sys
+from collections.abc import Callable
+from contextlib import suppress
 from time import localtime, strftime
 from typing import TYPE_CHECKING
+from weakref import ref
 
 from qtpy.QtCore import QObject, Qt, QTimer, Signal
 from qtpy.QtWidgets import (
@@ -66,6 +69,8 @@ from DisplayCAL.ui.call_thread import CallThread
 from DisplayCAL.util_io import LineCache
 
 if TYPE_CHECKING:
+    from http.client import HTTPConnection
+
     from DisplayCAL.worker import Worker
 
 
@@ -110,7 +115,6 @@ class PrismaHostDialog(QDialog):
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
-        self._worker = worker
         self._upload = upload
         self._checking = False
         self._check_thread: CallThread | None = None
@@ -160,37 +164,74 @@ class PrismaHostDialog(QDialog):
         self._client_discovered.connect(self._on_client_discovered)
         self._update_ok_enabled()
 
-        if worker.patterngenerator:
-            worker.patterngenerator.disconnect_client()
-        else:
+        if not worker.patterngenerator:
             worker.setup_patterngenerator()
-        worker.patterngenerator.bind(
-            "on_client_added",
-            lambda addr_client: self._client_discovered.emit(addr_client[1]["name"]),
+        self._patterngenerator = worker.patterngenerator
+        self._unsubscribe_discovery: Callable[[], None] | None = (
+            self._subscribe_to_discovery()
         )
         self._discover_thread = CallThread(self._discover, parent=self)
         self._discover_thread.start()
 
+    def _subscribe_to_discovery(self) -> Callable[[], None]:
+        dialog_ref = ref(self)
+        client = self._patterngenerator
+
+        def relay(addr_client: tuple) -> None:
+            dialog = dialog_ref()
+            if dialog is not None:
+                name = addr_client[1]["name"]
+                # A receiver already selected for dispatch may race Qt teardown.
+                with suppress(RuntimeError, TypeError):
+                    dialog._client_discovered.emit(name)
+
+        def unsubscribe() -> None:
+            client.unbind("on_client_added", relay)
+
+        client.bind("on_client_added", relay)
+        self.destroyed.connect(unsubscribe)
+        return unsubscribe
+
     def _discover(self) -> None:
-        self._worker.patterngenerator.listen()
-        self._worker.patterngenerator.announce()
+        self._patterngenerator.listen()
+        self._patterngenerator.announce()
 
     def _on_client_discovered(self, name: str) -> None:
+        if self._unsubscribe_discovery is None:
+            return
         if sys.platform != "win32" and not name.endswith(".local"):
             name += ".local"
         if self.host_ctrl.findText(name) < 0:
+            typed_host = self.host_ctrl.currentText()
+            previous_index = self.host_ctrl.currentIndex()
+            editor = self.host_ctrl.lineEdit()
+            cursor = editor.cursorPosition()
+            selection_start, selection_end = (
+                editor.selectionStart(),
+                editor.selectionEnd(),
+            )
             self.host_ctrl.addItem(name)
+            if typed_host and self.host_ctrl.currentText() != typed_host:
+                self.host_ctrl.setCurrentIndex(previous_index)
+                self.host_ctrl.setEditText(typed_host)
+                if selection_start < 0:
+                    editor.setCursorPosition(cursor)
+                else:
+                    anchor = (
+                        selection_end if cursor == selection_start else selection_start
+                    )
+                    editor.setSelection(anchor, cursor - anchor)
         if not self.host_ctrl.currentText():
             self.host_ctrl.setCurrentIndex(0)
 
     def _update_ok_enabled(self) -> None:
         self.buttons.button(QDialogButtonBox.Ok).setEnabled(
-            bool(self.host_ctrl.currentText())
+            bool(self.host_ctrl.currentText()) and self._check_thread is None
         )
 
     def _check_and_accept(self) -> None:
         host = self.host_ctrl.currentText()
-        if not host or self._checking:
+        if not host or self._check_thread is not None:
             return
         self._checking = True
         self.error_label.setText(lang.getstr("please_wait"))
@@ -200,18 +241,23 @@ class PrismaHostDialog(QDialog):
         self._check_thread.done.connect(self._on_host_checked)
         self._check_thread.start()
 
-    def _check_host(self, host: str) -> str | Exception:
-        try:
-            ip = socket.gethostbyname(host)
-            self._worker.patterngenerator.host = ip
-            self._worker.patterngenerator.connect()
-        except OSError as exception:
-            return exception
-        return ip
+    def _check_host(self, host: str) -> tuple[str, HTTPConnection]:
+        ip = socket.gethostbyname(host)
+        return host, self._patterngenerator.open_connection(ip)
 
-    def _on_host_checked(self, result: object) -> None:
-        self._checking = False
+    def _on_host_checked(self, result: tuple[str, HTTPConnection] | Exception) -> None:
+        if self._check_thread is not None:
+            # The queued result owns the connection until we adopt or close
+            # it. The parented thread must not retain another reference.
+            self._check_thread.result = None
         self._check_thread = None
+        if not self._checking:
+            if not isinstance(result, Exception):
+                _, connection = result
+                connection.close()
+            self._update_ok_enabled()
+            return
+        self._checking = False
         if isinstance(result, Exception):
             self.error_label.setStyleSheet("color: #cc0000")
             if isinstance(result, socket.gaierror):
@@ -220,12 +266,21 @@ class PrismaHostDialog(QDialog):
                 self.error_label.setText(str(result))
             self._update_ok_enabled()
         else:
+            host, connection = result
+            self._patterngenerator.disconnect_client()
+            self._patterngenerator.host = self._patterngenerator.ip = connection.host
+            self._patterngenerator.conn = connection
+            self.host_ctrl.setCurrentText(host)
             self.accept()
 
     def done(self, result: int) -> None:
         """Stop the pattern generator listening, then close the dialog."""
-        if self._worker.patterngenerator:
-            self._worker.patterngenerator.listening = False
+        # A pending connection can finish after the dialog has closed.
+        self._checking = False
+        if self._unsubscribe_discovery is not None:
+            self._unsubscribe_discovery()
+            self._unsubscribe_discovery = None
+        self._patterngenerator.listening = False
         if result == QDialog.Accepted:
             setcfg("patterngenerator.prisma.host", self.host_ctrl.currentText())
             if self._upload and self.preset_ctrl is not None:

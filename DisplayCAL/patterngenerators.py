@@ -29,6 +29,7 @@ from socket import (
     socket,
 )
 from socketserver import TCPServer, ThreadingMixIn
+from threading import Lock
 from time import sleep
 from typing import TYPE_CHECKING, Any, TextIO
 
@@ -170,14 +171,24 @@ class GenHTTPPatternGeneratorClient:
         """
         # Override this method in subclass!
 
+    def open_connection(self, ip: str) -> http.client.HTTPConnection:
+        """Open a connection to a resolved address without changing the client."""
+        connection = http.client.HTTPConnection(ip, self.port)
+        try:
+            connection.connect()
+        except (OSError, http.client.HTTPException):
+            connection.close()
+            raise
+        return connection
+
     def connect(self) -> None:
         """Connect to the pattern generator server."""
         self.ip = gethostbyname(self.host)
-        self.conn = http.client.HTTPConnection(self.ip, self.port)
         try:
-            self.conn.connect()
+            self.conn = self.open_connection(self.ip)
         except (OSError, http.client.HTTPException):
-            del self.conn
+            if hasattr(self, "conn"):
+                del self.conn
             raise
 
     def disconnect_client(self) -> None:
@@ -401,37 +412,84 @@ class PrismaPatternGeneratorClient(GenHTTPPatternGeneratorClient):
         self.broadcast_request_port = 7737
         self.broadcast_response_port = 7747
         self.debug = 0
-        self.listening = False
+        self._listen_lock = Lock()
+        self._listen_state_lock = Lock()
+        self._listen_generation = 0
+        self._listening = False
         self._event_handlers = {"on_client_added": []}
         self.broadcast_ip = "255.255.255.255"
         self.prismas = {}
         self._size = 10
         self._enable_processing = True
 
+    @property
+    def listening(self) -> bool:
+        """Return whether discovery has been started and not stopped."""
+        return self._listening
+
+    @listening.setter
+    def listening(self, value: bool) -> None:
+        with self._listen_state_lock:
+            if not value:
+                self._listen_generation += 1
+            self._listening = value
+
     def listen(self) -> None:
         """Start listening for Prisma devices on the local network."""
-        self.listening = True
-        port = self.broadcast_response_port
-        if (self.broadcast_ip, port) in self._cast_sockets:
-            return
-        sock = socket(AF_INET, SOCK_DGRAM)
-        sock.setsockopt(SOL_SOCKET, SO_REUSEADDR, 1)
-        sock.setsockopt(SOL_SOCKET, SO_BROADCAST, 1)
-        sock.settimeout(0)
-        try:
-            sock.bind(("", port))
-            thread = threading.Thread(
-                target=self._cast_receive_handler,
-                name=(
-                    "PrismaPatternGeneratorClient.BroadcastHandler["
-                    f"{self.broadcast_ip}:{port}]"
-                ),
-                args=(sock, self.broadcast_ip, port),
-            )
-            self._threads.append(thread)
-            thread.start()
-        except OSError as exception:
-            print(f"PrismaPatternGeneratorClient: UDP Port {port:d}: {exception:s}")
+        with self._listen_state_lock:
+            generation = self._listen_generation
+
+        with self._listen_lock:
+            with self._listen_state_lock:
+                # A stop also cancels starts waiting on another bind.
+                if generation != self._listen_generation:
+                    return
+                was_listening = self._listening
+                self._listening = True
+
+            host, port = self.broadcast_ip, self.broadcast_response_port
+            if (host, port) in self._cast_sockets:
+                return
+
+            sock = None
+            try:
+                sock = socket(AF_INET, SOCK_DGRAM)
+                sock.setsockopt(SOL_SOCKET, SO_REUSEADDR, 1)
+                sock.setsockopt(SOL_SOCKET, SO_BROADCAST, 1)
+                sock.settimeout(0)
+                sock.bind(("", port))
+                if self.listening:
+                    thread = threading.Thread(
+                        target=self._cast_receive_handler,
+                        name=f"PrismaPatternGeneratorClient.BroadcastHandler[{host}:{port}]",
+                        args=(sock, host, port),
+                    )
+                    thread.start()
+                    self._cast_sockets[(host, port)] = sock
+                    self._threads.append(thread)
+                    return
+            except (OSError, RuntimeError) as exception:
+                if not was_listening:
+                    with self._listen_state_lock:
+                        if generation == self._listen_generation:
+                            self._listening = False
+                if sock is not None:
+                    sock.close()
+                if isinstance(exception, RuntimeError):
+                    raise
+                print(f"PrismaPatternGeneratorClient: UDP Port {port:d}: {exception}")
+                return
+
+            sock.close()
+
+    def _close_cast_receiver(self, sock: socket, host: str, port: int) -> None:
+        """Release the registered receiver while the discovery lock is held."""
+        if self._cast_sockets.get((host, port)) is sock:
+            self._cast_sockets.pop((host, port))
+            _shutdown(sock, (host, port))
+            if not self._cast_sockets:
+                with self._listen_state_lock:
+                    self._listening = False
 
     def _cast_receive_handler(self, sock: socket, host: str, port: int) -> None:
         """Receive broadcast messages from Prisma devices.
@@ -447,44 +505,58 @@ class PrismaPatternGeneratorClient(GenHTTPPatternGeneratorClient):
                 "PrismaPatternGeneratorClient: Entering receiver thread for "
                 f"{cast:s} port {port:d}"
             )
-        self._cast_sockets[(host, port)] = sock
-        while getattr(self, "listening", False):
-            try:
-                data, addr = sock.recvfrom(4096)
-            except TimeoutError as exception:
-                print(
-                    "PrismaPatternGeneratorClient: In receiver thread for "
-                    f"{cast:s} port {port:d}:",
-                    exception,
-                )
-                continue
-            except OSError as exception:
-                if exception.errno == errno.EWOULDBLOCK:
-                    sleep(0.05)
-                    continue
-                if exception.errno != errno.ECONNRESET or self.debug:
+        try:
+            while True:
+                try:
+                    with self._listen_lock:
+                        if not self.listening:
+                            self._close_cast_receiver(sock, host, port)
+                            break
+                        try:
+                            data, addr = sock.recvfrom(4096)
+                        except TimeoutError:
+                            raise
+                        except OSError as exception:
+                            # Retire a failed socket before another listen()
+                            # can see its registration. The read is nonblocking.
+                            if exception.errno != errno.EWOULDBLOCK:
+                                self._close_cast_receiver(sock, host, port)
+                            raise
+                except TimeoutError as exception:
                     print(
                         "PrismaPatternGeneratorClient: In receiver thread for "
                         f"{cast:s} port {port:d}:",
                         exception,
                     )
-                break
-            else:
-                with _lock:
-                    if self.debug:
+                    continue
+                except OSError as exception:
+                    if exception.errno == errno.EWOULDBLOCK:
+                        sleep(0.05)
+                        continue
+                    if exception.errno != errno.ECONNRESET or self.debug:
                         print(
-                            "PrismaPatternGeneratorClient: Received "
-                            f"{cast} from {addr[0]}:{addr[1]}: {data}"
+                            "PrismaPatternGeneratorClient: In receiver thread for "
+                            f"{cast:s} port {port:d}:",
+                            exception,
                         )
-                    if data.startswith(self.prod_oem):
-                        name = data[8:32].rstrip(b"\0").decode("utf-8", "replace")
-                        serial = data[32:].rstrip(b"\0").decode("utf-8", "replace")
-                        self.prismas[addr[0]] = {"serial": serial, "name": name}
-                        self._dispatch_event(
-                            "on_client_added", (addr, self.prismas[addr[0]])
-                        )
-        self._cast_sockets.pop((host, port))
-        _shutdown(sock, (host, port))
+                    break
+                else:
+                    with _lock:
+                        if self.debug:
+                            print(
+                                "PrismaPatternGeneratorClient: Received "
+                                f"{cast} from {addr[0]}:{addr[1]}: {data}"
+                            )
+                        if data.startswith(self.prod_oem):
+                            name = data[8:32].rstrip(b"\0").decode("utf-8", "replace")
+                            serial = data[32:].rstrip(b"\0").decode("utf-8", "replace")
+                            self.prismas[addr[0]] = {"serial": serial, "name": name}
+                            self._dispatch_event(
+                                "on_client_added", (addr, self.prismas[addr[0]])
+                            )
+        finally:
+            with self._listen_lock:
+                self._close_cast_receiver(sock, host, port)
         if self.debug:
             print(
                 f"PrismaPatternGeneratorClient: Exiting {cast:s} "
@@ -520,7 +592,7 @@ class PrismaPatternGeneratorClient(GenHTTPPatternGeneratorClient):
 
     def unbind(
         self, event_name: str, handler: None | Callable = None
-    ) -> None | Callable:
+    ) -> None | Callable | list[Callable]:
         """Unbind (remove) a handler from an event.
 
         If handler is None, remove all handlers for the event.
@@ -531,17 +603,17 @@ class PrismaPatternGeneratorClient(GenHTTPPatternGeneratorClient):
                 None, remove all handlers for the event. Defaults to None.
 
         Returns:
-            None | Callable: The removed handler if it was found, or None if no
-                handler was found for the event.
+            The removed handler, all removed handlers if none was specified,
+            or None if there was nothing to remove.
         """
-        if event_name not in self._event_handlers:
-            return None
+        if handler is None:
+            return self._event_handlers.pop(event_name, None)
 
-        if handler in self._event_handlers[event_name]:
-            self._event_handlers[event_name].remove(handler)
+        handlers = self._event_handlers.get(event_name, [])
+        if handler in handlers:
+            handlers.remove(handler)
             return handler
-
-        return self._event_handlers.pop(event_name)
+        return None
 
     def _dispatch_event(self, event_name: str, event_data: None | Any = None) -> None:  # noqa: ANN401
         """Dispatch events.
@@ -553,7 +625,7 @@ class PrismaPatternGeneratorClient(GenHTTPPatternGeneratorClient):
         """
         if self.debug:
             print("PrismaPatternGeneratorClient: Dispatching", event_name)
-        for handler in self._event_handlers.get(event_name, []):
+        for handler in tuple(self._event_handlers.get(event_name, ())):
             handler(event_data)
 
     def _get_rgb(

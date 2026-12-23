@@ -301,6 +301,66 @@ def test_clicking_through_all_swatches_records_every_result(shown_window, monkey
     assert finished == [True]
 
 
+@pytest.fixture
+def no_button_tab_focus(shown_window):
+    """Mimic macOS, where Qt by default doesn't let Tab focus buttons."""
+    from qtpy.QtCore import Qt
+
+    for button in shown_window.buttons:
+        button.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
+    shown_window.buttons[0].setFocus()
+    return shown_window
+
+
+@pytest.mark.parametrize(
+    "key, expected", [("Key_Tab", [1, 2, 3, 0]), ("Key_Backtab", [3, 2, 1, 0])]
+)
+def test_tab_moves_between_swatches_without_measuring(
+    no_button_tab_focus, key, expected
+):
+    from qtpy.QtCore import Qt
+    from qtpy.QtTest import QTest
+
+    window = no_button_tab_focus
+    visited = []
+    for _ in range(4):
+        QTest.keyClick(window.focusWidget(), getattr(Qt.Key, key))
+        assert window.focusWidget() is window.buttons[window.index]
+        visited.append(window.index)
+    assert visited == expected
+    assert window.is_measuring is False
+    assert window.results == {}
+
+
+def test_key_after_tab_measures_the_next_swatch(no_button_tab_focus):
+    from qtpy.QtCore import Qt
+    from qtpy.QtTest import QTest
+
+    window = no_button_tab_focus
+    QTest.keyClick(window.focusWidget(), Qt.Key.Key_Tab)
+    QTest.keyClick(window.focusWidget(), Qt.Key.Key_A)
+    assert window.results == {1: []}
+
+
+def test_tab_is_ignored_while_measuring(no_button_tab_focus):
+    from qtpy.QtCore import Qt
+    from qtpy.QtTest import QTest
+
+    window = no_button_tab_focus
+    window._start_measure(1)
+    QTest.keyClick(window, Qt.Key.Key_Tab)
+    assert window.index == 1
+    assert window.results == {1: []}
+
+
+def test_ctrl_tab_does_not_measure(no_button_tab_focus):
+    from qtpy.QtCore import Qt
+
+    window = no_button_tab_focus
+    window.keyPressEvent(_key_event(Qt.Key.Key_Tab, "\t"))
+    assert window.is_measuring is False
+
+
 # --- geometry ------------------------------------------------------------
 
 

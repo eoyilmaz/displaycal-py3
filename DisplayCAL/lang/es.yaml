@@ -2073,6 +2073,14 @@
   Actualizar perfil
 "profile_associations": |-
   Asociaciones de perfiles...
+"profile_associations.advanced_color_fallback": |-
+  Advanced Color está activado, pero no hay ningún perfil Advanced Color asociado a esta pantalla, por lo que los perfiles SDR que se muestran a continuación son de solo lectura. Desactive Advanced Color para administrar los perfiles SDR o haga clic en “Añadir” para asociar un perfil Advanced Color.
+"profile_associations.advanced_color_fallback.hdr": |-
+  El HDR de Windows está activado, pero no hay ningún perfil HDR / Advanced Color asociado a esta pantalla, por lo que los perfiles SDR que se muestran a continuación son de solo lectura. Desactive el HDR para administrar los perfiles SDR o haga clic en “Añadir” para asociar un perfil HDR / Advanced Color.
+"profile_associations.advanced_color_fallback.tooltip": |-
+  Desactive el HDR o la administración automática del color para cambiar las asociaciones de perfiles SDR, o haga clic en “Añadir” para asociar un perfil Advanced Color.
+"profile_associations.advanced_color_fallback.wcg": |-
+  La administración automática del color (WCG) de Windows está activada, pero no hay ningún perfil Advanced Color asociado a esta pantalla, por lo que los perfiles SDR que se muestran a continuación son de solo lectura. Desactive la administración automática del color para administrar los perfiles SDR o haga clic en “Añadir” para asociar un perfil Advanced Color.
 "profile_associations.changing_system_defaults.warning": |-
   Actualmente está cambiando los valores predeterminados del sistema
 "profile_associations.use_my_settings": |-

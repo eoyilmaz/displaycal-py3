@@ -227,7 +227,7 @@ class TestWebCheckController:
         # application (#1062)
         monkeypatch.setattr(ccio, "http_request", lambda *a, **k: False)
         monkeypatch.setattr(ccio.QMessageBox, "information", lambda *a, **k: None)
-        threads = _record_threads(monkeypatch, ccio, "_CallThread")
+        threads = _record_threads(monkeypatch, ccio, "CallThread")
         controller = ccio.WebCheckController(worker, None)
         finished = []
         controller.finished.connect(lambda: finished.append(True))
@@ -394,7 +394,7 @@ class TestImportController:
         )
         monkeypatch.setattr(ccio.QMessageBox, "information", lambda *a, **k: None)
         monkeypatch.setattr(ccio.QMessageBox, "critical", lambda *a, **k: None)
-        threads = _record_threads(monkeypatch, ccio, "_CallThread")
+        threads = _record_threads(monkeypatch, ccio, "CallThread")
         controller = ccio.ImportController(worker, None)
         finished = []
         controller.finished.connect(lambda: finished.append(True))
@@ -488,7 +488,7 @@ class TestUploadController:
 
         responses = [_DupResp(), _PostResp()]
         monkeypatch.setattr(ccio, "http_request", lambda *a, **k: responses.pop(0))
-        threads = _record_threads(monkeypatch, ccio, "_CallThread")
+        threads = _record_threads(monkeypatch, ccio, "CallThread")
         controller = ccio.UploadController(worker, None)
         finished = []
         controller.finished.connect(lambda: finished.append(True))

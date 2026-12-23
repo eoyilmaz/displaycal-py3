@@ -46,10 +46,9 @@ from __future__ import annotations
 import json as json_module
 import os
 import sys
-from collections.abc import Callable
 from typing import TYPE_CHECKING
 
-from qtpy.QtCore import QObject, Qt, QThread, Signal
+from qtpy.QtCore import QObject, Qt, Signal
 from qtpy.QtWidgets import (
     QCheckBox,
     QDialog,
@@ -74,6 +73,7 @@ from DisplayCAL.meta import DOMAIN
 from DisplayCAL.meta import NAME as APPNAME
 from DisplayCAL.ui import file_dialog, message_box
 from DisplayCAL.ui.base_window import BaseWindow
+from DisplayCAL.ui.call_thread import CallThread
 from DisplayCAL.ui.measurement_flow import observer_items
 from DisplayCAL.ui.worker_runner import PasswordPromptAdapter
 from DisplayCAL.worker import Worker, check_create_dir, http_request
@@ -92,32 +92,6 @@ _IMPORTER_DEFS = (
     ("icd", "iColor Display", ("DTP94", "i1 Display 2", "Spyder2", "Spyder3")),
     ("spyd4", "Spyder4/5", ("Spyder4", "Spyder5")),
 )
-
-
-class _CallThread(QThread):
-    """Run a zero-argument callable off the GUI thread.
-
-    Args:
-        func: Callable returning a result (or raising, in which case the
-            exception is delivered via :attr:`done` instead of propagating).
-        parent (QObject | None): Optional Qt parent.
-    """
-
-    #: Emitted with the callable's return value, or an ``Exception`` instance.
-    done = Signal(object)
-
-    def __init__(
-        self, func: Callable[[], object], parent: QObject | None = None
-    ) -> None:
-        super().__init__(parent)
-        self._func = func
-
-    def run(self) -> None:
-        try:
-            result = self._func()
-        except Exception as exception:  # noqa: BLE001  (reported on GUI thread)
-            result = exception
-        self.done.emit(result)
 
 
 def _indeterminate_progress(title: str, parent: QWidget | None) -> QProgressDialog:
@@ -288,7 +262,7 @@ class WebCheckController(QObject):
         super().__init__(parent)
         self._worker = worker
         self._parent = parent
-        self._thread: _CallThread | None = None
+        self._thread: CallThread | None = None
         self._progress: QProgressDialog | None = None
 
     def run(self) -> None:
@@ -296,7 +270,7 @@ class WebCheckController(QObject):
         self._progress = _indeterminate_progress(
             lang.getstr("colorimeter_correction.web_check"), self._parent
         )
-        self._thread = _CallThread(self._fetch, parent=self)
+        self._thread = CallThread(self._fetch, parent=self)
         self._thread.done.connect(self._on_fetched)
         self._thread.start()
 
@@ -441,7 +415,7 @@ class ImportController(QObject):
             # Worker.authenticate(); wire the Qt password prompt regardless of
             # which window constructed this Worker.
             worker.password_prompt = PasswordPromptAdapter(parent=parent)
-        self._thread: _CallThread | None = None
+        self._thread: CallThread | None = None
         self._progress: QProgressDialog | None = None
         self._oeminst = get_argyll_util("oeminst")
         self._i1d3ccss = None if self._oeminst else get_argyll_util("i1d3ccss")
@@ -479,12 +453,12 @@ class ImportController(QObject):
         self._progress = _indeterminate_progress(
             lang.getstr("colorimeter_correction.import"), self._parent
         )
-        self._thread = _CallThread(self._do_import, parent=self)
+        self._thread = CallThread(self._do_import, parent=self)
         self._thread.done.connect(self._on_done)
         self._thread.start()
 
     def _do_import(self) -> tuple:
-        """Run on :class:`_CallThread`. Mirrors the wx producer's body."""
+        """Run on :class:`CallThread`. Mirrors the wx producer's body."""
         result: bool | Exception | None = None
         i1d3 = spyd4 = icd = False
         paths = list(self._paths)
@@ -615,7 +589,7 @@ class UploadController(QObject):
         super().__init__(parent)
         self._worker = worker
         self._parent = parent
-        self._thread: _CallThread | None = None
+        self._thread: CallThread | None = None
         self._progress: QProgressDialog | None = None
 
     def run(self, path: str | None = None) -> None:
@@ -654,7 +628,7 @@ class UploadController(QObject):
 
         self._params = ccxx_helpers.build_upload_params(cgats)
         self._progress = _indeterminate_progress(title, self._parent)
-        self._thread = _CallThread(self._do_upload, parent=self)
+        self._thread = CallThread(self._do_upload, parent=self)
         self._thread.done.connect(self._on_done)
         self._thread.start()
 

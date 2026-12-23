@@ -10998,7 +10998,13 @@ class MainFrame(ReportFrame, BaseFrame, LUT3DMixin):
             dlg.ok.Bind(wx.EVT_BUTTON, check_host_handler)
             dlg.ok.Enable(bool(host))
             if self.worker.patterngenerator:
-                self.worker.patterngenerator.disconnect_client()
+                try:
+                    self.worker.patterngenerator.disconnect_client()
+                except OSError as exception:
+                    # Another request still holds the connection
+                    dlg.Destroy()
+                    show_result_dialog(exception, parent)
+                    return None
             else:
                 self.worker.setup_patterngenerator()
             wx.CallAfter(thread.start)

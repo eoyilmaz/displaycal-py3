@@ -42,10 +42,16 @@ import os
 import socket
 import sys
 from collections.abc import Callable
+from concurrent.futures import Future, InvalidStateError
+from contextlib import suppress
+from dataclasses import dataclass
+from functools import partial
+from threading import Event, Thread
 from time import localtime, strftime
 from typing import TYPE_CHECKING
+from weakref import ref
 
-from qtpy.QtCore import QObject, Qt, QThread, QTimer, Signal
+from qtpy.QtCore import QObject, Qt, QTimer, Signal
 from qtpy.QtWidgets import (
     QComboBox,
     QDialog,
@@ -63,36 +69,100 @@ from DisplayCAL.config import getcfg, setcfg
 from DisplayCAL.debughelpers import Error, Info
 from DisplayCAL.meta import NAME as APPNAME
 from DisplayCAL.ui import message_box
+from DisplayCAL.ui.call_thread import CallThread
 from DisplayCAL.util_io import LineCache
 
 if TYPE_CHECKING:
+    from http.client import HTTPConnection
+
+    from DisplayCAL.patterngenerators import PrismaPatternGeneratorClient
     from DisplayCAL.worker import Worker
 
 
-class _CallThread(QThread):
-    """Run a zero-argument callable off the GUI thread."""
+class _PrismaHostCheck:
+    """Own a checked connection until the dialog takes it or cancels.
 
-    #: Emitted with the callable's return value, or an ``Exception`` instance.
-    done = Signal(object)
+    This doesn't use :class:`CallThread` on purpose. DNS, connect and reset can
+    block for longer than the dialog lives, and a ``QThread`` parented to the
+    dialog can't outlive it, destroying a running one aborts the application
+    (#1062). A daemon thread can be left behind, and the dialog polls the future
+    because the thread must not signal a dialog that may already be deleted.
+    """
 
-    def __init__(
-        self, func: Callable[[], object], parent: QObject | None = None
-    ) -> None:
-        super().__init__(parent)
-        self._func = func
-        #: Set directly (not just carried by :attr:`done`) so a caller that
-        #: blocks on :meth:`QThread.wait` instead of pumping the event loop
-        #: -- as :func:`connect_madvr` does -- can read the outcome without
-        #: needing a delivered (necessarily queued, cross-thread) signal.
-        self.result: object = None
+    def __init__(self, client: PrismaPatternGeneratorClient) -> None:
+        self._client = client
+        self._pending: Future[tuple[str, HTTPConnection] | Exception] | None = None
 
-    def run(self) -> None:
+    def start(self, host: str) -> None:
+        """Resolve, connect and reset the previous peer off the GUI thread."""
+        # This future carries the result. It stays cancellable while the
+        # daemon thread is in DNS, connect or reset.
+        pending = self._pending = Future()
+        previous = getattr(self._client, "conn", None)
+        thread = Thread(
+            target=self._run,
+            args=(host, pending, previous),
+            name="PrismaHostCheck",
+            daemon=True,
+        )
         try:
-            result = self._func()
-        except Exception as exception:  # noqa: BLE001  (reported on GUI thread)
+            thread.start()
+        except RuntimeError as exception:
+            pending.set_result(exception)
+
+    def _run(
+        self,
+        host: str,
+        pending: Future[tuple[str, HTTPConnection] | Exception],
+        previous: HTTPConnection | None,
+    ) -> None:
+        try:
+            ip = socket.gethostbyname(host)
+            if pending.cancelled():
+                return
+            connection = self._client.open_connection(ip)
+            try:
+                self._client.disconnect_client(
+                    cancelled=pending.cancelled, expected_connection=previous
+                )
+            except Exception:
+                connection.close()
+                raise
+        except Exception as exception:  # noqa: BLE001 (reported on GUI thread)
             result = exception
-        self.result = result
-        self.done.emit(result)
+        else:
+            result = host, connection
+
+        try:
+            pending.set_result(result)
+        except InvalidStateError:
+            # Cancellation won the race to claim the result.
+            if isinstance(result, tuple):
+                result[1].close()
+
+    def take_result(self) -> tuple[str, HTTPConnection] | Exception | None:
+        """Transfer the completed outcome to the GUI without waiting."""
+        if self._pending is None or not self._pending.done():
+            return None
+        result = self._pending.result()
+        self._pending = None
+        return result
+
+    def cancel(self) -> None:
+        """Discard the candidate even if its result has already arrived."""
+        pending, self._pending = self._pending, None
+        if pending is not None and not pending.cancel():
+            result = pending.result()
+            if isinstance(result, tuple):
+                result[1].close()
+
+
+@dataclass(frozen=True)
+class _PrismaUpload:
+    """The destination filename and connection chosen in the host dialog."""
+
+    filename: str
+    connection: HTTPConnection
 
 
 def prisma_upload_filename(lut3d_path: str) -> str:
@@ -136,11 +206,11 @@ class PrismaHostDialog(QDialog):
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
-        self._worker = worker
         self._upload = upload
-        self._checking = False
-        self._check_thread: _CallThread | None = None
-        self._discover_thread: _CallThread | None = None
+        self._check_timer = QTimer(self)
+        self._check_timer.setInterval(20)
+        self._check_timer.timeout.connect(self._on_host_checked)
+        self.checked_connection: HTTPConnection | None = None
         self.filename = ""
         self.setWindowTitle(title)
 
@@ -186,72 +256,121 @@ class PrismaHostDialog(QDialog):
         self._client_discovered.connect(self._on_client_discovered)
         self._update_ok_enabled()
 
-        if worker.patterngenerator:
-            worker.patterngenerator.disconnect_client()
-        else:
+        if not worker.patterngenerator:
             worker.setup_patterngenerator()
-        worker.patterngenerator.bind(
-            "on_client_added",
-            lambda addr_client: self._client_discovered.emit(addr_client[1]["name"]),
-        )
-        self._discover_thread = _CallThread(self._discover, parent=self)
-        self._discover_thread.start()
+        self._patterngenerator = worker.patterngenerator
+        self._check = _PrismaHostCheck(self._patterngenerator)
+        self.destroyed.connect(self._check.cancel)
+        self._unsubscribe_discovery: Callable[[], None] | None = self._start_discovery()
 
-    def _discover(self) -> None:
-        self._worker.patterngenerator.listen()
-        self._worker.patterngenerator.announce()
+    def _start_discovery(self) -> Callable[[], None]:
+        dialog_ref = ref(self)
+        client = self._patterngenerator
+        stopped = Event()
+
+        def relay(addr_client: tuple) -> None:
+            dialog = dialog_ref()
+            if dialog is not None:
+                name = addr_client[1]["name"]
+                # A receiver already selected for dispatch may race Qt teardown.
+                with suppress(RuntimeError, TypeError):
+                    dialog._client_discovered.emit(name)
+
+        def unsubscribe() -> None:
+            if not stopped.is_set():
+                stopped.set()
+                client.unbind("on_client_added", relay)
+                client.listening = False
+
+        def discover() -> None:
+            with suppress(OSError, RuntimeError):
+                client.listen(cancelled=stopped.is_set)
+                if not stopped.is_set():
+                    client.announce()
+
+        client.bind("on_client_added", relay)
+        self.destroyed.connect(unsubscribe)
+        self._discover_thread = Thread(
+            target=discover, name="PrismaDiscovery", daemon=True
+        )
+        self._discover_thread.start()
+        return unsubscribe
 
     def _on_client_discovered(self, name: str) -> None:
+        if self._unsubscribe_discovery is None:
+            return
         if sys.platform != "win32" and not name.endswith(".local"):
             name += ".local"
         if self.host_ctrl.findText(name) < 0:
+            typed_host = self.host_ctrl.currentText()
+            previous_index = self.host_ctrl.currentIndex()
+            editor = self.host_ctrl.lineEdit()
+            cursor = editor.cursorPosition()
+            selection_start, selection_end = (
+                editor.selectionStart(),
+                editor.selectionEnd(),
+            )
             self.host_ctrl.addItem(name)
+            if typed_host and self.host_ctrl.currentText() != typed_host:
+                self.host_ctrl.setCurrentIndex(previous_index)
+                self.host_ctrl.setEditText(typed_host)
+                if selection_start < 0:
+                    editor.setCursorPosition(cursor)
+                else:
+                    anchor = (
+                        selection_end if cursor == selection_start else selection_start
+                    )
+                    editor.setSelection(anchor, cursor - anchor)
         if not self.host_ctrl.currentText():
             self.host_ctrl.setCurrentIndex(0)
 
     def _update_ok_enabled(self) -> None:
         self.buttons.button(QDialogButtonBox.Ok).setEnabled(
-            bool(self.host_ctrl.currentText())
+            bool(self.host_ctrl.currentText()) and not self._check_timer.isActive()
         )
 
     def _check_and_accept(self) -> None:
         host = self.host_ctrl.currentText()
-        if not host or self._checking:
+        if not host or self._check_timer.isActive():
             return
-        self._checking = True
         self.error_label.setText(lang.getstr("please_wait"))
         self.error_label.setStyleSheet("")
         self.buttons.button(QDialogButtonBox.Ok).setEnabled(False)
-        self._check_thread = _CallThread(lambda: self._check_host(host), parent=self)
-        self._check_thread.done.connect(self._on_host_checked)
-        self._check_thread.start()
+        self._check.start(host)
+        self._check_timer.start()
 
-    def _check_host(self, host: str) -> str | Exception:
-        try:
-            ip = socket.gethostbyname(host)
-            self._worker.patterngenerator.host = ip
-            self._worker.patterngenerator.connect()
-        except OSError as exception:
-            return exception
-        return ip
-
-    def _on_host_checked(self, result: object) -> None:
-        self._checking = False
-        self._check_thread = None
-        if isinstance(result, Exception):
-            self.error_label.setStyleSheet("color: #cc0000")
-            if isinstance(result, socket.gaierror):
-                self.error_label.setText(lang.getstr("host.invalid.lookup_failed"))
+    def _on_host_checked(self) -> None:
+        result = self._check.take_result()
+        if result is None:
+            return
+        self._check_timer.stop()
+        if not isinstance(result, Exception):
+            host, connection = result
+            try:
+                self._patterngenerator.adopt_connection(connection)
+            except OSError as exception:
+                connection.close()
+                result = exception
             else:
-                self.error_label.setText(str(result))
-            self._update_ok_enabled()
+                self.checked_connection = connection
+                self.host_ctrl.setCurrentText(host)
+                self.accept()
+                return
+        self.error_label.setStyleSheet("color: #cc0000")
+        if isinstance(result, socket.gaierror):
+            self.error_label.setText(lang.getstr("host.invalid.lookup_failed"))
         else:
-            self.accept()
+            self.error_label.setText(str(result))
+        self._update_ok_enabled()
 
     def done(self, result: int) -> None:
         """Stop the pattern generator listening, then close the dialog."""
-        if self._worker.patterngenerator:
-            self._worker.patterngenerator.listening = False
+        # A pending connection can finish after the dialog has closed.
+        self._check_timer.stop()
+        self._check.cancel()
+        if self._unsubscribe_discovery is not None:
+            self._unsubscribe_discovery()
+            self._unsubscribe_discovery = None
         if result == QDialog.Accepted:
             setcfg("patterngenerator.prisma.host", self.host_ctrl.currentText())
             if self._upload and self.preset_ctrl is not None:
@@ -276,7 +395,7 @@ def connect_madvr(worker: Worker, parent: QWidget | None, title: str) -> bool | 
         False: connection failed (error already shown).
         None: cancelled while waiting to connect.
     """
-    thread = _CallThread(lambda: _connect_madtpg(worker))
+    thread = CallThread(lambda: _connect_madtpg(worker))
     thread.start()
     thread.wait(200)
     cancelled = False
@@ -333,7 +452,7 @@ def connect_patterngenerator(
     title: str,
     lut3d_path: str = "",
     upload: bool = False,
-) -> str | bool | None:
+) -> _PrismaUpload | bool | None:
     """Connect to the pattern-generator destination for a 3D LUT install offer.
 
     Args:
@@ -347,7 +466,7 @@ def connect_patterngenerator(
 
     Returns:
         True: connected (madVR, or Prisma with ``upload=False``).
-        str: connected to Prisma with ``upload=True`` — the upload filename.
+        _PrismaUpload: the upload filename and checked Prisma connection.
         None: the user cancelled.
         False: connection failed, or the display doesn't support this flow.
     """
@@ -357,7 +476,11 @@ def connect_patterngenerator(
         result = dialog.exec_()
         if result != QDialog.Accepted or not dialog.host_ctrl.currentText():
             return None
-        return dialog.filename if upload else True
+        if upload:
+            if dialog.checked_connection is None:
+                return False
+            return _PrismaUpload(dialog.filename, dialog.checked_connection)
+        return True
     if display_name == "madVR":
         return connect_madvr(worker, parent, title)
     return False
@@ -399,7 +522,7 @@ def connect_live_patterngenerator(
     progress.setAutoClose(False)
     progress.setAutoReset(False)
 
-    thread = _CallThread(patterngenerator.wait)
+    thread = CallThread(patterngenerator.wait)
     cancelled = False
     finished_naturally = False
 
@@ -468,8 +591,13 @@ class Lut3DAPIInstallController(QObject):
         self._lut3d_path = lut3d_path
         self._is_prisma = is_prisma
         self._parent = parent
-        self._thread: _CallThread | None = None
+        self._install_result: Future[object] | None = None
+        self._install_timer = QTimer(self)
+        self._install_timer.setInterval(20)
+        self._install_timer.timeout.connect(self._poll_install_result)
         self._progress: QProgressDialog | None = None
+        self._destroyed = Event()
+        self.destroyed.connect(self._destroyed.set)
 
     def run(self) -> None:
         """Connect the pattern generator, then install the 3D LUT."""
@@ -481,33 +609,72 @@ class Lut3DAPIInstallController(QObject):
             lut3d_path=self._lut3d_path,
             upload=self._is_prisma,
         )
+        # The connection dialog runs a nested event loop that may delete us.
+        if self._destroyed.is_set():
+            return
         if result is None or result is False:
             self.finished.emit()
             return
-        filename = result if isinstance(result, str) else None
+        if isinstance(result, _PrismaUpload):
+            install = partial(
+                self._worker.install_3dlut,
+                self._lut3d_path,
+                result.filename,
+                prisma_connection=result.connection,
+            )
+        else:
+            install = partial(self._worker.install_3dlut, self._lut3d_path, None)
         self._progress = QProgressDialog(title, "", 0, 0, self._parent)
         self._progress.setWindowTitle(APPNAME)
         self._progress.setCancelButton(None)
         self._progress.setWindowModality(Qt.WindowModal)
+        self._progress.setAttribute(Qt.WA_DeleteOnClose)
+        self.destroyed.connect(self._progress.close)
+        self._progress.destroyed.connect(self._clear_progress)
         self._progress.show()
-        # Parented: _on_install_done drops the reference while the thread is
-        # still finishing, and an unparented QThread destroyed while running
-        # aborts the whole application
-        self._thread = _CallThread(
-            lambda: self._worker.install_3dlut(self._lut3d_path, filename),
-            parent=self,
-        )
-        self._thread.done.connect(self._on_install_done)
-        self._thread.start()
+        # Only the GUI timer belongs to this controller. The in-flight I/O
+        # can finish even if Qt deletes the window and its children, which a
+        # parented CallThread can't do (see _PrismaHostCheck).
+        pending: Future[object] = Future()
+        self._install_result = pending
+
+        def run_install() -> None:
+            try:
+                outcome = install()
+            except Exception as exception:  # noqa: BLE001 (reported on GUI thread)
+                outcome = exception
+            except BaseException as exception:
+                outcome = RuntimeError(str(exception) or type(exception).__name__)
+            pending.set_result(outcome)
+
+        try:
+            Thread(target=run_install, name="Lut3DAPIInstall", daemon=True).start()
+        except RuntimeError as exception:
+            pending.set_result(exception)
+        self._install_timer.start()
+
+    def _poll_install_result(self) -> None:
+        pending = self._install_result
+        if pending is None or not pending.done():
+            return
+        self._install_timer.stop()
+        self._install_result = None
+        self._on_install_done(pending.result())
+
+    def _clear_progress(self) -> None:
+        """Discard the dialog reference if it is dismissed during upload."""
+        self._progress = None
 
     def _on_install_done(self, result: object) -> None:
-        self._thread = None
-        if self._progress is not None:
-            self._progress.close()
-            self._progress = None
+        progress, self._progress = self._progress, None
+        if progress is not None:
+            progress.destroyed.disconnect(self._clear_progress)
+            progress.close()
         title = lang.getstr("3dlut.install")
         if isinstance(result, Info):
             message_box.information(self._parent, title, str(result))
         elif isinstance(result, Exception):
             message_box.critical(self._parent, title, str(result))
-        self.finished.emit()
+        # The result dialog may delete the parent and this controller.
+        if not self._destroyed.is_set():
+            self.finished.emit()

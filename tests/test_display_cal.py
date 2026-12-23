@@ -3,6 +3,7 @@ import json
 import os
 import platform
 import sys
+import threading
 import zipfile
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -13,7 +14,7 @@ import requests
 import wx
 from wx import AppConsole, Button
 
-from DisplayCAL import config, display_cal
+from DisplayCAL import config, display_cal, patterngenerators
 from DisplayCAL import localization as lang
 from DisplayCAL.cgats import CGATS
 from DisplayCAL.config import get_ccxx_testchart, get_icon, getcfg, setcfg
@@ -953,3 +954,42 @@ def test_measureframe_subprocess_uses_x_screen_of_chosen_display(
 
     [(_, env)] = started
     assert env["DISPLAY"] == "host:1.1"
+
+
+def test_setup_patterngenerator_reports_busy_prisma_connection(
+    mainframe: MainFrame, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A Prisma connection that stays busy is reported and closes the dialog."""
+    client = patterngenerators.PrismaPatternGeneratorClient("127.0.0.1")
+    monkeypatch.setattr(patterngenerators, "HTTP_DISCONNECT_WAIT_TIMEOUT", 0.05)
+    monkeypatch.setattr(config, "get_display_name", lambda *args: "Prisma")
+    monkeypatch.setitem(mainframe.worker.patterngenerators, "Prisma", client)
+    shown = []
+    monkeypatch.setattr(
+        display_cal, "show_result_dialog", lambda result, parent: shown.append(result)
+    )
+    destroyed = []
+
+    class HostDialog(ConfirmDialog):
+        def Destroy(self) -> bool:
+            destroyed.append(self)
+            return super().Destroy()
+
+    monkeypatch.setattr(display_cal, "ConfirmDialog", HostDialog)
+    locked, release = threading.Event(), threading.Event()
+
+    def hold_connection() -> None:
+        with client._connection_lock:
+            locked.set()
+            release.wait(10)
+
+    holder = threading.Thread(target=hold_connection)
+    holder.start()
+    try:
+        assert locked.wait(5)
+        assert mainframe.setup_patterngenerator(mainframe) is None
+    finally:
+        release.set()
+        holder.join(5)
+    assert [type(result) for result in shown] == [TimeoutError]
+    assert len(destroyed) == 1

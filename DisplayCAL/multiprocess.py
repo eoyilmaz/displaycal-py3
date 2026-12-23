@@ -20,6 +20,7 @@ from queue import Empty
 from typing import TYPE_CHECKING, Any, TextIO
 
 if TYPE_CHECKING:
+    import queue
     from collections.abc import Iterable
 
 
@@ -40,6 +41,10 @@ WORKER_POLL_INTERVAL = 0.5
 # How long (in seconds) to wait for the workers of a pool to exit on their own
 # before terminating them.
 POOL_SHUTDOWN_TIMEOUT = 10
+
+# How often (in seconds) to check if the workers of a pool have exited while
+# waiting for a lock that is shared with them.
+LOCK_POLL_INTERVAL = 0.1
 
 
 class WorkerProcessError(RuntimeError):
@@ -660,58 +665,146 @@ class NonDaemonicPool(mp.pool.Pool):
             self._change_notifier._wlock = threading.Lock()
 
     def _setup_queues(self) -> None:
-        """Serialize result sentinels sent by the pool's parent threads."""
+        """Make the result sentinels sent by the pool's parent threads safe.
+
+        The task handler and ``terminate()`` both write to the result queue.
+        On Windows it has no write lock, so they have to be serialized (#1040).
+        Everywhere else they share the write lock with the workers. A worker
+        that dies right after sending its result, but before releasing the lock,
+        leaves it locked forever (#1207).
+        """
         super()._setup_queues()
-        if self._outqueue._wlock is None:
-            put = self._outqueue.put
-            lock = threading.Lock()
+        outqueue = self._outqueue
+        put = outqueue.put
+        worker_lock = outqueue._wlock
+        parent_lock = threading.Lock()
+        workers_gone = threading.Event()
 
-            def parent_put(value: object) -> None:
-                with lock:
+        def parent_put(value: object) -> None:
+            with parent_lock:
+                if worker_lock is None:
                     put(value)
+                    return
+                while not worker_lock.acquire(timeout=LOCK_POLL_INTERVAL):
+                    if workers_gone.is_set():
+                        # A dead worker holds the lock, and it may have written
+                        # only a part of its result. Close the last write end
+                        # instead, the result handler exits at the end of file.
+                        outqueue._writer.close()
+                        return
+                try:
+                    outqueue._writer.send(value)
+                finally:
+                    worker_lock.release()
 
-            # The task handler and terminate() share this connection too.
-            # SimpleQueue.__getstate__ omits instance methods, so spawned
-            # workers retain the standard put() and atomic Windows writes.
-            # A worker dying must not strand a shared result-queue write lock.
-            self._outqueue.put = parent_put
+        # SimpleQueue.__getstate__ omits instance attributes, so spawned workers
+        # retain the standard put() and atomic Windows writes.
+        outqueue.put = parent_put
+        outqueue.workers_gone = workers_gone
 
     @staticmethod
     def _help_stuff_finish(
         inqueue: mp.queues.SimpleQueue, task_handler: threading.Thread, size: int
     ) -> None:
-        """Remove the remaining tasks, so that the task handler can finish.
+        """Make sure that the task handler isn't blocked by a full task queue.
 
-        An idle worker holds the lock of the task queue while it waits for the
-        next task. If it dies, the lock is never released, and ``terminate()``
-        would block forever. So don't wait for the lock indefinitely, workers
-        that are still alive release it as soon as they get their exit sentinel.
+        This is only called after all the workers have exited, so closing the
+        read end makes pending and further writes of the task handler fail,
+        which it handles. Reading the remaining tasks instead isn't safe, a
+        worker may have died after reading only a part of a task, or while it
+        was holding the lock of the queue.
 
         Args:
             inqueue (mp.queues.SimpleQueue): The task queue.
-            task_handler (threading.Thread): The thread that feeds the queue.
+            task_handler (threading.Thread): The thread that feeds the queue,
+                not used.
             size (int): The number of workers, not used.
         """
-        inqueue._rlock.acquire(timeout=POOL_SHUTDOWN_TIMEOUT)
-        while task_handler.is_alive() and inqueue._reader.poll():
-            inqueue._reader.recv()
-            time.sleep(0)
+        inqueue._reader.close()
+
+    @classmethod
+    def _terminate_pool(
+        cls,
+        taskqueue: queue.SimpleQueue,
+        inqueue: mp.queues.SimpleQueue,
+        outqueue: mp.queues.SimpleQueue,
+        pool: list[NonDaemonicProcess],
+        change_notifier: mp.queues.SimpleQueue,
+        worker_handler: threading.Thread,
+        task_handler: threading.Thread,
+        result_handler: threading.Thread,
+        cache: dict,
+    ) -> None:
+        """Terminate the workers before shutting down the threads of the pool.
+
+        The standard library does it the other way around, and then waits for
+        locks that are never released if a worker died while holding them. Once
+        there are no workers left, a lock that is still held can be ignored.
+
+        Args:
+            taskqueue (queue.SimpleQueue): The queue read by the task handler.
+            inqueue (mp.queues.SimpleQueue): The task queue of the workers.
+            outqueue (mp.queues.SimpleQueue): The result queue of the workers.
+            pool (list[NonDaemonicProcess]): The worker processes.
+            change_notifier (mp.queues.SimpleQueue): Wakes the worker handler.
+            worker_handler (threading.Thread): Replaces exited workers.
+            task_handler (threading.Thread): Sends the tasks to the workers.
+            result_handler (threading.Thread): Receives the results.
+            cache (dict): The results that have not been received yet.
+        """
+        # Stop the worker handler first, so that it doesn't start new workers
+        worker_handler._state = mp.pool.TERMINATE
+        task_handler._state = mp.pool.TERMINATE
+        change_notifier.put(None)
+        if threading.current_thread() is not worker_handler:
+            worker_handler.join()
+        for proc in pool:
+            if proc.exitcode is None:
+                proc.terminate()
+        deadline = time.monotonic() + POOL_SHUTDOWN_TIMEOUT
+        for proc in pool:
+            proc.join(max(deadline - time.monotonic(), 0))
+            if proc.exitcode is None:
+                proc.kill()
+                proc.join()
+        outqueue.workers_gone.set()
+        # The missing results will never arrive. Pool raises an AssertionError
+        # if there are any and the result handler has already exited.
+        cache.clear()
+        super()._terminate_pool(
+            taskqueue,
+            inqueue,
+            outqueue,
+            pool,
+            change_notifier,
+            worker_handler,
+            task_handler,
+            result_handler,
+            cache,
+        )
 
     def finish(self) -> None:
         """Shut down the pool after all of its results have been received.
 
         The workers normally exit on their own. If some don't, e.g. because they
         wait for a lock that was held by a worker that died, they are terminated
-        instead of waiting for them forever. No results are lost by that.
+        instead of waiting for them forever. The same goes for the threads of
+        the pool. No results are lost by that.
         """
         self.close()
         deadline = time.monotonic() + POOL_SHUTDOWN_TIMEOUT
         # No new workers are started once this thread has finished
         self._worker_handler.join(POOL_SHUTDOWN_TIMEOUT)
-        for proc in self._pool:
-            proc.join(max(deadline - time.monotonic(), 0))
-        if any(proc.exitcode is None for proc in self._pool):
-            print("Terminating worker processes that did not exit")
+        members = [
+            *self._pool,
+            self._worker_handler,
+            self._task_handler,
+            self._result_handler,
+        ]
+        for member in members:
+            member.join(max(deadline - time.monotonic(), 0))
+        if any(member.is_alive() for member in members):
+            print("Terminating worker pool that did not shut down")
             self.terminate()
         self.join()
 

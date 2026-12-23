@@ -12,6 +12,7 @@ import sys
 import threading
 import time
 from contextlib import suppress
+from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
 
@@ -1348,13 +1349,19 @@ def test_visual_whitepoint_editor_prisma_disable_processing_error_shows_critical
     ],
 )
 def test_prisma_reset_with_open_whitepoint_editor(
-    window, qapp, monkeypatch, tmp_path, outcome
+    window, qapp, monkeypatch, tmp_path, request, outcome
 ):
     from qtpy.QtCore import QTimer
+    from qtpy.QtWidgets import QMessageBox
 
     from DisplayCAL import patterngenerators
     from DisplayCAL.ui import patterngenerator_setup as pgs
 
+    # Accepting the dialog saves the host, put the preference back afterwards.
+    host_setting = "patterngenerator.prisma.host"
+    request.addfinalizer(
+        partial(setcfg, host_setting, getcfg(host_setting, fallback=False, raw=True))
+    )
     retry = outcome.endswith("-retry")
     cancel_busy = outcome.endswith("cancel-busy")
     patch_pending = retry or cancel_busy or outcome == "accept"
@@ -1410,6 +1417,13 @@ def test_prisma_reset_with_open_whitepoint_editor(
             qapp.processEvents()
             time.sleep(0.005)
         return predicate()
+
+    def stream_errors():
+        return [
+            box
+            for box in window._visual_whitepoint_editor_window.findChildren(QMessageBox)
+            if box.isVisible() and not box.isModal()
+        ]
 
     with ThreadingHTTPServer(("127.0.0.1", 0), Peer) as peer:
         server = threading.Thread(target=peer.serve_forever, args=(0.01,))
@@ -1534,6 +1548,8 @@ def test_prisma_reset_with_open_whitepoint_editor(
             assert window._visual_whitepoint_editor_window is editor
             assert editor.isVisible()
 
+            # Only a failed patch is reported, not a deliberate switch.
+            assert bool(wait_for(stream_errors, 2 if retry else 0.1)) is retry
             if retry:
                 assert checked[0].sock is None
                 assert wait_for(lambda: editor._streamer is None)

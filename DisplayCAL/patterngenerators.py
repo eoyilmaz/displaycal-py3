@@ -518,6 +518,8 @@ class PrismaPatternGeneratorClient(GenHTTPPatternGeneratorClient):
         self.prismas = {}
         self._size = 10
         self._enable_processing = True
+        #: The connection and exception of the last failed streamed patch.
+        self.stream_error: tuple[http.client.HTTPConnection, Exception] | None = None
 
     def adopt_connection(self, connection: http.client.HTTPConnection) -> None:
         """Take a checked connection after the previous one has been retired."""
@@ -1061,7 +1063,10 @@ class PrismaPatternGeneratorClient(GenHTTPPatternGeneratorClient):
                 http.client.HTTPException,
                 json.JSONDecodeError,
                 UnicodeError,
-            ):
+            ) as exception:
+                print("PrismaPatternGeneratorClient: Sending patch failed:", exception)
+                # Whoever notices the retired connection can tell the user why.
+                self.stream_error = connection, exception
                 # A failed transaction can leave unread data or an unknown
                 # command outcome. Retire it before any queued patch or reset.
                 if getattr(self, "conn", None) is connection:

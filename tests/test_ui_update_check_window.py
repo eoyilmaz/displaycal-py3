@@ -225,12 +225,17 @@ class TestUpdateCheckController:
         assert calls
         assert results == [False]
 
+    def test_unexpected_check_error_is_raised(self, qapp):
+        controller = ucw.UpdateCheckController(_FakeWorker(), None)
+        with pytest.raises(RuntimeError, match="boom"):
+            controller._on_fetched(RuntimeError("boom"))
+
     def test_thread_is_parented_to_controller(self, qapp, monkeypatch):
         # An unparented QThread is destroyed with its Python wrapper, and one
         # destroyed while still running aborts the whole application (#1062)
         monkeypatch.setattr(uc, "check_app_update", lambda: None)
         monkeypatch.setattr(uc, "check_argyll_update", lambda *_a: None)
-        threads = _record_threads(monkeypatch, ucw, "_CallThread")
+        threads = _record_threads(monkeypatch, ucw, "CallThread")
         controller = ucw.UpdateCheckController(_FakeWorker(), None)
         results = []
         controller.finished.connect(results.append)

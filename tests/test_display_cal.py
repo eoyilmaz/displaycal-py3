@@ -807,6 +807,66 @@ def test_settings_dropdown_confirms_discarding_unsaved_changes(
         ctrl.SetSelection(original_selection)
 
 
+@pytest.mark.parametrize("entry_point", ("drop", "button"))
+@pytest.mark.parametrize("accept", (False, True), ids=("cancel", "confirm"))
+def test_settings_load_confirms_discarding_unsaved_changes(
+    data_files,
+    mainframe: MainFrame,
+    monkeypatch: pytest.MonkeyPatch,
+    entry_point: str,
+    accept: bool,
+) -> None:
+    """Loading via drag and drop or the load button honors the discard choice."""
+    path = str(
+        data_files[
+            "UP2516D #1 2022-03-20 02-08 D6500 2.2 F-S XYZLUT+MTX.cal"
+        ].absolute()
+    )
+    ctrl = mainframe.calibration_file_ctrl
+    original_items = ctrl.GetItems()
+    original_selection = ctrl.GetSelection()
+    monkeypatch.setattr(mainframe, "recent_cals", [""])
+    monkeypatch.setattr(mainframe.worker, "is_working", lambda: False)
+    monkeypatch.setattr(display_cal, "check_set_argyll_bin", lambda: True)
+    dialog = MagicMock()
+    dialog.ShowModal.return_value = wx.ID_OK if accept else wx.ID_CANCEL
+    confirm = MagicMock(return_value=dialog)
+    monkeypatch.setattr(display_cal, "ConfirmDialog", confirm)
+    old_values = {
+        key: getcfg(key, False)
+        for key in ("calibration.file", "last_cal_or_icc_path", "settings.changed")
+    }
+    try:
+        setcfg("calibration.file", None)
+        setcfg("last_cal_or_icc_path", None)
+        previous_path = getcfg("last_cal_or_icc_path")
+        setcfg("settings.changed", 1)
+        ctrl.SetItems(["* Current"])
+        ctrl.SetSelection(0)
+        if entry_point == "drop":
+            mainframe.cal_drop_handler(path)
+        else:
+            picker = MagicMock(return_value=path)
+            monkeypatch.setattr(mainframe, "get_calibration_file_path", picker)
+            button = mainframe.calibration_file_btn
+            event = wx.CommandEvent(wx.EVT_BUTTON.typeId, button.GetId())
+            event.SetEventObject(button)
+            assert button.GetEventHandler().ProcessEvent(event)
+            picker.assert_called_once_with()
+
+        confirm.assert_called_once()
+        assert confirm.call_args.kwargs["msg"] == lang.getstr("warning.discard_changes")
+        assert getcfg("last_cal_or_icc_path") == (path if accept else previous_path)
+        assert getcfg("settings.changed") == (0 if accept else 1)
+        if not accept:
+            assert ctrl.GetStringSelection() == "* Current"
+    finally:
+        for key, value in old_values.items():
+            setcfg(key, value)
+        ctrl.SetItems(original_items)
+        ctrl.SetSelection(original_selection)
+
+
 def test_load_cal_handler_proceeds_for_cal_files_with_no_profile(
     data_files, mainframe: MainFrame, monkeypatch
 ) -> None:

@@ -6799,9 +6799,7 @@ class MainFrame(ReportFrame, BaseFrame, LUT3DMixin):
         )
         sel = self.calibration_file_ctrl.GetSelection()
         if sel > 0:
-            self.load_cal_handler(
-                None, path=self.recent_cals[sel], prompt_if_changed=True
-            )
+            self.load_cal_handler(None, path=self.recent_cals[sel])
             return
 
         self.cal_changed(setchanged=False)
@@ -19058,8 +19056,6 @@ class MainFrame(ReportFrame, BaseFrame, LUT3DMixin):
         update_profile_name: bool = True,
         silent: bool = False,
         load_vcgt: bool = True,
-        *,
-        prompt_if_changed: bool = False,
     ) -> None:
         """Load settings and calibration.
 
@@ -19073,8 +19069,6 @@ class MainFrame(ReportFrame, BaseFrame, LUT3DMixin):
                 Defaults to False.
             load_vcgt (bool, optional): If True, loads the VCGT from the
                 calibration file.
-            prompt_if_changed (bool, optional): Whether an explicit settings
-                selection may ask to discard unsaved changes.
         """
         if not check_set_argyll_bin():
             return
@@ -19085,9 +19079,7 @@ class MainFrame(ReportFrame, BaseFrame, LUT3DMixin):
         if not path:
             return
 
-        if getcfg("settings.changed") and (
-            not prompt_if_changed or not self.settings_confirm_discard()
-        ):
+        if getcfg("settings.changed") and not self.settings_confirm_discard():
             return
 
         if not os.path.exists(path):

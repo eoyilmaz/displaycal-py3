@@ -789,6 +789,131 @@ def is_advanced_color_enabled(gdi_device_name: str) -> bool | None:
     return get_advanced_color_state(gdi_device_name)[0]
 
 
+def _find_display_config_path(gdi_device_name: str):
+    """Find the active DisplayConfig path matching ``gdi_device_name``.
+
+    Returns ``(user32, path, header_cls)`` if found, or ``None`` if unavailable.
+    """
+    if sys.getwindowsversion() < (6, 2) or not gdi_device_name:
+        return None
+
+    # DISPLAYCONFIG_DEVICE_INFO_TYPE values from wingdi.h (issue #989:
+    # these were previously 3 and 16, i.e. GET_TARGET_PREFERRED_MODE and
+    # SET_HDR_STATE, so the GDI name lookup always failed and the Advanced
+    # Color state was never detected).
+    QDC_ONLY_ACTIVE_PATHS = 0x00000002
+    DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME = 1
+    CCHDEVICENAME = 32
+
+    class _LUID(ctypes.Structure):
+        _fields_ = [
+            ("LowPart", wintypes.DWORD),
+            ("HighPart", wintypes.LONG),
+        ]
+
+    class _RATIONAL(ctypes.Structure):
+        _fields_ = [
+            ("Numerator", wintypes.UINT),
+            ("Denominator", wintypes.UINT),
+        ]
+
+    class _PATH_SOURCE_INFO(ctypes.Structure):
+        _fields_ = [
+            ("adapterId", _LUID),
+            ("id", wintypes.UINT),
+            ("modeInfoIdx", wintypes.UINT),
+            ("statusFlags", wintypes.UINT),
+        ]
+
+    class _PATH_TARGET_INFO(ctypes.Structure):
+        _fields_ = [
+            ("adapterId", _LUID),
+            ("id", wintypes.UINT),
+            ("modeInfoIdx", wintypes.UINT),
+            ("outputTechnology", wintypes.UINT),
+            ("rotation", wintypes.UINT),
+            ("scaling", wintypes.UINT),
+            ("refreshRate", _RATIONAL),
+            ("scanLineOrdering", wintypes.UINT),
+            ("targetAvailable", wintypes.BOOL),
+            ("statusFlags", wintypes.UINT),
+        ]
+
+    class _PATH_INFO(ctypes.Structure):
+        _fields_ = [
+            ("sourceInfo", _PATH_SOURCE_INFO),
+            ("targetInfo", _PATH_TARGET_INFO),
+            ("flags", wintypes.UINT),
+        ]
+
+    class _DEVICE_INFO_HEADER(ctypes.Structure):
+        _fields_ = [
+            ("type", wintypes.UINT),
+            ("size", wintypes.UINT),
+            ("adapterId", _LUID),
+            ("id", wintypes.UINT),
+        ]
+
+    class _SOURCE_DEVICE_NAME(ctypes.Structure):
+        _fields_ = [
+            ("header", _DEVICE_INFO_HEADER),
+            ("viewGdiDeviceName", ctypes.c_wchar * CCHDEVICENAME),
+        ]
+
+    # DISPLAYCONFIG_MODE_INFO is a union-containing struct; its size is
+    # 64 bytes on both 32-bit and 64-bit Windows.
+    class _MODE_INFO(ctypes.Structure):
+        _fields_ = [("_data", ctypes.c_uint8 * 64)]
+
+    user32 = ctypes.windll.user32
+    num_paths = wintypes.UINT(0)
+    num_modes = wintypes.UINT(0)
+
+    if (
+        user32.GetDisplayConfigBufferSizes(
+            QDC_ONLY_ACTIVE_PATHS,
+            ctypes.byref(num_paths),
+            ctypes.byref(num_modes),
+        )
+        != 0
+    ):
+        return None
+
+    paths = (_PATH_INFO * num_paths.value)()
+    modes = (_MODE_INFO * num_modes.value)()
+
+    if (
+        user32.QueryDisplayConfig(
+            QDC_ONLY_ACTIVE_PATHS,
+            ctypes.byref(num_paths),
+            paths,
+            ctypes.byref(num_modes),
+            modes,
+            None,
+        )
+        != 0
+    ):
+        return None
+
+    gdi_name_lower = gdi_device_name.lower()
+    for i in range(num_paths.value):
+        path = paths[i]
+
+        src_name = _SOURCE_DEVICE_NAME()
+        src_name.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME
+        src_name.header.size = ctypes.sizeof(_SOURCE_DEVICE_NAME)
+        src_name.header.adapterId = path.sourceInfo.adapterId
+        src_name.header.id = path.sourceInfo.id
+
+        if user32.DisplayConfigGetDeviceInfo(ctypes.byref(src_name)) != 0:
+            continue
+
+        if src_name.viewGdiDeviceName.lower() == gdi_name_lower:
+            return user32, path, _DEVICE_INFO_HEADER
+
+    return None
+
+
 def get_advanced_color_state(
     gdi_device_name: str,
 ) -> tuple[bool | None, str | None]:
@@ -805,80 +930,20 @@ def get_advanced_color_state(
             if the GET_ADVANCED_COLOR_INFO_2 query (Windows 11 22H2+) is not
             available.
     """
-    if sys.getwindowsversion() < (6, 2):
-        return None, None
-
     try:
-        # DISPLAYCONFIG_DEVICE_INFO_TYPE values from wingdi.h (issue #989:
-        # these were previously 3 and 16, i.e. GET_TARGET_PREFERRED_MODE and
-        # SET_HDR_STATE, so the GDI name lookup always failed and the Advanced
-        # Color state was never detected).
-        QDC_ONLY_ACTIVE_PATHS = 0x00000002
-        DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME = 1
+        found = _find_display_config_path(gdi_device_name)
+        if not found:
+            return None, None
+        user32, path, header_cls = found
+
         DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO = 9
         DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO_2 = 15
-        CCHDEVICENAME = 32
         ADVANCED_COLOR_ENABLED_BIT = 0x2
         DISPLAYCONFIG_ADVANCED_COLOR_MODE_SDR = 0
 
-        class _LUID(ctypes.Structure):
-            _fields_ = [
-                ("LowPart", wintypes.DWORD),
-                ("HighPart", wintypes.LONG),
-            ]
-
-        class _RATIONAL(ctypes.Structure):
-            _fields_ = [
-                ("Numerator", wintypes.UINT),
-                ("Denominator", wintypes.UINT),
-            ]
-
-        class _PATH_SOURCE_INFO(ctypes.Structure):
-            _fields_ = [
-                ("adapterId", _LUID),
-                ("id", wintypes.UINT),
-                ("modeInfoIdx", wintypes.UINT),
-                ("statusFlags", wintypes.UINT),
-            ]
-
-        class _PATH_TARGET_INFO(ctypes.Structure):
-            _fields_ = [
-                ("adapterId", _LUID),
-                ("id", wintypes.UINT),
-                ("modeInfoIdx", wintypes.UINT),
-                ("outputTechnology", wintypes.UINT),
-                ("rotation", wintypes.UINT),
-                ("scaling", wintypes.UINT),
-                ("refreshRate", _RATIONAL),
-                ("scanLineOrdering", wintypes.UINT),
-                ("targetAvailable", wintypes.BOOL),
-                ("statusFlags", wintypes.UINT),
-            ]
-
-        class _PATH_INFO(ctypes.Structure):
-            _fields_ = [
-                ("sourceInfo", _PATH_SOURCE_INFO),
-                ("targetInfo", _PATH_TARGET_INFO),
-                ("flags", wintypes.UINT),
-            ]
-
-        class _DEVICE_INFO_HEADER(ctypes.Structure):
-            _fields_ = [
-                ("type", wintypes.UINT),
-                ("size", wintypes.UINT),
-                ("adapterId", _LUID),
-                ("id", wintypes.UINT),
-            ]
-
-        class _SOURCE_DEVICE_NAME(ctypes.Structure):
-            _fields_ = [
-                ("header", _DEVICE_INFO_HEADER),
-                ("viewGdiDeviceName", ctypes.c_wchar * CCHDEVICENAME),
-            ]
-
         class _ADVANCED_COLOR_INFO(ctypes.Structure):
             _fields_ = [
-                ("header", _DEVICE_INFO_HEADER),
+                ("header", header_cls),
                 ("value", wintypes.UINT),
                 ("colorEncoding", wintypes.UINT),
                 ("bitsPerColorChannel", wintypes.UINT),
@@ -889,101 +954,77 @@ def get_advanced_color_state(
         # with Auto Color Management) or HDR (2).
         class _ADVANCED_COLOR_INFO_2(ctypes.Structure):
             _fields_ = [
-                ("header", _DEVICE_INFO_HEADER),
+                ("header", header_cls),
                 ("value", wintypes.UINT),
                 ("colorEncoding", wintypes.UINT),
                 ("bitsPerColorChannel", wintypes.UINT),
                 ("activeColorMode", wintypes.UINT),
             ]
 
-        # DISPLAYCONFIG_MODE_INFO is a union-containing struct; its size is
-        # 64 bytes on both 32-bit and 64-bit Windows.
-        class _MODE_INFO(ctypes.Structure):
-            _fields_ = [("_data", ctypes.c_uint8 * 64)]
+        # Try the newer GET_ADVANCED_COLOR_INFO_2 API first (Windows 11
+        # 22H2+, build 22621+), which reports the active color mode
+        # directly (issue #627). Both HDR and WCG (Auto Color Management)
+        # are Advanced Color modes, which is what selects the ICMProfileAC
+        # association list, and what the type-9 advancedColorEnabled bit
+        # below also reports.
+        adv_color2 = _ADVANCED_COLOR_INFO_2()
+        adv_color2.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO_2
+        adv_color2.header.size = ctypes.sizeof(_ADVANCED_COLOR_INFO_2)
+        adv_color2.header.adapterId = path.targetInfo.adapterId
+        adv_color2.header.id = path.targetInfo.id
 
-        user32 = ctypes.windll.user32
-        num_paths = wintypes.UINT(0)
-        num_modes = wintypes.UINT(0)
-
-        if (
-            user32.GetDisplayConfigBufferSizes(
-                QDC_ONLY_ACTIVE_PATHS,
-                ctypes.byref(num_paths),
-                ctypes.byref(num_modes),
+        if user32.DisplayConfigGetDeviceInfo(ctypes.byref(adv_color2)) == 0:
+            return (
+                adv_color2.activeColorMode != DISPLAYCONFIG_ADVANCED_COLOR_MODE_SDR,
+                ADVANCED_COLOR_MODES.get(
+                    adv_color2.activeColorMode,
+                    str(adv_color2.activeColorMode),
+                ),
             )
-            != 0
-        ):
+
+        # Fall back to the older type-9 API (pre-Win11 22H2).
+        adv_color = _ADVANCED_COLOR_INFO()
+        adv_color.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO
+        adv_color.header.size = ctypes.sizeof(_ADVANCED_COLOR_INFO)
+        adv_color.header.adapterId = path.targetInfo.adapterId
+        adv_color.header.id = path.targetInfo.id
+
+        if user32.DisplayConfigGetDeviceInfo(ctypes.byref(adv_color)) != 0:
             return None, None
 
-        paths = (_PATH_INFO * num_paths.value)()
-        modes = (_MODE_INFO * num_modes.value)()
-
-        if (
-            user32.QueryDisplayConfig(
-                QDC_ONLY_ACTIVE_PATHS,
-                ctypes.byref(num_paths),
-                paths,
-                ctypes.byref(num_modes),
-                modes,
-                None,
-            )
-            != 0
-        ):
-            return None, None
-
-        gdi_name_lower = gdi_device_name.lower()
-        for i in range(num_paths.value):
-            path = paths[i]
-
-            src_name = _SOURCE_DEVICE_NAME()
-            src_name.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME
-            src_name.header.size = ctypes.sizeof(_SOURCE_DEVICE_NAME)
-            src_name.header.adapterId = path.sourceInfo.adapterId
-            src_name.header.id = path.sourceInfo.id
-
-            if user32.DisplayConfigGetDeviceInfo(ctypes.byref(src_name)) != 0:
-                continue
-
-            if src_name.viewGdiDeviceName.lower() != gdi_name_lower:
-                continue
-
-            # Try the newer GET_ADVANCED_COLOR_INFO_2 API first (Windows 11
-            # 22H2+, build 22621+), which reports the active color mode
-            # directly (issue #627). Both HDR and WCG (Auto Color Management)
-            # are Advanced Color modes, which is what selects the ICMProfileAC
-            # association list, and what the type-9 advancedColorEnabled bit
-            # below also reports.
-            adv_color2 = _ADVANCED_COLOR_INFO_2()
-            adv_color2.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO_2
-            adv_color2.header.size = ctypes.sizeof(_ADVANCED_COLOR_INFO_2)
-            adv_color2.header.adapterId = path.targetInfo.adapterId
-            adv_color2.header.id = path.targetInfo.id
-
-            if user32.DisplayConfigGetDeviceInfo(ctypes.byref(adv_color2)) == 0:
-                return (
-                    adv_color2.activeColorMode != DISPLAYCONFIG_ADVANCED_COLOR_MODE_SDR,
-                    ADVANCED_COLOR_MODES.get(
-                        adv_color2.activeColorMode,
-                        str(adv_color2.activeColorMode),
-                    ),
-                )
-
-            # Fall back to the older type-9 API (pre-Win11 22H2).
-            adv_color = _ADVANCED_COLOR_INFO()
-            adv_color.header.type = DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO
-            adv_color.header.size = ctypes.sizeof(_ADVANCED_COLOR_INFO)
-            adv_color.header.adapterId = path.targetInfo.adapterId
-            adv_color.header.id = path.targetInfo.id
-
-            if user32.DisplayConfigGetDeviceInfo(ctypes.byref(adv_color)) != 0:
-                return None, None
-
-            return bool(adv_color.value & ADVANCED_COLOR_ENABLED_BIT), None
-
-        return None, None
+        return bool(adv_color.value & ADVANCED_COLOR_ENABLED_BIT), None
 
     except Exception:
         return None, None
+
+
+def get_display_config_source(gdi_device_name: str) -> tuple[int, int, int] | None:
+    r"""Return the DisplayConfig target adapter LUID and source ID for a GDI display.
+
+    Uses ``QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS)`` to resolve a GDI device
+    name (e.g. ``'\\.\DISPLAY1'``) to ``(adapter_id_low, adapter_id_high,
+    source_id)`` as expected by the Windows 11 display color profile APIs
+    (``ColorProfileAddDisplayAssociation`` et al.).
+
+    Args:
+        gdi_device_name (str): The GDI device name, e.g. ``'\\.\DISPLAY1'``.
+
+    Returns:
+        tuple[int, int, int] | None: ``(adapter_id_low, adapter_id_high,
+            source_id)`` if an active path matches, or ``None`` if unavailable.
+    """
+    try:
+        found = _find_display_config_path(gdi_device_name)
+        if not found:
+            return None
+        _user32, path, _header_cls = found
+        return (
+            int(path.targetInfo.adapterId.LowPart),
+            int(path.targetInfo.adapterId.HighPart),
+            int(path.sourceInfo.id),
+        )
+    except Exception:
+        return None
 
 
 def get_gdi_device_name_for_devicekey(devicekey: str) -> str | None:

@@ -15,7 +15,7 @@ and :mod:`DisplayCAL.ui.colorimeter_correction_io`. Unlike wx -- which
 authenticates synchronously on the GUI thread *before* dispatching to a
 worker thread, because wx's own ``exec_cmd`` refuses to show its password
 dialog off the main thread -- this port just lets ``Worker.exec_cmd``'s
-elevated branch authenticate directly on the background :class:`_EnableThread`,
+elevated branch authenticate directly on the background :class:`CallThread`,
 since the Qt adapter is itself thread-safe (matching the simpler pattern
 already used by :class:`DisplayCAL.ui.profile_install_window.InstallProfileWindow`).
 
@@ -30,11 +30,10 @@ from __future__ import annotations
 
 import os
 import sys
-from collections.abc import Callable
 from time import sleep
 from typing import TYPE_CHECKING
 
-from qtpy.QtCore import QObject, Qt, QThread, Signal
+from qtpy.QtCore import QObject, Qt, Signal
 from qtpy.QtWidgets import (
     QDialog,
     QHBoxLayout,
@@ -51,6 +50,7 @@ from DisplayCAL.argyll import check_set_argyll_bin, get_argyll_util
 from DisplayCAL.config import getcfg
 from DisplayCAL.meta import DOMAIN
 from DisplayCAL.ui import file_dialog, message_box
+from DisplayCAL.ui.call_thread import CallThread
 from DisplayCAL.ui.worker_runner import PasswordPromptAdapter
 from DisplayCAL.util_os import getenvu, safe_glob
 
@@ -134,26 +134,6 @@ def _enable_spyder2_producer(
     return _enable_spyder2(worker, path, asroot)
 
 
-class _EnableThread(QThread):
-    """Run a zero-argument callable off the GUI thread."""
-
-    #: Emitted with the callable's return value, or an ``Exception`` instance.
-    done = Signal(object)
-
-    def __init__(
-        self, func: Callable[[], object], parent: QObject | None = None
-    ) -> None:
-        super().__init__(parent)
-        self._func = func
-
-    def run(self) -> None:
-        try:
-            result = self._func()
-        except Exception as exception:  # noqa: BLE001  (reported on GUI thread)
-            result = exception
-        self.done.emit(result)
-
-
 class _EnableSpyder2Dialog(QDialog):
     """Auto-detect vs. manual-installer-file choice, plus install-scope radios.
 
@@ -228,7 +208,7 @@ class Spyder2EnableController(QObject):
         self._parent = parent
         if worker.password_prompt is None:
             worker.password_prompt = PasswordPromptAdapter(parent=parent)
-        self._thread: _EnableThread | None = None
+        self._thread: CallThread | None = None
         self._progress: QProgressDialog | None = None
         self._path: str | None = None
         self._asroot = False
@@ -264,7 +244,7 @@ class Spyder2EnableController(QObject):
         self._progress.setCancelButton(None)
         self._progress.setWindowModality(Qt.WindowModal)
         self._progress.show()
-        self._thread = _EnableThread(self._do_enable, parent=self)
+        self._thread = CallThread(self._do_enable, parent=self)
         self._thread.done.connect(self._on_done)
         self._thread.start()
 

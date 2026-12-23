@@ -460,13 +460,12 @@ class TestPrismaHostDialog:
         assert getcfg("patterngenerator.prisma.preset") == presets[-1]
 
     def test_threads_are_parented_to_dialog(self, qapp, worker, monkeypatch):
-        # _on_host_checked() drops the only reference to the check thread
-        # while it is still finishing, an unparented QThread destroyed while
-        # running aborts the whole application (#1062)
+        # A QThread destroyed while still running aborts the whole application,
+        # the dialog must own both threads as QObject children (#1062)
         fake_pg = _FakePatternGenerator()
         worker.patterngenerator = fake_pg
         monkeypatch.setattr(pgs.socket, "gethostbyname", lambda host: "1.2.3.4")
-        threads = _record_threads(monkeypatch, pgs, "_CallThread")
+        threads = _record_threads(monkeypatch, pgs, "CallThread")
         dialog = pgs.PrismaHostDialog(worker, "title", upload=False, parent=None)
         dialog.host_ctrl.setCurrentText("prisma.local")
 
@@ -785,15 +784,14 @@ class TestLut3DAPIInstallController:
         assert shown == ["nope"]
 
     def test_thread_is_parented_to_controller(self, qapp, worker, monkeypatch):
-        # _on_install_done() drops the only reference while the thread is still
-        # finishing, an unparented QThread destroyed while running aborts the
-        # whole application, e.g. right after installing a 3D LUT (#1062)
+        # A QThread destroyed while still running aborts the whole application,
+        # the controller must own it as a QObject child (#1062)
         monkeypatch.setattr(pgs, "connect_patterngenerator", lambda *a, **k: True)
         monkeypatch.setattr(
             worker, "install_3dlut", lambda path, filename: Info("done")
         )
         monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: None)
-        threads = _record_threads(monkeypatch, pgs, "_CallThread")
+        threads = _record_threads(monkeypatch, pgs, "CallThread")
         controller = pgs.Lut3DAPIInstallController(
             worker, "/tmp/lut.3dlut", False, None
         )

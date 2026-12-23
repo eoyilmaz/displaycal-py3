@@ -108,6 +108,10 @@ def _init_config():
     setcfg("argyll.version", "0.0.0")
     yield
     setcfg("argyll.version", orig_argyll_version)
+    # The display LUT tests turn these on. Left on, Worker.get_display() indexes
+    # the stub worker's empty lut_access on Linux.
+    for key in ("use_separate_lut_access", "display_lut.link", "display_lut.number"):
+        setcfg(key, config.DEFAULTS[key])
 
 
 @pytest.fixture
@@ -1532,7 +1536,8 @@ def test_prisma_reset_with_open_whitepoint_editor(
             open_modal = open_for_editor
             if outcome.startswith("upload-"):
 
-                def install_lut(*args):
+                def install_lut(path, filename, *, prisma_connection):
+                    assert prisma_connection is client.conn
                     client.invoke("Prisma", "settings")
 
                 monkeypatch.setattr(window.worker, "install_3dlut", install_lut)

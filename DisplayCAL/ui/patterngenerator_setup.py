@@ -44,6 +44,8 @@ import sys
 from collections.abc import Callable
 from concurrent.futures import Future, InvalidStateError
 from contextlib import suppress
+from dataclasses import dataclass
+from functools import partial
 from threading import Event, Thread
 from time import localtime, strftime
 from typing import TYPE_CHECKING
@@ -96,9 +98,10 @@ class _PrismaHostCheck:
         # This future carries the result. It stays cancellable while the
         # daemon thread is in DNS, connect or reset.
         pending = self._pending = Future()
+        previous = getattr(self._client, "conn", None)
         thread = Thread(
             target=self._run,
-            args=(host, pending),
+            args=(host, pending, previous),
             name="PrismaHostCheck",
             daemon=True,
         )
@@ -108,7 +111,10 @@ class _PrismaHostCheck:
             pending.set_result(exception)
 
     def _run(
-        self, host: str, pending: Future[tuple[str, HTTPConnection] | Exception]
+        self,
+        host: str,
+        pending: Future[tuple[str, HTTPConnection] | Exception],
+        previous: HTTPConnection | None,
     ) -> None:
         try:
             ip = socket.gethostbyname(host)
@@ -116,7 +122,9 @@ class _PrismaHostCheck:
                 return
             connection = self._client.open_connection(ip)
             try:
-                self._client.disconnect_client(cancelled=pending.cancelled)
+                self._client.disconnect_client(
+                    cancelled=pending.cancelled, expected_connection=previous
+                )
             except Exception:
                 connection.close()
                 raise
@@ -147,6 +155,14 @@ class _PrismaHostCheck:
             result = pending.result()
             if isinstance(result, tuple):
                 result[1].close()
+
+
+@dataclass(frozen=True)
+class _PrismaUpload:
+    """The destination filename and connection chosen in the host dialog."""
+
+    filename: str
+    connection: HTTPConnection
 
 
 def prisma_upload_filename(lut3d_path: str) -> str:
@@ -194,6 +210,7 @@ class PrismaHostDialog(QDialog):
         self._check_timer = QTimer(self)
         self._check_timer.setInterval(20)
         self._check_timer.timeout.connect(self._on_host_checked)
+        self.checked_connection: HTTPConnection | None = None
         self.filename = ""
         self.setWindowTitle(title)
 
@@ -327,19 +344,24 @@ class PrismaHostDialog(QDialog):
         if result is None:
             return
         self._check_timer.stop()
-        if isinstance(result, Exception):
-            self.error_label.setStyleSheet("color: #cc0000")
-            if isinstance(result, socket.gaierror):
-                self.error_label.setText(lang.getstr("host.invalid.lookup_failed"))
-            else:
-                self.error_label.setText(str(result))
-            self._update_ok_enabled()
-        else:
+        if not isinstance(result, Exception):
             host, connection = result
-            self._patterngenerator.host = self._patterngenerator.ip = connection.host
-            self._patterngenerator.conn = connection
-            self.host_ctrl.setCurrentText(host)
-            self.accept()
+            try:
+                self._patterngenerator.adopt_connection(connection)
+            except OSError as exception:
+                connection.close()
+                result = exception
+            else:
+                self.checked_connection = connection
+                self.host_ctrl.setCurrentText(host)
+                self.accept()
+                return
+        self.error_label.setStyleSheet("color: #cc0000")
+        if isinstance(result, socket.gaierror):
+            self.error_label.setText(lang.getstr("host.invalid.lookup_failed"))
+        else:
+            self.error_label.setText(str(result))
+        self._update_ok_enabled()
 
     def done(self, result: int) -> None:
         """Stop the pattern generator listening, then close the dialog."""
@@ -430,7 +452,7 @@ def connect_patterngenerator(
     title: str,
     lut3d_path: str = "",
     upload: bool = False,
-) -> str | bool | None:
+) -> _PrismaUpload | bool | None:
     """Connect to the pattern-generator destination for a 3D LUT install offer.
 
     Args:
@@ -444,7 +466,7 @@ def connect_patterngenerator(
 
     Returns:
         True: connected (madVR, or Prisma with ``upload=False``).
-        str: connected to Prisma with ``upload=True`` — the upload filename.
+        _PrismaUpload: the upload filename and checked Prisma connection.
         None: the user cancelled.
         False: connection failed, or the display doesn't support this flow.
     """
@@ -454,7 +476,11 @@ def connect_patterngenerator(
         result = dialog.exec_()
         if result != QDialog.Accepted or not dialog.host_ctrl.currentText():
             return None
-        return dialog.filename if upload else True
+        if upload:
+            if dialog.checked_connection is None:
+                return False
+            return _PrismaUpload(dialog.filename, dialog.checked_connection)
+        return True
     if display_name == "madVR":
         return connect_madvr(worker, parent, title)
     return False
@@ -565,8 +591,13 @@ class Lut3DAPIInstallController(QObject):
         self._lut3d_path = lut3d_path
         self._is_prisma = is_prisma
         self._parent = parent
-        self._thread: CallThread | None = None
+        self._install_result: Future[object] | None = None
+        self._install_timer = QTimer(self)
+        self._install_timer.setInterval(20)
+        self._install_timer.timeout.connect(self._poll_install_result)
         self._progress: QProgressDialog | None = None
+        self._destroyed = Event()
+        self.destroyed.connect(self._destroyed.set)
 
     def run(self) -> None:
         """Connect the pattern generator, then install the 3D LUT."""
@@ -578,32 +609,72 @@ class Lut3DAPIInstallController(QObject):
             lut3d_path=self._lut3d_path,
             upload=self._is_prisma,
         )
+        # The connection dialog runs a nested event loop that may delete us.
+        if self._destroyed.is_set():
+            return
         if result is None or result is False:
             self.finished.emit()
             return
-        filename = result if isinstance(result, str) else None
+        if isinstance(result, _PrismaUpload):
+            install = partial(
+                self._worker.install_3dlut,
+                self._lut3d_path,
+                result.filename,
+                prisma_connection=result.connection,
+            )
+        else:
+            install = partial(self._worker.install_3dlut, self._lut3d_path, None)
         self._progress = QProgressDialog(title, "", 0, 0, self._parent)
         self._progress.setWindowTitle(APPNAME)
         self._progress.setCancelButton(None)
         self._progress.setWindowModality(Qt.WindowModal)
+        self._progress.setAttribute(Qt.WA_DeleteOnClose)
+        self.destroyed.connect(self._progress.close)
+        self._progress.destroyed.connect(self._clear_progress)
         self._progress.show()
-        # Parented: a QThread destroyed while running aborts the whole
-        # application, so its lifetime must not depend on self._thread alone
-        self._thread = CallThread(
-            lambda: self._worker.install_3dlut(self._lut3d_path, filename),
-            parent=self,
-        )
-        self._thread.done.connect(self._on_install_done)
-        self._thread.start()
+        # Only the GUI timer belongs to this controller. The in-flight I/O
+        # can finish even if Qt deletes the window and its children, which a
+        # parented CallThread can't do (see _PrismaHostCheck).
+        pending: Future[object] = Future()
+        self._install_result = pending
+
+        def run_install() -> None:
+            try:
+                outcome = install()
+            except Exception as exception:  # noqa: BLE001 (reported on GUI thread)
+                outcome = exception
+            except BaseException as exception:
+                outcome = RuntimeError(str(exception) or type(exception).__name__)
+            pending.set_result(outcome)
+
+        try:
+            Thread(target=run_install, name="Lut3DAPIInstall", daemon=True).start()
+        except RuntimeError as exception:
+            pending.set_result(exception)
+        self._install_timer.start()
+
+    def _poll_install_result(self) -> None:
+        pending = self._install_result
+        if pending is None or not pending.done():
+            return
+        self._install_timer.stop()
+        self._install_result = None
+        self._on_install_done(pending.result())
+
+    def _clear_progress(self) -> None:
+        """Discard the dialog reference if it is dismissed during upload."""
+        self._progress = None
 
     def _on_install_done(self, result: object) -> None:
-        self._thread = None
-        if self._progress is not None:
-            self._progress.close()
-            self._progress = None
+        progress, self._progress = self._progress, None
+        if progress is not None:
+            progress.destroyed.disconnect(self._clear_progress)
+            progress.close()
         title = lang.getstr("3dlut.install")
         if isinstance(result, Info):
             message_box.information(self._parent, title, str(result))
         elif isinstance(result, Exception):
             message_box.critical(self._parent, title, str(result))
-        self.finished.emit()
+        # The result dialog may delete the parent and this controller.
+        if not self._destroyed.is_set():
+            self.finished.emit()

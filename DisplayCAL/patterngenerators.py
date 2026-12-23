@@ -31,7 +31,7 @@ from socket import (
     socket,
 )
 from socketserver import TCPServer, ThreadingMixIn
-from threading import Lock
+from threading import Lock, RLock
 from time import monotonic, sleep
 from typing import TYPE_CHECKING, Any, TextIO
 
@@ -46,6 +46,7 @@ if TYPE_CHECKING:
 
 
 _lock = threading.RLock()
+_ANY_CONNECTION = object()
 
 
 PRISMA_DEFAULT_PORT = 80
@@ -172,7 +173,7 @@ class GenHTTPPatternGeneratorClient:
         self.bits = bits
         self.use_video_levels = use_video_levels
         self.logfile = logfile
-        self._connection_lock = Lock()
+        self._connection_lock = RLock()
 
     def wait(self) -> None:
         """Wait for the pattern generator server to be available."""
@@ -243,23 +244,32 @@ class GenHTTPPatternGeneratorClient:
 
     def connect(self) -> None:
         """Connect to the pattern generator server."""
-        self.ip = gethostbyname(self.host)
-        try:
-            self.conn = self.open_connection(self.ip)
-        except (OSError, http.client.HTTPException):
+        with self._connection_lock:
+            self.ip = gethostbyname(self.host)
             if hasattr(self, "conn"):
+                self.conn.close()
                 del self.conn
-            raise
+            self.conn = self.open_connection(self.ip)
 
-    def disconnect_client(self, *, cancelled: Callable[[], bool] | None = None) -> None:
-        """Disconnect the current client, unless a waiting caller cancelled."""
-        self._disconnect(self._shutdown, cancelled=cancelled)
+    def disconnect_client(
+        self,
+        *,
+        cancelled: Callable[[], bool] | None = None,
+        expected_connection: object = _ANY_CONNECTION,
+    ) -> None:
+        """Disconnect unless cancelled, rejecting a change of expected peer."""
+        self._disconnect(
+            self._shutdown,
+            cancelled=cancelled,
+            expected_connection=expected_connection,
+        )
 
     def _disconnect(
         self,
         shutdown: Callable[[http.client.HTTPConnection], None],
         *,
         cancelled: Callable[[], bool] | None = None,
+        expected_connection: object = _ANY_CONNECTION,
     ) -> None:
         # A streaming request already using this HTTP connection must finish
         # before the connection can be retired.
@@ -268,8 +278,15 @@ class GenHTTPPatternGeneratorClient:
         try:
             if cancelled is not None and cancelled():
                 return
-            self.listening = False
             connection = getattr(self, "conn", None)
+            if (
+                expected_connection is not _ANY_CONNECTION
+                and connection is not expected_connection
+            ):
+                raise OSError(
+                    "Pattern generator connection changed during the host check"
+                )
+            self.listening = False
             if connection is not None:
                 del self.conn
                 try:
@@ -503,6 +520,48 @@ class PrismaPatternGeneratorClient(GenHTTPPatternGeneratorClient):
         self._enable_processing = True
         #: The connection and exception of the last failed streamed patch.
         self.stream_error: tuple[http.client.HTTPConnection, Exception] | None = None
+
+    def adopt_connection(self, connection: http.client.HTTPConnection) -> None:
+        """Take a checked connection after the previous one has been retired."""
+        # The dialog calls this on the GUI thread after resetting the old peer.
+        if not self._connection_lock.acquire(blocking=False):
+            raise OSError("Prisma connection is busy")
+        try:
+            if hasattr(self, "conn"):
+                raise OSError("Prisma connection changed during the host check")
+            self.host = self.ip = connection.host
+            self.conn = connection
+        finally:
+            self._connection_lock.release()
+
+    @contextlib.contextmanager
+    def lut_upload_connection(
+        self,
+        checked: http.client.HTTPConnection | None,
+        *,
+        owner: contextlib.AbstractContextManager[None],
+    ) -> Iterator[None]:
+        """Keep one peer selected throughout the LUT upload."""
+        # Check ownership after waiting for the client, before opening or
+        # writing to a socket. Keep the worker's client reserved until done.
+        with self._connection_lock, owner:
+            if checked is None:
+                self.connect()
+            elif (
+                getattr(self, "conn", None) is not checked
+                or checked.host != self.host
+                or checked.port != self.port
+            ):
+                raise http.client.NotConnected("The checked Prisma connection changed")
+            try:
+                yield
+            except BaseException:
+                # A failed command may leave an unread response or an unknown
+                # outcome. Retire this connection without sending another command.
+                connection = self.conn
+                del self.conn
+                connection.close()
+                raise
 
     def __del__(self) -> None:
         """Send a best-effort reset without starting threads during collection."""
@@ -913,15 +972,26 @@ class PrismaPatternGeneratorClient(GenHTTPPatternGeneratorClient):
         """
         return self.invoke("Cube", "list", validate={"list": "Ok", "v": None})
 
-    def load_preset(self, presetname: str) -> None:
+    def load_preset(
+        self, presetname: str, *, retry_closed_connection: bool = False
+    ) -> dict:
         """Load a preset by name.
 
         Args:
             presetname (str): The name of the preset to load.
+            retry_closed_connection: Retry once if the checked upload socket closed.
         """
-        return self.invoke(
-            "Prisma", "loadPreset", {"n": presetname}, validate={"v": None}
-        )
+        params = {"n": presetname}
+        validate = {"v": None}
+        try:
+            return self.invoke("Prisma", "loadPreset", params, validate)
+        except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
+            if not retry_closed_connection:
+                raise
+            # Selecting the same preset again is safe before any LUT changes.
+            # HTTPConnection will reopen to the same resolved address and port.
+            self.conn.close()
+            return self.invoke("Prisma", "loadPreset", params, validate)
 
     def load_3dlut_file(self, path: str, filename: str) -> None:
         """Load a 3D LUT file.

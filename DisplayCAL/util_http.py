@@ -60,7 +60,7 @@ def encode_multipart_formdata(
         tuple[bytes, bytes]: The content type and the body. Ready for
             http.client.HTTP instance.
     """
-    boundary = b"----=_NextPart_" + uuid.uuid1().bytes
+    boundary = b"----DisplayCAL-" + uuid.uuid4().hex.encode("ascii")
     crlf = b"\r\n"
     l = []
     for key, value in fields:

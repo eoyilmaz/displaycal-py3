@@ -429,8 +429,8 @@ class UniformityWindow(BaseWindow):
         """Handle Escape/"Q" (abort) and any-other-key (measure) bindings.
 
         Port of ``DisplayUniformityFrame.key_handler``'s non-navigation
-        branches; Tab-based focus movement between swatches is native Qt
-        behaviour and needs no port (see :class:`_SwatchButton`).
+        branches; Tab-based focus movement between swatches is handled in
+        :meth:`focusNextPrevChild`.
 
         Args:
             event (QKeyEvent): The Qt key event.
@@ -441,6 +441,7 @@ class UniformityWindow(BaseWindow):
             return
         if (
             text
+            and event.key() not in (Qt.Key.Key_Tab, Qt.Key.Key_Backtab)
             and self.index > -1
             and not self.is_measuring
             and self.buttons[self.index].isEnabled()
@@ -448,6 +449,29 @@ class UniformityWindow(BaseWindow):
             self._measure_btn_handler(self.index)
             return
         super().keyPressEvent(event)
+
+    def focusNextPrevChild(self, forward: bool) -> bool:  # noqa: N802, FBT001
+        """Move the focus to the next / previous swatch on Tab / Shift+Tab.
+
+        Port of the ``global_navigate()`` call in
+        ``DisplayUniformityFrame.key_handler``. By default, macOS doesn't let
+        Tab focus buttons. Qt then finds no widget to focus and delivers Tab as
+        a regular key press, which would measure the current swatch again.
+
+        Args:
+            forward (bool): True for Tab, False for Shift+Tab.
+
+        Returns:
+            bool: Always True, so Tab is never handled as a regular key press.
+        """
+        if not self.is_measuring and self.buttons[self.index].isEnabled():
+            self.index = (self.index + (1 if forward else -1)) % len(self.buttons)
+            self.buttons[self.index].setFocus(
+                Qt.FocusReason.TabFocusReason
+                if forward
+                else Qt.FocusReason.BacktabFocusReason
+            )
+        return True
 
     # -- geometry / lifecycle ------------------------------------------------
 

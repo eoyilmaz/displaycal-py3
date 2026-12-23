@@ -260,7 +260,12 @@ jobs:
 
   macos:
     name: macOS + Python ${{ matrix.python-version }}
-    runs-on: macos-15
+    # `MACOS_TEST_RUNNER` is set while the maintainer's self-hosted runner is on.
+    # Pull requests from forks always use GitHub's runners.
+    runs-on: >-
+      ${{ (github.event_name == 'push'
+      || github.event.pull_request.head.repo.full_name == github.repository)
+      && vars.MACOS_TEST_RUNNER || 'macos-15' }}
     # Generous backstop, the real limit is on the "Test with pytest" step
     timeout-minutes: 30
 
@@ -288,23 +293,37 @@ jobs:
         echo "$GITHUB_WORKSPACE/argyllcms/bin" >> $GITHUB_PATH
 
     - name: Set up Python ${{ matrix.python-version }}
+      if: runner.environment == 'github-hosted'
       uses: actions/setup-python@v6
       with:
         python-version: ${{ matrix.python-version }}
 
+    # `setup-python` needs sudo on macOS, which the self-hosted runner lacks
+    - name: Create a virtual environment (self-hosted)
+      if: runner.environment == 'self-hosted'
+      run: |
+        "python${{ matrix.python-version }}" -m venv --clear "$RUNNER_TEMP/venv"
+        echo "VIRTUAL_ENV=$RUNNER_TEMP/venv" >> "$GITHUB_ENV"
+        echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+
+    # Same as passing `--system`, which would ignore the virtual environment
+    - name: Let uv use the system Python
+      if: runner.environment == 'github-hosted'
+      run: echo "UV_SYSTEM_PYTHON=1" >> "$GITHUB_ENV"
+
     - name: Setup uv
       uses: astral-sh/setup-uv@v7
       with:
-        enable-cache: true
+        enable-cache: ${{ runner.environment == 'github-hosted' }}
 
     - name: Install wheel helper
-      run: uv pip install --system wheel
+      run: uv pip install wheel
 
     - name: Install wxPython ${{ env.WX_VERSION }}
       run: |
         set -euo pipefail
         for attempt in 1 2 3; do
-          if uv pip install --system wxPython==${{ env.WX_VERSION }}; then
+          if uv pip install wxPython==${{ env.WX_VERSION }}; then
             break
           fi
           if [ "${attempt}" -eq 3 ]; then
@@ -315,14 +334,14 @@ jobs:
 
     - name: Install Python dependencies
       run: |
-        uv pip install --system -r requirements-tests.txt -r requirements-dev.txt
+        uv pip install -r requirements-tests.txt -r requirements-dev.txt
 
     - name: Build DisplayCAL
       run: |
         python -m build
         wheel_file=$(ls dist/*.whl)
         echo wheel_file=$wheel_file
-        uv pip install --system "$wheel_file"
+        uv pip install "$wheel_file"
 
     - name: Test with pytest
       # Typically about 5.5 min, a hung test can't hold the runner for long

@@ -108,6 +108,10 @@ def _init_config():
     setcfg("argyll.version", "0.0.0")
     yield
     setcfg("argyll.version", orig_argyll_version)
+    # The display LUT tests turn these on. Left on, Worker.get_display() indexes
+    # the stub worker's empty lut_access on Linux.
+    for key in ("use_separate_lut_access", "display_lut.link", "display_lut.number"):
+        setcfg(key, config.DEFAULTS[key])
 
 
 @pytest.fixture

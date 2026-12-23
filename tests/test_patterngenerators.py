@@ -5,9 +5,13 @@ import subprocess
 import sys
 import threading
 from contextlib import contextmanager, suppress
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Event, Thread
+from time import sleep
 from types import SimpleNamespace
 from unittest.mock import Mock
+
+import pytest
 
 from DisplayCAL import patterngenerators
 
@@ -28,6 +32,46 @@ client.conn = client.open_connection("127.0.0.1")
             peer.settimeout(2)
             with peer.makefile("rb") as stream:
                 assert stream.readline() == b"GET /window?m=off&sz=10 HTTP/1.1\r\n"
+
+
+@pytest.mark.skipif(sys.implementation.name != "cpython", reason="CPython thread lock")
+def test_prisma_cyclic_collection_sends_reset_while_thread_registry_is_locked():
+    with socket.create_server(("127.0.0.1", 0)) as listener:
+        listener.settimeout(3)
+        script = f"""
+import gc, sys, threading, weakref
+from DisplayCAL.patterngenerators import PrismaPatternGeneratorClient
+
+gc.disable()
+client = PrismaPatternGeneratorClient("127.0.0.1", port={listener.getsockname()[1]})
+client.connect()
+client.cycle = client
+ref = weakref.ref(client)
+del client
+
+# threading.enumerate() holds this lock while allocating its result list.
+with threading._active_limbo_lock:
+    assert not sys.is_finalizing()
+    gc.collect()
+assert ref() is None
+"""
+        with subprocess.Popen([sys.executable, "-c", script]) as process:
+            try:
+                peer, _ = listener.accept()
+                with peer:
+                    peer.settimeout(2)
+                    with peer.makefile("rb") as stream:
+                        assert (
+                            stream.readline() == b"GET /window?m=off&sz=10 HTTP/1.1\r\n"
+                        )
+                        while stream.readline() not in (b"\r\n", b""):
+                            pass
+                    with suppress(OSError):
+                        peer.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n")
+                assert process.wait(timeout=3) == 0
+            finally:
+                if process.poll() is None:
+                    process.kill()
 
 
 def test_prisma_disconnect_limits_trickling_response(monkeypatch):
@@ -77,6 +121,91 @@ def test_prisma_disconnect_limits_trickling_response(monkeypatch):
             assert not disconnect.is_alive()
 
     assert request == [b"GET /window?m=off&sz=10 HTTP/1.1\r\n"]
+
+
+@pytest.mark.parametrize("slow", [False, True], ids=["prompt", "slow"])
+def test_prisma_stream_and_reset_reconnect_after_http10_response(slow):
+    requests = []
+    patch_started = Event()
+
+    class Peer(BaseHTTPRequestHandler):
+        def do_GET(self):
+            method = self.path.split("?m=", 1)[1].split("&", 1)[0]
+            requests.append(method)
+            if method == "color":
+                patch_started.set()
+            if slow and method != "off":
+                sleep(0.6)
+            body = f'{{"{method}":"Ok"}}'.encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Peer) as peer:
+        server = Thread(target=peer.serve_forever, args=(0.01,))
+        server.start()
+        try:
+            client = patterngenerators.PrismaPatternGeneratorClient(
+                "127.0.0.1", peer.server_port
+            )
+            client.connect()
+            old = client.conn
+            rgb = (0.0, 0.0, 0.0)
+            if slow:
+                stream = Thread(
+                    target=client.send_on_connection,
+                    args=(old, rgb, rgb),
+                    kwargs={"w": 0.2, "h": 0.2},
+                )
+                stream.start()
+                try:
+                    assert patch_started.wait(2)
+                    client.disconnect_client()
+                finally:
+                    stream.join(4)
+                    assert not stream.is_alive()
+                assert requests == ["color", "win1", "off"]
+            else:
+                client.send_on_connection(old, rgb, rgb, w=0.2, h=0.2)
+                assert client.conn is old and old.sock is None
+                client.send_on_connection(old, rgb, rgb, w=0.2, h=0.2)
+                client.disconnect_client()
+                client.send_on_connection(old, rgb, rgb)
+                assert requests == ["color", "win1", "color", "off"]
+            assert not hasattr(client, "conn")
+        finally:
+            peer.shutdown()
+            server.join(3)
+            assert not server.is_alive()
+
+
+@pytest.mark.parametrize(
+    ("body", "valid"), [(b"null", False), (b"[]", False), (b'{"color":"Ok"}', True)]
+)
+def test_prisma_stream_retires_response_with_invalid_json_shape(body, valid, capsys):
+    client = patterngenerators.PrismaPatternGeneratorClient("127.0.0.1")
+    connection = client.conn = http.client.HTTPConnection(client.host)
+    local, peer = socket.socketpair()
+    with local, peer:
+        connection.sock = local
+        peer.sendall(
+            b"HTTP/1.1 200 OK\r\nContent-Length: "
+            + str(len(body)).encode()
+            + b"\r\n\r\n"
+            + body
+        )
+        rgb = (0.0, 0.0, 0.0)
+        client.send_on_connection(connection, rgb, rgb, w=0.1, h=0.1)
+        assert hasattr(client, "conn") is valid
+        assert (connection.sock is local) is valid
+        assert (client.stream_error is None) is valid
+        assert ("Sending patch failed" in capsys.readouterr().out) is not valid
+        if valid:
+            del client.conn
 
 
 def test_disconnect_skips_reset_without_a_prisma_connection(monkeypatch):

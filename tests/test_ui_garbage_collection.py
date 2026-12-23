@@ -98,7 +98,7 @@ def test_whitepoint_streamer_sends_the_queued_colours():
             calls.append((args, kwargs))
             sent.set()
 
-    streamer = vwe._PatternGeneratorStreamer(PatternGenerator())
+    streamer = vwe._PatternGeneratorStreamer(PatternGenerator().send)
     try:
         streamer.update((1.0, 0.5, 0.0), (0.2, 0.1, 0.0), 0.25, 0.75, 0.5)
         assert sent.wait(5)

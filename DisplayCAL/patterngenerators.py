@@ -15,7 +15,8 @@ import struct
 import sys
 import threading
 import urllib.parse
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from functools import partial
 from socket import (
     AF_INET,
     SHUT_RDWR,
@@ -24,6 +25,7 @@ from socket import (
     SOCK_DGRAM,
     SOCK_STREAM,
     SOL_SOCKET,
+    getdefaulttimeout,
     gethostbyname,
     gethostname,
     socket,
@@ -47,7 +49,11 @@ _lock = threading.RLock()
 
 
 PRISMA_DEFAULT_PORT = 80
+# A patch can issue two requests, each with a new connection on HTTP/1.0.
+PRISMA_PATCH_TIMEOUT = 2.0
 PRISMA_RESET_TIMEOUT = 1.0
+# Leave time for the request to close its socket and release the lock.
+HTTP_DISCONNECT_WAIT_TIMEOUT = PRISMA_PATCH_TIMEOUT + 0.25
 RESOLVE_LS_DEFAULT_BITS = 8
 RESOLVE_DEFAULT_PORT = 20002
 RESOLVE_DEFAULT_BITS = 10
@@ -88,6 +94,58 @@ def _shutdown(sock: socket, addr: str) -> None:
     sock.close()
 
 
+@contextlib.contextmanager
+def _http_deadline(
+    connection: http.client.HTTPConnection, deadline: float, *, watchdog: bool = True
+) -> Iterator[None]:
+    """Bound one request on a connection to a previously resolved address."""
+    remaining = deadline - monotonic()
+    if remaining <= 0:
+        raise TimeoutError("Prisma HTTP deadline expired")
+    if connection.sock is None:
+        # A normal HTTP/1.0 response can leave the connection ready to reconnect.
+        timeout, connection.timeout = connection.timeout, remaining
+        try:
+            connection.connect()
+        finally:
+            connection.timeout = timeout
+        remaining = deadline - monotonic()
+        if remaining <= 0:
+            raise TimeoutError("Prisma HTTP deadline expired")
+        if timeout is not None and not isinstance(timeout, (int, float)):
+            timeout = getdefaulttimeout()
+    else:
+        timeout = connection.sock.gettimeout()
+    sock = connection.sock
+    sock.settimeout(remaining)
+
+    def interrupt() -> None:
+        # Keep the original socket even if HTTPConnection has handed it to
+        # an HTTP/1.0 response. Only the request owner accesses HTTP state.
+        with contextlib.suppress(OSError):
+            sock.shutdown(SHUT_RDWR)
+
+    try:
+        if not watchdog:
+            yield
+            return
+        # Socket timeouts bound inactivity, so a trickling response also
+        # needs a deadline that interrupts the socket independently.
+        timer = threading.Timer(deadline - monotonic(), interrupt)
+        timer.daemon = True
+        timer.start()
+        try:
+            yield
+        finally:
+            timer.cancel()
+            timer.join()
+        if monotonic() >= deadline:
+            raise TimeoutError("Prisma HTTP deadline expired")
+    finally:
+        if connection.sock is sock:
+            sock.settimeout(timeout)
+
+
 class GenHTTPPatternGeneratorClient:
     """Generic pattern generator client using HTTP REST interface.
 
@@ -114,7 +172,7 @@ class GenHTTPPatternGeneratorClient:
         self.bits = bits
         self.use_video_levels = use_video_levels
         self.logfile = logfile
-        self._disconnect_lock = Lock()
+        self._connection_lock = Lock()
 
     def wait(self) -> None:
         """Wait for the pattern generator server to be available."""
@@ -131,6 +189,8 @@ class GenHTTPPatternGeneratorClient:
         params: None | bytes | str = None,
         headers: None | dict = None,
         validate: None | str | dict = None,
+        *,
+        connection: http.client.HTTPConnection | None = None,
     ) -> str | dict:
         """Make an HTTP request to the pattern generator server.
 
@@ -143,21 +203,19 @@ class GenHTTPPatternGeneratorClient:
                 the request. Defaults to None.
             validate (None | str | dict, optional): Expected response format or
                 value. Defaults to None.
+            connection: Stream-bound connection, when supplied.
 
         Returns:
             str | dict: The response from the server, validated against the
                 expected format or value.
         """
-        try:
-            self.conn.request(method, url, params, headers or {})
-            resp = self.conn.getresponse()
-        except (OSError, http.client.HTTPException) as exception:
-            # TODO: What is the point of having the except clause here?
-            raise exception
-        else:
-            if resp.status == http.client.OK:
-                return self._validate(resp, url, validate)
-            raise http.client.HTTPException(f"{resp.status} {resp.reason}")
+        if connection is None:
+            connection = self.conn
+        connection.request(method, url, params, headers or {})
+        resp = connection.getresponse()
+        if resp.status == http.client.OK:
+            return self._validate(resp, url, validate)
+        raise http.client.HTTPException(f"{resp.status} {resp.reason}")
 
     def _shutdown(self, connection: http.client.HTTPConnection) -> None:
         """Shutdown the pattern generator device connection."""
@@ -195,7 +253,19 @@ class GenHTTPPatternGeneratorClient:
 
     def disconnect_client(self, *, cancelled: Callable[[], bool] | None = None) -> None:
         """Disconnect the current client, unless a waiting caller cancelled."""
-        with self._disconnect_lock:
+        self._disconnect(self._shutdown, cancelled=cancelled)
+
+    def _disconnect(
+        self,
+        shutdown: Callable[[http.client.HTTPConnection], None],
+        *,
+        cancelled: Callable[[], bool] | None = None,
+    ) -> None:
+        # A streaming request already using this HTTP connection must finish
+        # before the connection can be retired.
+        if not self._connection_lock.acquire(timeout=HTTP_DISCONNECT_WAIT_TIMEOUT):
+            raise TimeoutError("Timed out waiting for the pattern generator connection")
+        try:
             if cancelled is not None and cancelled():
                 return
             self.listening = False
@@ -203,9 +273,11 @@ class GenHTTPPatternGeneratorClient:
             if connection is not None:
                 del self.conn
                 try:
-                    self._shutdown(connection)
+                    shutdown(connection)
                 finally:
                     connection.close()
+        finally:
+            self._connection_lock.release()
 
     def send(
         self,
@@ -429,6 +501,15 @@ class PrismaPatternGeneratorClient(GenHTTPPatternGeneratorClient):
         self.prismas = {}
         self._size = 10
         self._enable_processing = True
+        #: The connection and exception of the last failed streamed patch.
+        self.stream_error: tuple[http.client.HTTPConnection, Exception] | None = None
+
+    def __del__(self) -> None:
+        """Send a best-effort reset without starting threads during collection."""
+        # GC can run while this thread holds threading's registry lock, even
+        # when the interpreter is still running.
+        with contextlib.suppress(Exception):
+            self._disconnect(partial(self._reset, wait_for_response=False))
 
     @property
     def listening(self) -> bool:
@@ -696,6 +777,18 @@ class PrismaPatternGeneratorClient(GenHTTPPatternGeneratorClient):
             str | dict: The response from the server, validated against the
                 expected format or value.
         """
+        return self._invoke(api, method, params, validate, connection=self.conn)
+
+    def _invoke(
+        self,
+        api: str,
+        method: str | None = None,
+        params: dict | None = None,
+        validate: str | dict | None = None,
+        *,
+        connection: http.client.HTTPConnection,
+        deadline: float | None = None,
+    ) -> str | dict:
         url = "/" + api
         if method:
             url += "?m=" + method
@@ -703,48 +796,28 @@ class PrismaPatternGeneratorClient(GenHTTPPatternGeneratorClient):
                 url += "&" + urllib.parse.unquote_plus(urllib.parse.urlencode(params))
         if not validate:
             validate = {method: "Ok"}
-        return self._request("GET", url, validate=validate)
+        if deadline is None:
+            return self._request("GET", url, validate=validate, connection=connection)
+        with _http_deadline(connection, deadline):
+            return self._request("GET", url, validate=validate, connection=connection)
 
     def _shutdown(self, connection: http.client.HTTPConnection) -> None:
+        self._reset(connection, wait_for_response=not sys.is_finalizing())
+
+    @staticmethod
+    def _reset(
+        connection: http.client.HTTPConnection, *, wait_for_response: bool
+    ) -> None:
         """Attempt to reset the retired Prisma connection within a deadline."""
-        with contextlib.suppress(Exception):
-            deadline = monotonic() + PRISMA_RESET_TIMEOUT
-            if connection.sock is None:
-                # HTTP/1.0 can close the previous socket after an ordinary
-                # command. The connection still knows the old, resolved peer.
-                connection.timeout = PRISMA_RESET_TIMEOUT
-                connection.connect()
-            sock = connection.sock
-            remaining = deadline - monotonic()
-            if remaining <= 0:
-                return
-            sock.settimeout(remaining)
-
+        deadline = monotonic() + PRISMA_RESET_TIMEOUT
+        with (
+            contextlib.suppress(Exception),
+            _http_deadline(connection, deadline, watchdog=wait_for_response),
+        ):
             connection.request("GET", "/window?m=off&sz=10")
-            # No caller needs the acknowledgment at interpreter exit, when
-            # starting a watchdog thread can hang or raise.
-            if sys.is_finalizing():
-                return
-
-            remaining = deadline - monotonic()
-            if remaining <= 0:
-                return
-
-            def interrupt() -> None:
-                with contextlib.suppress(OSError):
-                    sock.shutdown(SHUT_RDWR)
-
-            # A socket timeout only bounds inactivity. Shut the socket down
-            # at the deadline even if the peer keeps trickling response bytes.
-            timer = threading.Timer(remaining, interrupt)
-            timer.daemon = True
-            timer.start()
-            try:
+            if wait_for_response:
                 with connection.getresponse() as response:
                     response.read()
-            finally:
-                timer.cancel()
-                timer.join()
 
     def _validate(
         self, resp: HTTPResponse, url: str, validate: str | dict
@@ -767,6 +840,10 @@ class PrismaPatternGeneratorClient(GenHTTPPatternGeneratorClient):
         raw = resp.read()
         if isinstance(validate, dict):
             data = json.loads(raw)
+            if not isinstance(data, dict):
+                raise http.client.HTTPException(
+                    lang.getstr("response.invalid", (self.host, raw))
+                )
             components = urllib.parse.urlparse(url)
             # api = components.path[1:]
             query = urllib.parse.parse_qs(components.query)
@@ -814,8 +891,11 @@ class PrismaPatternGeneratorClient(GenHTTPPatternGeneratorClient):
             size (int, optional): The size of the window to set. Defaults to
                 10.
         """
-        win = 1 if enable else 2
-        self.invoke("Window", f"win{win}", {"sz": size})
+        self._set_processing_window(self.invoke, enable, size)
+
+    @staticmethod
+    def _set_processing_window(invoke: Callable, enable: bool, size: int) -> None:
+        invoke("Window", "win1" if enable else "win2", {"sz": size})
 
     def get_config(self) -> dict:
         """Get the current configuration of the Prisma device.
@@ -884,6 +964,45 @@ class PrismaPatternGeneratorClient(GenHTTPPatternGeneratorClient):
         """
         self.invoke("Prisma", "setPrismaVue", {"a": value, "t": "null"})
 
+    def send_on_connection(
+        self,
+        connection: http.client.HTTPConnection,
+        rgb: tuple[float, float, float],
+        bgrgb: tuple[float, float, float],
+        *,
+        bits: int | None = None,
+        use_video_levels: bool | None = None,
+        x: float = 0,
+        y: float = 0,
+        w: float = 1,
+        h: float = 1,
+    ) -> None:
+        """Stream a patch only on the connection chosen when streaming began."""
+        with self._connection_lock:
+            if getattr(self, "conn", None) is not connection:
+                return
+            invoke = partial(
+                self._invoke,
+                connection=connection,
+                deadline=monotonic() + PRISMA_PATCH_TIMEOUT,
+            )
+            try:
+                self._send_patch(invoke, rgb, bgrgb, bits, use_video_levels, w, h)
+            except (
+                OSError,
+                http.client.HTTPException,
+                json.JSONDecodeError,
+                UnicodeError,
+            ) as exception:
+                print("PrismaPatternGeneratorClient: Sending patch failed:", exception)
+                # Whoever notices the retired connection can tell the user why.
+                self.stream_error = connection, exception
+                # A failed transaction can leave unread data or an unknown
+                # command outcome. Retire it before any queued patch or reset.
+                if getattr(self, "conn", None) is connection:
+                    del self.conn
+                connection.close()
+
     def send(
         self,
         rgb: tuple[float, float, float] = (0, 0, 0),
@@ -913,12 +1032,24 @@ class PrismaPatternGeneratorClient(GenHTTPPatternGeneratorClient):
             w (float, optional): Width of the rectangle. Defaults to 1.
             h (float, optional): Height of the rectangle. Defaults to 1.
         """
+        self._send_patch(self.invoke, rgb, bgrgb, bits, use_video_levels, w, h)
+
+    def _send_patch(
+        self,
+        invoke: Callable,
+        rgb: tuple[float, float, float],
+        bgrgb: tuple[float, float, float],
+        bits: int | None,
+        use_video_levels: bool | None,
+        w: float,
+        h: float,
+    ) -> None:
         rgb, bgrgb, bits = self._get_rgb(rgb, bgrgb, bits, use_video_levels)
-        self.invoke("Window", "color", {"bg": bgrgb, "fg": rgb})
+        invoke("Window", "color", {"bg": bgrgb, "fg": rgb})
         size = (w + h) / 2.0 * 100
         if size != self._size:
+            self._set_processing_window(invoke, self._enable_processing, size)
             self._size = size
-            self.enable_processing(self._enable_processing, size)
 
 
 class ResolveLSPatternGeneratorServer(GenTCPSockPatternGeneratorServer):

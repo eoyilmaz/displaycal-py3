@@ -335,3 +335,61 @@ def test_describe_exitcode_positive():
 def test_fake_pool_has_no_crashed_workers():
     """The in-process pool never reports crashed workers."""
     assert multiprocess.FakePool().crashed_workers() == []
+
+
+def _use_pool(pool: NonDaemonicPool) -> None:
+    """Run some tasks and give the workers time to wait for the next one."""
+    for _ in range(5):
+        assert pool.apply_async(abs, (-1,)).get(20) == 1
+    time.sleep(1)
+
+
+@pytest.mark.parametrize("shutdown", ("finish", "terminate"))
+def test_pool_shutdown_does_not_wait_for_the_lock_of_a_dead_worker(
+    monkeypatch, shutdown
+):
+    """A worker that died while it was idle doesn't block the shutdown.
+
+    One idle worker holds the lock of the task queue, the others wait for it.
+    """
+    monkeypatch.setattr(multiprocess, "POOL_SHUTDOWN_TIMEOUT", 1)
+    pool = NonDaemonicPool(3)
+    try:
+        _use_pool(pool)
+        # Kill workers until the lock is orphaned
+        for proc in list(pool._pool):
+            proc.kill()
+            proc.join(5)
+            result = pool.apply_async(abs, (-1,))
+            result.wait(2)
+            if not result.ready():
+                break
+        else:
+            pytest.skip("the lock was not orphaned")
+        # finish() is only called when there are no results left to wait for
+        if shutdown == "finish":
+            pool._cache.clear()
+
+        def stop() -> None:
+            getattr(pool, shutdown)()
+            pool.join()
+
+        thread = threading.Thread(target=stop, daemon=True)
+        thread.start()
+        thread.join(20)
+        assert not thread.is_alive()
+        assert all(proc.exitcode is not None for proc in pool._all_workers)
+    finally:
+        for proc in pool._all_workers:
+            if proc.exitcode is None:
+                proc.kill()
+
+
+def test_pool_finish_lets_the_workers_exit_on_their_own():
+    """Workers are only terminated if they don't exit by themselves."""
+    pool = NonDaemonicPool(2)
+    _use_pool(pool)
+
+    pool.finish()
+
+    assert [proc.exitcode for proc in pool._all_workers] == [0, 0]

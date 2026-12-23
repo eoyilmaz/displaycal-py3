@@ -28,7 +28,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, ClassVar
 
-from qtpy.QtCore import QObject, QThread, Signal
+from qtpy.QtCore import QObject, Signal
 from qtpy.QtWidgets import (
     QCheckBox,
     QDialog,
@@ -45,30 +45,11 @@ from DisplayCAL import update_check as uc
 from DisplayCAL.config import getcfg, setcfg
 from DisplayCAL.meta import NAME as APPNAME
 from DisplayCAL.ui import message_box
+from DisplayCAL.ui.call_thread import CallThread
 from DisplayCAL.util_os import launch_file
 
 if TYPE_CHECKING:
     from DisplayCAL.worker import Worker
-
-
-class _CallThread(QThread):
-    """Run a zero-argument callable off the GUI thread.
-
-    Args:
-        func: Callable returning a result (or raising, in which case the
-            exception is delivered via :attr:`done` instead of propagating).
-        parent (QObject | None): Optional Qt parent.
-    """
-
-    #: Emitted with the callable's return value.
-    done = Signal(object)
-
-    def __init__(self, func, parent: QObject | None = None) -> None:
-        super().__init__(parent)
-        self._func = func
-
-    def run(self) -> None:
-        self.done.emit(self._func())
 
 
 class _UpdateAvailableDialog(QDialog):
@@ -155,7 +136,7 @@ class UpdateCheckController(QObject):
         self._worker = worker
         self._parent = parent
         self._silent = False
-        self._thread: _CallThread | None = None
+        self._thread: CallThread | None = None
 
     def run(self, silent: bool = False) -> None:
         """Start the update check in the background.
@@ -165,7 +146,7 @@ class UpdateCheckController(QObject):
                 date (used for the startup check).
         """
         self._silent = silent
-        self._thread = _CallThread(self._fetch, parent=self)
+        self._thread = CallThread(self._fetch, parent=self)
         self._thread.done.connect(self._on_fetched)
         self._thread.start()
 
@@ -176,7 +157,10 @@ class UpdateCheckController(QObject):
         )
         return app_result, argyll_result
 
-    def _on_fetched(self, results: tuple) -> None:
+    def _on_fetched(self, results: tuple | Exception) -> None:
+        if isinstance(results, Exception):
+            # Unexpected, the check handles network and parsing errors itself
+            raise results
         app_result, argyll_result = results
         found = False
         if app_result is not None:

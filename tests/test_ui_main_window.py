@@ -89,6 +89,8 @@ def _init_config():
     never run.
     """
     config.initcfg()
+    # Left at 1, the load handlers would show a real, blocking confirmation
+    setcfg("settings.changed", 0)
     setcfg("3dlut.create", 0)
     setcfg("3dlut.format", "cube")
     setcfg("profile.black_point_compensation", 0)
@@ -4336,6 +4338,33 @@ def test_profile_build_finished_success_declines_install(
     assert installed == []
 
 
+@pytest.mark.parametrize(
+    "options, changed",
+    (((["qm"], ["qm"]), 0), (([], ["qm"]), 1)),
+    ids=("all_settings", "profile_settings_only"),
+)
+def test_profile_build_finished_resets_changed_flag(
+    window, monkeypatch, srgb_profile_path, options, changed
+):
+    """A new profile that has all the settings leaves nothing unsaved.
+
+    wx also only resets the flag if the profile has both the calibration and
+    the profile settings.
+    """
+    setcfg("calibration.file", None)
+    setcfg("3dlut.create", 0)
+    setcfg("settings.changed", 1)
+    monkeypatch.setattr(window.worker, "log", lambda *a, **k: None)
+    monkeypatch.setattr(mw, "get_options_from_profile", lambda profile: options)
+    _FakeProfileFinishDialog.instances = []
+    _FakeProfileFinishDialog.result = mw.QDialog.Rejected
+    monkeypatch.setattr(mw, "ProfileFinishDialog", _FakeProfileFinishDialog)
+
+    window._on_profile_build_finished(srgb_profile_path)
+
+    assert getcfg("settings.changed") == changed
+
+
 def test_profile_build_finished_gamut_info_passed_to_dialog(
     window, monkeypatch, srgb_profile_path
 ):
@@ -5631,6 +5660,171 @@ def test_load_cal_btn_handler_cancelled_is_noop(window, monkeypatch):
     window.load_cal_btn_handler()
 
     assert getcfg("calibration.file", False) == before
+
+
+def _pick_in_dropdown(window, monkeypatch, path):
+    """Select ``path`` in the settings dropdown, like a user would."""
+    window.calibration_file_ctrl.setCurrentIndex(window.recent_cals.index(path))
+
+
+def _pick_with_load_button(window, monkeypatch, path):
+    """Load ``path`` with the load settings button."""
+    monkeypatch.setattr(
+        file_dialog.QFileDialog,
+        "getOpenFileName",
+        staticmethod(lambda *a, **k: (path, "")),
+    )
+    window.load_cal_btn_handler()
+
+
+def _answer_question(monkeypatch, answer):
+    """Answer message box questions with ``answer`` and return the messages."""
+    messages = []
+    monkeypatch.setattr(
+        mw.QMessageBox, "question", lambda *a, **k: messages.append(a[2]) or answer
+    )
+    return messages
+
+
+def _load_first_of_two_presets(window):
+    """Load a preset, return its path and the path of another one."""
+    current = _srgb_preset_path(window)
+    other = next(p for p in window.presets if p != current)
+    window._load_calibration_file(current, silent=True)
+    return current, other
+
+
+@pytest.mark.parametrize("pick", (_pick_in_dropdown, _pick_with_load_button))
+def test_load_with_unsaved_changes_cancelled_keeps_them(window, monkeypatch, pick):
+    """Cancel keeps the current selection and the unsaved changes (issue 1195)."""
+    current, other = _load_first_of_two_presets(window)
+    window._mark_profile_settings_changed()
+    last_path = getcfg("last_cal_or_icc_path")
+    marked = "* " + lang.getstr(os.path.basename(current))
+    messages = _answer_question(monkeypatch, mw.QMessageBox.Cancel)
+
+    pick(window, monkeypatch, other)
+
+    assert messages == [lang.getstr("warning.discard_changes")]
+    assert getcfg("calibration.file") == current
+    assert getcfg("last_cal_or_icc_path") == last_path
+    assert getcfg("settings.changed") == 1
+    assert window.calibration_file_ctrl.currentText() == marked
+
+
+@pytest.mark.parametrize("pick", (_pick_in_dropdown, _pick_with_load_button))
+def test_load_with_unsaved_changes_confirmed_loads_once(window, monkeypatch, pick):
+    """OK loads the file and resets the flag, so the next load doesn't ask."""
+    current, other = _load_first_of_two_presets(window)
+    window._mark_profile_settings_changed()
+    messages = _answer_question(monkeypatch, mw.QMessageBox.Ok)
+
+    pick(window, monkeypatch, other)
+
+    assert len(messages) == 1
+    assert getcfg("calibration.file") == other
+    assert getcfg("settings.changed") == 0
+    ctrl = window.calibration_file_ctrl
+    assert ctrl.currentText() == lang.getstr(os.path.basename(other))
+    assert not any(ctrl.itemText(i).startswith("*") for i in range(ctrl.count()))
+
+    pick(window, monkeypatch, current)
+
+    assert len(messages) == 1
+    assert getcfg("calibration.file") == current
+
+
+def test_load_confirmed_but_invalid_file_keeps_changes_marked(
+    window, monkeypatch, tmp_path
+):
+    """The settings weren't replaced, so they are still unsaved."""
+    current, _other = _load_first_of_two_presets(window)
+    window._mark_profile_settings_changed()
+    broken = tmp_path / "broken.icc"
+    broken.write_bytes(b"not a profile")
+    _answer_question(monkeypatch, mw.QMessageBox.Ok)
+    errors = []
+    monkeypatch.setattr(mw.QMessageBox, "critical", lambda *a, **k: errors.append(a))
+
+    _pick_with_load_button(window, monkeypatch, str(broken))
+
+    assert errors
+    assert getcfg("calibration.file") == current
+    assert getcfg("settings.changed") == 1
+
+
+def test_nested_load_does_not_ask_to_discard(window, monkeypatch):
+    """Session archive imports and similar nested loads never ask."""
+    _current, other = _load_first_of_two_presets(window)
+    window._mark_profile_settings_changed()
+    messages = _answer_question(monkeypatch, mw.QMessageBox.Cancel)
+
+    window._load_calibration_file(other)
+
+    assert not messages
+    assert getcfg("calibration.file") == other
+    assert getcfg("settings.changed") == 0
+
+
+@pytest.mark.parametrize(
+    "change",
+    (
+        lambda w: w.whitepoint_ctrl.setCurrentIndex(
+            2 if w.whitepoint_ctrl.currentIndex() != 2 else 1
+        ),
+        lambda w: w.luminance_ctrl.setCurrentIndex(
+            1 - w.luminance_ctrl.currentIndex()
+        ),
+        lambda w: w.black_luminance_ctrl.setCurrentIndex(
+            1 - w.black_luminance_ctrl.currentIndex()
+        ),
+        lambda w: w.trc_ctrl.setCurrentIndex(
+            2 if w.trc_ctrl.currentIndex() != 2 else 3
+        ),
+        lambda w: w.black_output_offset_ctrl.setValue(
+            50 if w.black_output_offset_ctrl.value() != 50 else 40
+        ),
+        lambda w: w.calibration_quality_ctrl.setValue(
+            2 if w.calibration_quality_ctrl.value() != 2 else 3
+        ),
+        lambda w: w.interactive_adjustment_cb.toggle(),
+        lambda w: w.ambient_adjust_cb.toggle(),
+    ),
+    ids=(
+        "whitepoint",
+        "luminance",
+        "black_luminance",
+        "trc",
+        "black_output_offset",
+        "calibration_quality",
+        "interactive_adjustment",
+        "ambient_adjust",
+    ),
+)
+def test_changing_a_calibration_setting_marks_the_settings_changed(window, change):
+    """Calibration settings count as unsaved changes too, not only profile ones."""
+    _load_first_of_two_presets(window)
+    assert getcfg("settings.changed") == 0
+
+    change(window)
+
+    assert getcfg("settings.changed") == 1
+    assert window.calibration_file_ctrl.currentText().startswith("* ")
+    # Rebuilding the dropdown keeps the mark
+    window.update_controls()
+    assert window.calibration_file_ctrl.currentText().startswith("* ")
+    assert not window.calibration_file_ctrl.currentText().startswith("* * ")
+
+
+def test_restore_defaults_resets_the_changed_flag(window, monkeypatch):
+    _load_first_of_two_presets(window)
+    window._mark_profile_settings_changed()
+    _answer_question(monkeypatch, mw.QMessageBox.Ok)
+
+    window._restore_defaults_handler()
+
+    assert getcfg("settings.changed") == 0
+    assert not window.calibration_file_ctrl.currentText().startswith("*")
 
 
 def test_profile_info_btn_handler_opens_window(window, monkeypatch):

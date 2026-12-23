@@ -10447,18 +10447,59 @@ class MainWindow(BaseWindow):
     def calibration_file_ctrl_handler(self, index: int) -> None:
         """Load the recent calibration/profile picked in the header combo.
 
-        Mirrors wx's handler for ``sel > 0``; selecting index 0 ("new
-        settings") just clears the stored file (wx's cross-frame
-        ``lut3dframe``/``reportframe`` resync on that path is a no-op here,
-        those tool windows aren't ported).
+        Picking index 0 (``settings.new``) unloads the current file. An entry
+        whose file is missing is removed from the list.
+
+        Args:
+            index (int): The index of the picked entry.
         """
-        if self._updating or index <= 0 or index >= len(self.recent_cals):
+        if self._updating or index < 0 or index >= len(self.recent_cals):
+            return
+        if index == 0:
+            self._unload_calibration_file()
             return
         path = self.recent_cals[index]
+        missing = not os.path.exists(path)
+        if missing:
+            self._remove_recent_calibration(path)
         # Keep showing the current file until the selected one is loaded
         self.update_calibration_file_ctrl()
-        if self._confirm_discard_changes():
+        if missing:
+            message_box.critical(self, APPNAME, lang.getstr("file.missing", path))
+        elif self._confirm_discard_changes():
             self._load_calibration_file(path)
+
+    def _unload_calibration_file(self) -> None:
+        """Unload the current file, keeping the current settings.
+
+        Port of ``MainFrame.cal_changed(setchanged=False)``. As no settings are
+        replaced, ``settings.changed`` is left alone and there is nothing to
+        confirm.
+        """
+        self.worker.options_dispcal = []
+        had_file = bool(getcfg("calibration.file", False))
+        setcfg("calibration.file", None)
+        setcfg("calibration.update", 0)
+        setcfg("profile.update", 0)
+        self.update_controls()
+        # The report's output profile is now the one of the display
+        self._report_panel.mr_update_controls()
+        self._update_measurement_report_btn_enabled()
+        if had_file:
+            # Loading the file applied its curves, go back to the display's own
+            self._apply_vcgt(True, silent=True)
+
+    def _remove_recent_calibration(self, path: str) -> None:
+        """Remove a file from the recent list, also from the stored one.
+
+        Args:
+            path (str): The path to remove.
+        """
+        self.recent_cals = [cal for cal in self.recent_cals if cal != path]
+        unpreseted = calibration_file.get_unpreseted_recent_calibrations(
+            self.recent_cals, self.presets
+        )
+        setcfg("recent_cals", os.pathsep.join(unpreseted))
 
     def _confirm_discard_changes(self) -> bool:
         """Ask whether to discard the unsaved settings, if there are any.
@@ -10673,8 +10714,11 @@ class MainWindow(BaseWindow):
                 f"{lang.getstr('no_settings')}\n{path}",
             )
 
-    def _apply_vcgt(self, path: str, silent: bool = True) -> None:
+    def _apply_vcgt(self, path: str | bool, silent: bool = True) -> None:
         """Load ``path``'s calibration curve onto the display's video LUT.
+
+        If ``path`` is ``True``, the curve of the current display profile is
+        loaded.
 
         Synchronous simplification of wx's ``load_cal``/``install_cal``
         (which only shows a progress dialog when not silent; the header
@@ -10693,7 +10737,11 @@ class MainWindow(BaseWindow):
             low_contrast=False,
             skip_scripts=True,
             silent=silent,
-            title=lang.getstr("calibration.load_from_cal_or_profile"),
+            title=lang.getstr(
+                "calibration.load_from_display_profile"
+                if path is True
+                else "calibration.load_from_cal_or_profile"
+            ),
         )
 
     def _import_session_archive(self, path: str) -> None:
@@ -10900,6 +10948,8 @@ class MainWindow(BaseWindow):
                 + "\n\n"
                 + "\n".join(os.path.basename(path) for path in orphaned),
             )
+        if not os.path.exists(cal):
+            self._remove_recent_calibration(cal)
         setcfg("settings.changed", 1)
         self.update_controls()
 

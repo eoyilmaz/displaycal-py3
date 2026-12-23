@@ -14,6 +14,7 @@ import multiprocessing as mp
 import multiprocessing.pool
 import sys
 import threading
+import time
 from collections.abc import Callable
 from queue import Empty
 from typing import TYPE_CHECKING, Any, TextIO
@@ -35,6 +36,10 @@ MP_CONTEXT = mp.get_context("spawn")
 # How often (in seconds) to check for crashed worker processes while waiting
 # for results.
 WORKER_POLL_INTERVAL = 0.5
+
+# How long (in seconds) to wait for the workers of a pool to exit on their own
+# before terminating them.
+POOL_SHUTDOWN_TIMEOUT = 10
 
 
 class WorkerProcessError(RuntimeError):
@@ -409,8 +414,7 @@ def get_results(
         shutdown_manager(manager, event, thread_abort)
         raise
 
-    pool.close()
-    pool.join()
+    pool.finish()
     shutdown_manager(manager, event, thread_abort)
 
     if exception:
@@ -672,6 +676,45 @@ class NonDaemonicPool(mp.pool.Pool):
             # A worker dying must not strand a shared result-queue write lock.
             self._outqueue.put = parent_put
 
+    @staticmethod
+    def _help_stuff_finish(
+        inqueue: mp.queues.SimpleQueue, task_handler: threading.Thread, size: int
+    ) -> None:
+        """Remove the remaining tasks, so that the task handler can finish.
+
+        An idle worker holds the lock of the task queue while it waits for the
+        next task. If it dies, the lock is never released, and ``terminate()``
+        would block forever. So don't wait for the lock indefinitely, workers
+        that are still alive release it as soon as they get their exit sentinel.
+
+        Args:
+            inqueue (mp.queues.SimpleQueue): The task queue.
+            task_handler (threading.Thread): The thread that feeds the queue.
+            size (int): The number of workers, not used.
+        """
+        inqueue._rlock.acquire(timeout=POOL_SHUTDOWN_TIMEOUT)
+        while task_handler.is_alive() and inqueue._reader.poll():
+            inqueue._reader.recv()
+            time.sleep(0)
+
+    def finish(self) -> None:
+        """Shut down the pool after all of its results have been received.
+
+        The workers normally exit on their own. If some don't, e.g. because they
+        wait for a lock that was held by a worker that died, they are terminated
+        instead of waiting for them forever. No results are lost by that.
+        """
+        self.close()
+        deadline = time.monotonic() + POOL_SHUTDOWN_TIMEOUT
+        # No new workers are started once this thread has finished
+        self._worker_handler.join(POOL_SHUTDOWN_TIMEOUT)
+        for proc in self._pool:
+            proc.join(max(deadline - time.monotonic(), 0))
+        if any(proc.exitcode is None for proc in self._pool):
+            print("Terminating worker processes that did not exit")
+            self.terminate()
+        self.join()
+
     def crashed_workers(self) -> list[NonDaemonicProcess]:
         """Return the worker processes that exited while the pool was running.
 
@@ -783,6 +826,9 @@ class FakePool:
 
     def join(self) -> None:
         """Wait for the worker processes to finish."""
+
+    def finish(self) -> None:
+        """Shut down the pool."""
 
     def map(
         self, func: Callable, iterable: Iterable, chunksize: None | int = None

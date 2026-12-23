@@ -9508,7 +9508,7 @@ class MainWindow(BaseWindow):
         )
 
     def _load_cal(
-        self, cal: str | None = None, silent: bool = True
+        self, cal: str | bool | None = None, silent: bool = True
     ) -> bool | Exception:
         """Load a calibration onto the video card gamma table.
 
@@ -9521,8 +9521,8 @@ class MainWindow(BaseWindow):
         the curve-viewer preview) and reports success regardless.
 
         Args:
-            cal: Path to the ``.cal``/ICC profile to load; defaults to
-                ``calibration.file``.
+            cal: Path to the ``.cal``/ICC profile to load, or ``True`` for the
+                current display profile; defaults to ``calibration.file``.
             silent: Passed through to ``worker.exec_cmd``.
 
         Returns:
@@ -10447,18 +10447,42 @@ class MainWindow(BaseWindow):
     def calibration_file_ctrl_handler(self, index: int) -> None:
         """Load the recent calibration/profile picked in the header combo.
 
-        Mirrors wx's handler for ``sel > 0``; selecting index 0 ("new
-        settings") just clears the stored file (wx's cross-frame
+        Mirrors wx's handler: index 0 ("new settings") unloads the current
+        file and keeps the settings (wx's cross-frame
         ``lut3dframe``/``reportframe`` resync on that path is a no-op here,
         those tool windows aren't ported).
         """
-        if self._updating or index <= 0 or index >= len(self.recent_cals):
+        if self._updating or index < 0 or index >= len(self.recent_cals):
+            return
+        if index == 0:
+            self._unload_calibration_file()
             return
         path = self.recent_cals[index]
         # Keep showing the current file until the selected one is loaded
         self.update_calibration_file_ctrl()
         if self._confirm_discard_changes():
             self._load_calibration_file(path)
+
+    def _unload_calibration_file(self) -> None:
+        """Unload the current calibration/profile, keeping the settings.
+
+        Port of ``MainFrame.cal_changed(setchanged=False)``:
+        ``settings.changed`` is left as it is.
+        """
+        self.worker.options_dispcal = []
+        had_cal = bool(getcfg("calibration.file", False))
+        setcfg("calibration.file", None)
+        setcfg("calibration.update", 0)
+        setcfg("profile.update", 0)
+        # Load the curves of the current display profile, like wx's
+        # load_display_profile_cal
+        if (
+            had_cal
+            and getcfg("calibration.autoload")
+            and not config.is_virtual_display()
+        ):
+            self._load_cal(True)
+        self.update_controls()
 
     def _confirm_discard_changes(self) -> bool:
         """Ask whether to discard the unsaved settings, if there are any.

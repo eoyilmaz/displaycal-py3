@@ -117,6 +117,8 @@ def _init_config():
     # the stub worker's empty lut_access on Linux.
     for key in ("use_separate_lut_access", "display_lut.link", "display_lut.number"):
         setcfg(key, config.DEFAULTS[key])
+    # Left at 1, unloading a file would load the display profile's curves
+    setcfg("calibration.autoload", config.DEFAULTS["calibration.autoload"])
 
 
 @pytest.fixture
@@ -5318,6 +5320,61 @@ def test_load_calibration_file_applies_preset(window):
     assert window.install_profile_btn.isEnabled()
 
 
+@pytest.mark.parametrize("changed", (0, 1), ids=("saved", "unsaved_changes"))
+def test_header_combo_new_settings_unloads_file(
+    window, monkeypatch, tmp_path, srgb_profile_path, changed
+):
+    path = str(tmp_path / "saved.icc")
+    shutil.copyfile(srgb_profile_path, path)
+    # Another test may leave the virtual "Web @ localhost" display selected,
+    # which has no curves to load
+    setcfg("display.number", 1)
+    setcfg("calibration.file", path)
+    setcfg("settings.changed", changed)
+    setcfg("trc", 2.4)
+    window.update_controls()
+    setcfg("calibration.update", 1)
+    setcfg("profile.update", 1)
+    assert window.calibration_file_ctrl.currentIndex() > 0
+    buttons = (
+        window.create_session_archive_btn,
+        window.delete_calibration_btn,
+        window.install_profile_btn,
+    )
+    assert all(button.isEnabled() for button in buttons)
+    asked, loaded = [], []
+    monkeypatch.setattr(mw.message_box, "question", lambda *a, **k: asked.append(a))
+    monkeypatch.setattr(window, "_load_cal", lambda *a, **k: loaded.append(a))
+    setcfg("calibration.autoload", 1)
+
+    window.calibration_file_ctrl.setCurrentIndex(0)
+
+    assert getcfg("calibration.file", False) is None
+    assert getcfg("calibration.update") == 0
+    assert getcfg("profile.update") == 0
+    assert getcfg("settings.changed") == changed
+    assert getcfg("trc") == 2.4
+    assert not any(button.isEnabled() for button in buttons)
+    assert loaded == [(True,)]
+    assert asked == []
+
+    window.update_calibration_file_ctrl()
+
+    assert window.calibration_file_ctrl.currentIndex() == 0
+
+
+def test_header_combo_new_settings_respects_calibration_autoload(window, monkeypatch):
+    window._load_calibration_file(_srgb_preset_path(window), silent=True)
+    loaded = []
+    monkeypatch.setattr(window, "_load_cal", lambda *a, **k: loaded.append(a))
+    setcfg("calibration.autoload", 0)
+
+    window.calibration_file_ctrl.setCurrentIndex(0)
+
+    assert getcfg("calibration.file", False) is None
+    assert loaded == []
+
+
 def test_load_calibration_file_applies_display_instrument_match(window, monkeypatch):
     path = _srgb_preset_path(window)
     monkeypatch.setattr(
@@ -5551,15 +5608,6 @@ def test_calibration_file_ctrl_handler_loads_selected_recent(window):
     idx = window.recent_cals.index(path)
 
     window.calibration_file_ctrl_handler(idx)
-
-    assert getcfg("calibration.file") == path
-
-
-def test_calibration_file_ctrl_handler_ignores_index_zero(window):
-    path = _srgb_preset_path(window)
-    setcfg("calibration.file", path)
-
-    window.calibration_file_ctrl_handler(0)
 
     assert getcfg("calibration.file") == path
 

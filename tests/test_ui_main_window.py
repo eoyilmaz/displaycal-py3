@@ -93,6 +93,9 @@ def _init_config():
     setcfg("settings.changed", 0)
     setcfg("3dlut.create", 0)
     setcfg("3dlut.format", "cube")
+    # Other tests leave e.g. "G" behind, and a new window's profile type control
+    # starts from it. A later setcfg("profile.type", ...) doesn't move it.
+    setcfg("profile.type", config.DEFAULTS["profile.type"])
     setcfg("profile.black_point_compensation", 0)
     setcfg("calibration.black_point_correction.auto", 0)
     # test_confirm_bpc_choice_turn_on_accept_persists_bpc drives the real

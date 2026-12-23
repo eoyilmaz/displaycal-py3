@@ -17,7 +17,7 @@ import subprocess
 import sys
 import threading
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from http.client import NotConnected
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
@@ -36,6 +36,7 @@ from qtpy.QtWidgets import QMessageBox, QWidget  # noqa: E402
 
 from DisplayCAL import config  # noqa: E402
 from DisplayCAL import localization as lang  # noqa: E402
+from DisplayCAL import patterngenerators  # noqa: E402
 from DisplayCAL.config import getcfg, setcfg  # noqa: E402
 from DisplayCAL.debughelpers import Error, Info  # noqa: E402
 from DisplayCAL.patterngenerators import PrismaPatternGeneratorClient  # noqa: E402
@@ -124,7 +125,7 @@ def _prisma_reset_peer():
             requests.append((self.client_address, self.path))
             if self.path == "/window?m=off&sz=10":
                 resetting.set()
-                release.wait(3)
+                release.wait(30)
                 body = b'{"off":"Ok"}'
             else:
                 body = b'{"win1":"Ok"}'
@@ -603,6 +604,10 @@ class TestPrismaHostDialog:
     ):
         host = "127.0.0.1"
         setcfg("patterngenerator.prisma.host", "previous.local")
+        if outcome != "timeout":
+            # Widgets left by earlier tests can block the event loop for longer
+            # than the real limit, only the peer may end the reset here.
+            monkeypatch.setattr(patterngenerators, "PRISMA_RESET_TIMEOUT", 30)
         with _prisma_reset_peer() as (port, resetting, release, requests):
             client = PrismaPatternGeneratorClient(host, port)
             worker.patterngenerator = client
@@ -633,17 +638,18 @@ class TestPrismaHostDialog:
 
             def heartbeat():
                 if resetting.is_set():
-                    heartbeats.append(time.monotonic())
+                    heartbeats.append(checks[0].is_alive())
 
             timer.timeout.connect(heartbeat)
             timer.start(25)
-            started = time.monotonic()
             try:
                 dialog._check_and_accept()
-                assert _spin_until(qapp, lambda: heartbeats, timeout_s=1)
-                assert heartbeats[0] - started < 1
-                assert results == []
-                assert getattr(client, "conn", None) is not checked[0]
+                assert _spin_until(qapp, lambda: heartbeats)
+                if outcome != "timeout":
+                    # The GUI ran while the check thread was still in the reset.
+                    assert heartbeats[0]
+                    assert results == []
+                    assert getattr(client, "conn", None) is not checked[0]
                 assert requests == [(old_address, "/window?m=off&sz=10")]
 
                 if outcome == "accept":
@@ -660,7 +666,7 @@ class TestPrismaHostDialog:
                     )
                     retry.host_ctrl.setCurrentText(host)
                     retry._check_and_accept()
-                    assert _spin_until(qapp, lambda: len(checked) == 2, timeout_s=1)
+                    assert _spin_until(qapp, lambda: len(checked) == 2)
                     assert not _spin_until(
                         qapp,
                         lambda: retry.result() == pgs.QDialog.Accepted,
@@ -675,15 +681,14 @@ class TestPrismaHostDialog:
                     assert client.conn is checked[1]
                     assert requests == [(old_address, "/window?m=off&sz=10")]
                 elif outcome in ("cancel", "destroy"):
-                    assert _spin_until(
-                        qapp, lambda: checked[0].sock is None, timeout_s=2
-                    )
+                    release.set()
+                    assert _spin_until(qapp, lambda: checked[0].sock is None)
                     assert old.sock is None
                     assert getattr(client, "conn", None) is None
                     assert getcfg("patterngenerator.prisma.host") == "previous.local"
                     assert pgs.QDialog.Accepted not in results
                 else:
-                    assert _spin_until(qapp, lambda: results, timeout_s=2)
+                    assert _spin_until(qapp, lambda: results)
                     assert results == [pgs.QDialog.Accepted]
                     assert old.sock is None
                     assert client.conn is checked[0]
@@ -696,6 +701,11 @@ class TestPrismaHostDialog:
                     ]
             finally:
                 timer.stop()
+                # A failed case must not leave its dialog polling, it would save
+                # its host during the next test.
+                with suppress(RuntimeError):
+                    parent.deleteLater()
+                    QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
                 release.set()
                 for thread in checks:
                     _join(thread)

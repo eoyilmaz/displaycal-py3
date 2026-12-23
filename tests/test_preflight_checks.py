@@ -10,8 +10,22 @@ import shutil
 
 import pytest
 
+from DisplayCAL import config
 from DisplayCAL import preflight_checks as pfc
 from DisplayCAL.config import getcfg, setcfg
+
+
+@pytest.fixture(autouse=True)
+def _restore_config():
+    """Put the whole in-memory config back to how it was before the test.
+
+    ``config.initcfg()`` doesn't reset it, so the values set here stayed on for
+    every later test on the same xdist worker. A leaked ``profile.type`` made
+    ``test_gamap_window_b2a_quality_changed_updates_bpc_and_lut3d`` fail.
+    """
+    saved = dict(config.CFG["Default"])
+    yield
+    config.CFG["Default"] = saved
 
 
 class FakeWorker:

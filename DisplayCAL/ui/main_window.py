@@ -349,6 +349,17 @@ _CURVE_MATRIX_PROFILE_TYPES = (
     ProfileType.SHAPER_MATRIX,
     ProfileType.SINGLE_SHAPER_MATRIX,
 )
+#: Options bound to a generic checkbox/combo that are part of the calibration and
+#: profile settings, changing them sets ``settings.changed``.
+_PROFILE_SETTING_KEYS = frozenset(
+    {
+        "3dlut.create",
+        "calibration.ambient_viewcond_adjust",
+        "calibration.interactive_display_adjustment",
+        "profile.black_point_compensation",
+        "testchart.patch_sequence",
+    }
+)
 #: Gamma-only profile types: Argyll only supports one profile-quality level
 #: for these, so the quality slider is locked to "high".
 _GAMMA_ONLY_PROFILE_TYPES = (
@@ -2288,6 +2299,7 @@ class MainWindow(BaseWindow):
         if answer != QMessageBox.Ok:
             return
         calibration_file.restore_defaults()
+        setcfg("settings.changed", 0)
         writecfg()
         self.update_displays()
         self.update_controls()
@@ -6607,7 +6619,11 @@ class MainWindow(BaseWindow):
         """Persist a bound checkbox as an int (0/1)."""
         if self._updating:
             return
-        setcfg(config_key, 1 if checked else 0)
+        value = 1 if checked else 0
+        if config_key in _PROFILE_SETTING_KEYS:
+            self._set_profile_setting(config_key, value)
+        else:
+            setcfg(config_key, value)
         self._update_action_buttons()
         self._update_observer_visibility()
         if config_key in ("profile.black_point_compensation", "3dlut.create"):
@@ -6619,7 +6635,11 @@ class MainWindow(BaseWindow):
             return
         _combo, values = self._value_combos[config_key]
         if index < len(values):
-            setcfg(config_key, cast(values[index]))
+            value = cast(values[index])
+            if config_key in _PROFILE_SETTING_KEYS:
+                self._set_profile_setting(config_key, value)
+            else:
+                setcfg(config_key, value)
 
     # -- Calibration handlers ---------------------------------------------
 
@@ -6650,17 +6670,23 @@ class MainWindow(BaseWindow):
             return
         mode = self.whitepoint_ctrl.currentIndex()
         if mode == 1:
-            setcfg("whitepoint.colortemp", self.whitepoint_colortemp_ctrl.value())
-            setcfg("whitepoint.x", None)
-            setcfg("whitepoint.y", None)
+            self._set_profile_setting(
+                "whitepoint.colortemp", self.whitepoint_colortemp_ctrl.value()
+            )
+            self._set_profile_setting("whitepoint.x", None)
+            self._set_profile_setting("whitepoint.y", None)
         elif mode == 2:
-            setcfg("whitepoint.colortemp", None)
-            setcfg("whitepoint.x", round(self.whitepoint_x_ctrl.value(), 4))
-            setcfg("whitepoint.y", round(self.whitepoint_y_ctrl.value(), 4))
+            self._set_profile_setting("whitepoint.colortemp", None)
+            self._set_profile_setting(
+                "whitepoint.x", round(self.whitepoint_x_ctrl.value(), 4)
+            )
+            self._set_profile_setting(
+                "whitepoint.y", round(self.whitepoint_y_ctrl.value(), 4)
+            )
         else:
-            setcfg("whitepoint.colortemp", None)
-            setcfg("whitepoint.x", None)
-            setcfg("whitepoint.y", None)
+            self._set_profile_setting("whitepoint.colortemp", None)
+            self._set_profile_setting("whitepoint.x", None)
+            self._set_profile_setting("whitepoint.y", None)
 
     def _whitepoint_locus_changed(self, *_args: object) -> None:
         """Persist the whitepoint colour-temperature locus ("t"/"T") to config.
@@ -6671,7 +6697,7 @@ class MainWindow(BaseWindow):
             return
         v = self.get_whitepoint_locus()
         if v != getcfg("whitepoint.colortemp.locus"):
-            setcfg("whitepoint.colortemp.locus", v)
+            self._set_profile_setting("whitepoint.colortemp.locus", v)
 
     def _apply_luminance_mode(self) -> None:
         """Show the luminance / black-luminance value fields only when custom."""
@@ -6686,9 +6712,11 @@ class MainWindow(BaseWindow):
         if self._updating:
             return
         if self.luminance_ctrl.currentIndex() == 1:
-            setcfg("calibration.luminance", self.luminance_textctrl.value())
+            self._set_profile_setting(
+                "calibration.luminance", self.luminance_textctrl.value()
+            )
         else:
-            setcfg("calibration.luminance", None)
+            self._set_profile_setting("calibration.luminance", None)
 
     def _black_luminance_changed(self, *_args: object) -> None:
         """Persist the black-level (black luminance) mode + value."""
@@ -6696,9 +6724,11 @@ class MainWindow(BaseWindow):
         if self._updating:
             return
         if self.black_luminance_ctrl.currentIndex() == 1:
-            setcfg("calibration.black_luminance", self.black_luminance_textctrl.value())
+            self._set_profile_setting(
+                "calibration.black_luminance", self.black_luminance_textctrl.value()
+            )
         else:
-            setcfg("calibration.black_luminance", None)
+            self._set_profile_setting("calibration.black_luminance", None)
 
     def _apply_trc_mode(self) -> None:
         """Show the TRC-selection-dependent rows, per wx's ``show_trc_controls``.
@@ -6754,39 +6784,43 @@ class MainWindow(BaseWindow):
         if self._updating:
             return
         index = self.trc_ctrl.currentIndex()
-        setcfg("trc", trc_value_from_selection(index, self.trc_textctrl.text()))
+        self._set_profile_setting(
+            "trc", trc_value_from_selection(index, self.trc_textctrl.text())
+        )
         if index in _TRC_FIXED:
-            setcfg("trc.type", "g")
+            self._set_profile_setting("trc.type", "g")
         else:
-            setcfg("trc.type", "G" if self.trc_type_ctrl.currentIndex() == 1 else "g")
+            self._set_profile_setting(
+                "trc.type", "G" if self.trc_type_ctrl.currentIndex() == 1 else "g"
+            )
 
     def _black_output_offset_changed(self, value: int) -> None:
         """Slider moved: sync the spinbox and persist (0-100 -> 0.0-1.0)."""
         if self._updating:
             return
         self.black_output_offset_intctrl.setValue(value)
-        setcfg("calibration.black_output_offset", value / 100.0)
+        self._set_profile_setting("calibration.black_output_offset", value / 100.0)
 
     def _black_output_offset_intctrl_changed(self, value: int) -> None:
         """Spinbox edited: sync the slider and persist (0-100 -> 0.0-1.0)."""
         if self._updating:
             return
         self.black_output_offset_ctrl.setValue(value)
-        setcfg("calibration.black_output_offset", value / 100.0)
+        self._set_profile_setting("calibration.black_output_offset", value / 100.0)
 
     def _black_point_correction_changed(self, value: int) -> None:
         """Slider moved: sync the spinbox and persist (0-100 -> 0.0-1.0)."""
         if self._updating:
             return
         self.black_point_correction_intctrl.setValue(value)
-        setcfg("calibration.black_point_correction", value / 100.0)
+        self._set_profile_setting("calibration.black_point_correction", value / 100.0)
 
     def _black_point_correction_intctrl_changed(self, value: int) -> None:
         """Spinbox edited: sync the slider and persist (0-100 -> 0.0-1.0)."""
         if self._updating:
             return
         self.black_point_correction_ctrl.setValue(value)
-        setcfg("calibration.black_point_correction", value / 100.0)
+        self._set_profile_setting("calibration.black_point_correction", value / 100.0)
 
     def _black_point_correction_auto_toggled(self, checked: bool) -> None:
         """Options menu-independent "Auto" checkbox for black point correction.
@@ -6796,7 +6830,9 @@ class MainWindow(BaseWindow):
         slider/spinbox portion of this row hides while auto is on).
         """
         if not self._updating:
-            setcfg("calibration.black_point_correction.auto", int(checked))
+            self._set_profile_setting(
+                "calibration.black_point_correction.auto", int(checked)
+            )
         self._apply_trc_mode()
 
     def _black_point_rate_slider_changed(self, value: int) -> None:
@@ -6808,20 +6844,20 @@ class MainWindow(BaseWindow):
         if self._updating:
             return
         self.black_point_rate_floatctrl.setValue(value / 100.0)
-        setcfg("calibration.black_point_rate", value / 100.0)
+        self._set_profile_setting("calibration.black_point_rate", value / 100.0)
 
     def _black_point_rate_floatctrl_changed(self, value: float) -> None:
         """Float spinbox edited: sync the slider and persist."""
         if self._updating:
             return
         self.black_point_rate_ctrl.setValue(round(value * 100))
-        setcfg("calibration.black_point_rate", value)
+        self._set_profile_setting("calibration.black_point_rate", value)
 
     def _ambient_lux_changed(self, value: float) -> None:
         """Persist the ambient light level (Lux)."""
         if self._updating:
             return
-        setcfg("calibration.ambient_viewcond_adjust.lux", value)
+        self._set_profile_setting("calibration.ambient_viewcond_adjust.lux", value)
 
     def _visual_whitepoint_editor_btn_handler(self) -> None:
         """Open the visual whitepoint editor tool.
@@ -7248,7 +7284,9 @@ class MainWindow(BaseWindow):
         self._update_cal_meas_time()
         if self._updating:
             return
-        setcfg("calibration.quality", slider_to_calibration_quality(value))
+        self._set_profile_setting(
+            "calibration.quality", slider_to_calibration_quality(value)
+        )
 
     def _update_calibration_quality_label(self) -> None:
         """Set the calibration speed label from the current slider value."""
@@ -7286,7 +7324,7 @@ class MainWindow(BaseWindow):
         self._update_profile_quality_label()
         if self._updating:
             return
-        setcfg("profile.quality", slider_to_profile_quality(value))
+        self._set_profile_setting("profile.quality", slider_to_profile_quality(value))
 
     def _update_profile_quality_label(self) -> None:
         """Set the profile quality label from the current slider value."""
@@ -8670,6 +8708,22 @@ class MainWindow(BaseWindow):
         setcfg("profile.save_path", path)
         self.update_profile_name()
 
+    def _set_profile_setting(self, name: str, value: object) -> None:
+        """Store a calibration/profile setting, marking the settings as changed.
+
+        Unlike wx's ``cal_changed``, changing a calibration setting keeps the
+        current file selected and only marks it with an asterisk.
+
+        Args:
+            name (str): The config option name.
+            value (object): The new value.
+        """
+        # Compare what is stored, the config converts the types
+        old_value = getcfg(name, False)
+        setcfg(name, value)
+        if getcfg(name, False) != old_value:
+            self._mark_profile_settings_changed()
+
     def _mark_profile_settings_changed(self) -> None:
         """Mark settings as changed, prefixing the current file combo entry.
 
@@ -10010,6 +10064,9 @@ class MainWindow(BaseWindow):
             message_box.information(self, APPNAME, lang.getstr("profiling.complete"))
             return
         if profile_finish.sync_calibration_file_config(profile_path):
+            if all(get_options_from_profile(built.profile)):
+                # The new profile contains the current settings
+                setcfg("settings.changed", 0)
             self.update_calibration_file_ctrl()
         self.worker.log(f"{APPNAME}: Profile created: {profile_path}")
         self._apply_lut3d_path()
@@ -10368,7 +10425,12 @@ class MainWindow(BaseWindow):
             idx = calibration_file.index_fallback_ignorecase(
                 self.recent_cals, selection.cal
             )
-            self.calibration_file_ctrl.setCurrentIndex(max(idx, 0))
+            idx = max(idx, 0)
+            if idx > 0 and getcfg("settings.changed"):
+                self.calibration_file_ctrl.setItemText(
+                    idx, "* " + self.calibration_file_ctrl.itemText(idx)
+                )
+            self.calibration_file_ctrl.setCurrentIndex(idx)
             self.calibration_file_ctrl.setToolTip(selection.cal)
         else:
             self.calibration_file_ctrl.setCurrentIndex(0)
@@ -10392,7 +10454,33 @@ class MainWindow(BaseWindow):
         """
         if self._updating or index <= 0 or index >= len(self.recent_cals):
             return
-        self._load_calibration_file(self.recent_cals[index])
+        path = self.recent_cals[index]
+        # Keep showing the current file until the selected one is loaded
+        self.update_calibration_file_ctrl()
+        if self._confirm_discard_changes():
+            self._load_calibration_file(path)
+
+    def _confirm_discard_changes(self) -> bool:
+        """Ask whether to discard the unsaved settings, if there are any.
+
+        Port of ``MainFrame.settings_confirm_discard``. It is only called for
+        loads started by the user, so that nested loads don't ask again.
+        ``settings.changed`` is reset once the settings have been replaced, so
+        the changes stay marked if the file can't be loaded.
+
+        Returns:
+            bool: True if there is nothing to discard or the user confirmed.
+        """
+        if not getcfg("settings.changed"):
+            return True
+        answer = message_box.question(
+            self,
+            APPNAME,
+            lang.getstr("warning.discard_changes"),
+            QMessageBox.Ok | QMessageBox.Cancel,
+            QMessageBox.Cancel,
+        )
+        return answer == QMessageBox.Ok
 
     def load_cal_btn_handler(self) -> None:
         """Prompt for a calibration/profile file and load it."""
@@ -10403,7 +10491,7 @@ class MainWindow(BaseWindow):
             f"{default_dir}/{default_file}" if default_file else default_dir,
             f"{lang.getstr('filetype.cal_icc')} (*.cal *.icc *.icm)",
         )
-        if not path:
+        if not path or not self._confirm_discard_changes():
             return
         setcfg("last_cal_or_icc_path", path)
         self._load_calibration_file(path)
@@ -10526,6 +10614,7 @@ class MainWindow(BaseWindow):
         )
         self._apply_lut3d_path()
         calibration_file.apply_lut3d_display_overrides(simset)
+        setcfg("settings.changed", 0)
         writecfg()
         self.update_controls()
         if is_profile or options_dispcal:
@@ -10573,6 +10662,7 @@ class MainWindow(BaseWindow):
         setcfg("calibration.file", path)
         if b"CTI3" in ti3_lines:
             setcfg("testchart.file", path)
+        setcfg("settings.changed", 0)
         writecfg()
         self.update_controls()
         self._apply_vcgt(path, silent=True)

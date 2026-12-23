@@ -186,7 +186,7 @@ def test_prisma_stream_and_reset_reconnect_after_http10_response(slow):
 @pytest.mark.parametrize(
     ("body", "valid"), [(b"null", False), (b"[]", False), (b'{"color":"Ok"}', True)]
 )
-def test_prisma_stream_retires_response_with_invalid_json_shape(body, valid):
+def test_prisma_stream_retires_response_with_invalid_json_shape(body, valid, capsys):
     client = patterngenerators.PrismaPatternGeneratorClient("127.0.0.1")
     connection = client.conn = http.client.HTTPConnection(client.host)
     local, peer = socket.socketpair()
@@ -202,6 +202,8 @@ def test_prisma_stream_retires_response_with_invalid_json_shape(body, valid):
         client.send_on_connection(connection, rgb, rgb, w=0.1, h=0.1)
         assert hasattr(client, "conn") is valid
         assert (connection.sock is local) is valid
+        assert (client.stream_error is None) is valid
+        assert ("Sending patch failed" in capsys.readouterr().out) is not valid
         if valid:
             del client.conn
 

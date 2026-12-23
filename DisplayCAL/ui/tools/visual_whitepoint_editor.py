@@ -58,6 +58,7 @@ from qtpy.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
     QLabel,
+    QMessageBox,
     QPushButton,
     QSlider,
     QSpinBox,
@@ -1310,8 +1311,27 @@ class VisualWhitepointEditorWindow(BaseWindow):
 
     def _check_prisma_connection(self) -> None:
         """Restore the local patch if any caller retires the attached socket."""
-        if getattr(self._patterngenerator, "conn", None) is not self._prisma_connection:
-            self.set_patterngenerator(None)
+        client, connection = self._patterngenerator, self._prisma_connection
+        if getattr(client, "conn", None) is connection:
+            return
+        self.set_patterngenerator(None)
+        # Switching to another connection is not an error, a failed patch is.
+        if client.stream_error is not None and client.stream_error[0] is connection:
+            self._show_stream_error(client.stream_error[1])
+
+    def _show_stream_error(self, exception: Exception) -> None:
+        """Tell the user why the patch moved back to the local display."""
+        # Not modal, the Prisma host dialog may be open at the same time.
+        box = QMessageBox(
+            QMessageBox.Critical,
+            APPNAME,
+            lang.getstr("connection.fail", str(exception) or type(exception).__name__),
+            QMessageBox.Ok,
+            self,
+        )
+        box.setAttribute(Qt.WA_DeleteOnClose)
+        box.setModal(False)
+        box.show()
 
     @staticmethod
     def _center_slider(slider: QSlider) -> None:

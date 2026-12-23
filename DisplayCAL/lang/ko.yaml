@@ -3066,6 +3066,18 @@
 "profile_associations": |-
   프로파일 연결...
 
+"profile_associations.advanced_color_fallback": |-
+  Advanced Color가 켜져 있지만 이 디스플레이에 연결된 Advanced Color 프로파일이 없으므로 아래에 표시된 SDR 프로파일은 읽기 전용입니다. SDR 프로파일을 관리하려면 Advanced Color를 끄고, Advanced Color 프로파일을 연결하려면 “추가”를 클릭하세요.
+
+"profile_associations.advanced_color_fallback.hdr": |-
+  Windows HDR이 켜져 있지만 이 디스플레이에 연결된 HDR / Advanced Color 프로파일이 없으므로 아래에 표시된 SDR 프로파일은 읽기 전용입니다. SDR 프로파일을 관리하려면 HDR을 끄고, HDR / Advanced Color 프로파일을 연결하려면 “추가”를 클릭하세요.
+
+"profile_associations.advanced_color_fallback.tooltip": |-
+  SDR 프로파일 연결을 변경하려면 HDR 또는 자동 색 관리를 끄고, Advanced Color 프로파일을 연결하려면 “추가”를 클릭하세요.
+
+"profile_associations.advanced_color_fallback.wcg": |-
+  Windows 자동 색 관리(WCG)가 켜져 있지만 이 디스플레이에 연결된 Advanced Color 프로파일이 없으므로 아래에 표시된 SDR 프로파일은 읽기 전용입니다. SDR 프로파일을 관리하려면 자동 색 관리를 끄고, Advanced Color 프로파일을 연결하려면 “추가”를 클릭하세요.
+
 "profile_associations.changing_system_defaults.warning": |-
   시스템 기본값을 변경합니다
 

@@ -41,11 +41,10 @@ from __future__ import annotations
 import os
 import socket
 import sys
-from collections.abc import Callable
 from time import localtime, strftime
 from typing import TYPE_CHECKING
 
-from qtpy.QtCore import QObject, Qt, QThread, QTimer, Signal
+from qtpy.QtCore import QObject, Qt, QTimer, Signal
 from qtpy.QtWidgets import (
     QComboBox,
     QDialog,
@@ -63,36 +62,11 @@ from DisplayCAL.config import getcfg, setcfg
 from DisplayCAL.debughelpers import Error, Info
 from DisplayCAL.meta import NAME as APPNAME
 from DisplayCAL.ui import message_box
+from DisplayCAL.ui.call_thread import CallThread
 from DisplayCAL.util_io import LineCache
 
 if TYPE_CHECKING:
     from DisplayCAL.worker import Worker
-
-
-class _CallThread(QThread):
-    """Run a zero-argument callable off the GUI thread."""
-
-    #: Emitted with the callable's return value, or an ``Exception`` instance.
-    done = Signal(object)
-
-    def __init__(
-        self, func: Callable[[], object], parent: QObject | None = None
-    ) -> None:
-        super().__init__(parent)
-        self._func = func
-        #: Set directly (not just carried by :attr:`done`) so a caller that
-        #: blocks on :meth:`QThread.wait` instead of pumping the event loop
-        #: -- as :func:`connect_madvr` does -- can read the outcome without
-        #: needing a delivered (necessarily queued, cross-thread) signal.
-        self.result: object = None
-
-    def run(self) -> None:
-        try:
-            result = self._func()
-        except Exception as exception:  # noqa: BLE001  (reported on GUI thread)
-            result = exception
-        self.result = result
-        self.done.emit(result)
 
 
 def prisma_upload_filename(lut3d_path: str) -> str:
@@ -139,8 +113,8 @@ class PrismaHostDialog(QDialog):
         self._worker = worker
         self._upload = upload
         self._checking = False
-        self._check_thread: _CallThread | None = None
-        self._discover_thread: _CallThread | None = None
+        self._check_thread: CallThread | None = None
+        self._discover_thread: CallThread | None = None
         self.filename = ""
         self.setWindowTitle(title)
 
@@ -194,7 +168,7 @@ class PrismaHostDialog(QDialog):
             "on_client_added",
             lambda addr_client: self._client_discovered.emit(addr_client[1]["name"]),
         )
-        self._discover_thread = _CallThread(self._discover, parent=self)
+        self._discover_thread = CallThread(self._discover, parent=self)
         self._discover_thread.start()
 
     def _discover(self) -> None:
@@ -222,7 +196,7 @@ class PrismaHostDialog(QDialog):
         self.error_label.setText(lang.getstr("please_wait"))
         self.error_label.setStyleSheet("")
         self.buttons.button(QDialogButtonBox.Ok).setEnabled(False)
-        self._check_thread = _CallThread(lambda: self._check_host(host), parent=self)
+        self._check_thread = CallThread(lambda: self._check_host(host), parent=self)
         self._check_thread.done.connect(self._on_host_checked)
         self._check_thread.start()
 
@@ -276,7 +250,7 @@ def connect_madvr(worker: Worker, parent: QWidget | None, title: str) -> bool | 
         False: connection failed (error already shown).
         None: cancelled while waiting to connect.
     """
-    thread = _CallThread(lambda: _connect_madtpg(worker))
+    thread = CallThread(lambda: _connect_madtpg(worker))
     thread.start()
     thread.wait(200)
     cancelled = False
@@ -399,7 +373,7 @@ def connect_live_patterngenerator(
     progress.setAutoClose(False)
     progress.setAutoReset(False)
 
-    thread = _CallThread(patterngenerator.wait)
+    thread = CallThread(patterngenerator.wait)
     cancelled = False
     finished_naturally = False
 
@@ -468,7 +442,7 @@ class Lut3DAPIInstallController(QObject):
         self._lut3d_path = lut3d_path
         self._is_prisma = is_prisma
         self._parent = parent
-        self._thread: _CallThread | None = None
+        self._thread: CallThread | None = None
         self._progress: QProgressDialog | None = None
 
     def run(self) -> None:
@@ -490,10 +464,9 @@ class Lut3DAPIInstallController(QObject):
         self._progress.setCancelButton(None)
         self._progress.setWindowModality(Qt.WindowModal)
         self._progress.show()
-        # Parented: _on_install_done drops the reference while the thread is
-        # still finishing, and an unparented QThread destroyed while running
-        # aborts the whole application
-        self._thread = _CallThread(
+        # Parented: a QThread destroyed while running aborts the whole
+        # application, so its lifetime must not depend on self._thread alone
+        self._thread = CallThread(
             lambda: self._worker.install_3dlut(self._lut3d_path, filename),
             parent=self,
         )

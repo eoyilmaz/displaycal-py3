@@ -3067,6 +3067,18 @@
 "profile_associations": |-
   Profilzuweisungen...
 
+"profile_associations.advanced_color_fallback": |-
+  Advanced Color ist aktiviert, aber diesem Anzeigegerät ist kein Advanced Color-Profil zugewiesen. Die unten angezeigten SDR-Profile sind daher schreibgeschützt. Deaktivieren Sie Advanced Color, um SDR-Profile zu verwalten, oder klicken Sie auf „Hinzufügen“, um ein Advanced Color-Profil zuzuweisen.
+
+"profile_associations.advanced_color_fallback.hdr": |-
+  Windows-HDR ist aktiviert, aber diesem Anzeigegerät ist kein HDR / Advanced Color-Profil zugewiesen. Die unten angezeigten SDR-Profile sind daher schreibgeschützt. Deaktivieren Sie HDR, um SDR-Profile zu verwalten, oder klicken Sie auf „Hinzufügen“, um ein HDR / Advanced Color-Profil zuzuweisen.
+
+"profile_associations.advanced_color_fallback.tooltip": |-
+  Deaktivieren Sie HDR oder die automatische Farbverwaltung, um SDR-Profilzuweisungen zu ändern, oder klicken Sie auf „Hinzufügen“, um ein Advanced Color-Profil zuzuweisen.
+
+"profile_associations.advanced_color_fallback.wcg": |-
+  Die automatische Farbverwaltung (WCG) von Windows ist aktiviert, aber diesem Anzeigegerät ist kein Advanced Color-Profil zugewiesen. Die unten angezeigten SDR-Profile sind daher schreibgeschützt. Deaktivieren Sie die automatische Farbverwaltung, um SDR-Profile zu verwalten, oder klicken Sie auf „Hinzufügen“, um ein Advanced Color-Profil zuzuweisen.
+
 "profile_associations.changing_system_defaults.warning": |-
   Sie ändern zur Zeit die Systemstandards
 

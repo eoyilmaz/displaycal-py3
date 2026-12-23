@@ -304,6 +304,12 @@ def _wcs_worker_process(
 class _WCSLogListener(QueueListener):
     """Drain the worker log queue to EOF when the manager shuts down."""
 
+    # Closing the writer wakes an idle read at once. The idle timeout only
+    # delays shutdown when a duplicate writer is open, so it can be long, but
+    # idle + drain has to stay below the join timeout in stop().
+    _idle_timeout = 1.0
+    _drain_timeout = 0.1
+
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         self._closing = threading.Event()
@@ -314,8 +320,9 @@ class _WCSLogListener(QueueListener):
             # A read that started before shutdown can time out before the
             # worker writes its final record. Retry it in the drain phase.
             closing = self._closing.is_set()
+            timeout = self._drain_timeout if closing else self._idle_timeout
             try:
-                return self.queue.get(block=block, timeout=0.1 if block else None)
+                return self.queue.get(block=block, timeout=timeout if block else None)
             except Empty:
                 if closing:
                     return self._sentinel

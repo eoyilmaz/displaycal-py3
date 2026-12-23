@@ -188,6 +188,8 @@ def test_shutdown_drains_log_written_after_an_earlier_timeout(monkeypatch, caplo
         enqueue_sentinel(listener)
         closing.set()
 
+    # Tell the log listener's reads apart from the response listener's.
+    monkeypatch.setattr(mscms_module._WCSLogListener, "_idle_timeout", 0.1)
     monkeypatch.setattr(Queue, "get", delay_log_timeout)
     monkeypatch.setattr(
         mscms_module._WCSLogListener, "enqueue_sentinel", close_log_writer

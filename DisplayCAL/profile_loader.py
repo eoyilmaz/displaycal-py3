@@ -2055,7 +2055,12 @@ class ProfileLoader:
         self._component_name = None
         self._app_detection_msg = None
         self._hwnds_pids = set()
-        self._fixed_profile_associations = set()
+        # Original profile of each 1st child device whose association we
+        # changed: {devicekey: (display name, profile name or None)}
+        self._fixed_profile_associations = {}
+        # Keys of the 1st child devices whose association couldn't be fixed or
+        # reset yet because their display is in an Advanced Color mode
+        self._deferred_profile_associations = set()
         self.__other_component = None, None, 0
         self.__apply_profiles = None
         if (
@@ -3217,6 +3222,7 @@ class ProfileLoader:
                 print("DisplayConfigurationMonitoringThread: Acquired lock")
             # Check if display configuration changed
             self._check_display_changed(first_run)
+            self._process_deferred_profile_associations()
             profile_associations_changed, apply_profiles, idle, result = (
                 self._check_profile_associations(
                     first_run, idle, previous_hwnds_pids, result, results, errors
@@ -4322,7 +4328,12 @@ class ProfileLoader:
         if self.monitoring:
             print("Shutting down display configuration monitoring thread")
             self.monitoring = False
-        if getcfg("profile_loader.fix_profile_associations"):
+        if (
+            getcfg("profile_loader.fix_profile_associations")
+            or self._fixed_profile_associations
+        ):
+            # There may be associations left to reset even if the fix has been
+            # disabled, see _process_deferred_profile_associations()
             self._reset_display_profile_associations()
         self.writecfg()
         self._teardown_ui()
@@ -4815,13 +4826,87 @@ class ProfileLoader:
         with self.lock:
             self._next = True
 
+    def _get_output_of_device(self, devicekey: str) -> None | str:
+        r"""Return the adapter output a display device is attached to.
+
+        Unlike util_win.get_gdi_device_name_for_devicekey(), this also finds
+        child devices that aren't active.
+
+        Args:
+            devicekey (str): The device key of the display device.
+
+        Returns:
+            None | str: The GDI device name of the output, e.g.
+                ``'\\.\DISPLAY1'``, or None if the device isn't attached to any
+                of the current monitors.
+        """
+        for _display, _edid, moninfo, _device in self.monitors:
+            for device in get_display_devices(moninfo["Device"]):
+                if device.DeviceKey == devicekey:
+                    return moninfo["Device"]
+        return None
+
+    def _defer_profile_association(self, devicekey: str, display: str) -> bool:
+        """Defer changing a profile association in Advanced Color mode.
+
+        The associations of a 1st child device that isn't active can only be
+        changed with the legacy WCS functions. While the display is in an
+        Advanced Color mode (HDR or Auto Color Management), Windows 11 may
+        apply those to the wrong association list and lose the SDR
+        associations (#1186), so wait until the display is back in SDR mode.
+
+        Args:
+            devicekey (str): The device key of the 1st child device.
+            display (str): The display name.
+
+        Returns:
+            bool: True if the association must not be changed now.
+        """
+        if not uses_advanced_color_associations(self._get_output_of_device(devicekey)):
+            self._deferred_profile_associations.discard(devicekey)
+            return False
+        if devicekey not in self._deferred_profile_associations:
+            print(
+                f"Not changing the profile association of {display} while "
+                "Advanced Color is active"
+            )
+            self._deferred_profile_associations.add(devicekey)
+        return True
+
+    def _process_deferred_profile_associations(self) -> None:
+        """Catch up on deferred association changes once back in SDR mode.
+
+        Switching the color mode isn't a display configuration change as far
+        as _check_display_changed() is concerned, so this needs to be checked
+        separately.
+        """
+        for devicekey in self._deferred_profile_associations:
+            output = self._get_output_of_device(devicekey)
+            # The state is None if it can't be determined, which may happen
+            # while the mode is being switched. Keep waiting in that case.
+            if output and get_advanced_color_state(output)[0] is False:
+                break
+        else:
+            return
+        print("Advanced Color is no longer active, updating profile associations")
+        # Displays that are still in an Advanced Color mode are added again
+        self._deferred_profile_associations.clear()
+        self._reset_display_profile_associations()
+        if getcfg("profile_loader.fix_profile_associations"):
+            self._set_display_profiles()
+
     def _reset_display_profile_associations(self) -> None:
         """Reset display profile associations for all monitors."""
         if not self._can_fix_profile_associations():
             return
-        for devicekey in self.devices2profiles:
-            display_edid, profile, desc = self.devices2profiles[devicekey]
-            if devicekey not in self._fixed_profile_associations or not profile:
+        for devicekey, (display, profile) in list(
+            self._fixed_profile_associations.items()
+        ):
+            if not profile:
+                # There was no profile, so there's nothing to go back to
+                del self._fixed_profile_associations[devicekey]
+                continue
+            if self._defer_profile_association(devicekey, display):
                 continue
             try:
                 current_profile = get_display_profile(
@@ -4830,32 +4915,35 @@ class ProfileLoader:
             except Exception as exception:
                 print(
                     "Could not get display profile for display "
-                    f"device {devicekey} ({display_edid[0]}):",
+                    f"device {devicekey} ({display}):",
                     exception,
                 )
                 continue
             if not current_profile:
                 continue
             current_profile = os.path.basename(current_profile)
-            if not current_profile or current_profile == profile:
+            if not current_profile:
                 continue
-            print(
-                f"Resetting profile association for {display_edid[0]}:",
-                current_profile,
-                "->",
-                profile,
-            )
-            try:
-                if not is_superuser() and not per_user_profiles_isenabled(
-                    devicekey=devicekey
-                ):
-                    # Can only associate profiles to the display if
-                    # per-user-profiles are enabled or if running as admin
-                    enable_per_user_profiles(devicekey=devicekey)
-                set_display_profile(profile, devicekey=devicekey)
-                unset_display_profile(current_profile, devicekey=devicekey)
-            except OSError as exception:
-                print(exception)
+            if current_profile != profile:
+                print(
+                    f"Resetting profile association for {display}:",
+                    current_profile,
+                    "->",
+                    profile,
+                )
+                try:
+                    if not is_superuser() and not per_user_profiles_isenabled(
+                        devicekey=devicekey
+                    ):
+                        # Can only associate profiles to the display if
+                        # per-user-profiles are enabled or if running as admin
+                        enable_per_user_profiles(devicekey=devicekey)
+                    set_display_profile(profile, devicekey=devicekey)
+                    unset_display_profile(current_profile, devicekey=devicekey)
+                except OSError as exception:
+                    print(exception)
+                    continue
+            del self._fixed_profile_associations[devicekey]
 
     def _set_display_profiles(self, dry_run: bool = False) -> None:
         """Set display profiles for all monitors.
@@ -4971,6 +5059,12 @@ class ProfileLoader:
         device = active_device
         if not device:
             return
+        if (
+            not dry_run
+            and devices[0].DeviceKey != device.DeviceKey
+            and self._defer_profile_association(devices[0].DeviceKey, display)
+        ):
+            return
         try:
             correct_profile = get_display_profile(
                 path_only=True, devicekey=device.DeviceKey
@@ -5006,7 +5100,11 @@ class ProfileLoader:
             except OSError as exception:
                 print(exception)
             else:
-                self._fixed_profile_associations.add(device.DeviceKey)
+                # Keep the original profile if a previous fix hasn't been reset
+                self._fixed_profile_associations.setdefault(
+                    device.DeviceKey,
+                    (self.devices2profiles[device.DeviceKey][0][0], current_profile),
+                )
 
     def _set_manual_restore(self, event: wx.Event, manual_restore: bool = True) -> None:
         """Set the manual restore state for profile loading.

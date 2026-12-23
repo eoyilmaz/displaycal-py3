@@ -5555,13 +5555,131 @@ def test_calibration_file_ctrl_handler_loads_selected_recent(window):
     assert getcfg("calibration.file") == path
 
 
-def test_calibration_file_ctrl_handler_ignores_index_zero(window):
-    path = _srgb_preset_path(window)
-    setcfg("calibration.file", path)
+@pytest.fixture
+def recent_files(window, monkeypatch, tmp_path):
+    """Two loadable user profiles in the dropdown, the first one is loaded."""
+    saved = dict(config.CFG["Default"])
+    paths = []
+    for name in ("first.icc", "second.icc"):
+        path = tmp_path / name
+        shutil.copyfile(_srgb_preset_path(window), path)
+        paths.append(str(path))
+    window.applied_vcgt = []
+    monkeypatch.setattr(
+        window, "_apply_vcgt", lambda path, **k: window.applied_vcgt.append(path)
+    )
+    for path in reversed(paths):
+        window._load_calibration_file(path, silent=True)
+    window.applied_vcgt.clear()
+    assert getcfg("calibration.file") == paths[0]
+    assert window.delete_calibration_btn.isEnabled()
+    yield paths
+    config.CFG["Default"] = saved
 
-    window.calibration_file_ctrl_handler(0)
 
-    assert getcfg("calibration.file") == path
+@pytest.mark.parametrize("changed", (0, 1))
+def test_picking_new_settings_unloads_the_file(
+    window, monkeypatch, recent_files, changed
+):
+    """The settings and their unsaved state are kept, without asking (#1200)."""
+    messages = _answer_question(monkeypatch, mw.QMessageBox.Cancel)
+    if changed:
+        window._mark_profile_settings_changed()
+    setcfg("calibration.update", 1)
+    setcfg("profile.update", 1)
+    window.update_controls()
+    trc = getcfg("trc")
+
+    window.calibration_file_ctrl.setCurrentIndex(0)
+
+    assert not messages
+    assert not getcfg("calibration.file", False)
+    assert getcfg("settings.changed") == changed
+    assert getcfg("trc") == trc
+    assert getcfg("calibration.update") == 0
+    assert getcfg("profile.update") == 0
+    assert not window.calibration_update_cb.isChecked()
+    for button in (
+        window.create_session_archive_btn,
+        window.delete_calibration_btn,
+        window.profile_info_btn,
+        window.install_profile_btn,
+    ):
+        assert not button.isEnabled()
+    # The curves of the display profile replace the ones of the file
+    assert window.applied_vcgt == [True]
+    # Refreshing doesn't bring the file back, it only stays in the list
+    window.update_controls()
+    ctrl = window.calibration_file_ctrl
+    assert ctrl.currentText() == lang.getstr("settings.new")
+    assert not any(ctrl.itemText(i).startswith("*") for i in range(ctrl.count()))
+    assert recent_files[0] in window.recent_cals
+
+
+def test_picking_new_settings_resets_the_report_output_profile(window, recent_files):
+    window._report_panel.mr_update_controls()
+    assert window._report_panel.output_profile.filename == recent_files[0]
+
+    window.calibration_file_ctrl.setCurrentIndex(0)
+
+    assert window._report_panel.output_profile is None
+
+
+@pytest.mark.parametrize("changed", (0, 1))
+def test_picking_a_missing_file_removes_it_from_the_list(
+    window, monkeypatch, recent_files, changed
+):
+    """The loaded file stays selected, so delete acts on what is shown (#1185)."""
+    current, missing = recent_files
+    if changed:
+        window._mark_profile_settings_changed()
+    os.remove(missing)
+    messages = _answer_question(monkeypatch, mw.QMessageBox.Cancel)
+    errors = []
+    monkeypatch.setattr(mw.QMessageBox, "critical", lambda *a, **k: errors.append(a[2]))
+
+    _pick_in_dropdown(window, monkeypatch, missing)
+
+    assert errors == [lang.getstr("file.missing", missing)]
+    assert not messages
+    assert getcfg("calibration.file") == current
+    assert getcfg("settings.changed") == changed
+    ctrl = window.calibration_file_ctrl
+    assert ctrl.currentIndex() == window.recent_cals.index(current)
+    assert ctrl.toolTip() == current
+    assert ctrl.count() == len(window.recent_cals)
+    assert missing not in window.recent_cals
+    # What the next start builds the list from
+    assert missing not in mw.calibration_file.build_recent_calibrations()[0]
+    assert current in mw.calibration_file.build_recent_calibrations()[0]
+
+
+@pytest.mark.parametrize("delete_profile", (True, False))
+def test_deleted_file_stays_out_of_the_stored_list(
+    window, monkeypatch, recent_files, delete_profile
+):
+    """A deleted file doesn't come back after a restart (#1185)."""
+    deleted, other = recent_files
+    monkeypatch.setattr(mw, "_DeleteConfirmationDialog", _FakeDeleteConfirmationDialog)
+    monkeypatch.setattr(_FakeDeleteConfirmationDialog, "answer", mw.QDialog.Accepted)
+    monkeypatch.setattr(
+        _FakeDeleteConfirmationDialog,
+        "checked",
+        {os.path.basename(deleted): delete_profile},
+    )
+    monkeypatch.setattr(
+        mw.calibration_file,
+        "send2trash",
+        lambda paths: [os.remove(path) for path in paths],
+    )
+
+    window.delete_calibration_handler()
+
+    assert os.path.exists(deleted) is not delete_profile
+    stored = mw.calibration_file.build_recent_calibrations()[0]
+    assert (deleted in stored) is not delete_profile
+    assert (deleted in window.recent_cals) is not delete_profile
+    assert other in stored
 
 
 def test_load_calibration_file_missing_path_is_noop(window):

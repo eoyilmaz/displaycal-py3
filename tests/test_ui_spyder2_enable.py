@@ -422,7 +422,7 @@ class TestSpyder2EnableController:
             s2, "_enable_spyder2_producer", lambda w, path, asroot: True
         )
         monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: None)
-        threads = _record_threads(monkeypatch, s2, "_EnableThread")
+        threads = _record_threads(monkeypatch, s2, "CallThread")
         controller = s2.Spyder2EnableController(worker, None)
         results = []
         controller.finished.connect(results.append)

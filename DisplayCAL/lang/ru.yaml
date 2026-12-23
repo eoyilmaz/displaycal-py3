@@ -3066,6 +3066,18 @@
 "profile_associations": |-
   Ассоциации профиля...
 
+"profile_associations.advanced_color_fallback": |-
+  Режим Advanced Color включён, но с этим дисплеем не связан ни один профиль Advanced Color, поэтому показанные ниже профили SDR доступны только для чтения. Отключите режим Advanced Color, чтобы управлять профилями SDR, или нажмите “Добавить”, чтобы связать профиль Advanced Color.
+
+"profile_associations.advanced_color_fallback.hdr": |-
+  Режим HDR в Windows включён, но с этим дисплеем не связан ни один профиль HDR / Advanced Color, поэтому показанные ниже профили SDR доступны только для чтения. Отключите режим HDR, чтобы управлять профилями SDR, или нажмите “Добавить”, чтобы связать профиль HDR / Advanced Color.
+
+"profile_associations.advanced_color_fallback.tooltip": |-
+  Отключите HDR или автоматическое управление цветом, чтобы изменить ассоциации профилей SDR, или нажмите “Добавить”, чтобы связать профиль Advanced Color.
+
+"profile_associations.advanced_color_fallback.wcg": |-
+  Автоматическое управление цветом (WCG) в Windows включено, но с этим дисплеем не связан ни один профиль Advanced Color, поэтому показанные ниже профили SDR доступны только для чтения. Отключите автоматическое управление цветом, чтобы управлять профилями SDR, или нажмите “Добавить”, чтобы связать профиль Advanced Color.
+
 "profile_associations.changing_system_defaults.warning": |-
   Сейчас меняются типичные значения системы
 

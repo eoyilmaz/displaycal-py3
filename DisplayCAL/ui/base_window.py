@@ -156,13 +156,17 @@ class BaseWindow(ScriptingHostMixin, QMainWindow):
         config.setcfg(f"{self._size_prefix}.w", size.width())
         config.setcfg(f"{self._size_prefix}.h", size.height())
 
-    def restore_geometry(self) -> None:
-        """Restore the stored size and position, keeping the window on screen."""
+    def restore_geometry(self) -> bool:
+        """Restore the stored size and position, keeping the window on screen.
+
+        Returns:
+            bool: True if a stored position was applied, False otherwise.
+        """
         size_restored = self.restore_size()
         # After the size, which tells where the title bar is
         position_restored = self.restore_position()
         if not size_restored:
-            return
+            return position_restored
         screen = QApplication.primaryScreen()
         if position_restored:
             title_bar = self.pos() + QPoint(self.width() // 2, 10)
@@ -170,6 +174,7 @@ class BaseWindow(ScriptingHostMixin, QMainWindow):
         if screen is not None:
             # It may have been stored on a larger screen
             self.resize(self.size().boundedTo(screen.availableSize()))
+        return position_restored
 
     def save_geometry(self) -> None:
         """Persist the current window size and position to config."""

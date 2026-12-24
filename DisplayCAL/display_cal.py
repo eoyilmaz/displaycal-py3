@@ -4403,6 +4403,8 @@ class MainFrame(ReportFrame, BaseFrame, LUT3DMixin):
             "settings.changed",
             "show_advanced_options",
             "show_donation_message",
+            "size.mainframe.w",
+            "size.mainframe.h",
             "skip_legacy_serial_ports",
             "skip_scripts",
             "sudo.preserve_environment",

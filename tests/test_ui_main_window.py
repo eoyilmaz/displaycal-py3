@@ -8453,10 +8453,12 @@ def test_instrument_setup_spyder2_needed_runs_wizard(window, monkeypatch):
     )
     calls = []
     monkeypatch.setattr(
-        window, "_enable_spyder2", lambda recheck: calls.append(recheck)
+        window,
+        "_enable_spyder2",
+        lambda recheck, check_donation: calls.append((recheck, check_donation)),
     )
     window._run_instrument_setup_and_donation_check()
-    assert calls == [False]
+    assert calls == [(False, True)]
 
 
 def test_instrument_setup_import_needed_runs_import_controller(window, monkeypatch):
@@ -8551,7 +8553,7 @@ def test_prompt_missing_argyll_download_triggers_in_app_download(window, monkeyp
     assert calls == [True]
 
 
-def test_prompt_missing_argyll_browse_calls_set_argyll_bin_handler(
+def test_prompt_missing_argyll_browse_chooses_argyll_bin_dir(
     window, monkeypatch
 ):
     monkeypatch.setattr(argyll_prompt, "get_homebrew_argyll_bin", lambda: None)
@@ -8559,7 +8561,7 @@ def test_prompt_missing_argyll_browse_calls_set_argyll_bin_handler(
     _answer_argyll_prompt(monkeypatch, lang.getstr("browse"))
     calls = []
     monkeypatch.setattr(
-        window, "_set_argyll_bin_handler", lambda: calls.append(True)
+        window, "_choose_argyll_bin_dir", lambda: calls.append(True)
     )
     window._prompt_missing_argyll()
     assert calls == [True]
@@ -8637,7 +8639,7 @@ def test_prompt_missing_argyll_cancel_does_nothing(window, monkeypatch):
     _answer_argyll_prompt(monkeypatch, None)
     monkeypatch.setattr(
         window,
-        "_set_argyll_bin_handler",
+        "_choose_argyll_bin_dir",
         lambda: pytest.fail("should not be called"),
     )
     monkeypatch.setattr(
@@ -8779,6 +8781,140 @@ def test_download_and_install_argyll_failure_shows_error(window, monkeypatch):
     assert setcfg_calls == []
 
 
+@pytest.fixture
+def setup_check(window, monkeypatch):
+    """Record the import offers and donation messages of the setup check.
+
+    ArgyllCMS is missing until ``detect_displays_and_ports_btn_handler()``
+    runs, which then finds the instruments in ``found``.
+    """
+    from DisplayCAL import instrument_setup as isetup
+    from DisplayCAL.ui import colorimeter_correction_io as ccio
+
+    state = SimpleNamespace(events=[], found=["Spyder3"], argyll=False)
+
+    def detect():
+        state.argyll = True
+        window.worker.instruments = list(state.found)
+
+    monkeypatch.setattr(window.worker, "instruments", [])
+    monkeypatch.setattr(window, "detect_displays_and_ports_btn_handler", detect)
+    monkeypatch.setattr(mw, "check_argyll_bin", lambda: state.argyll)
+    monkeypatch.setattr(mw, "setcfg", lambda key, value: None)
+    monkeypatch.setattr(mw, "writecfg", lambda: None)
+    monkeypatch.setattr(mw, "get_argyll_latest_version", lambda: "3.5.0")
+    monkeypatch.setattr(
+        mw, "resolve_argyll_download_url", lambda version, domain: "https://x/y.tgz"
+    )
+    monkeypatch.setattr(mw._ArgyllDownloadThread, "start", lambda self: None)
+    monkeypatch.setattr(
+        mw.message_box, "critical", lambda *a, **k: state.events.append("error")
+    )
+    monkeypatch.setattr(
+        isetup,
+        "resolve_instrument_setup_needs",
+        lambda worker, ccmx_instruments: isetup.InstrumentSetupNeeds(
+            needs_spyder2_enable=False,
+            needs_correction_import=bool(worker.instruments),
+            recheck_after_spyder2=False,
+        ),
+    )
+
+    def run_import(self):
+        state.events.append("import")
+        self.finished.emit()
+
+    monkeypatch.setattr(ccio.ImportController, "run", run_import)
+    monkeypatch.setattr(
+        window,
+        "update_colorimeter_correction_matrix_ctrl_items",
+        lambda *a, **k: None,
+    )
+    monkeypatch.setattr(
+        window,
+        "_show_donation_message_if_needed",
+        lambda: state.events.append("donation"),
+    )
+    return state
+
+
+def _choose_in_argyll_prompt(monkeypatch, action):
+    monkeypatch.setattr(
+        argyll_prompt, "ask_missing_argyll_action", lambda parent: action
+    )
+
+
+def test_setup_check_continues_after_the_startup_download(
+    window, monkeypatch, setup_check
+):
+    """The import is offered once the download is done (#1232)."""
+    _choose_in_argyll_prompt(monkeypatch, argyll_prompt.DOWNLOAD)
+    window._run_instrument_setup_and_donation_check()
+    assert setup_check.events == []
+    window._argyll_download_thread.done.emit(["/tmp/Argyll_V3.5.0"])
+    assert setup_check.events == ["import", "donation"]
+    assert not window._instrument_setup_check_pending
+
+
+def test_setup_check_after_a_failed_startup_download(window, monkeypatch, setup_check):
+    _choose_in_argyll_prompt(monkeypatch, argyll_prompt.DOWNLOAD)
+    window._run_instrument_setup_and_donation_check()
+    window._argyll_download_thread.done.emit(Exception("download failed"))
+    assert setup_check.events == ["error", "donation"]
+    assert not window._instrument_setup_check_pending
+
+
+def test_setup_check_after_a_later_download(window, setup_check):
+    """Without the startup check there's no donation message."""
+    window._download_and_install_argyll()
+    window._argyll_download_thread.done.emit(["/tmp/Argyll_V3.5.0"])
+    assert setup_check.events == ["import"]
+
+
+def test_setup_check_runs_once_after_startup_browse(window, monkeypatch, setup_check):
+    _choose_in_argyll_prompt(monkeypatch, argyll_prompt.BROWSE)
+    monkeypatch.setattr(argyll_prompt, "choose_argyll_bin_dir", lambda parent: True)
+    window._run_instrument_setup_and_donation_check()
+    assert setup_check.events == ["import", "donation"]
+
+
+@pytest.mark.parametrize(
+    ("before", "working", "events"),
+    [
+        ([], False, ["import"]),
+        (["Spyder3"], False, []),  # Same instruments
+        ([], True, []),  # Never during a measurement
+    ],
+)
+def test_setup_check_after_locating_argyll(
+    window, monkeypatch, setup_check, before, working, events
+):
+    monkeypatch.setattr(argyll_prompt, "choose_argyll_bin_dir", lambda parent: True)
+    monkeypatch.setattr(window.worker, "is_working", lambda: working)
+    window.worker.instruments = before
+    window._set_argyll_bin_handler()
+    assert setup_check.events == events
+
+
+def test_setup_check_without_donation_if_nothing_is_needed(
+    window, monkeypatch, setup_check
+):
+    """All instruments are gone with the newly located ArgyllCMS."""
+    monkeypatch.setattr(argyll_prompt, "choose_argyll_bin_dir", lambda parent: True)
+    window.worker.instruments = ["Spyder3"]
+    setup_check.found = []
+    window._set_argyll_bin_handler()
+    assert setup_check.events == []
+
+
+def test_setup_check_without_donation_after_spyder2(window, setup_check):
+    window._on_spyder2_enable_finished(True, recheck=False, check_donation=False)
+    window._on_spyder2_enable_finished(False, recheck=False, check_donation=False)
+    assert setup_check.events == []
+    window._on_spyder2_enable_finished(False, recheck=True, check_donation=False)
+    assert setup_check.events == ["import"]
+
+
 class _FakeDownloadWorker:
     """Stand-in ``Worker`` for exercising ``_ArgyllDownloadThread.run()`` directly."""
 
@@ -8893,7 +9029,7 @@ def test_enable_spyder2_wires_controller_and_clears_on_finish(window, monkeypatc
     monkeypatch.setattr(
         window,
         "_run_instrument_setup_and_donation_check",
-        lambda: None,
+        lambda check_donation: None,
     )
     window._enable_spyder2(recheck=True)
     assert window._spyder2_enable_controller is None
@@ -8906,14 +9042,14 @@ def test_spyder2_enable_finished_attempted_and_recheck_reruns_full_check(
     monkeypatch.setattr(
         window,
         "_run_instrument_setup_and_donation_check",
-        lambda: calls.append("recheck"),
+        lambda check_donation: calls.append(("recheck", check_donation)),
     )
     monkeypatch.setattr(
         window, "_show_donation_message_if_needed", lambda: calls.append("donation")
     )
     monkeypatch.setattr(window, "_update_spyder2_menu_state", lambda: None)
     window._on_spyder2_enable_finished(attempted=True, recheck=True)
-    assert calls == ["recheck"]
+    assert calls == [("recheck", True)]
 
 
 def test_spyder2_enable_finished_attempted_no_recheck_shows_donation(

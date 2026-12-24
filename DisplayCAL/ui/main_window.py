@@ -1377,6 +1377,9 @@ class MainWindow(BaseWindow):
         #: startup prompt (:meth:`_prompt_missing_argyll`).
         self._argyll_download_thread: _ArgyllDownloadThread | None = None
         self._argyll_download_progress: QProgressDialog | None = None
+        #: Whether the post-launch instrument setup check waits for that
+        #: download (there are no instruments before it's done).
+        self._instrument_setup_check_pending = False
         #: Services :meth:`Worker.authenticate`'s sudo password prompt for any
         #: elevated (local-system/network) install scope chosen in that dialog.
         self.worker.password_prompt = PasswordPromptAdapter(parent=self)
@@ -1971,7 +1974,9 @@ class MainWindow(BaseWindow):
         if action == argyll_prompt.DOWNLOAD:
             self._download_and_install_argyll()
         elif action == argyll_prompt.BROWSE:
-            self._set_argyll_bin_handler()
+            # Not ``_set_argyll_bin_handler()``: the instrument setup check
+            # follows anyway at startup and would run twice.
+            self._choose_argyll_bin_dir()
         elif action in (argyll_prompt.HOMEBREW, argyll_prompt.MACPORTS):
             # ``argyll.dir`` is already set. Detect right away, as wx does: the
             # instrument setup check that follows needs the instruments.
@@ -2016,6 +2021,10 @@ class MainWindow(BaseWindow):
             self._argyll_download_progress = None
         if isinstance(result, Exception):
             message_box.critical(self, APPNAME, str(result))
+            if self._instrument_setup_check_pending:
+                # Nothing to set up without ArgyllCMS
+                self._instrument_setup_check_pending = False
+                self._show_donation_message_if_needed()
             return
         setcfg("argyll.dir", os.path.join(result[0], "bin"))
         writecfg()
@@ -2024,18 +2033,51 @@ class MainWindow(BaseWindow):
         # becomes available, which re-enumerates displays/instruments rather
         # than leaving the user to notice and click "Detect display devices
         # and instruments" themselves.
+        instruments = list(self.worker.instruments)
         self.detect_displays_and_ports_btn_handler()
+        if self._instrument_setup_check_pending:
+            self._instrument_setup_check_pending = False
+            if not self.worker.is_working():
+                self._run_instrument_setup_and_donation_check()
+        else:
+            self._check_instrument_setup_if_changed(instruments)
 
     def _set_argyll_bin_handler(self) -> None:
         """File menu "Locate ArgyllCMS executables..." handler.
 
         Qt port of the directory-picker half of ``argyll.set_argyll_bin``
-        (see :func:`~DisplayCAL.ui.argyll_prompt.choose_argyll_bin_dir`). Also
-        the "Browse" choice of :meth:`_prompt_missing_argyll`. The displays and
-        instruments are detected again with the chosen executables, as in wx.
+        (see :meth:`_choose_argyll_bin_dir`), followed by the instrument setup
+        check if other instruments were detected, as in wx.
         """
-        if argyll_prompt.choose_argyll_bin_dir(self):
-            self.detect_displays_and_ports_btn_handler()
+        instruments = list(self.worker.instruments)
+        if self._choose_argyll_bin_dir():
+            self._check_instrument_setup_if_changed(instruments)
+
+    def _choose_argyll_bin_dir(self) -> bool:
+        """Let the user pick the ArgyllCMS folder and detect the devices again.
+
+        Also the "Browse" choice of :meth:`_prompt_missing_argyll`.
+
+        Returns:
+            bool: True if a valid folder was chosen.
+        """
+        if not argyll_prompt.choose_argyll_bin_dir(self):
+            return False
+        self.detect_displays_and_ports_btn_handler()
+        return True
+
+    def _check_instrument_setup_if_changed(self, instruments: list[str]) -> None:
+        """Run the instrument setup check if the detected instruments changed.
+
+        Qt port of the ``check_instrument_setup`` call in wx's
+        ``check_update_controls_consumer``, which doesn't show the donation
+        message either.
+
+        Args:
+            instruments (list[str]): The instruments before the detection.
+        """
+        if instruments != self.worker.instruments and not self.worker.is_working():
+            self._run_instrument_setup_and_donation_check(check_donation=False)
 
     def _profile_share_action_handler(self) -> None:
         """File menu "Upload profile..." handler.
@@ -3141,30 +3183,53 @@ class MainWindow(BaseWindow):
         else:
             self._run_instrument_setup_and_donation_check()
 
-    def _run_instrument_setup_and_donation_check(self) -> None:
-        """Qt port of ``MainFrame.check_instrument_setup``'s dispatch."""
+    def _run_instrument_setup_and_donation_check(
+        self, check_donation: bool = True
+    ) -> None:
+        """Qt port of ``MainFrame.check_instrument_setup``'s dispatch.
+
+        Args:
+            check_donation (bool): Whether to show the donation message
+                afterwards, if it's due.
+        """
         if not check_argyll_bin():
             self._prompt_missing_argyll()
+            if self._argyll_download_thread is not None:
+                # Continued by _on_argyll_download_done()
+                self._instrument_setup_check_pending = True
+                return
         needs = instrument_setup.resolve_instrument_setup_needs(
             self.worker, self._ccmx_catalog.instruments.values()
         )
         if needs.needs_spyder2_enable:
-            self._enable_spyder2(recheck=needs.recheck_after_spyder2)
+            self._enable_spyder2(
+                recheck=needs.recheck_after_spyder2, check_donation=check_donation
+            )
             return
         if needs.needs_correction_import:
-            controller = ImportController(self.worker, self)
-            controller.finished.connect(self._on_instrument_setup_import_finished)
-            self._instrument_setup_import_controller = controller
-            controller.run()
+            self._run_instrument_setup_import(check_donation)
             return
-        self._show_donation_message_if_needed()
+        if check_donation:
+            self._show_donation_message_if_needed()
 
-    def _on_instrument_setup_import_finished(self) -> None:
+    def _run_instrument_setup_import(self, check_donation: bool) -> None:
+        """Offer the colorimeter correction import of the setup check."""
+        controller = ImportController(self.worker, self)
+        controller.finished.connect(
+            lambda: self._on_instrument_setup_import_finished(check_donation)
+        )
+        self._instrument_setup_import_controller = controller
+        controller.run()
+
+    def _on_instrument_setup_import_finished(self, check_donation: bool) -> None:
         self._instrument_setup_import_controller = None
         self.update_colorimeter_correction_matrix_ctrl_items(force=True)
-        self._show_donation_message_if_needed()
+        if check_donation:
+            self._show_donation_message_if_needed()
 
-    def _enable_spyder2(self, recheck: bool = False) -> None:
+    def _enable_spyder2(
+        self, recheck: bool = False, check_donation: bool = True
+    ) -> None:
         """Run the Spyder2 firmware-enable wizard (Tools menu / instrument setup).
 
         Args:
@@ -3175,15 +3240,21 @@ class MainWindow(BaseWindow):
                 from the automatic instrument-setup check; the Tools-menu
                 action passes False, matching wx's own menu handler (called
                 with no callafter).
+            check_donation: whether to show the donation message afterwards,
+                if it's due.
         """
         controller = Spyder2EnableController(self.worker, self)
         controller.finished.connect(
-            lambda attempted: self._on_spyder2_enable_finished(attempted, recheck)
+            lambda attempted: self._on_spyder2_enable_finished(
+                attempted, recheck, check_donation
+            )
         )
         self._spyder2_enable_controller = controller
         controller.run()
 
-    def _on_spyder2_enable_finished(self, attempted: bool, recheck: bool) -> None:
+    def _on_spyder2_enable_finished(
+        self, attempted: bool, recheck: bool, check_donation: bool = True
+    ) -> None:
         self._spyder2_enable_controller = None
         self._update_spyder2_menu_state()
         if attempted:
@@ -3194,8 +3265,8 @@ class MainWindow(BaseWindow):
             # failed attempt -- faithful to wx, not a bug), else go straight
             # to the donation nag.
             if recheck:
-                self._run_instrument_setup_and_donation_check()
-            else:
+                self._run_instrument_setup_and_donation_check(check_donation)
+            elif check_donation:
                 self._show_donation_message_if_needed()
             return
         # The dialog/file-picker was cancelled before anything ran -- wx's
@@ -3203,11 +3274,8 @@ class MainWindow(BaseWindow):
         # worker call was never dispatched) skips re-checking Spyder2 itself
         # and goes straight to whatever comes after it.
         if recheck:
-            controller = ImportController(self.worker, self)
-            controller.finished.connect(self._on_instrument_setup_import_finished)
-            self._instrument_setup_import_controller = controller
-            controller.run()
-        else:
+            self._run_instrument_setup_import(check_donation)
+        elif check_donation:
             self._show_donation_message_if_needed()
 
     def _update_spyder2_menu_state(self) -> None:

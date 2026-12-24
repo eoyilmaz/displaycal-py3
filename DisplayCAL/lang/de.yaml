@@ -2940,7 +2940,7 @@
   Das Profil enthält keine Kalibrierungskurven.
 
 "profile.not_devicelink": |-
-  „%s“ ist kein Gerätelink-Profil. Ein Gerätelink-Profil wird nur zum Verifizieren einer 3D LUT benötigt und wird neben ihr gespeichert.
+  „%s“ ist kein Gerätelink-Profil, sondern vom Typ „%s“. Ein Gerätelink-Profil wird nur zum Verifizieren einer 3D LUT benötigt und wird neben ihr gespeichert.
 
 "profile.only_named_color": |-
   Nur Profile des Typs „Named Color“ können verwendet werden.

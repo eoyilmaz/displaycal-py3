@@ -1996,7 +1996,7 @@
 "profile.no_vcgt": |-
   The profile does not contain calibration curves.
 "profile.not_devicelink": |-
-  “%s” is not a device link profile. A device link profile is only needed to verify a 3D LUT and is saved next to it.
+  “%s” is not a device link profile, its type is “%s”. A device link profile is only needed to verify a 3D LUT and is saved next to it.
 "profile.only_named_color": |-
   Only profiles of type “Named Color” can be used.
 "profile.quality": |-

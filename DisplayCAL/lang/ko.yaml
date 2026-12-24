@@ -2939,7 +2939,7 @@
   프로파일이 캘리브레이션 곡선을 가지고 있지 않습니다.
 
 "profile.not_devicelink": |-
-  “%s”은(는) 장치 링크 프로파일이 아닙니다. 장치 링크 프로파일은 3D LUT를 검증할 때만 필요하며 3D LUT 옆에 저장됩니다.
+  “%s”은(는) 장치 링크 프로파일이 아니며, 유형은 “%s”입니다. 장치 링크 프로파일은 3D LUT를 검증할 때만 필요하며 3D LUT 옆에 저장됩니다.
 
 "profile.only_named_color": |-
   Only profiles of type “Named Color” can be used.

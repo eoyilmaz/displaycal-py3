@@ -2936,7 +2936,7 @@
   Le profil ne contient pas de courbes d’une table de correspondance
 
 "profile.not_devicelink": |-
-  « %s » n’est pas un profil de liaison de périphérique. Un profil de liaison de périphérique n’est nécessaire que pour vérifier une 3D LUT et il est enregistré à côté d’elle.
+  « %s » n’est pas un profil de liaison de périphérique, son type est « %s ». Un profil de liaison de périphérique n’est nécessaire que pour vérifier une 3D LUT et il est enregistré à côté d’elle.
 
 "profile.only_named_color": |-
   Seuls les profils appelés « Couleur nommée » peuvent être utilisés.

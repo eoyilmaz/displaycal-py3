@@ -4925,6 +4925,9 @@ class MainWindow(BaseWindow):
         self._report_panel.edit_chart_requested.connect(
             self._open_report_testchart_editor
         )
+        self._report_panel.controls_updated.connect(
+            self._update_measurement_report_btn_enabled
+        )
         return self._report_panel
 
     #: Rounder pill-style corners for the bottom action buttons, closer to
@@ -9225,6 +9228,8 @@ class MainWindow(BaseWindow):
             return
         if not result:
             return
+        # The device link profile exists now
+        self._report_panel.mr_update_controls()
         message = (
             lang.getstr("calibration_profiling.complete")
             if getcfg("3dlut.create")

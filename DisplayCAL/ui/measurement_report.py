@@ -157,6 +157,32 @@ class _GuardContext:
         self._window._updating = self._prev
 
 
+#: Language keys of the ICC profile classes.
+_PROFILE_CLASS_KEYS = {
+    b"abst": "abstract_profile",
+    b"link": "devicelink_profile",
+    b"mntr": "display_device_profile",
+    b"nmcl": "named_color_profile",
+    b"prtr": "output_device_profile",
+    b"scnr": "input_device_profile",
+}
+
+
+def profile_class_name(profile_class: bytes) -> str:
+    """Return the localized name of an ICC profile class with its signature.
+
+    Args:
+        profile_class (bytes): The signature, e.g. ``b"mntr"``.
+
+    Returns:
+        str: E.g. ``"Display device profile (mntr)"``, or only the signature
+        if there is no name for it.
+    """
+    signature = profile_class.decode("utf-8", "replace")
+    key = _PROFILE_CLASS_KEYS.get(profile_class)
+    return f"{lang.getstr(key)} ({signature})" if key else signature
+
+
 class _FileBrowse(QWidget):
     """An editable path combo box with history plus a browse button.
 
@@ -303,6 +329,9 @@ class ReportPanel(QWidget):
     #: Emitted when the test-chart-editor button is pressed. The Qt main window
     #: opens its test-chart editor; standalone it is a no-op.
     edit_chart_requested = Signal()
+    #: Emitted after the controls were refreshed, :meth:`can_measure` may have
+    #: changed.
+    controls_updated = Signal()
 
     def __init__(
         self,
@@ -505,9 +534,7 @@ class ReportPanel(QWidget):
     def _build_simulation_rows(self) -> None:
         """Build the simulation-profile checkbox/browse and the output rows."""
         self.simulation_profile_cb = QCheckBox(lang.getstr("simulation_profile"))
-        self.simulation_profile_cb.toggled.connect(
-            self.use_simulation_profile_ctrl_handler
-        )
+        self.simulation_profile_cb.toggled.connect(self._simulation_profile_toggled)
         self.simulation_profile_ctrl = _FileBrowse(name_func=friendly_file_name)
         self._add_row(self.simulation_profile_cb, self.simulation_profile_ctrl)
 
@@ -1274,9 +1301,11 @@ class ReportPanel(QWidget):
         Args:
             which (str): One of ``"simulation"``, ``"devlink"``, ``"output"``.
         """
-        getattr(self, f"{which}_profile_ctrl").set_path(
-            getcfg(f"measurement_report.{which}_profile")
-        )
+        path = getcfg(f"measurement_report.{which}_profile")
+        if which == "devlink" and path and not os.path.isfile(path):
+            # Derived from the 3D LUT path, which may not have been created
+            path = None
+        getattr(self, f"{which}_profile_ctrl").set_path(path)
 
     def set_profile(
         self, which: str, profile_path: str | None = None, silent: bool = False
@@ -1315,6 +1344,7 @@ class ReportPanel(QWidget):
         if path and not os.path.isfile(path):
             if not silent:
                 self._error(lang.getstr("file.missing", path))
+                self.set_profile_ctrl_path(which)
             return None
         if not profile:
             try:
@@ -1345,7 +1375,11 @@ class ReportPanel(QWidget):
                 if not silent:
                     if which == "devlink":
                         message = lang.getstr(
-                            "profile.not_devicelink", os.path.basename(path)
+                            "profile.not_devicelink",
+                            (
+                                os.path.basename(path),
+                                profile_class_name(profile.profileClass),
+                            ),
                         )
                     else:
                         message = lang.getstr(
@@ -1431,6 +1465,19 @@ class ReportPanel(QWidget):
             self._error(f"Blackpoint is invalid: {odata}")
             return None
         return odata[0]
+
+    def _simulation_profile_toggled(self, _checked: bool = False) -> None:
+        """Handle a click on the use-simulation-profile checkbox.
+
+        The handler can't be connected directly, as it would take the ``False``
+        of unticking for a programmatic call and not save it.
+
+        Args:
+            _checked (bool): Unused Qt toggle state.
+        """
+        if self._updating:
+            return
+        self.use_simulation_profile_ctrl_handler(True)
 
     def use_simulation_profile_ctrl_handler(
         self, event: object = True, update_trc: bool = True
@@ -1539,6 +1586,7 @@ class ReportPanel(QWidget):
         """
         with self._guard():
             self._mr_update_main_controls(event)
+        self.controls_updated.emit()
 
     def _mr_update_main_controls(self, event: object) -> None:
         chart_has_white = bool(getattr(self, "chart_white", None))

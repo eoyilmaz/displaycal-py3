@@ -1988,7 +1988,7 @@
 "profile.no_vcgt": |-
   Il profilo non contiene curve di calibrazione.
 "profile.not_devicelink": |-
-  “%s” non è un profilo di collegamento dispositivo. Un profilo di collegamento dispositivo serve solo per verificare una 3D LUT e viene salvato accanto ad essa.
+  “%s” non è un profilo di collegamento dispositivo, il suo tipo è “%s”. Un profilo di collegamento dispositivo serve solo per verificare una 3D LUT e viene salvato accanto ad essa.
 "profile.only_named_color": |-
   Possono essere usati solo profili di tipo “Named Color”.
 "profile.quality": |-

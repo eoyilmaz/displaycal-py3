@@ -5480,6 +5480,37 @@ def test_load_calibration_file_resets_lut3d_verification_settings(window, monkey
     assert not window._report_panel.simulation_profile_cb.isChecked()
 
 
+def test_verification_tab_updates_measurement_report_button(window, monkeypatch):
+    """Unticking the device link must enable the button right away (1042)."""
+    _stub_display_match(monkeypatch)
+    window._load_calibration_file(_preset_path("video_resolve.icc"), silent=True)
+    panel = window._report_panel
+    can_measure = []
+    monkeypatch.setattr(panel, "can_measure", lambda: can_measure[-1])
+
+    can_measure.append(False)
+    panel.devlink_profile_cb.setChecked(True)
+    assert not window.measurement_report_btn.isEnabled()
+
+    can_measure.append(True)
+    panel.devlink_profile_cb.setChecked(False)
+    assert window.measurement_report_btn.isEnabled()
+
+
+def test_lut3d_create_finished_refreshes_the_verification_tab(window, monkeypatch):
+    """The device link profile only exists once the 3D LUT has been created."""
+    calls = []
+    monkeypatch.setattr(window.worker, "wrapup", lambda *a, **k: None, raising=False)
+    monkeypatch.setattr(window, "_offer_install_3dlut", lambda message: None)
+    monkeypatch.setattr(
+        window._report_panel, "mr_update_controls", lambda: calls.append(True)
+    )
+
+    window._on_lut3d_create_finished(True)
+
+    assert calls == [True]
+
+
 def test_load_calibration_file_keeps_devlink_between_lut3d_profiles(
     window, monkeypatch
 ):

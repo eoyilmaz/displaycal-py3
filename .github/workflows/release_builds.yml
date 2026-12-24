@@ -99,7 +99,7 @@ jobs:
           Move-Item dist/DisplayCAL-*-Setup.exe dist/DisplayCAL-${{ github.ref_name }}-Windows-${{ matrix.architecture }}.exe
 
       - name: Upload installer artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: windows-${{ matrix.architecture }}
           path: dist/DisplayCAL-${{ github.ref_name }}-Windows-${{ matrix.architecture }}.exe
@@ -186,7 +186,7 @@ jobs:
             "$STAGING_DIR"
 
       - name: Upload DMG artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: macos-${{ matrix.architecture }}
           path: dist/DisplayCAL-${{ github.ref_name }}-macOS-*.dmg
@@ -365,7 +365,7 @@ jobs:
           done
 
       - name: Upload Linux artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: linux-packages
           path: |
@@ -423,7 +423,7 @@ jobs:
             "dist/DisplayCAL-${{ github.ref_name }}-Linux-x86_64.AppImage"
 
       - name: Upload AppImage artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: linux-appimage
           path: dist/DisplayCAL-${{ github.ref_name }}-Linux-x86_64.AppImage
@@ -466,7 +466,7 @@ jobs:
             repo "dist/DisplayCAL-${{ github.ref_name }}-Linux-x86_64.flatpak" net.displaycal.DisplayCAL
 
       - name: Upload Flatpak artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: linux-flatpak
           path: dist/DisplayCAL-${{ github.ref_name }}-Linux-x86_64.flatpak
@@ -486,7 +486,7 @@ jobs:
 
     steps:
       - name: Download all build artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: artifacts
           merge-multiple: true
@@ -498,22 +498,23 @@ jobs:
         with:
           subject-path: artifacts/**
 
-      - name: Check whether the tag is a pre-release
-        id: version
+      - name: Create GitHub Release with assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          # "3.10.0" and "3.9.18.1" are releases, "3.10.0rc1" is a pre-release
-          if [[ "${GITHUB_REF_NAME}" =~ ^[0-9]+(\.[0-9]+)*$ ]]; then
-            echo "prerelease=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          TAG="${GITHUB_REF_NAME}"
+
+          # The release already exists if this job is re-run
+          if gh release view "${TAG}" > /dev/null 2>&1; then
+            gh release upload "${TAG}" artifacts/* --clobber
+            gh release edit "${TAG}" --draft=false
+            exit 0
           fi
 
-      - name: Create GitHub Release with assets
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.ref_name }}
-          name: DisplayCAL ${{ github.ref_name }}
-          generate_release_notes: true
-          draft: false
-          prerelease: ${{ steps.version.outputs.prerelease }}
-          files: artifacts/**
+          ARGS=(--title "DisplayCAL ${TAG}" --generate-notes --verify-tag)
+          # "3.10.0" and "3.9.18.1" are releases, "3.10.0rc1" is a pre-release
+          if [[ ! "${TAG}" =~ ^[0-9]+(\.[0-9]+)*$ ]]; then
+            ARGS+=(--prerelease)
+          fi
+          gh release create "${TAG}" artifacts/* "${ARGS[@]}"

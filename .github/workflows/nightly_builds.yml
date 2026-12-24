@@ -246,22 +246,11 @@ jobs:
             # kernel kills the process with "Invalid Page" on launch
             # (enforced even for ad-hoc signatures on Apple Silicon).
             find -L "$APP_PATH/Contents" -type f \( -name "*.dylib" -o -name "*.so" \) -exec codesign -s - -f -o linker-signed {} +
-            # QtWebEngineCore.framework bundles its own nested Helper .app
-            # (Helpers/QtWebEngineProcess.app, duplicated again under
-            # Versions/A/Helpers/), a separate code object that codesign
-            # requires to already be signed before it will accept signing
-            # anything that references it -- this applies not just to the
-            # containing .framework directory (as originally found) but
-            # also to the framework's own real Versions/A/<Name> binary
-            # sitting right next to Helpers/: codesign treats that as
-            # bundle-adjacent too and refuses to sign it with "code object
-            # is not signed at all, in subcomponent: .../QtWebEngineProcess.app"
-            # if the Helper isn't already signed (reproduced locally by
-            # stripping a real QtWebEngineCore.framework and running these
-            # passes in isolation). So .app dirs must be signed first, then
-            # each framework's real binary, then the .framework directory
-            # pass -- confirmed with `codesign --verify --deep --strict`
-            # against a real QtWebEngineCore.framework in this exact order.
+            # PySide6 ships nested .app bundles (Assistant, Designer, Linguist),
+            # and codesign refuses to sign anything that contains a not yet
+            # signed one with "code object is not signed at all, in
+            # subcomponent: ...". So .app dirs must be signed first, then each
+            # framework's real binary, then the .framework directory pass.
             find -L "$APP_PATH/Contents" -type d -name "*.app" -exec codesign -s - -f -o linker-signed {} +
             # Sign each Qt framework's real binary directly -- see the
             # matching comment in the strip-signatures pass above for why

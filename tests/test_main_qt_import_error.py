@@ -49,7 +49,14 @@ initialize_qt_module()
         (ModuleNotFoundError("No module named 'qtpy'", name="qtpy"), "install qtpy"),
         (
             ModuleNotFoundError("No module named 'PySide6'", name="PySide6"),
-            "install PySide6",
+            "install PySide6-Essentials",
+        ),
+        (
+            ImportError(
+                "cannot import name '__version__' from 'PySide6' (unknown location)",
+                name="PySide6",
+            ),
+            "--force-reinstall PySide6-Essentials",
         ),
         (ImportError("libEGL.so.1: cannot open shared object file"), "force-reinstall"),
     ],

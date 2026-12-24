@@ -241,12 +241,19 @@ def _get_qt_import_error_message(error: ImportError) -> str:
         if isinstance(error, ModuleNotFoundError) and package == "qtpy":
             msg += "Install qtpy:   pip install qtpy\n"
         elif isinstance(error, ModuleNotFoundError) and package == "PySide6":
-            msg += "Install PySide6:  pip install PySide6\n"
-        elif ".so" in reason or ".dylib" in reason or ".dll" in reason:
+            msg += "Install PySide6:  pip install PySide6-Essentials\n"
+        elif (
+            package == "PySide6"
+            or ".so" in reason
+            or ".dylib" in reason
+            or ".dll" in reason
+        ):
+            # Uninstalling the full PySide6 (< 6.12) also removes the
+            # PySide6/__init__.py that PySide6-Essentials needs.
             msg += (
-                "A Qt shared library could not be loaded. "
-                "Try reinstalling PySide6:\n"
-                "  pip install --force-reinstall PySide6\n"
+                "PySide6 is installed, but could not be loaded. "
+                "Try reinstalling it:\n"
+                "  pip install --force-reinstall PySide6-Essentials\n"
             )
     msg += "To use the wxPython user interface instead, start with the --wx option.\n"
     return msg

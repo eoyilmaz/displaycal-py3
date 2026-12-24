@@ -16,9 +16,6 @@
 # (python3-wxgtk4.0/python3-dbus on Debian, python3-wxpython4/python3-dbus on
 # Fedora, python3-wxPython/python3-dbus-python on openSUSE), which the venv
 # sees through --system-site-packages.
-#
-# PySide6 is swapped for PySide6-Essentials, DisplayCAL only uses QtCore,
-# QtGui and QtWidgets, so the much bigger PySide6-Addons isn't needed.
 
 set -euo pipefail
 
@@ -39,7 +36,6 @@ BASE_REQUIREMENTS="$(mktemp)"
 trap 'rm -f "${BASE_REQUIREMENTS}"' EXIT
 grep -vE '^[[:space:]]*(#|$)|^(wxPython|dbus-python)[[:space:]=<>!~;]' \
   "${REPO_ROOT}/requirements.txt" \
-  | sed -E 's/^PySide6([[:space:]=<>!~;])/PySide6-Essentials\1/' \
   > "${BASE_REQUIREMENTS}"
 
 # `pip download --platform` doesn't expand a manylinux tag to the older ones it

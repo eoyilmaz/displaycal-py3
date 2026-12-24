@@ -42,9 +42,8 @@ class LogWindow(BaseWindow):
         self._text.setReadOnly(True)
         self._text.setFont(QFontDatabase.systemFont(QFontDatabase.FixedFont))
         self.setCentralWidget(self._text)
-        self.restore_position()
-        if not self.restore_size():
-            self.resize(config.getcfg("size.info.w"), config.getcfg("size.info.h"))
+        self.resize(config.getcfg("size.info.w"), config.getcfg("size.info.h"))
+        self.restore_geometry()
 
     def Log(self, txt: str) -> None:  # noqa: N802 (wx-parity method name)
         """Append ``txt`` to the log view, scrolling to show it.
@@ -55,9 +54,10 @@ class LogWindow(BaseWindow):
         self._text.appendPlainText(txt)
 
     def closeEvent(self, event) -> None:  # noqa: N802 (Qt override)
-        """Save the window size before closing."""
+        """Save the window geometry before closing."""
         self.save_size()
         super().closeEvent(event)
+        self.write_tool_config("log-window", ("position.info", "size.info"))
 
 
 def main() -> int:

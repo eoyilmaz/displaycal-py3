@@ -9,8 +9,9 @@ needs it is ported (see ``DisplayCAL/ui/README.md``).
 What this provides:
 
 * themed window icon loading,
-* optional window-position persistence via :mod:`DisplayCAL.config`, matching
-  the legacy ``position.<name>.x`` / ``position.<name>.y`` keys,
+* optional window position and size persistence via :mod:`DisplayCAL.config`,
+  matching the legacy ``position.<name>.x`` / ``position.<name>.y`` and
+  ``size.<name>.w`` / ``size.<name>.h`` keys,
 * a minimal File menu (with a Quit item except on macOS, where Qt moves it to
   the application menu automatically).
 """
@@ -19,7 +20,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from qtpy.QtWidgets import QMainWindow, QWidget
+from qtpy.QtCore import QPoint
+from qtpy.QtWidgets import QApplication, QMainWindow, QWidget
 
 from DisplayCAL import config
 from DisplayCAL import localization as lang
@@ -81,19 +83,35 @@ class BaseWindow(ScriptingHostMixin, QMainWindow):
     def restore_position(self) -> bool:
         """Restore the window position from config if one is stored.
 
+        A position that isn't on a screen any more, e.g. because the display
+        was disconnected, is ignored.
+
         Returns:
-            bool: True if a stored position was applied, False otherwise.
+            bool: True if a stored position was applied, False if there is none
+            or if the title bar would be out of reach there.
         """
         x = config.getcfg(f"{self._pos_prefix}.x", False)
         y = config.getcfg(f"{self._pos_prefix}.y", False)
         if x is None or y is None:
             return False
-        self.move(int(x), int(y))
+        pos = QPoint(int(x), int(y))
+        title_bar = pos + QPoint(self.width() // 2, 10)
+        if QApplication.screenAt(title_bar) is None:
+            return False
+        self.move(pos)
         return True
+
+    def _has_normal_geometry(self) -> bool:
+        """Return whether the current geometry is one the user chose.
+
+        Returns:
+            bool: False while minimized, maximized or full screen.
+        """
+        return not (self.isMinimized() or self.isMaximized() or self.isFullScreen())
 
     def save_position(self) -> None:
         """Persist the current window position to config."""
-        if not self._config_name:
+        if not self._config_name or not self._has_normal_geometry():
             return
         pos = self.pos()
         config.setcfg(f"{self._pos_prefix}.x", pos.x())
@@ -132,11 +150,46 @@ class BaseWindow(ScriptingHostMixin, QMainWindow):
 
     def save_size(self) -> None:
         """Persist the current window size to config."""
-        if not self._config_name:
+        if not self._config_name or not self._has_normal_geometry():
             return
         size = self.size()
         config.setcfg(f"{self._size_prefix}.w", size.width())
         config.setcfg(f"{self._size_prefix}.h", size.height())
+
+    def restore_geometry(self) -> None:
+        """Restore the stored size and position, keeping the window on screen."""
+        size_restored = self.restore_size()
+        # After the size, which tells where the title bar is
+        position_restored = self.restore_position()
+        if not size_restored:
+            return
+        screen = QApplication.primaryScreen()
+        if position_restored:
+            title_bar = self.pos() + QPoint(self.width() // 2, 10)
+            screen = QApplication.screenAt(title_bar) or screen
+        if screen is not None:
+            # It may have been stored on a larger screen
+            self.resize(self.size().boundedTo(screen.availableSize()))
+
+    def save_geometry(self) -> None:
+        """Persist the current window size and position to config."""
+        self.save_size()
+        self.save_position()
+
+    def write_tool_config(self, module: str, options: tuple[str, ...]) -> None:
+        """Write the config of a tool window that is being closed.
+
+        Args:
+            module (str): The config module of the standalone tool.
+            options (tuple[str, ...]): Prefixes of the options to write to the
+                config file of the standalone tool.
+        """
+        config.writecfg(module=module, options=options)
+        top_window = getattr(QApplication.instance(), "top_window", None)
+        if top_window not in (None, self):
+            # Opened from the main window, which doesn't read the file above and
+            # may have been closed already
+            config.writecfg()
 
     # -- menu --------------------------------------------------------------
 

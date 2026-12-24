@@ -150,9 +150,8 @@ class ScriptingClientWindow(BaseWindow):
         layout.addWidget(self.input)
 
         self.setCentralWidget(central)
-        self.restore_position()
-        if not self.restore_size():
-            self.resize(getcfg("size.scripting.w"), getcfg("size.scripting.h"))
+        self.resize(getcfg("size.scripting.w"), getcfg("size.scripting.h"))
+        self.restore_geometry()
 
         scripting_hosts = self.get_scripting_hosts()
         if scripting_hosts:
@@ -467,6 +466,9 @@ class ScriptingClientWindow(BaseWindow):
         self._save_history()
         self.save_size()
         super().closeEvent(event)
+        self.write_tool_config(
+            "scripting-client", ("position.scripting", "size.scripting")
+        )
 
 
 def main() -> int:

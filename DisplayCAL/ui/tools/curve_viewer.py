@@ -79,7 +79,7 @@ from DisplayCAL.ui.plot.curve_data import (
 from DisplayCAL.worker import Worker
 
 if TYPE_CHECKING:
-    from qtpy.QtGui import QMoveEvent, QShowEvent
+    from qtpy.QtGui import QCloseEvent, QMoveEvent, QShowEvent
 
     from DisplayCAL.icc_profile import ICCProfile
 
@@ -834,6 +834,7 @@ class CurveViewerWindow(BaseWindow):
         self.panel.profile_changed.connect(self._on_profile_changed)
         self.setCentralWidget(self.panel)
         self.resize(820, 720)
+        self.restore_geometry()
 
         self.droptarget = FileDropTarget(
             drophandlers=dict.fromkeys(PROFILE_SUFFIXES, self.load_profile),
@@ -843,6 +844,18 @@ class CurveViewerWindow(BaseWindow):
         self.init_menubar()
 
         self._current_geometry: tuple[int, int, int, int] | None = None
+
+    # -- geometry ------------------------------------------------------------
+
+    @property
+    def _pos_prefix(self) -> str:
+        """Share the ``position.lut_viewer.*`` keys with the wx window."""
+        return "position.lut_viewer"
+
+    @property
+    def _size_prefix(self) -> str:
+        """Share the ``size.lut_viewer.*`` keys with the wx window."""
+        return "size.lut_viewer"
 
     # -- per-monitor auto-follow --------------------------------------------
 
@@ -932,6 +945,21 @@ class CurveViewerWindow(BaseWindow):
             str: ``"ok"``, ``"fail"`` or ``"invalid"``.
         """
         return self.open_files_command(data, "curve-viewer")
+
+    # -- lifecycle ---------------------------------------------------------
+
+    def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802 (Qt override)
+        """Persist the window geometry before closing.
+
+        Args:
+            event (QCloseEvent): The Qt close event.
+        """
+        self.save_size()
+        super().closeEvent(event)
+        self.write_tool_config(
+            "curve-viewer",
+            ("display.number", "position.lut_viewer", "size.lut_viewer"),
+        )
 
 
 def main() -> int:

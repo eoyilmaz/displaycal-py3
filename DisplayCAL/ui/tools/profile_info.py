@@ -15,7 +15,7 @@ import os
 import sys
 
 from qtpy.QtCore import Qt, QThread, Signal
-from qtpy.QtGui import QColor, QPalette
+from qtpy.QtGui import QCloseEvent, QColor, QPalette
 from qtpy.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
@@ -358,6 +358,7 @@ class ProfileInfoWindow(BaseWindow):
             getcfg("size.profile_info.split.w") or 960,
             getcfg("size.profile_info.h") or 552,
         )
+        self.restore_geometry()
 
         self.droptarget = FileDropTarget(
             drophandlers=dict.fromkeys(PROFILE_SUFFIXES, self.load_profile),
@@ -365,6 +366,34 @@ class ProfileInfoWindow(BaseWindow):
         )
         self.droptarget.install_on(self)
         self.init_menubar()
+
+    # -- geometry ------------------------------------------------------------
+
+    @property
+    def _pos_prefix(self) -> str:
+        """Share the ``position.profile_info.*`` keys with the wx window."""
+        return "position.profile_info"
+
+    def restore_size(self) -> bool:
+        """Restore the size, stored like the one of the wx window with its info pane.
+
+        Returns:
+            bool: True if a stored size was applied, False otherwise.
+        """
+        width = getcfg("size.profile_info.split.w", False)
+        height = getcfg("size.profile_info.h", False)
+        if width is None or height is None:
+            return False
+        self.resize(int(width), int(height))
+        return True
+
+    def save_size(self) -> None:
+        """Store the size like the one of the wx window with its info pane."""
+        if self._has_normal_geometry():
+            setcfg("size.profile_info.split.w", self.width())
+            setcfg("size.profile_info.h", self.height())
+
+    # -- construction --------------------------------------------------------
 
     def _build_info_table(self) -> QTableWidget:
         """Build the profile-information table (property/value with row numbers).
@@ -1050,6 +1079,27 @@ class ProfileInfoWindow(BaseWindow):
             str: ``"ok"``, ``"fail"`` or ``"invalid"``.
         """
         return self.open_files_command(data, "profile-info")
+
+    # -- lifecycle ---------------------------------------------------------
+
+    def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802 (Qt override)
+        """Persist settings and the window geometry before closing.
+
+        Args:
+            event (QCloseEvent): The Qt close event.
+        """
+        self.save_size()
+        super().closeEvent(event)
+        self.write_tool_config(
+            "profile-info",
+            (
+                "3d.format",
+                "last_cal_or_icc_path",
+                "last_icc_path",
+                "position.profile_info",
+                "size.profile_info",
+            ),
+        )
 
 
 def main() -> int:

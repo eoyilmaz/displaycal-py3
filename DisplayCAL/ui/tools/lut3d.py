@@ -323,7 +323,7 @@ class LUT3DWindow(BaseWindow):
             droptarget.install_on(ctrl)
 
         self.update_controls()
-        self.restore_position()
+        self.restore_geometry()
 
     def _guard(self) -> _GuardContext:
         """Return a context manager that suppresses re-entrant handlers.
@@ -2280,16 +2280,17 @@ class LUT3DWindow(BaseWindow):
         if self._thread is not None and self._thread.isRunning():
             self.worker.abort_subprocess(True)
             self._thread.wait()
-        config.writecfg(
-            module="3DLUT-maker",
-            options=(
+        self.save_size()
+        super().closeEvent(event)
+        self.write_tool_config(
+            "3DLUT-maker",
+            (
                 "3dlut.",
                 "last_3dlut_path",
                 "position.lut3dframe",
                 "size.lut3dframe",
             ),
         )
-        super().closeEvent(event)
 
 
 def main() -> int:

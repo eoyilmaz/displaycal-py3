@@ -127,7 +127,11 @@ jobs:
             os: macos-15
           - architecture: x64
             os: macos-15-intel
-    runs-on: ${{ matrix.os }}
+    # `MACOS_BUILD_RUNNER` is set while the maintainer's self-hosted arm64 runner is
+    # on. It only accepts pushes, manual runs always use GitHub's runners.
+    runs-on: >-
+      ${{ github.event_name == 'push' && matrix.architecture == 'arm64'
+      && vars.MACOS_BUILD_RUNNER || matrix.os }}
 
     steps:
       - name: Checkout code
@@ -136,23 +140,44 @@ jobs:
           fetch-depth: 0
 
       - name: Set up Python ${{ matrix.python-version }}
+        if: runner.environment == 'github-hosted'
         uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python-version }}
           architecture: ${{ matrix.architecture }} # Use matrix value
 
+      # `setup-python` needs sudo on macOS, which the self-hosted runner lacks. It
+      # installs python.org's Python on GitHub's runners, so use the same one here.
+      # The apps wouldn't start on older macOS versions with Homebrew's Python.
+      - name: Create a virtual environment (self-hosted)
+        if: runner.environment == 'self-hosted'
+        run: |
+          python="/Library/Frameworks/Python.framework/Versions/${{ matrix.python-version }}/bin/python${{ matrix.python-version }}"
+          if [ ! -x "$python" ]; then
+            echo "::error::Python ${{ matrix.python-version }} from python.org is not installed"
+            exit 1
+          fi
+          "$python" -m venv --clear "$RUNNER_TEMP/venv"
+          echo "VIRTUAL_ENV=$RUNNER_TEMP/venv" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+
+      # Same as passing `--system`, which would ignore the virtual environment
+      - name: Let uv use the system Python
+        if: runner.environment == 'github-hosted'
+        run: echo "UV_SYSTEM_PYTHON=1" >> "$GITHUB_ENV"
+
       - name: Setup uv
         uses: astral-sh/setup-uv@v7
         with:
-          enable-cache: true
+          enable-cache: ${{ runner.environment == 'github-hosted' }}
 
       - name: Install wheel helper
-        run: uv pip install --system wheel
+        run: uv pip install wheel
 
       - name: Install Python dependencies
         run: |
           # Explicitly target the current architecture to prevent mix-and-match
-          uv pip install --system --compile-bytecode -r requirements.txt -r requirements-dev.txt
+          uv pip install --compile-bytecode -r requirements.txt -r requirements-dev.txt
           # Pre-install build-system.requires so uv build --no-build-isolation
           # doesn't need to hit the network a second time (avoids transient
           # PyPI timeouts seen on the Intel runner). Needs a floor too, not just
@@ -160,7 +185,7 @@ jobs:
           # setuptools that already satisfies "<82" on its own, so an upper-bound
           # only constraint leaves that ancient version in place instead of
           # upgrading it, and it predates SPDX-string `project.license` support.
-          uv pip install --system "setuptools>=75,<82"
+          uv pip install "setuptools>=75,<82"
 
       # - name: Patch Version String
       #   run: |
@@ -173,7 +198,7 @@ jobs:
         run: |
           uv build --no-build-isolation;
           version=$(cat DisplayCAL/VERSION)
-          uv pip install --system ./dist/displaycal-${version}-*.whl --force-reinstall;
+          uv pip install ./dist/displaycal-${version}-*.whl --force-reinstall;
 
       - name: Build macOS APP
         env:

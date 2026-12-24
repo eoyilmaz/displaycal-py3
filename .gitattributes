@@ -1,0 +1,3 @@
+# Git Bash can't run scripts with CRLF line endings, and the Windows runners
+# convert text files by default
+*.sh text eol=lf

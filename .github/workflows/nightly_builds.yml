@@ -83,8 +83,6 @@ jobs:
       - name: Build DisplayCAL
         run: |
           uv build
-          $version = Get-Content DisplayCAL\VERSION
-          echo "VERSION=$version" >> $env:GITHUB_ENV
           $wheel_file = Get-ChildItem dist\*.whl | Select-Object -First 1
           uv pip install --system $wheel_file
           copy misc/net.displaycal.DisplayCAL.appdata.xml dist/net.displaycal.DisplayCAL.appdata.xml
@@ -105,32 +103,17 @@ jobs:
             cd dist
             iscc.exe DisplayCAL-Setup-py2exe.win-${{ matrix.architecture == 'x64' && 'amd64' || 'arm64' }}-py${{ matrix.python-version }}.iss
 
-      # The next step can't interpret wildcards,
+      # The version in the installer name is not known here,
       # so we need to rename the installer to a known name.
       - name: Rename Installer
         run: |
             Move-Item dist/DisplayCAL-*-Setup.exe dist/DisplayCAL-Setup.exe
 
-      - name: Delete old nightly Windows assets (${{ matrix.architecture }})
+      - name: Update nightly Windows release
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          $assets = gh api /repos/${{ github.repository }}/releases/291565678/assets | ConvertFrom-Json
-          $assets | Where-Object { $_.name -match "nightly-Windows-${{ matrix.architecture }}" } | ForEach-Object {
-            Write-Host "Deleting old asset: $($_.name)"
-            gh api --method DELETE /repos/${{ github.repository }}/releases/assets/$($_.id)
-          }
-
-      - name: Update nightly Windows release
-        uses: WebFreak001/deploy-nightly@v3.2.0
-        with:
-          upload_url: https://uploads.github.com/repos/eoyilmaz/displaycal-py3/releases/291565678/assets{?name,label}
-          release_id: 291565678
-          asset_path: dist\DisplayCAL-Setup.exe
-          asset_name: DisplayCAL-${{ env.VERSION }}-nightly-Windows-${{ matrix.architecture }}.exe
-          asset_content_type: application/x-msdownload
-          max_releases: 1
-          ignore_hash: true
+        run: misc/upload_nightly.sh "dist/DisplayCAL-Setup.exe" "Windows-${{ matrix.architecture }}.exe"
 
   macOS:
     name: Build on macOS (${{ matrix.os }} ${{ matrix.architecture }})
@@ -190,7 +173,6 @@ jobs:
         run: |
           uv build --no-build-isolation;
           version=$(cat DisplayCAL/VERSION)
-          echo "VERSION=${version}" >> $GITHUB_ENV
           uv pip install --system ./dist/displaycal-${version}-*.whl --force-reinstall;
 
       - name: Build macOS APP
@@ -227,28 +209,11 @@ jobs:
 
           misc/build_macos_dmg.sh "DisplayCAL-${version}" "dist/DisplayCAL-macOS-${TARGET_ARCH}.dmg" "$STAGING_DIR"
 
-      - name: Delete old nightly macOS assets (${{ matrix.architecture }})
+      - name: Update nightly macOS release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          ARCH="${{ matrix.architecture == 'x64' && 'x86_64' || 'arm64' }}"
-          gh api "/repos/${{ github.repository }}/releases/291565678/assets" \
-            --jq ".[] | select(.name | test(\"nightly-macOS-${ARCH}\")) | .id" \
-            | while read -r id; do
-              echo "Deleting old asset ID: $id"
-              gh api --method DELETE "/repos/${{ github.repository }}/releases/assets/$id"
-            done
-
-      - name: Update nightly macOS release
-        uses: WebFreak001/deploy-nightly@v3.2.0
-        with:
-          upload_url: https://uploads.github.com/repos/eoyilmaz/displaycal-py3/releases/291565678/assets{?name,label}
-          release_id: 291565678
-          asset_path: ./dist/DisplayCAL-macOS-${{ matrix.architecture == 'x64' && 'x86_64' || 'arm64' }}.dmg
-          asset_name: DisplayCAL-${{ env.VERSION }}-nightly-macOS-${{ matrix.architecture == 'x64' && 'x86_64' || 'arm64' }}.dmg
-          asset_content_type: application/x-apple-diskimage
-          max_releases: 1
-          ignore_hash: true
+          ARCH: ${{ matrix.architecture == 'x64' && 'x86_64' || 'arm64' }}
+        run: misc/upload_nightly.sh "dist/DisplayCAL-macOS-${ARCH}.dmg" "macOS-${ARCH}.dmg"
 
   linux:
     name: Build Linux packages (DEB/RPM)
@@ -426,38 +391,15 @@ jobs:
             util/linux_package/test_install.sh "${image}" dist/*.rpm
           done
 
-      - name: Delete old nightly Linux assets
+      - name: Upload DEB to nightly release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api "/repos/${{ github.repository }}/releases/291565678/assets" \
-            --jq '.[] | select(.name | test("nightly-Linux.*\\.(deb|rpm)$")) | .id' \
-            | while read -r id; do
-              echo "Deleting old asset ID: $id"
-              gh api --method DELETE "/repos/${{ github.repository }}/releases/assets/$id"
-            done
-
-      - name: Upload DEB to nightly release
-        uses: WebFreak001/deploy-nightly@v3.2.0
-        with:
-          upload_url: https://uploads.github.com/repos/eoyilmaz/displaycal-py3/releases/291565678/assets{?name,label}
-          release_id: 291565678
-          asset_path: ${{ env.DEB_FILE }}
-          asset_name: DisplayCAL-${{ env.VERSION }}-nightly-Linux-amd64.deb
-          asset_content_type: application/vnd.debian.binary-package
-          max_releases: 1
-          ignore_hash: true
+        run: misc/upload_nightly.sh "${DEB_FILE}" "Linux-amd64.deb"
 
       - name: Upload RPM to nightly release
-        uses: WebFreak001/deploy-nightly@v3.2.0
-        with:
-          upload_url: https://uploads.github.com/repos/eoyilmaz/displaycal-py3/releases/291565678/assets{?name,label}
-          release_id: 291565678
-          asset_path: ${{ env.RPM_FILE }}
-          asset_name: DisplayCAL-${{ env.VERSION }}-nightly-Linux-x86_64.rpm
-          asset_content_type: application/x-rpm
-          max_releases: 1
-          ignore_hash: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: misc/upload_nightly.sh "${RPM_FILE}" "Linux-x86_64.rpm"
 
   linux-appimage:
     name: Build Linux AppImage
@@ -510,27 +452,10 @@ jobs:
           chmod +x misc/appimage/build-appimage.sh
           misc/appimage/build-appimage.sh "$WHEEL_FILE" "${{ env.VERSION }}" dist/DisplayCAL-x86_64.AppImage
 
-      - name: Delete old nightly AppImage asset
+      - name: Upload AppImage to nightly release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api "/repos/${{ github.repository }}/releases/291565678/assets" \
-            --jq '.[] | select(.name | test("nightly-Linux.*\\.AppImage$")) | .id' \
-            | while read -r id; do
-              echo "Deleting old asset ID: $id"
-              gh api --method DELETE "/repos/${{ github.repository }}/releases/assets/$id"
-            done
-
-      - name: Upload AppImage to nightly release
-        uses: WebFreak001/deploy-nightly@v3.2.0
-        with:
-          upload_url: https://uploads.github.com/repos/eoyilmaz/displaycal-py3/releases/291565678/assets{?name,label}
-          release_id: 291565678
-          asset_path: dist/DisplayCAL-x86_64.AppImage
-          asset_name: DisplayCAL-${{ env.VERSION }}-nightly-Linux-x86_64.AppImage
-          asset_content_type: application/x-executable
-          max_releases: 1
-          ignore_hash: true
+        run: misc/upload_nightly.sh "dist/DisplayCAL-x86_64.AppImage" "Linux-x86_64.AppImage"
 
   linux-flatpak:
     name: Build Linux Flatpak
@@ -558,8 +483,6 @@ jobs:
 
       - name: Build Flatpak
         run: |
-          VERSION=$(cat DisplayCAL/VERSION)
-          echo "VERSION=${VERSION}" >> $GITHUB_ENV
           flatpak-builder --force-clean --repo=repo build-dir misc/flatpak/net.displaycal.DisplayCAL.yml
 
       - name: Create Flatpak bundle
@@ -569,24 +492,7 @@ jobs:
               --runtime-repo=https://flathub.org/repo/flathub.flatpakrepo \
               repo dist/DisplayCAL-x86_64.flatpak net.displaycal.DisplayCAL
 
-      - name: Delete old nightly Flatpak asset
+      - name: Upload Flatpak to nightly release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api "/repos/${{ github.repository }}/releases/291565678/assets" \
-            --jq '.[] | select(.name | test("nightly-Linux.*\\.flatpak$")) | .id' \
-            | while read -r id; do
-              echo "Deleting old asset ID: $id"
-              gh api --method DELETE "/repos/${{ github.repository }}/releases/assets/$id"
-            done
-
-      - name: Upload Flatpak to nightly release
-        uses: WebFreak001/deploy-nightly@v3.2.0
-        with:
-          upload_url: https://uploads.github.com/repos/eoyilmaz/displaycal-py3/releases/291565678/assets{?name,label}
-          release_id: 291565678
-          asset_path: dist/DisplayCAL-x86_64.flatpak
-          asset_name: DisplayCAL-${{ env.VERSION }}-nightly-Linux-x86_64.flatpak
-          asset_content_type: application/vnd.flatpak
-          max_releases: 1
-          ignore_hash: true
+        run: misc/upload_nightly.sh "dist/DisplayCAL-x86_64.flatpak" "Linux-x86_64.flatpak"

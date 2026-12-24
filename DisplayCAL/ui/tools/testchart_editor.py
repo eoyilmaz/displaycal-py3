@@ -435,6 +435,7 @@ class TestchartEditorWindow(BaseWindow):
         self.droptarget.install_on(self)
         self.init_menubar()
         self.resize(760, 640)
+        self.restore_geometry()
 
         self.tc_update_controls()
         self.tc_check()
@@ -1040,9 +1041,9 @@ class TestchartEditorWindow(BaseWindow):
 
     def writecfg(self) -> None:
         """Write the testchart-editor configuration to disk."""
-        config.writecfg(
-            module="testchart-editor",
-            options=(
+        self.write_tool_config(
+            "testchart-editor",
+            (
                 "3d.",
                 "last_ti1_path",
                 "last_testchart_export_path",
@@ -3021,8 +3022,9 @@ END_DATA"""
             event (QCloseEvent): The Qt close event.
         """
         self.tc_save_cfg()
-        self.writecfg()
+        self.save_size()
         super().closeEvent(event)
+        self.writecfg()
 
 
 def main() -> int:

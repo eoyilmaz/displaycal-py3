@@ -5785,6 +5785,27 @@ def test_window_position_is_not_saved_in_other_window_states(
     assert (getcfg("position.x"), getcfg("position.y")) == (37, 41)
 
 
+@pytest.mark.parametrize("how", ("close", "menu"))
+def test_log_window_geometry_is_saved_without_closing_it(window, config_file, how):
+    """The log window doesn't get a close event in these cases (#1206)."""
+    keys = ("position.info.x", "position.info.y", "size.info.w", "size.info.h")
+    saved = [getcfg(key, False) for key in keys]
+    try:
+        window.show()
+        window._toggle_log_window_action_handler(True)
+        window._log_window.move(37, 41)
+        window._log_window.resize(500, 300)
+        if how == "menu":
+            window._toggle_log_window_action_handler(False)
+        window.close()
+
+        stored = _stored_config(config_file)
+        assert [stored[key] for key in keys] == ["37", "41", "500", "300"]
+    finally:
+        for key, value in zip(keys, saved, strict=True):
+            setcfg(key, value)
+
+
 def test_load_calibration_file_missing_path_is_noop(window):
     before = getcfg("calibration.file", False)
 

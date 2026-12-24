@@ -219,7 +219,7 @@ class SynthICCWindow(BaseWindow):
 
         self.update_controls()
         self.update_trc_controls()
-        self.restore_position()
+        self.restore_geometry()
 
     # -- guard helper ------------------------------------------------------
 
@@ -1857,9 +1857,11 @@ class SynthICCWindow(BaseWindow):
         """
         if self._thread is not None and self._thread.isRunning():
             self._thread.wait()
-        config.writecfg(
-            module="synthprofile",
-            options=(
+        self.save_size()
+        super().closeEvent(event)
+        self.write_tool_config(
+            "synthprofile",
+            (
                 "synthprofile.",
                 "last_icc_path",
                 "position.synthiccframe",
@@ -1867,7 +1869,6 @@ class SynthICCWindow(BaseWindow):
                 "3dlut.hdr_",
             ),
         )
-        super().closeEvent(event)
 
 
 def main() -> int:

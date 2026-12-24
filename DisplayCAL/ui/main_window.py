@@ -127,7 +127,7 @@ from hashlib import md5
 from io import StringIO
 from typing import TYPE_CHECKING
 
-from qtpy.QtCore import QEvent, QPoint, QSize, Qt, QThread, QTimer, Signal
+from qtpy.QtCore import QEvent, QSize, Qt, QThread, QTimer, Signal
 from qtpy.QtGui import QAction, QActionGroup, QColor, QIcon, QPainter, QPixmap
 from qtpy.QtWidgets import (
     QApplication,
@@ -2916,6 +2916,8 @@ class MainWindow(BaseWindow):
             self._drain_log_buffer()
         else:
             LOGBUFFER.truncate(0)
+            if self._log_window.isVisible():
+                self._log_window.save_geometry()
         self._log_window.setVisible(checked)
         self.log_autoshow_action.setEnabled(not checked)
 
@@ -10972,27 +10974,9 @@ class MainWindow(BaseWindow):
         """
         return "position"
 
-    def restore_position(self) -> bool:
-        """Restore the saved position, unless it isn't on a screen any more.
-
-        Returns:
-            bool: True if the saved position was applied, False if there is none
-            or if the title bar would be out of reach there.
-        """
-        if not super().restore_position():
-            return False
-        frame = self.frameGeometry()
-        title_bar = QPoint(frame.center().x(), frame.top() + 10)
-        return QApplication.screenAt(title_bar) is not None
-
     def save_position(self) -> None:
-        """Store the position, unless it isn't one the user moved the window to."""
-        if (
-            self._position_restored
-            and not self.isMinimized()
-            and not self.isMaximized()
-            and not self.isFullScreen()
-        ):
+        """Store the position, unless the window was never shown."""
+        if self._position_restored:
             super().save_position()
 
     def showEvent(self, event: QShowEvent) -> None:  # noqa: N802 (Qt override)
@@ -11018,6 +11002,9 @@ class MainWindow(BaseWindow):
             event (QCloseEvent): The Qt close event.
         """
         super().closeEvent(event)
+        if self._log_window.isVisible():
+            # Child windows are hidden with this one, without a close event
+            self._log_window.save_geometry()
         writecfg()
 
 

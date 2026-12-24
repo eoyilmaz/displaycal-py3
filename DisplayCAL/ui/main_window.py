@@ -1295,7 +1295,7 @@ class MainWindow(BaseWindow):
         #: ``event=None`` to ``profile_type_ctrl_handler`` from
         #: ``testchart_patches_amount_ctrl_handler``.
         self._profile_type_change_is_synthetic = False
-        self._position_restored = False
+        self._geometry_restored = False
         self._tab_buttons: dict[str, QToolButton] = {}
         self._panels: dict[str, QWidget] = {}
         #: Zero-arg callbacks that re-fetch and re-apply a themed icon/pixmap;
@@ -1522,15 +1522,18 @@ class MainWindow(BaseWindow):
     #: on 2026-07-16. Tabs taller than this at a given platform/font/DPI
     #: combination scroll instead (see :class:`_TabScrollArea`), rather than
     #: growing the window to accommodate them.
-    _DEFAULT_SIZE = QSize(766, 836)
+    _DEFAULT_SIZE = QSize(
+        config.DEFAULTS["size.mainframe.w"], config.DEFAULTS["size.mainframe.h"]
+    )
 
     def _apply_initial_geometry(self) -> None:
         """Size the window to :attr:`_DEFAULT_SIZE`, clamped to the screen.
 
         Mirrors wx's ``MainFrame.set_size(True, True)`` startup call in
-        spirit (fall back to a sane size, then clamp to the screen). The
-        window is centered afterwards (see :meth:`showEvent`) when no saved
-        position exists, matching wx's ``self.Center()``.
+        spirit (fall back to a sane size, then clamp to the screen). A saved
+        size and position are applied afterwards (see :meth:`showEvent`). The
+        window is centered when no saved position exists, matching wx's
+        ``self.Center()``.
         """
         # Settling controls/language may have changed the active panel's
         # natural size since ``_build_ui()`` first showed it to the scroll
@@ -11063,11 +11066,16 @@ class MainWindow(BaseWindow):
 
     def save_position(self) -> None:
         """Store the position, unless the window was never shown."""
-        if self._position_restored:
+        if self._geometry_restored:
             super().save_position()
 
+    def save_size(self) -> None:
+        """Store the size, unless the window was never shown."""
+        if self._geometry_restored:
+            super().save_size()
+
     def showEvent(self, event: QShowEvent) -> None:  # noqa: N802 (Qt override)
-        """Restore the saved position the first time the window is shown.
+        """Restore the saved geometry the first time the window is shown.
 
         Geometry restoration is done here (not in ``__init__``) so it applies
         after the window has a native handle, and only once so a later show
@@ -11077,9 +11085,9 @@ class MainWindow(BaseWindow):
             event (QShowEvent): The Qt show event.
         """
         super().showEvent(event)
-        if not self._position_restored:
-            self._position_restored = True
-            if not self.restore_position():
+        if not self._geometry_restored:
+            self._geometry_restored = True
+            if not self.restore_geometry():
                 self._center_on_screen()
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802 (Qt override)
@@ -11088,6 +11096,7 @@ class MainWindow(BaseWindow):
         Args:
             event (QCloseEvent): The Qt close event.
         """
+        self.save_size()
         super().closeEvent(event)
         if self._log_window.isVisible():
             # Child windows are hidden with this one, without a close event

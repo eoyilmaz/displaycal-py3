@@ -5867,7 +5867,7 @@ def test_window_position_is_restored_by_the_next_start(
 
     stored = _stored_config(config_file)
     assert (stored["position.x"], stored["position.y"]) == ("37", "41")
-    window._position_restored = False
+    window._geometry_restored = False
     window.move(0, 0)
     window.show()
     assert (window.pos().x(), window.pos().y()) == (37, 41)
@@ -5896,6 +5896,105 @@ def test_window_position_is_not_saved_in_other_window_states(
     window.save_position()
 
     assert (getcfg("position.x"), getcfg("position.y")) == (37, 41)
+
+
+@pytest.fixture
+def saved_size():
+    """Restore the stored window size after the test."""
+    keys = ("size.mainframe.w", "size.mainframe.h")
+    saved = [getcfg(key, False) for key in keys]
+    for key in keys:
+        setcfg(key, None)
+    yield
+    for key, value in zip(keys, saved, strict=True):
+        setcfg(key, value)
+
+
+def _available_size(window):
+    """Return the space available on the screen of the window."""
+    return window.screen().availableSize()
+
+
+def test_window_size_is_restored_by_the_next_start(
+    window, config_file, saved_position, saved_size
+):
+    """The main window always opened with the default size (#1235)."""
+    window.show()
+    # The minimum width is about that of the test screen
+    size = window.size() - mw.QSize(0, 30)
+    window.resize(size)
+    assert window.size() == size
+    window.close()
+
+    stored = _stored_config(config_file)
+    assert stored["size.mainframe.w"] == str(size.width())
+    assert stored["size.mainframe.h"] == str(size.height())
+    next_window = mw.MainWindow(worker=window.worker)
+    try:
+        assert next_window.size() != size
+        next_window.show()
+        assert next_window.size() == size
+    finally:
+        next_window.close()
+
+
+def test_window_has_the_default_size_on_first_launch(
+    window, saved_position, saved_size
+):
+    """The defaults in the config don't count as a stored size (#1235)."""
+    assert getcfg("size.mainframe.w") == mw.MainWindow._DEFAULT_SIZE.width()
+    assert getcfg("size.mainframe.h") == mw.MainWindow._DEFAULT_SIZE.height()
+    assert window.restore_size() is False
+
+    window.show()
+
+    expected = mw.MainWindow._DEFAULT_SIZE.boundedTo(_available_size(window))
+    assert window.size() == expected.expandedTo(window.minimumSizeHint())
+
+
+def test_stored_window_size_is_limited_to_the_screen(
+    window, saved_position, saved_size
+):
+    """The size may have been stored on a larger screen (#1235)."""
+    setcfg("size.mainframe.w", 20000)
+    setcfg("size.mainframe.h", 20000)
+
+    window.show()
+
+    # The minimum width can exceed that of the test screen, depending on the fonts
+    expected = _available_size(window).expandedTo(window.minimumSizeHint())
+    assert window.size() == expected
+
+
+@pytest.mark.parametrize("state", ("isMinimized", "isMaximized", "isFullScreen"))
+def test_window_size_is_not_saved_in_other_window_states(
+    window, monkeypatch, saved_position, saved_size, state
+):
+    window.show()
+    setcfg("size.mainframe.w", 701)
+    setcfg("size.mainframe.h", 702)
+    monkeypatch.setattr(window, state, lambda: True)
+
+    window.close()
+
+    assert (getcfg("size.mainframe.w"), getcfg("size.mainframe.h")) == (701, 702)
+
+
+def test_window_size_is_not_saved_if_never_shown(window, saved_size):
+    window.close()
+
+    assert getcfg("size.mainframe.w", False) is None
+    assert getcfg("size.mainframe.h", False) is None
+
+
+def test_restoring_defaults_keeps_the_window_size(saved_size):
+    """Loading a calibration restores the defaults as well (#1235)."""
+    setcfg("size.mainframe.w", 701)
+    setcfg("size.mainframe.h", 702)
+
+    mw.calibration_file.restore_defaults(include=("size.mainframe",))
+
+    assert (getcfg("size.mainframe.w"), getcfg("size.mainframe.h")) == (701, 702)
 
 
 @pytest.mark.parametrize("how", ("close", "menu"))

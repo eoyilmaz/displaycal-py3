@@ -189,6 +189,13 @@ jobs:
           TARGET_ARCH="${{ matrix.architecture == 'x64' && 'x86_64' || 'arm64' }}"
           python native_build.py py2app --arch=$TARGET_ARCH
 
+      - name: Check the bundled CA file
+        run: |
+          # HTTPS fails without it, and `setup.py` only warns if it's missing
+          for app in dist/py2app.*/DisplayCAL-*/DisplayCAL.app; do
+            grep -q "BEGIN CERTIFICATE" "$app"/Contents/Resources/lib/python3.*/DisplayCAL/cacert.pem
+          done
+
       - name: Force Ad-Hoc Signing
         run: misc/sign_macos_apps.sh dist/py2app.*/DisplayCAL-* misc/entitlements.plist
 

@@ -783,3 +783,49 @@ def test_get_data_path_leaves_the_path_alone_when_argyll_dir_has_ref(
         config.setcfg("argyll.dir", orig)
 
     assert found == str(tmp_path / "Argyll" / "ref" / "Rec709.icm")
+
+
+def test_setup_cafile_replaces_a_file_that_does_not_exist(tmp_path, monkeypatch):
+    """py2app can set `SSL_CERT_FILE` to a file that isn't in the app (#1244)."""
+    monkeypatch.setenv("SSL_CERT_FILE", str(tmp_path / "openssl.ca" / "no-such-file"))
+
+    config._setup_cafile()
+
+    assert os.path.isfile(os.environ["SSL_CERT_FILE"])
+
+
+def test_setup_cafile_uses_the_bundled_file_without_certifi(tmp_path, monkeypatch):
+    """The CA file shipped with DisplayCAL is used if certifi has none."""
+    bundled = tmp_path / "cacert.pem"
+    bundled.write_text("bundled")
+    monkeypatch.setitem(sys.modules, "certifi", None)
+    monkeypatch.setattr(config, "get_data_path", lambda name: str(tmp_path / name))
+    monkeypatch.setenv("SSL_CERT_FILE", str(tmp_path / "no-such-file"))
+
+    config._setup_cafile()
+
+    assert os.environ["SSL_CERT_FILE"] == str(bundled)
+
+
+def test_setup_cafile_keeps_an_existing_file(tmp_path, monkeypatch):
+    """A CA file chosen by the user is not replaced."""
+    chosen = tmp_path / "chosen.pem"
+    chosen.write_text("chosen")
+    monkeypatch.setenv("SSL_CERT_FILE", str(chosen))
+
+    config._setup_cafile()
+
+    assert os.environ["SSL_CERT_FILE"] == str(chosen)
+
+
+def test_setup_cafile_uses_the_bundled_file_in_the_macos_app(tmp_path, monkeypatch):
+    """In the app, certifi would extract a temporary copy from a ZIP file."""
+    bundled = tmp_path / "cacert.pem"
+    bundled.write_text("bundled")
+    monkeypatch.setattr(config, "ISAPP", True)
+    monkeypatch.setattr(config, "get_data_path", lambda name: str(tmp_path / name))
+    monkeypatch.setenv("SSL_CERT_FILE", str(tmp_path / "no-such-file"))
+
+    config._setup_cafile()
+
+    assert os.environ["SSL_CERT_FILE"] == str(bundled)

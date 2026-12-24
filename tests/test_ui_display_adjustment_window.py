@@ -9,6 +9,7 @@ See ``DisplayCAL/ui/MAINFRAME_PORT_PLAN.md`` (Stage 5, sub-slice 5c-ii).
 """
 
 import os
+from types import SimpleNamespace
 
 import pytest
 
@@ -84,6 +85,64 @@ def test_rgb_page_has_rgbl_gauges(window):
     rgb_page = window.pages[1]
     assert set(rgb_page.gauges) == {"R", "G", "B", "L"}
     assert set(rgb_page.labels) == {"rgb", "luminance"}
+
+
+@pytest.mark.parametrize("index, ctrltype", [(1, "rgb_gain"), (3, "rgb_offset")])
+def test_rgb_gauges_show_coloured_dots(window, index, ctrltype):
+    page = window.pages[index]
+    assert page.ctrltype == ctrltype
+    for name, colour in (("R", "red"), ("G", "green"), ("B", "blue")):
+        head = page._icons[name]
+        expected = daw.get_theme_pixmap(16, f"{ctrltype}_{colour}")
+        assert not expected.isNull()
+        assert head.pixmap().toImage() == expected.toImage()
+        assert head.text() == ""
+        assert head.toolTip() == name
+
+
+def _set_device_pixel_ratio(monkeypatch, dpr):
+    app = SimpleNamespace(devicePixelRatio=lambda: dpr)
+    monkeypatch.setattr(daw, "QApplication", SimpleNamespace(instance=lambda: app))
+
+
+@pytest.mark.parametrize(
+    "name", [f"rgb_{t}_{c}" for t in ("gain", "offset") for c in ("red", "green", "blue")]
+)
+@pytest.mark.parametrize("dpr, pixels", [(1.0, 16), (2.0, 32)])
+def test_set_pixmap_uses_2x_icon_on_hidpi(qapp, monkeypatch, name, dpr, pixels):
+    _set_device_pixel_ratio(monkeypatch, dpr)
+    # ``QLabel.pixmap()`` returns a version for the label's own screen, so look
+    # at what is passed to the label instead.
+    pixmaps = []
+    daw._set_pixmap(SimpleNamespace(setPixmap=pixmaps.append), 16, name)
+    assert [pixmap.width() for pixmap in pixmaps] == [pixels]
+    assert pixmaps[0].deviceIndependentSize().width() == 16
+
+
+def test_set_pixmap_falls_back_to_1x_icon_on_hidpi(qapp, monkeypatch):
+    real = daw.get_theme_pixmap
+    _set_device_pixel_ratio(monkeypatch, 2.0)
+    monkeypatch.setattr(
+        daw,
+        "get_theme_pixmap",
+        lambda size, name: daw.QPixmap() if "@2x" in name else real(size, name),
+    )
+    pixmaps = []
+    daw._set_pixmap(SimpleNamespace(setPixmap=pixmaps.append), 16, "rgb_gain_red")
+    assert [pixmap.width() for pixmap in pixmaps] == [16]
+
+
+@pytest.mark.parametrize(
+    "index, key",
+    [
+        (0, "calibration.black_luminance"),
+        (1, "calibration.luminance"),
+        (2, "calibration.luminance"),
+        (3, "calibration.black_luminance"),
+    ],
+)
+def test_luminance_gauge_has_tooltip(window, index, key):
+    assert window.pages[index]._icons["L"].toolTip() == lang.getstr(key)
 
 
 def test_check_all_page_has_four_labels_no_gauges(window):

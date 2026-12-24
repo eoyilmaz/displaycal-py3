@@ -216,6 +216,42 @@ def initialize_fault_handler() -> None:
             print("Faulthandler", getattr(faulthandler, "__version__", ""))
 
 
+def _get_qt_import_error_message(error: ImportError) -> str:
+    """Return the message to show when the Qt bindings can't be imported.
+
+    Args:
+        error (ImportError): The error raised by importing qtpy or DisplayCAL.ui.
+
+    Returns:
+        str: The real import error, followed by hints for solving it.
+    """
+    # qtpy replaces any error of importing PySide6 with "No Qt bindings could be
+    # found" (raised `from None`), the original one is only kept as the context.
+    if isinstance(error.__context__, ImportError):
+        error = error.__context__
+    reason = str(error)
+    msg = f"Failed to import Qt bindings: {reason}\n"
+    if "newer than running OS" in reason:
+        msg += (
+            "The installed Qt version doesn't support macOS "
+            f"{platform.mac_ver()[0]}. Update macOS if possible.\n"
+        )
+    elif not getattr(sys, "frozen", False):
+        package = (error.name or "").split(".")[0]
+        if isinstance(error, ModuleNotFoundError) and package == "qtpy":
+            msg += "Install qtpy:   pip install qtpy\n"
+        elif isinstance(error, ModuleNotFoundError) and package == "PySide6":
+            msg += "Install PySide6:  pip install PySide6\n"
+        elif ".so" in reason or ".dylib" in reason or ".dll" in reason:
+            msg += (
+                "A Qt shared library could not be loaded. "
+                "Try reinstalling PySide6:\n"
+                "  pip install --force-reinstall PySide6\n"
+            )
+    msg += "To use the wxPython user interface instead, start with the --wx option.\n"
+    return msg
+
+
 def initialize_qt_module() -> None:
     """Initialize Qt module (qtpy + PySide6)."""
     try:
@@ -225,19 +261,7 @@ def initialize_qt_module() -> None:
         import qtpy
         import qtpy.QtCore
     except ImportError as e:
-        missing = str(e)
-        msg = f"Failed to import Qt bindings: {missing}\n"
-        if "qtpy" in missing:
-            msg += "Install qtpy:   pip install qtpy\n"
-        elif "PySide6" in missing or "pyside6" in missing:
-            msg += "Install PySide6:  pip install PySide6\n"
-        elif ".so" in missing or ".dylib" in missing or ".dll" in missing:
-            msg += (
-                "A Qt shared library could not be loaded. "
-                "Try reinstalling PySide6:\n"
-                "  pip install --force-reinstall PySide6\n"
-            )
-        sys.exit(msg)
+        sys.exit(_get_qt_import_error_message(e))
 
     print(f"Qt {qtpy.QtCore.__version__} via {qtpy.API_NAME}")
 

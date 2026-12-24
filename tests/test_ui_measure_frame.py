@@ -156,6 +156,27 @@ def test_hide_persists_current_geometry(qapp):
         frame.deleteLater()
 
 
+def test_move_to_screen_always_moves_a_window_never_shown(qapp):
+    """It only seems to be on the primary display (#1223).
+
+    Qt opens a window that was never moved explicitly on its parent's display.
+    The offscreen platform doesn't, so check that it was moved.
+    """
+    from qtpy.QtCore import Qt
+
+    frame = MeasureFrame()
+    try:
+        screen = qapp.primaryScreen()
+        assert frame._current_screen() == screen
+        assert not frame.testAttribute(Qt.WA_Moved)
+
+        frame.move_to_screen(screen)
+
+        assert frame.testAttribute(Qt.WA_Moved)
+    finally:
+        frame.deleteLater()
+
+
 def test_show_reapplies_stored_dimensions_every_time(qapp):
     frame = MeasureFrame()
     try:

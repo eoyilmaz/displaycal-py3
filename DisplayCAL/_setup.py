@@ -512,14 +512,9 @@ def _collect_data_files(
         else:
             print("WARNING: cacert.pem from certifi project not found!")
 
-    # on Mac OS X and Windows, we want data files in the package dir
-    package_data = {
-        NAME: (
-            config["package_data"][NAME]
-            if sys.platform in ("darwin", "win32") and not do_py2app
-            else []
-        )
-    }
+    # Data files live in the package dir on every platform, only the .app bundle
+    # wants them as data files instead
+    package_data = {NAME: [] if do_py2app else config["package_data"][NAME]}
     if sdist and sys.platform in ("darwin", "win32"):
         package_data[NAME].extend(
             ["theme/icons/22x22/*.png", "theme/icons/24x24/*.png"]
@@ -567,9 +562,14 @@ def _collect_data_files(
 
     if sys.platform not in ("darwin", "win32") or do_py2app:
         # Linux/Unix or py2app
-        data_files += get_data(data, "package_data", NAME, excludes=["theme/icons/*"])
-        data_files += get_data(data, "data")
-        data_files += get_data(data, "xtra_package_data", NAME, sys.platform)
+        if do_py2app:
+            # Under Linux these are only installed as package data, a second copy
+            # in share/DisplayCAL would be redundant (#1175)
+            data_files += get_data(
+                data, "package_data", NAME, excludes=["theme/icons/*"]
+            )
+            data_files += get_data(data, "data")
+            data_files += get_data(data, "xtra_package_data", NAME, sys.platform)
         if sys.platform == "win32":
             # Add python and pythonw
             data_files.extend(
@@ -742,8 +742,8 @@ def _collect_data_files(
             # Get all the icons needed, depending on platform
             # Only the icon sizes 10, 16, 32, 72, 256 and 512 include icons
             # that are used exclusively for UI elements.
-            # These should be installed in an app-specific location, e.g.
-            # under Linux $XDG_DATA_DIRS/DisplayCAL/theme/icons/
+            # These should be installed in an app-specific location, under Linux
+            # that is the package dir, which already has them as package data
             # The app icon sizes 16, 32, 48 and 256 (128 under Mac OS X),
             # which are used for taskbar icons and the like, as well as the
             # other sizes can be installed in a generic location, e.g.
@@ -772,7 +772,7 @@ def _collect_data_files(
                     icons.append(iconpath)
                 elif sys.platform not in ("darwin", "win32"):
                     desktopicons.append(iconpath)
-            if icons:
+            if icons and do_py2app:
                 data_files.append((os.path.join(data, "theme", "icons", dname), icons))
             if desktopicons:
                 data_files.append(

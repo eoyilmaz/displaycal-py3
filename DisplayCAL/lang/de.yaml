@@ -343,6 +343,8 @@
 
 "argyll.use_homebrew": |-
   Homebrew-Installation verwenden (%s)
+"argyll.use_macports": |-
+  MacPorts-Installation verwenden (%s)
 
 "argyll.error.detail": |-
   Detaillierte ArgyllCMS-Fehlermeldung:

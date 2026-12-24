@@ -1226,7 +1226,11 @@ def get_icon(
 
 
 def _argyll_root_with_ref(bin_dir: None | str) -> None | str:
-    """Return the parent of an ArgyllCMS bin folder if ``ref`` sits beside it.
+    """Return the folder holding the ``ref`` folder of an ArgyllCMS install.
+
+    It's the parent of the bin folder, or ``share/argyll`` in there (MacPorts
+    has the tools in /opt/local/bin and the reference files in
+    /opt/local/share/argyll/ref).
 
     Tools linked from elsewhere (Homebrew's /opt/homebrew/bin) are followed to
     the real ones, beside which the ``ref`` folder sits.
@@ -1235,15 +1239,17 @@ def _argyll_root_with_ref(bin_dir: None | str) -> None | str:
         bin_dir (None | str): The folder the Argyll tools are taken from.
 
     Returns:
-        None | str: The folder holding ``bin`` and ``ref``, else None.
+        None | str: The folder holding ``ref``, else None.
     """
     if not bin_dir:
         return None
     bin_dir = os.path.dirname(
         os.path.realpath(os.path.join(bin_dir, f"dispcal{EXE_EXT}"))
     )
-    if os.path.isdir(os.path.join(bin_dir, "..", "ref")):
-        return os.path.dirname(bin_dir)
+    prefix = os.path.dirname(bin_dir)
+    for root in (prefix, os.path.join(prefix, "share", "argyll")):
+        if os.path.isdir(os.path.join(root, "ref")):
+            return root
     return None
 
 
@@ -1256,7 +1262,7 @@ def _get_argyll_ref_root() -> None | str:
     icon and animation frame goes through ``get_data_path``.
 
     Returns:
-        None | str: The folder holding Argyll's ``bin`` and ``ref``, else None.
+        None | str: The folder holding Argyll's ``ref``, else None.
     """
     if root := _argyll_root_with_ref(getcfg("argyll.dir")):
         return root

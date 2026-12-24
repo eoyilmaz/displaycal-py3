@@ -343,6 +343,8 @@
 
 "argyll.use_homebrew": |-
   Homebrew 설치 사용 (%s)
+"argyll.use_macports": |-
+  MacPorts 설치 사용 (%s)
 
 "argyll.error.detail": |-
   ArgyllCMS 상세 에러 메시지:

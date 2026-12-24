@@ -1,10 +1,11 @@
 """Qt "ArgyllCMS not found" prompt.
 
 Qt port of :func:`DisplayCAL.argyll.set_argyll_bin`, the wx chooser that
-offers to download ArgyllCMS, browse for it or use the Homebrew install, plus
-its directory picker. :class:`~DisplayCAL.ui.main_window.MainWindow` builds
-its own prompt from :func:`ask_missing_argyll_action` and
-:func:`choose_argyll_bin_dir` (its "Download" runs the in-app download);
+offers to download ArgyllCMS, browse for it or use the Homebrew or MacPorts
+install, plus its directory picker.
+:class:`~DisplayCAL.ui.main_window.MainWindow` builds its own prompt from
+:func:`ask_missing_argyll_action` and :func:`choose_argyll_bin_dir` (its
+"Download" runs the in-app download);
 :func:`prompt_missing_argyll` is what
 :func:`~DisplayCAL.argyll.check_set_argyll_bin` shows when no main window is
 running, for example in a standalone tool.
@@ -14,15 +15,25 @@ from __future__ import annotations
 
 import os
 
-from qtpy.QtCore import QUrl
+from qtpy.QtCore import Qt, QUrl
 from qtpy.QtGui import QDesktopServices
-from qtpy.QtWidgets import QApplication, QMessageBox, QWidget
+from qtpy.QtWidgets import (
+    QApplication,
+    QDialog,
+    QDialogButtonBox,
+    QHBoxLayout,
+    QLabel,
+    QListWidget,
+    QVBoxLayout,
+    QWidget,
+)
 
 from DisplayCAL import localization as lang
 from DisplayCAL.argyll import (
     check_argyll_bin,
     get_argyll_util,
     get_homebrew_argyll_bin,
+    get_macports_argyll_bin,
 )
 from DisplayCAL.argyll_names import ALTNAMES as ARGYLL_ALTNAMES
 from DisplayCAL.argyll_names import NAMES as ARGYLL_NAMES
@@ -30,49 +41,90 @@ from DisplayCAL.argyll_names import OPTIONAL as ARGYLL_OPTIONAL
 from DisplayCAL.config import EXE_EXT, get_verified_path, getcfg, setcfg, writecfg
 from DisplayCAL.meta import NAME as APPNAME
 from DisplayCAL.ui import file_dialog, message_box
+from DisplayCAL.ui.assets import get_theme_pixmap
 
 DOWNLOAD = "download"
 BROWSE = "browse"
 HOMEBREW = "homebrew"
+MACPORTS = "macports"
+
+
+class MissingArgyllDialog(QDialog):
+    """List the ways to get ArgyllCMS, like wx's ``SingleChoiceDialog``.
+
+    A list and not a button per choice: the labels of the package manager
+    installs hold a path, which made for a very wide row of buttons.
+
+    Args:
+        parent (QWidget | None): The parent of the dialog.
+        labels (list[str]): The choices, the first one is preselected.
+    """
+
+    def __init__(self, parent: QWidget | None, labels: list[str]) -> None:
+        super().__init__(parent)
+        self.setWindowTitle(APPNAME)
+        icon = QLabel()
+        icon.setPixmap(get_theme_pixmap(32, "dialog-warning"))
+        message = QLabel(lang.getstr("dialog.argyll.notfound.choice"))
+        message.setWordWrap(True)
+        message.setMinimumWidth(400)
+        self.choices_ctrl = QListWidget()
+        self.choices_ctrl.addItems(labels)
+        self.choices_ctrl.setCurrentRow(0)
+        # Room for every choice, without empty rows below them
+        self.choices_ctrl.setFixedHeight(
+            self.choices_ctrl.sizeHintForRow(0) * len(labels)
+            + 2 * self.choices_ctrl.frameWidth()
+            + 4
+        )
+        self.choices_ctrl.itemDoubleClicked.connect(lambda _item: self.accept())
+        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        buttons.button(QDialogButtonBox.Ok).setText(lang.getstr("ok"))
+        buttons.button(QDialogButtonBox.Cancel).setText(lang.getstr("cancel"))
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+
+        content = QVBoxLayout()
+        content.setSpacing(12)
+        content.addWidget(message)
+        content.addWidget(self.choices_ctrl)
+        content.addWidget(buttons)
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(16, 16, 16, 16)
+        layout.setSpacing(16)
+        layout.addWidget(icon, 0, Qt.AlignTop)
+        layout.addLayout(content, 1)
+        self.choices_ctrl.setFocus()
 
 
 def ask_missing_argyll_action(parent: QWidget | None) -> None | str:
     """Ask the user how to get ArgyllCMS.
 
-    Choosing the Homebrew install configures ``argyll.dir`` right away.
+    Choosing the Homebrew or MacPorts install configures ``argyll.dir`` right away.
 
     Args:
-        parent (QWidget | None): The parent of the message box.
+        parent (QWidget | None): The parent of the dialog.
 
     Returns:
-        None | str: :data:`DOWNLOAD`, :data:`BROWSE` or :data:`HOMEBREW`, or
-            None if the user cancelled.
+        None | str: :data:`DOWNLOAD`, :data:`BROWSE`, :data:`HOMEBREW` or
+            :data:`MACPORTS`, or None if the user cancelled.
     """
-    box = QMessageBox(parent)
-    box.setWindowTitle(APPNAME)
-    box.setIcon(QMessageBox.Warning)
-    box.setText(lang.getstr("dialog.argyll.notfound.choice"))
-    download_button = box.addButton(lang.getstr("download"), QMessageBox.AcceptRole)
-    browse_button = box.addButton(lang.getstr("browse"), QMessageBox.ActionRole)
-    brew_argyll_bin = get_homebrew_argyll_bin()
-    homebrew_button = None
-    if brew_argyll_bin:
-        homebrew_button = box.addButton(
-            lang.getstr("argyll.use_homebrew", brew_argyll_bin),
-            QMessageBox.ActionRole,
-        )
-    box.addButton(lang.getstr("cancel"), QMessageBox.RejectRole)
-    message_box.exec_box(box)
-    clicked = box.clickedButton()
-    if clicked is download_button:
-        return DOWNLOAD
-    if clicked is browse_button:
-        return BROWSE
-    if homebrew_button is not None and clicked is homebrew_button:
-        setcfg("argyll.dir", brew_argyll_bin)
+    choices = [
+        (DOWNLOAD, lang.getstr("download"), None),
+        (BROWSE, lang.getstr("browse"), None),
+    ]
+    if bin_dir := get_homebrew_argyll_bin():
+        choices.append((HOMEBREW, lang.getstr("argyll.use_homebrew", bin_dir), bin_dir))
+    if bin_dir := get_macports_argyll_bin():
+        choices.append((MACPORTS, lang.getstr("argyll.use_macports", bin_dir), bin_dir))
+    dialog = MissingArgyllDialog(parent, [label for _, label, _ in choices])
+    if dialog.exec_() != QDialog.Accepted:
+        return None
+    action, _label, bin_dir = choices[dialog.choices_ctrl.currentRow()]
+    if bin_dir:
+        setcfg("argyll.dir", bin_dir)
         writecfg()
-        return HOMEBREW
-    return None
+    return action
 
 
 def choose_argyll_bin_dir(parent: QWidget | None) -> bool:

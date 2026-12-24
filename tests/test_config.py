@@ -716,6 +716,29 @@ def test_get_data_path_follows_symlinked_argyll_tools(tmp_path, monkeypatch):
     assert found == str(real / "ref" / "Rec709.icm")
 
 
+def test_get_data_path_finds_macports_argyll_ref(tmp_path, monkeypatch):
+    """MacPorts has Argyll's tools in /opt/local/bin and its reference files
+    in /opt/local/share/argyll/ref (#1049)."""
+    prefix = tmp_path / "opt" / "local"
+    ref = prefix / "share" / "argyll" / "ref"
+    ref.mkdir(parents=True)
+    (ref / "Rec709.icm").write_bytes(b"icc")
+    (prefix / "bin").mkdir()
+    (prefix / "bin" / f"dispcal{config.EXE_EXT}").write_bytes(b"")
+    monkeypatch.setattr(config, "DATA_DIRS", [])
+    monkeypatch.setattr(config, "EXTRA_DATA_DIRS", [])
+    monkeypatch.setattr(config, "which", lambda name: None)
+    orig = config.getcfg("argyll.dir")
+    config.setcfg("argyll.dir", str(prefix / "bin"))
+    try:
+        found = config.get_data_path("ref/Rec709.icm")
+    finally:
+        config.setcfg("argyll.dir", orig)
+
+    assert found is not None
+    assert os.path.realpath(found) == os.path.realpath(ref / "Rec709.icm")
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="symlinks need privileges")
 def test_get_data_path_falls_back_to_argyll_on_path(tmp_path, monkeypatch):
     """The configured Argyll folder is gone (a USB stick that isn't plugged

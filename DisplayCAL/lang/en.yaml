@@ -229,6 +229,8 @@
   Please select the directory which contains the executable files (maybe prefixed or suffixed “argyll-” / “-argyll”): %s
 "argyll.use_homebrew": |-
   Use Homebrew installation (%s)
+"argyll.use_macports": |-
+  Use MacPorts installation (%s)
 "argyll.error.detail": |-
   Detailed ArgyllCMS error message:
 "argyll.instrument.configuration_files.install": |-

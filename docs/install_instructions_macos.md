@@ -13,13 +13,21 @@ You don't have to grab it upfront though. The first time you launch DisplayCAL a
 can't find a working ArgyllCMS installation, it will offer to either **download** a
 matching build for you automatically (from
 [eoyilmaz/argyllcms-binaries](https://github.com/eoyilmaz/argyllcms-binaries/releases)),
-**browse** to an existing installation already on your system, or use a
-Homebrew-installed copy if one is detected (`brew install argyll-cms`).
+**browse** to an existing installation already on your system, or use a copy
+installed through a package manager if one is detected:
+
+* [Homebrew](https://brew.sh): `brew install argyll-cms`
+* [MacPorts](https://www.macports.org): `sudo port install argyll`
 
 If you'd rather install it yourself first, that works too, DisplayCAL will pick it up
-automatically if it's on your `PATH` (including via Homebrew). Otherwise, point
+automatically if it's on your `PATH` (including via Homebrew or MacPorts). Otherwise, point
 DisplayCAL at its `bin` folder via *DisplayCAL -> Locate ArgyllCMS executables...*
 whenever you need to change it.
+
+> [!TIP]
+> MacPorts installs the ArgyllCMS executables in `/opt/local/bin`. The Finder hides
+> `/opt`, so press <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> in the folder dialog
+> and type the path.
 
 Install with Installer
 ----------------------

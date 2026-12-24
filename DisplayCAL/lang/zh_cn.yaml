@@ -343,6 +343,8 @@
 
 "argyll.use_homebrew": |-
   使用 Homebrew 安装 (%s)
+"argyll.use_macports": |-
+  使用 MacPorts 安装 (%s)
 
 "argyll.error.detail": |-
   详细的 ArgyllCMS 错误信息：

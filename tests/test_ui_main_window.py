@@ -8518,59 +8518,31 @@ def test_instrument_setup_nothing_needed_goes_straight_to_donation_check(
 # --- Missing ArgyllCMS startup prompt (#956) ---------------------------------
 
 
-class _FakeArgyllChoiceMessageBox:
-    """Stand-in for ``mw.QMessageBox`` used by ``_prompt_missing_argyll``.
+def _answer_argyll_prompt(monkeypatch, label):
+    """Choose ``label`` in the prompt's list, or cancel if it's None.
 
-    Real ``QMessageBox.addButton()`` returns a ``QPushButton`` whose object
-    identity ``clickedButton()`` later returns unchanged, which is what the
-    production code's ``clicked is download_button`` checks rely on. A
-    formatted label (e.g. the Homebrew button's path-substituted text) is a
-    *new* string object every time it's built, so using the label text
-    itself as the identity (as an earlier version of this fake did) breaks
-    identity comparisons for that button; each button gets its own sentinel
-    object instead, looked up by matching text value.
+    Returns the list that receives the offered labels of each prompt shown.
     """
-
-    Warning = 0
-    AcceptRole = 1
-    ActionRole = 2
-    RejectRole = 3
-
-    clicked_text = None  # set per-test to the button text that was "clicked"
-
-    def __init__(self, parent=None):
-        self.buttons = []  # label texts, in add order (for inspection)
-        self._sentinels = []  # parallel list of per-button identity objects
-
-    def setWindowTitle(self, title):
-        pass
-
-    def setIcon(self, icon):
-        pass
-
-    def setText(self, text):
-        self.text = text
-
-    def addButton(self, text, role):
-        sentinel = object()
-        self.buttons.append(text)
-        self._sentinels.append(sentinel)
-        return sentinel
+    offered = []
 
     def exec_(self):
-        return None
+        ctrl = self.choices_ctrl
+        labels = [ctrl.item(row).text() for row in range(ctrl.count())]
+        offered.append(labels)
+        assert ctrl.currentRow() == 0
+        if label is None:
+            return argyll_prompt.QDialog.Rejected
+        ctrl.setCurrentRow(labels.index(label))
+        return argyll_prompt.QDialog.Accepted
 
-    def clickedButton(self):
-        for text, sentinel in zip(self.buttons, self._sentinels):
-            if text == self.clicked_text:
-                return sentinel
-        return None
+    monkeypatch.setattr(argyll_prompt.MissingArgyllDialog, "exec_", exec_)
+    return offered
 
 
 def test_prompt_missing_argyll_download_triggers_in_app_download(window, monkeypatch):
-    monkeypatch.setattr(argyll_prompt, "QMessageBox", _FakeArgyllChoiceMessageBox)
     monkeypatch.setattr(argyll_prompt, "get_homebrew_argyll_bin", lambda: None)
-    _FakeArgyllChoiceMessageBox.clicked_text = lang.getstr("download")
+    monkeypatch.setattr(argyll_prompt, "get_macports_argyll_bin", lambda: None)
+    _answer_argyll_prompt(monkeypatch, lang.getstr("download"))
     calls = []
     monkeypatch.setattr(
         window, "_download_and_install_argyll", lambda: calls.append(True)
@@ -8582,9 +8554,9 @@ def test_prompt_missing_argyll_download_triggers_in_app_download(window, monkeyp
 def test_prompt_missing_argyll_browse_calls_set_argyll_bin_handler(
     window, monkeypatch
 ):
-    monkeypatch.setattr(argyll_prompt, "QMessageBox", _FakeArgyllChoiceMessageBox)
     monkeypatch.setattr(argyll_prompt, "get_homebrew_argyll_bin", lambda: None)
-    _FakeArgyllChoiceMessageBox.clicked_text = lang.getstr("browse")
+    monkeypatch.setattr(argyll_prompt, "get_macports_argyll_bin", lambda: None)
+    _answer_argyll_prompt(monkeypatch, lang.getstr("browse"))
     calls = []
     monkeypatch.setattr(
         window, "_set_argyll_bin_handler", lambda: calls.append(True)
@@ -8595,11 +8567,9 @@ def test_prompt_missing_argyll_browse_calls_set_argyll_bin_handler(
 
 def test_prompt_missing_argyll_homebrew_sets_argyll_dir(window, monkeypatch):
     brew_path = "/opt/homebrew/bin"
-    monkeypatch.setattr(argyll_prompt, "QMessageBox", _FakeArgyllChoiceMessageBox)
     monkeypatch.setattr(argyll_prompt, "get_homebrew_argyll_bin", lambda: brew_path)
-    _FakeArgyllChoiceMessageBox.clicked_text = lang.getstr(
-        "argyll.use_homebrew", brew_path
-    )
+    monkeypatch.setattr(argyll_prompt, "get_macports_argyll_bin", lambda: None)
+    _answer_argyll_prompt(monkeypatch, lang.getstr("argyll.use_homebrew", brew_path))
     setcfg_calls = []
     writecfg_calls = []
     monkeypatch.setattr(
@@ -8610,34 +8580,61 @@ def test_prompt_missing_argyll_homebrew_sets_argyll_dir(window, monkeypatch):
     monkeypatch.setattr(
         argyll_prompt, "writecfg", lambda: writecfg_calls.append(True)
     )
+    detect_calls = []
+    monkeypatch.setattr(
+        window,
+        "detect_displays_and_ports_btn_handler",
+        lambda: detect_calls.append(list(setcfg_calls)),
+    )
     window._prompt_missing_argyll()
     assert setcfg_calls == [("argyll.dir", brew_path)]
     assert writecfg_calls == [True]
+    # Detected once, after the folder was set
+    assert detect_calls == [setcfg_calls]
+
+
+def test_prompt_missing_argyll_macports_sets_argyll_dir(window, monkeypatch):
+    port_path = "/opt/local/bin"
+    monkeypatch.setattr(argyll_prompt, "get_homebrew_argyll_bin", lambda: None)
+    monkeypatch.setattr(argyll_prompt, "get_macports_argyll_bin", lambda: port_path)
+    _answer_argyll_prompt(monkeypatch, lang.getstr("argyll.use_macports", port_path))
+    setcfg_calls = []
+    writecfg_calls = []
+    monkeypatch.setattr(
+        argyll_prompt,
+        "setcfg",
+        lambda key, value: setcfg_calls.append((key, value)),
+    )
+    monkeypatch.setattr(
+        argyll_prompt, "writecfg", lambda: writecfg_calls.append(True)
+    )
+    detect_calls = []
+    monkeypatch.setattr(
+        window,
+        "detect_displays_and_ports_btn_handler",
+        lambda: detect_calls.append(list(setcfg_calls)),
+    )
+    window._prompt_missing_argyll()
+    assert setcfg_calls == [("argyll.dir", port_path)]
+    assert writecfg_calls == [True]
+    # Detected once, after the folder was set
+    assert detect_calls == [setcfg_calls]
 
 
 def test_prompt_missing_argyll_no_homebrew_button_when_unavailable(
     window, monkeypatch
 ):
-    monkeypatch.setattr(argyll_prompt, "QMessageBox", _FakeArgyllChoiceMessageBox)
     monkeypatch.setattr(argyll_prompt, "get_homebrew_argyll_bin", lambda: None)
-    _FakeArgyllChoiceMessageBox.clicked_text = lang.getstr("cancel")
-    boxes = []
-    real_init = _FakeArgyllChoiceMessageBox.__init__
-
-    def tracking_init(self, parent=None):
-        real_init(self, parent)
-        boxes.append(self)
-
-    monkeypatch.setattr(_FakeArgyllChoiceMessageBox, "__init__", tracking_init)
+    monkeypatch.setattr(argyll_prompt, "get_macports_argyll_bin", lambda: None)
+    offered = _answer_argyll_prompt(monkeypatch, None)
     window._prompt_missing_argyll()
-    assert lang.getstr("browse") in boxes[0].buttons
-    assert len(boxes[0].buttons) == 3  # download, browse, cancel -- no homebrew
+    assert offered == [[lang.getstr("download"), lang.getstr("browse")]]
 
 
 def test_prompt_missing_argyll_cancel_does_nothing(window, monkeypatch):
-    monkeypatch.setattr(argyll_prompt, "QMessageBox", _FakeArgyllChoiceMessageBox)
     monkeypatch.setattr(argyll_prompt, "get_homebrew_argyll_bin", lambda: None)
-    _FakeArgyllChoiceMessageBox.clicked_text = lang.getstr("cancel")
+    monkeypatch.setattr(argyll_prompt, "get_macports_argyll_bin", lambda: None)
+    _answer_argyll_prompt(monkeypatch, None)
     monkeypatch.setattr(
         window,
         "_set_argyll_bin_handler",
@@ -8649,6 +8646,53 @@ def test_prompt_missing_argyll_cancel_does_nothing(window, monkeypatch):
         lambda: pytest.fail("should not be called"),
     )
     window._prompt_missing_argyll()  # should not raise
+
+
+@pytest.mark.parametrize("chosen", [True, False])
+def test_set_argyll_bin_handler_detects_devices_when_chosen(
+    window, monkeypatch, chosen
+):
+    monkeypatch.setattr(argyll_prompt, "choose_argyll_bin_dir", lambda parent: chosen)
+    detect_calls = []
+    monkeypatch.setattr(
+        window,
+        "detect_displays_and_ports_btn_handler",
+        lambda: detect_calls.append(True),
+    )
+    window._set_argyll_bin_handler()
+    assert detect_calls == ([True] if chosen else [])
+
+
+def test_instrument_setup_sees_instruments_of_the_macports_argyll(window, monkeypatch):
+    """The correction import is offered at once, not on the next launch."""
+    from DisplayCAL import instrument_setup as isetup
+
+    monkeypatch.setattr(mw, "check_argyll_bin", lambda: False)
+    monkeypatch.setattr(
+        argyll_prompt,
+        "ask_missing_argyll_action",
+        lambda parent: argyll_prompt.MACPORTS,
+    )
+    monkeypatch.setattr(window.worker, "instruments", [])
+    monkeypatch.setattr(
+        window,
+        "detect_displays_and_ports_btn_handler",
+        lambda: window.worker.instruments.append("i1 Pro 2"),
+    )
+    seen = []
+
+    def resolve(worker, ccmx_instruments):
+        seen.extend(worker.instruments)
+        return isetup.InstrumentSetupNeeds(
+            needs_spyder2_enable=False,
+            needs_correction_import=False,
+            recheck_after_spyder2=False,
+        )
+
+    monkeypatch.setattr(isetup, "resolve_instrument_setup_needs", resolve)
+    monkeypatch.setattr(window, "_show_donation_message_if_needed", lambda: None)
+    window._run_instrument_setup_and_donation_check()
+    assert seen == ["i1 Pro 2"]
 
 
 def test_main_window_registers_its_missing_argyll_prompt(window, monkeypatch):

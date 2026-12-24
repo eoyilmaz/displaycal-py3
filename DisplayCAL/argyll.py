@@ -228,6 +228,25 @@ def get_homebrew_argyll_bin() -> None | str:
     return None
 
 
+def get_macports_argyll_bin() -> None | str:
+    """Return MacPorts ArgyllCMS bin directory on macOS if available.
+
+    Apps started from the Finder don't have the MacPorts folder on their
+    ``PATH``, so the default prefix is searched as well.
+
+    Returns:
+        None | str: The bin directory, or None if the ``argyll`` port isn't
+            installed.
+    """
+    if sys.platform != "darwin":
+        return None
+    port = which("port") or which("port", ["/opt/local/bin"])
+    if not port:
+        return None
+    bin_dir = os.path.dirname(port)
+    return bin_dir if check_argyll_bin([bin_dir]) else None
+
+
 def get_argyll_notfound_choice_message(width: int = 70) -> str:
     """Return the message of the "ArgyllCMS not found" choice dialog.
 
@@ -290,6 +309,17 @@ def set_argyll_bin(
                     ),
                 )
             )
+        macports_argyll_bin = get_macports_argyll_bin()
+        if macports_argyll_bin:
+            choices.append(
+                (
+                    "macports",
+                    lang.getstr(
+                        "argyll.use_macports",
+                        macports_argyll_bin,
+                    ),
+                )
+            )
         dlg = wx.SingleChoiceDialog(
             parent,
             get_argyll_notfound_choice_message(),
@@ -330,6 +360,16 @@ def set_argyll_bin(
             # Always write cfg directly after setting Argyll directory so
             # subprocesses that read the configuration will use the right
             # executables
+            writecfg()
+            return True
+        if action == "macports" and macports_argyll_bin:
+            verbose_print(
+                "Using MacPorts Argyll binary directory:",
+                macports_argyll_bin,
+                verbose_level=3,
+            )
+            setcfg("argyll.dir", macports_argyll_bin)
+            # Written right away for the same reason as above
             writecfg()
             return True
     dlg = wx.DirDialog(

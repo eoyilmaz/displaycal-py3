@@ -337,6 +337,8 @@ class WorkerBase:
     def __init__(self):
         self.sessionlogfile = None
         self.subprocess_abort = False
+        # Set to a subprocess that couldn't be terminated when aborting
+        self._unkillable_subprocess = None
         self.tempdir = None
         self._thread_abort = ThreadAbort()
 

@@ -270,6 +270,20 @@ class PasswordPromptAdapter(QObject):
         return None
 
 
+def _reset_abort_state(worker: object) -> None:
+    """Clear the abort flags once a producer has finished.
+
+    An abort stays active until the producer is done (issue #1178), so it has
+    to be cleared before the consumer runs, as ``Worker._generic_consumer``
+    does under wx. Otherwise the commands the consumer starts are skipped.
+
+    Args:
+        worker (object): The worker whose producer has finished.
+    """
+    worker.subprocess_abort = False
+    worker.thread_abort = False
+
+
 class _ProducerThread(QThread):
     """Run a worker producer off the GUI thread.
 
@@ -772,6 +786,7 @@ class WorkerRunController(QObject):
             # returns immediately and avoids a "destroyed while running" warning.
             self._thread.wait()
         self._worker.thread = None
+        _reset_abort_state(self._worker)
         consumer = self._consumer
         self._consumer = None
         self._adapter = None
@@ -1258,6 +1273,7 @@ class AdjustmentController(QObject):
             # returns immediately and avoids a "destroyed while running" warning.
             self._thread.wait()
         self._worker.thread = None
+        _reset_abort_state(self._worker)
         consumer = self._consumer
         self._consumer = None
         self._terminal = None
@@ -1664,6 +1680,7 @@ class UntetheredController(QObject):
             # returns immediately and avoids a "destroyed while running" warning.
             self._thread.wait()
         self._worker.thread = None
+        _reset_abort_state(self._worker)
         consumer = self._consumer
         self._consumer = None
         self._terminal = None
@@ -2064,6 +2081,7 @@ class UniformityController(QObject):
             # returns immediately and avoids a "destroyed while running" warning.
             self._thread.wait()
         self._worker.thread = None
+        _reset_abort_state(self._worker)
         consumer = self._consumer
         self._consumer = None
         self._terminal = None

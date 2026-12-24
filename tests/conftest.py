@@ -236,6 +236,31 @@ def _restore_dry_run():
     setcfg("dry_run", dry_run)
 
 
+@pytest.fixture(autouse=True)
+def _no_report_error_dialog(monkeypatch):
+    """Fail a test on an unexpected error dialog of the Verification tab.
+
+    ``ReportPanel`` reports errors, e.g. of its black point lookup, in a modal
+    dialog. Nobody closes it in a test run, so it would hang until the timeout
+    (issue #1236). The errors are raised here instead of in ``_error()``, as an
+    exception in a Qt slot doesn't fail the test. Tests that expect an error
+    replace ``_error()`` themselves.
+
+    The module isn't imported here, so tests that don't need Qt stay without it.
+    """
+    module = sys.modules.get("DisplayCAL.ui.measurement_report")
+    if module is None:
+        yield
+        return
+    errors = []
+    monkeypatch.setattr(
+        module.ReportPanel, "_error", lambda self, message: errors.append(message)
+    )
+    yield
+    if errors:
+        pytest.fail(f"Unexpected error dialog of the Verification tab: {errors}")
+
+
 @pytest.fixture
 def real_launch_file():
     """Return the real ``util_os.launch_file()``, not the no-op stub above.

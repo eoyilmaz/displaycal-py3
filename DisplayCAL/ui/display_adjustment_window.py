@@ -34,6 +34,7 @@ from typing import TYPE_CHECKING
 from qtpy.QtCore import QSize, Qt, Signal
 from qtpy.QtGui import QIcon, QPainter, QPixmap
 from qtpy.QtWidgets import (
+    QApplication,
     QButtonGroup,
     QGridLayout,
     QHBoxLayout,
@@ -284,8 +285,16 @@ def _gauge_stylesheet(name: str, ctrltype: str) -> str:
 
 
 def _set_pixmap(label: QLabel, size: int, name: str) -> None:
-    """Set ``label``'s pixmap to the themed asset ``name`` if it exists."""
-    pixmap = get_theme_pixmap(size, name)
+    """Set ``label``'s pixmap to the themed asset ``name`` if it exists.
+
+    Prefers the ``@2x`` asset if there is a HiDPI screen. ``QPixmap`` doesn't
+    look for it by itself, but sets the device pixel ratio from the suffix.
+    """
+    pixmap = QPixmap()
+    if QApplication.instance().devicePixelRatio() > 1:
+        pixmap = get_theme_pixmap(size, f"{name}@2x")
+    if pixmap.isNull():
+        pixmap = get_theme_pixmap(size, name)
     if not pixmap.isNull():
         label.setPixmap(pixmap)
 
@@ -400,40 +409,62 @@ class _AdjustmentPage(QWidget):
                     "calibration.interactive_display_adjustment.generic_hint.plural"
                 )
             )
-            self._add_gauge("R", text="R", btm_marker=False)
-            self._add_gauge("G", text="G", top_marker=False, btm_marker=False)
-            self._add_gauge("B", text="B", top_marker=False)
+            self._add_gauge("R", icon=f"{ctrltype}_red", tooltip="R", btm_marker=False)
+            self._add_gauge(
+                "G",
+                icon=f"{ctrltype}_green",
+                tooltip="G",
+                top_marker=False,
+                btm_marker=False,
+            )
+            self._add_gauge("B", icon=f"{ctrltype}_blue", tooltip="B", top_marker=False)
             self._add_label("rgb")
 
         # The luminance gauge + read-out (present on every non-check_all page).
-        self._add_gauge("L", icon=self._lum_icon_name(False))
+        lum_tip = (
+            "calibration.black_luminance"
+            if ctrltype in ("black_level", "rgb_offset")
+            else "calibration.luminance"
+        )
+        self._add_gauge(
+            "L", icon=self._lum_icon_name(False), tooltip=lang.getstr(lum_tip)
+        )
         self._add_label("luminance")
 
     def _add_gauge(
         self,
         name: str,
-        text: str | None = None,
-        icon: str | None = None,
+        icon: str,
+        tooltip: str,
         top_marker: bool = True,
         btm_marker: bool = True,
     ) -> None:
         """Add a gauge row.
 
-        A gauge row is a leading label / icon and a channel-coloured 1..100
+        A gauge row is a leading icon and a channel-coloured 1..100
         progress bar, optionally bracketed by top/bottom target-marker ticks.
         For a run of adjacent gauges (R/G/B), only the first's top and the
         last's bottom marker should be drawn -- passing ``top_marker=False`` /
         ``btm_marker=False`` suppresses the ticks that would otherwise appear
         between them.
+
+        Args:
+            name (str): The gauge name, ``R``, ``G``, ``B`` or ``L``. Also shown
+                as text if the icon is missing.
+            icon (str): Base name of the 16x16 theme icon leading the row.
+            tooltip (str): Tooltip of the icon.
+            top_marker (bool): Whether to draw the tick above the gauge.
+            btm_marker (bool): Whether to draw the tick below the gauge.
         """
         if top_marker:
             self._grid.addWidget(_marker_label("top"), self._row, 1, 1, 2)
             self._row += 1
-        head = QLabel(text or " ")
-        head.setStyleSheet(f"color: {FGCOLOUR};")
-        if icon:
-            _set_pixmap(head, 16, icon)
-            self._icons[name] = head
+        head = QLabel(name)
+        # Type selector, so that the tooltip doesn't inherit the colour.
+        head.setStyleSheet(f"QLabel {{ color: {FGCOLOUR}; }}")
+        _set_pixmap(head, 16, icon)
+        head.setToolTip(tooltip)
+        self._icons[name] = head
         gauge = QProgressBar()
         gauge.setRange(0, 100)
         gauge.setValue(0)

@@ -4,6 +4,67 @@ All notable changes to DisplayCAL since the Python 3 port (3.9.x) are listed her
 
 The changelog of the original Python 2 DisplayCAL by Florian Höch (3.8.9.3 and earlier) is kept in [CHANGELOG-legacy.html](CHANGELOG-legacy.html).
 
+## 3.10.1 - Unreleased
+
+DisplayCAL 3.10.1 is a bug fix release for 3.10.0. Most of the fixes are for the new Qt user interface, the profile loader on Windows and the macOS and Linux packages. Thanks to everyone who reported the problems they found.
+
+### 🚀 Improvements
+
+- ArgyllCMS installed with MacPorts is supported. Its reference files are found, and the "ArgyllCMS not found" prompt offers to use it. ([#1231](https://github.com/eoyilmaz/displaycal-py3/pull/1231) by @eoyilmaz)
+- The Qt UI offers to import colorimeter corrections as soon as ArgyllCMS is downloaded or located, not only on the next launch. ([#1233](https://github.com/eoyilmaz/displaycal-py3/pull/1233) by @eoyilmaz)
+- The Qt UI remembers the size and position of the main window and the tool windows. ([#1205](https://github.com/eoyilmaz/displaycal-py3/pull/1205), [#1219](https://github.com/eoyilmaz/displaycal-py3/pull/1219), [#1237](https://github.com/eoyilmaz/displaycal-py3/pull/1237) by @eoyilmaz)
+- The Qt UI warns if the video card gamma table isn't linear before saving a 3D LUT with the calibration applied, like the wx UI. ([#1171](https://github.com/eoyilmaz/displaycal-py3/pull/1171) by @eoyilmaz)
+- The downloads are smaller, as the parts of Qt that DisplayCAL doesn't use are no longer included. Compared to 3.10.0, the macOS disk images are 60% smaller, the Flatpak 51% and the Windows x64 installer 45%. ([#1210](https://github.com/eoyilmaz/displaycal-py3/pull/1210), [#1217](https://github.com/eoyilmaz/displaycal-py3/pull/1217) by @eoyilmaz)
+
+### 🐛 Bug Fixes
+
+#### 🧩 General
+
+- Fixed the warning about a non-linear video card gamma table always being shown when saving a 3D LUT on a system with a single display. ([#1171](https://github.com/eoyilmaz/displaycal-py3/pull/1171) by @eoyilmaz)
+- Fixed aborting a measurement or the display adjustment hanging forever on "Aborting, please wait" when the ArgyllCMS process is stuck. ([#1220](https://github.com/eoyilmaz/displaycal-py3/pull/1220) by @eoyilmaz)
+- Fixed profile creation hanging when a worker process dies at the wrong moment. ([#1208](https://github.com/eoyilmaz/displaycal-py3/pull/1208) by @eoyilmaz)
+- Fixed choosing a saved profile in the wx Settings dropdown not asking about unsaved changes, and not loading the profile. ([#1184](https://github.com/eoyilmaz/displaycal-py3/pull/1184) by @cxi09l)
+
+#### 🖼️ Qt User Interface
+
+- Fixed the display uniformity window failing with a `KeyError` when clicking "Measure". ([#1196](https://github.com/eoyilmaz/displaycal-py3/pull/1196) by @eoyilmaz)
+- Fixed deleted profiles coming back in the Settings dropdown after a restart, and the dropdown showing a different file than the loaded one, which could make delete remove the wrong profile. ([#1202](https://github.com/eoyilmaz/displaycal-py3/pull/1202), [#1205](https://github.com/eoyilmaz/displaycal-py3/pull/1205) by @eoyilmaz)
+- Fixed loading a file discarding unsaved settings without asking. ([#1199](https://github.com/eoyilmaz/displaycal-py3/pull/1199) by @eoyilmaz)
+- Fixed settings changed right before closing the main window being lost. ([#1205](https://github.com/eoyilmaz/displaycal-py3/pull/1205) by @eoyilmaz)
+- Fixed the measurement window opening on the display of the main window instead of the selected one, and then changing the selected display. ([#1224](https://github.com/eoyilmaz/displaycal-py3/pull/1224) by @eoyilmaz)
+- Fixed the display adjustment window showing the target white level of the previous run. ([#1225](https://github.com/eoyilmaz/displaycal-py3/pull/1225) by @eoyilmaz)
+- The display adjustment window shows coloured dots instead of the letters R, G and B. ([#1222](https://github.com/eoyilmaz/displaycal-py3/pull/1222) by @eoyilmaz)
+- Fixed the Verification tab asking for a device link profile when no 3D LUT is involved, and "Simulation profile" not being possible to untick. ([#1234](https://github.com/eoyilmaz/displaycal-py3/pull/1234) by @eoyilmaz)
+- Fixed 3D LUT uploads to a Prisma opening a second connection, and made its discovery, setup and use in the visual whitepoint editor more reliable. We don't have a Prisma to test with, so please [tell us](https://github.com/eoyilmaz/displaycal-py3/issues/1179) if it works for you. ([#1181](https://github.com/eoyilmaz/displaycal-py3/pull/1181), [#1188](https://github.com/eoyilmaz/displaycal-py3/pull/1188), [#1189](https://github.com/eoyilmaz/displaycal-py3/pull/1189), [#1190](https://github.com/eoyilmaz/displaycal-py3/pull/1190) by @ferazambuja and @eoyilmaz)
+- Fixed a possible crash when a pattern generator connection finishes. ([#1172](https://github.com/eoyilmaz/displaycal-py3/pull/1172) by @ferazambuja)
+
+#### 🪟 Windows
+
+- The profile associations dialog shows and changes the profiles of the active mode, either SDR or Advanced Color (HDR and Auto Color Management), instead of mixing them in one list. ([#1153](https://github.com/eoyilmaz/displaycal-py3/pull/1153) by @XLR-Security)
+- Fixed the profile loader's automatic profile association fix changing the SDR associations while Advanced Color is active. ([#1204](https://github.com/eoyilmaz/displaycal-py3/pull/1204) by @eoyilmaz)
+- Fixed the profile information window being blocked while the profile associations dialog is open in the Qt UI. ([#1226](https://github.com/eoyilmaz/displaycal-py3/pull/1226) by @eoyilmaz)
+- Fixed the color management worker process of the profile loader not releasing its resources on shutdown. ([#1173](https://github.com/eoyilmaz/displaycal-py3/pull/1173) by @ferazambuja)
+
+#### 🍎 macOS
+
+- Fixed the Qt UI not starting on Intel Macs with macOS 13. If Qt can't be loaded, the real error is shown now. ([#1215](https://github.com/eoyilmaz/displaycal-py3/pull/1215) by @eoyilmaz)
+- Fixed the invalid code signature of `DisplayCAL.app`. ([#1218](https://github.com/eoyilmaz/displaycal-py3/pull/1218) by @eoyilmaz)
+- Fixed Tab measuring the current patch again instead of moving to the next one in the Qt display uniformity window. ([#1198](https://github.com/eoyilmaz/displaycal-py3/pull/1198) by @eoyilmaz)
+- Fixed DisplayCAL taking far more of the system's limited number of named semaphores than it needs, which could end in a "No space left on device" error. ([#1238](https://github.com/eoyilmaz/displaycal-py3/pull/1238) by @eoyilmaz)
+
+#### 🐧 Linux
+
+- Fixed the application data being installed twice. ([#1229](https://github.com/eoyilmaz/displaycal-py3/pull/1229) by @eoyilmaz)
+
+### 🛠️ Packaging and Development
+
+- The macOS disk images are built with `hdiutil` instead of `create-dmg`, so they open with the default Finder window layout. ([#1210](https://github.com/eoyilmaz/displaycal-py3/pull/1210) by @eoyilmaz)
+- The nightly and release builds are published with the GitHub CLI. ([#1228](https://github.com/eoyilmaz/displaycal-py3/pull/1228) by @eoyilmaz)
+
+### 🙏 Thanks
+
+Thanks to @cxi09l for their first contribution, to @ferazambuja and @XLR-Security for their continued work, and to everyone who reported and tested these issues.
+
 ## [3.10.0](https://github.com/eoyilmaz/displaycal-py3/releases/tag/3.10.0) - 2026-12-19
 
 DisplayCAL 3.10.0 is the first release that ships a second user interface built on Qt (PySide6), next to the existing wxPython one. Almost every window has been ported, and we'd like you to start using it. This release also drops Python 3.9 and 3.10, and fixes a long list of crashes and accuracy issues reported since 3.9.19.

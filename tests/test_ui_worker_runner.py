@@ -255,6 +255,28 @@ def test_controller_run_calls_consumer_and_cleans_up(qapp):
         dlg.deleteLater()
 
 
+def test_controller_clears_abort_before_consumer(qapp):
+    """The consumer can run commands after an aborted run (issue #1178)."""
+    dlg = _new_progress_dialog()
+    worker = FakeWorker()
+    ctrl = wr.WorkerRunController(worker, dlg)
+    seen = []
+
+    def producer():
+        worker.subprocess_abort = worker.thread_abort = True
+        return False
+
+    def consumer(_result):
+        seen.append((worker.subprocess_abort, worker.thread_abort))
+
+    try:
+        ctrl.run(producer, consumer)
+        assert _spin_until(qapp, lambda: seen)
+        assert seen == [(False, False)]
+    finally:
+        dlg.deleteLater()
+
+
 def test_controller_run_defaults_interactive_frame_empty(qapp):
     # Every pre-existing caller (calibrate/profile/report measurement) omits
     # interactive_frame and must keep getting the non-interactive "" default.

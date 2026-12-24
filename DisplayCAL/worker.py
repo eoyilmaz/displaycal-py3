@@ -329,6 +329,10 @@ USE_WPOPEN = 0
 # How often a keystroke that keeps failing to send is logged in full, see
 # Worker._send_pending_buffer()
 SEND_FAILURE_LOG_INTERVAL = 10
+# How long (in seconds) an aborted measurement command gets to exit on its own
+# before it is terminated, see Worker._get_abort_timeout()
+ABORT_TIMEOUT = 20
+ABORT_TIMEOUT_INSTRUMENT_SETUP = 10
 
 keycodes = {
     wx.WXK_NUMPAD0: ord("0"),
@@ -4852,7 +4856,13 @@ END_DATA
                 # error instead of crashing on the wx-only dialog.
                 self.log(f"{APPNAME}: {safe_str(result)}", fn=LOG)
             result = False
-        self.subprocess_abort = False
+        thread = getattr(self, "thread", None)
+        if not result or thread is None or not thread.is_alive():
+            # Otherwise keep the abort active until the producer has finished.
+            # There may not have been a subprocess to terminate yet, and
+            # exec_cmd() must not carry on with the one it is about to start
+            # (issue #1178). The flag is reset when the producer has finished.
+            self.subprocess_abort = False
         if not result:
             self.thread_abort = False
             self.abort_requested = False
@@ -8315,8 +8325,13 @@ BEGIN_DATA
                         else:
                             self.patterngenerator.disable_processing(size=size * 100)
             tries = 1
+            # Taking back ownership of files is cleanup, and has to happen even
+            # if the user aborted.
+            abortable = cmdname != "chown"
             while tries > 0:
-                if self.subprocess_abort:
+                if self.subprocess_abort and abortable:
+                    # Don't report the result of a previous command
+                    self.retcode = -1
                     break
                 if use_pty:
                     if (
@@ -8402,6 +8417,10 @@ BEGIN_DATA
                         if DEBUG >= 9 or (TEST and "-?" not in args):
                             self.subprocess.interact()
                     self.subprocess.logfile_read = logfiles
+                    if self.subprocess_abort and abortable:
+                        # Aborted while the subprocess was being started, so
+                        # quit_terminate_cmd() may have missed it.
+                        self._terminate_subprocess(self.subprocess)
                     if self.measure_cmd:
                         keyhit_strs = [" or Q to ", r"8\) Exit"]
                         patterns = [*keyhit_strs, "Current", r" \d+ of \d+"]
@@ -8418,6 +8437,7 @@ BEGIN_DATA
                     # expect() timeout instead of being lost.
                     self._send_failures = 0
                     while 1:
+                        self._raise_if_unkillable()
                         if loop < 1 and sudo:
                             curpatterns = ["Password:", *patterns]
                         else:
@@ -8473,6 +8493,7 @@ BEGIN_DATA
                                 # Wait for the keypress
                                 self.log(f"{APPNAME}: Waiting for send buffer")
                                 while not self.send_buffer:
+                                    self._raise_if_unkillable()
                                     if not self.subprocess.isalive():
                                         self.log(
                                             f"{APPNAME}: Subprocess no longer alive "
@@ -8505,6 +8526,7 @@ BEGIN_DATA
                     if self.subprocess.isalive():
                         self.log(f"{APPNAME}: Checking subprocess status")
                         while self.subprocess.isalive():
+                            self._raise_if_unkillable()
                             sleep(0.1)
                         self.log(f"{APPNAME}: Subprocess no longer alive (OK)")
                     self.retcode = self.subprocess.exitstatus
@@ -8539,7 +8561,15 @@ BEGIN_DATA
                     except Exception as exception:
                         self.retcode = -1
                         raise Error(str(exception)) from exception
-                    self.retcode = self.subprocess.wait()
+                    if self.subprocess_abort and abortable:
+                        self._terminate_subprocess(self.subprocess)
+                    while True:
+                        try:
+                            self.retcode = self.subprocess.wait(timeout=1)
+                        except sp.TimeoutExpired:
+                            self._raise_if_unkillable()
+                        else:
+                            break
                     if stdin != sp.PIPE and not getattr(stdin, "closed", True):
                         stdin.close()
                 if self.is_working() and self.subprocess_abort and self.retcode == 0:
@@ -16232,6 +16262,115 @@ BEGIN_DATA
                     # Not yet running, just set initial progress type
                     self.progress_wnd.progress_type = progress_type
 
+    def _get_abort_timeout(self, subprocess):
+        """Return how long to wait for an aborted subprocess to exit by itself.
+
+        While Argyll sets up the instrument it doesn't react to keystrokes, and
+        it may be blocked in a USB call for good (issue #1178), so there is
+        little point in waiting for long. Anything else, e.g. a slow reading of
+        a dark patch, gets the full time.
+
+        Args:
+            subprocess: The subprocess being aborted.
+
+        Returns:
+            int: The timeout in seconds.
+        """
+        output = getattr(subprocess, "before", None) or ""
+        if isinstance(output, bytes):
+            output = output.decode("utf-8", "replace")
+        if not isinstance(output, str):
+            return ABORT_TIMEOUT
+        # Under Unix, the terminal may echo the ESC keystrokes we sent
+        output = output.replace("^[", "").replace("\x1b", "").strip()
+        if output and "Setting up the instrument" in output.splitlines()[-1]:
+            return ABORT_TIMEOUT_INSTRUMENT_SETUP
+        return ABORT_TIMEOUT
+
+    def _get_unkillable_message(self):
+        """Return the message for a subprocess that couldn't be terminated.
+
+        Returns:
+            str: The message to show to the user.
+        """
+        return (
+            f"Couldn't terminate {self.cmd}. Please try to end it manually "
+            f"before continuing to use {APPNAME}. If you can not terminate "
+            f"{self.cmd}, restarting {APPNAME} may also help. Apologies "
+            "for the inconvenience."
+        )
+
+    def _raise_if_unkillable(self):
+        """Stop waiting for the current subprocess if it can't be terminated.
+
+        Called by ``exec_cmd()`` while it waits for the subprocess, which would
+        otherwise block the producer, and with it the UI, forever.
+
+        Raises:
+            Error: If terminating the current subprocess failed.
+        """
+        subprocess = self.subprocess
+        if subprocess is None or self._unkillable_subprocess is not subprocess:
+            return
+        self._unkillable_subprocess = None
+        if not self.isalive(subprocess):
+            # It did exit in the meantime
+            return
+        self.subprocess = None
+        self.retcode = -1
+        raise Error(self._get_unkillable_message())
+
+    def _terminate_subprocess(self, subprocess, logfn=print):
+        """Terminate a subprocess, forcefully if needed.
+
+        If the subprocess survives, it is remembered so that ``exec_cmd()``
+        stops waiting for it, see ``_raise_if_unkillable()``.
+
+        Args:
+            subprocess: The subprocess to terminate.
+            logfn (callable): Function used for logging.
+
+        Returns:
+            bool: True if the subprocess is no longer alive.
+        """
+        self.log(f"{APPNAME}: Trying to terminate subprocess...", fn=logfn)
+        try:
+            subprocess.terminate()
+            self._wait_for_exit(subprocess, 3)
+            if sys.platform != "win32" and self.isalive(subprocess):
+                self.log(
+                    f"{APPNAME}: Trying to terminate subprocess forcefully...",
+                    fn=logfn,
+                )
+                if isinstance(subprocess, sp.Popen):
+                    subprocess.kill()
+                else:
+                    subprocess.terminate(force=True)
+                self._wait_for_exit(subprocess, 3)
+        except Exception as exception:
+            self.log(traceback.format_exc(), fn=logfn)
+            self.log(
+                f"{APPNAME}: Exception while terminating subprocess: {exception}",
+                fn=logfn,
+            )
+        if self.isalive(subprocess):
+            self.log("...warning: couldn't terminate subprocess.", fn=logfn)
+            self._unkillable_subprocess = subprocess
+            return False
+        self.log("...subprocess terminated.", fn=logfn)
+        return True
+
+    def _wait_for_exit(self, subprocess, timeout):
+        """Wait up to ``timeout`` seconds for a subprocess to exit.
+
+        Args:
+            subprocess: The subprocess to wait for.
+            timeout (float): The timeout in seconds.
+        """
+        ts = time()
+        while self.isalive(subprocess) and time() <= ts + timeout:
+            sleep(0.25)
+
     def quit_terminate_cmd(self):
         """Forcefully abort the current subprocess.
 
@@ -16275,7 +16414,7 @@ BEGIN_DATA
                             self.isalive(subprocess) and self.subprocess == subprocess
                         ):
                             self.safe_send("\x1b")
-                            if time() > ts + 20:
+                            if time() > ts + self._get_abort_timeout(subprocess):
                                 break
                             sleep(0.5)
                     except Exception as exception:
@@ -16298,35 +16437,11 @@ BEGIN_DATA
                         )
                     ts = time()
                     while self.isalive(subprocess):
-                        if time() > ts + 20:
+                        if time() > ts + ABORT_TIMEOUT:
                             break
                         sleep(0.25)
                 if self.isalive(subprocess):
-                    self.log(f"{APPNAME}: Trying to terminate subprocess...", fn=logfn)
-                    subprocess.terminate()
-                    ts = time()
-                    while self.isalive(subprocess):
-                        if time() > ts + 3:
-                            break
-                        sleep(0.25)
-                    if sys.platform != "win32" and self.isalive(subprocess):
-                        self.log(
-                            f"{APPNAME}: Trying to terminate subprocess forcefully...",
-                            fn=logfn,
-                        )
-                        if isinstance(subprocess, sp.Popen):
-                            subprocess.kill()
-                        else:
-                            subprocess.terminate(force=True)
-                        ts = time()
-                        while self.isalive(subprocess):
-                            if time() > ts + 3:
-                                break
-                            sleep(0.25)
-                    if self.isalive(subprocess):
-                        self.log("...warning: couldn't terminate subprocess.", fn=logfn)
-                    else:
-                        self.log("...subprocess terminated.", fn=logfn)
+                    self._terminate_subprocess(subprocess, logfn)
             except Exception as exception:
                 self.log(traceback.format_exc(), fn=logfn)
                 self.log(
@@ -16360,13 +16475,10 @@ BEGIN_DATA
                     # No wx.App (e.g. running under the Qt UI): nothing to
                     # marshal onto a wx main loop, so call directly.
                     self.stop_progress()
-            if subprocess_isalive:
-                message = (
-                    f"Couldn't terminate {self.cmd}. Please try to end it manually "
-                    f"before continuing to use {APPNAME}. If you can not terminate "
-                    f"{self.cmd}, restarting {APPNAME} may also help. Apologies "
-                    "for the inconvenience."
-                )
+            if subprocess_isalive and (thread is None or not thread.is_alive()):
+                # If the producer is still running, exec_cmd() stops waiting for
+                # the subprocess and returns this message as error instead.
+                message = self._get_unkillable_message()
                 if have_wx_app:
                     wx.CallAfter(show_result_dialog, Warning(message), self.owner)
                 else:

@@ -160,6 +160,16 @@ def test_gui_thread_is_detected(qapp):
 # --- Standalone Qt prompt (no main window) ----------------------------------
 
 
+def test_missing_argyll_dialog_accepts_on_double_click(qapp):
+    dialog = argyll_prompt.MissingArgyllDialog(None, ["Download", "Browse..."])
+    accepted = []
+    dialog.accepted.connect(lambda: accepted.append(dialog.choices_ctrl.currentRow()))
+    assert dialog.choices_ctrl.currentRow() == 0
+    dialog.choices_ctrl.setCurrentRow(1)
+    dialog.choices_ctrl.itemDoubleClicked.emit(dialog.choices_ctrl.item(1))
+    assert accepted == [1]
+
+
 def test_standalone_prompt_download_opens_the_releases_page(qapp, monkeypatch):
     monkeypatch.setattr(
         argyll_prompt, "ask_missing_argyll_action", lambda parent: "download"

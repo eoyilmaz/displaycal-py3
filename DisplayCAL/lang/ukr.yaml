@@ -343,6 +343,8 @@
 
 "argyll.use_homebrew": |-
   Використати встановлення Homebrew (%s)
+"argyll.use_macports": |-
+  Використати встановлення MacPorts (%s)
 
 "argyll.error.detail": |-
   Докладне повідомлення про помилку ArgyllCMS:

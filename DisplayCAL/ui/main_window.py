@@ -1972,6 +1972,10 @@ class MainWindow(BaseWindow):
             self._download_and_install_argyll()
         elif action == argyll_prompt.BROWSE:
             self._set_argyll_bin_handler()
+        elif action in (argyll_prompt.HOMEBREW, argyll_prompt.MACPORTS):
+            # ``argyll.dir`` is already set. Detect right away, as wx does: the
+            # instrument setup check that follows needs the instruments.
+            self.detect_displays_and_ports_btn_handler()
 
     def _download_and_install_argyll(self) -> None:
         """Download the latest ArgyllCMS release and configure ``argyll.dir``.
@@ -2027,9 +2031,11 @@ class MainWindow(BaseWindow):
 
         Qt port of the directory-picker half of ``argyll.set_argyll_bin``
         (see :func:`~DisplayCAL.ui.argyll_prompt.choose_argyll_bin_dir`). Also
-        the "Browse" choice of :meth:`_prompt_missing_argyll`.
+        the "Browse" choice of :meth:`_prompt_missing_argyll`. The displays and
+        instruments are detected again with the chosen executables, as in wx.
         """
-        argyll_prompt.choose_argyll_bin_dir(self)
+        if argyll_prompt.choose_argyll_bin_dir(self):
+            self.detect_displays_and_ports_btn_handler()
 
     def _profile_share_action_handler(self) -> None:
         """File menu "Upload profile..." handler.

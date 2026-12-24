@@ -681,6 +681,8 @@ class DisplayAdjustmentWindow(BaseWindow):
         self.is_measuring = None
         self.keep_going = True
         self.lastmsg = ""
+        # dispcal prints the target only once per run, forget the previous one
+        self.target_br = None
         is_crt = getcfg("measurement_mode") == "c"
         for index, page in enumerate(self.pages):
             page.apply_mode(is_crt)
@@ -744,7 +746,10 @@ class DisplayAdjustmentWindow(BaseWindow):
             return
         self.pulse(txt)
         page = self.current_page()
+        # The target white brightness is shared by all pages
+        page.context.target_br = self.target_br
         readings = parse_adjustment(txt, page.context)
+        self.target_br = page.context.target_br
         self._apply_readings(readings, page)
         self._handle_phase(readings)
 

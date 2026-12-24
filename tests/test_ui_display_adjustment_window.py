@@ -275,6 +275,38 @@ def test_reset_zeroes_gauges_and_hides_checkmarks(window):
     assert all(check.isHidden() for _l, check in page.labels.values())
 
 
+def _target_text(value):
+    """The target line of the luminance read-out."""
+    return f"{lang.getstr('target')} {value:.2f} cd/m²"
+
+
+def test_reset_forgets_target_luminance_of_previous_run(window):
+    """The window is reused, a new run must show its own target (#1177)."""
+    for target in (120.0, 212.0):
+        window.reset()
+        window.parse_output(f"Target white brightness = {target:f} cd/m^2\n")
+        window.parse_output(WHITE_POINT)
+        text = window.current_page().labels["luminance"][0].text()
+        assert text.startswith(_target_text(target))
+
+    # "As measured" has no target, so the initial reading is used instead
+    window.reset()
+    window.parse_output("Target white brightness = native brightness\n")
+    window.parse_output(WHITE_POINT)
+    text = window.current_page().labels["luminance"][0].text()
+    assert text.startswith(f"{lang.getstr('initial')} 128.96")
+
+
+def test_target_luminance_is_shared_by_all_pages(window):
+    """``dispcal`` prints the target once, before a page is selected (#1177)."""
+    window.parse_output("Target white brightness = 130.000000 cd/m^2\n")
+    window.set_selection(4)
+    window.parse_output(CHECK_ALL)
+    label, checkmark = window.current_page().labels["luminance"]
+    assert label.text().startswith(_target_text(130.0))
+    assert not checkmark.isHidden()
+
+
 # --- worker-key actions ----------------------------------------------------
 
 

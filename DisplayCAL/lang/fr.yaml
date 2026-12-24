@@ -2935,6 +2935,9 @@
 "profile.no_vcgt": |-
   Le profil ne contient pas de courbes d’une table de correspondance
 
+"profile.not_devicelink": |-
+  « %s » n’est pas un profil de liaison de périphérique, son type est « %s ». Un profil de liaison de périphérique n’est nécessaire que pour vérifier une 3D LUT et il est enregistré à côté d’elle.
+
 "profile.only_named_color": |-
   Seuls les profils appelés « Couleur nommée » peuvent être utilisés.
 
@@ -3887,7 +3890,7 @@
   Le répertoire d’autodémarrage spécifique à l’utilisateur/trice n'a pu être déterminé.
 
 "warning.devlink_profile.missing": |-
-  Aucun profil de liaison de périphérique n’est sélectionné, aucune 3D LUT n’est donc appliquée aux mires mesurées et le rapport montre l’écran lui-même par rapport au profil de simulation. Pour vérifier une 3D LUT, sélectionnez le profil de liaison de périphérique enregistré à côté d’elle.
+  Aucun profil de liaison de périphérique n’est sélectionné, aucune 3D LUT n’est donc appliquée aux mires mesurées et le rapport montre l’écran lui-même par rapport au profil de simulation. Pour vérifier une 3D LUT, sélectionnez le profil de liaison de périphérique enregistré à côté d’elle. Pour vérifier le profil d’écran lui-même, désactivez « Profil de simulation ».
 
 "warning.discard_changes": |-
   Voulez-vous réellement annuler les modifications des paramètres actuels ?

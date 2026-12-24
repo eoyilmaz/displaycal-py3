@@ -5443,6 +5443,119 @@ def test_load_calibration_file_wires_lut3d_config_mapper(window, monkeypatch):
     assert calls["display_overrides"] is True
 
 
+_LUT3D_VERIFICATION_KEYS = (
+    "measurement_report.use_simulation_profile",
+    "measurement_report.use_simulation_profile_as_output",
+    "measurement_report.use_devlink_profile",
+)
+
+
+def _preset_path(name):
+    path = mw.config.get_data_path(f"presets/{name}")
+    assert path
+    return path
+
+
+def _stub_display_match(monkeypatch):
+    monkeypatch.setattr(
+        mw.calibration_file,
+        "match_display_and_instrument",
+        lambda profile, worker: mw.calibration_file.DisplayInstrumentMatch(),
+    )
+
+
+def test_load_calibration_file_resets_lut3d_verification_settings(window, monkeypatch):
+    """An ordinary profile must not keep a 3D LUT's verification settings (1042)."""
+    _stub_display_match(monkeypatch)
+    window._load_calibration_file(_preset_path("video_resolve.icc"), silent=True)
+    assert getcfg("3dlut.tab.enable") == 1
+    assert getcfg("measurement_report.use_simulation_profile") == 1
+    assert getcfg("measurement_report.use_simulation_profile_as_output") == 1
+    setcfg("measurement_report.use_devlink_profile", 1)
+
+    window._load_calibration_file(_preset_path("photo.icc"), silent=True)
+
+    assert getcfg("3dlut.tab.enable") == 0
+    assert [getcfg(key) for key in _LUT3D_VERIFICATION_KEYS] == [0, 0, 0]
+    assert not window._report_panel.simulation_profile_cb.isChecked()
+
+
+def test_verification_tab_updates_measurement_report_button(window, monkeypatch):
+    """Unticking the device link must enable the button right away (1042)."""
+    _stub_display_match(monkeypatch)
+    window._load_calibration_file(_preset_path("video_resolve.icc"), silent=True)
+    panel = window._report_panel
+    can_measure = []
+    monkeypatch.setattr(panel, "can_measure", lambda: can_measure[-1])
+
+    can_measure.append(False)
+    panel.devlink_profile_cb.setChecked(True)
+    assert not window.measurement_report_btn.isEnabled()
+
+    can_measure.append(True)
+    panel.devlink_profile_cb.setChecked(False)
+    assert window.measurement_report_btn.isEnabled()
+
+
+def test_lut3d_create_finished_refreshes_the_verification_tab(window, monkeypatch):
+    """The device link profile only exists once the 3D LUT has been created."""
+    calls = []
+    monkeypatch.setattr(window.worker, "wrapup", lambda *a, **k: None, raising=False)
+    monkeypatch.setattr(window, "_offer_install_3dlut", lambda message: None)
+    monkeypatch.setattr(
+        window._report_panel, "mr_update_controls", lambda: calls.append(True)
+    )
+
+    window._on_lut3d_create_finished(True)
+
+    assert calls == [True]
+
+
+def test_load_calibration_file_keeps_devlink_between_lut3d_profiles(
+    window, monkeypatch
+):
+    _stub_display_match(monkeypatch)
+    window._load_calibration_file(_preset_path("video_resolve.icc"), silent=True)
+    setcfg("measurement_report.use_devlink_profile", 1)
+
+    window._load_calibration_file(_preset_path("video_resolve.icc"), silent=True)
+
+    assert [getcfg(key) for key in _LUT3D_VERIFICATION_KEYS] == [1, 1, 1]
+
+
+def test_load_calibration_file_keeps_simulation_chosen_without_lut3d(
+    window, monkeypatch
+):
+    _stub_display_match(monkeypatch)
+    setcfg("3dlut.tab.enable", 0)
+    simulation_profile = mw.config.get_data_path("ref/sRGB.icm")
+    assert simulation_profile
+    setcfg("measurement_report.chart.fields", "RGB")
+    setcfg("measurement_report.simulation_profile", simulation_profile)
+    setcfg("measurement_report.use_simulation_profile", 1)
+    setcfg("measurement_report.use_simulation_profile_as_output", 1)
+    # The panel turns the simulation off if it has no profile loaded
+    window._report_panel.mr_update_controls()
+
+    window._load_calibration_file(_preset_path("photo.icc"), silent=True)
+
+    assert getcfg("measurement_report.use_simulation_profile") == 1
+    assert getcfg("measurement_report.use_simulation_profile_as_output") == 1
+
+
+def test_load_calibration_file_without_settings_keeps_lut3d_tab(window, monkeypatch):
+    """Nothing is loaded from such a profile, so the 3D LUT stays in use."""
+    _stub_display_match(monkeypatch)
+    window._load_calibration_file(_preset_path("video_resolve.icc"), silent=True)
+    monkeypatch.setattr(mw, "get_options_from_profile", lambda profile: ([], []))
+
+    window._load_calibration_file(_preset_path("photo.icc"), silent=True)
+
+    assert getcfg("3dlut.tab.enable") == 1
+    assert getcfg("3dlut.tab.enable.backup") == 1
+    assert getcfg("measurement_report.use_simulation_profile") == 1
+
+
 def test_load_calibration_file_routes_legacy_cal_to_parser(
     window, monkeypatch, tmp_path
 ):

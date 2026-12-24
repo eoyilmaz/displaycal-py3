@@ -615,6 +615,19 @@ def apply_icc_profile_load_defaults(path: str, is_preset: bool) -> None:
     setcfg("3dlut.tab.enable.backup", 0)
 
 
+def reset_lut3d_verification_settings() -> None:
+    """Turn off the verification settings that loading a 3D LUT profile turns on.
+
+    :func:`apply_lut3d_config_mapper` enables the simulation profile, and its
+    use as the display profile, for files with 3D LUT settings. Call this when
+    a file without 3D LUT settings replaces such a file. Otherwise the
+    Verification tab keeps asking for a device link profile (issue 1042).
+    """
+    setcfg("measurement_report.use_simulation_profile", 0)
+    setcfg("measurement_report.use_simulation_profile_as_output", 0)
+    setcfg("measurement_report.use_devlink_profile", 0)
+
+
 def apply_profile_b2a_flags_from_ti3(
     ti3_lines: list[bytes], is_preset: bool, is_3dlut_preset: bool
 ) -> None:
@@ -1386,6 +1399,7 @@ __all__ = [
     "parse_calibration_file",
     "parse_legacy_cal",
     "related_files_for",
+    "reset_lut3d_verification_settings",
     "resolve_calibration_selection",
     "restore_defaults",
     "session_archive_filenames",

@@ -335,3 +335,112 @@ class TestDevlinkProfileMissingHint:
         )
         config.setcfg("3dlut.enable", 1)
         assert self._hint_shown(sim_window) is False
+
+
+class TestDevlinkProfileErrors:
+    """Issue 1042: a display profile was picked as the device link profile."""
+
+    def test_display_profile_error_explains_device_link(self, window, monkeypatch):
+        errors = []
+        monkeypatch.setattr(window.panel, "_error", errors.append)
+        config.setcfg("measurement_report.devlink_profile", "")
+        path = config.get_data_path("ref/Rec709.icm")
+        window.panel.devlink_profile_ctrl.set_path(path)
+
+        assert window.panel.set_profile("devlink") is None
+
+        assert errors == [
+            lang.getstr(
+                "profile.not_devicelink",
+                ("Rec709.icm", f"{lang.getstr('display_device_profile')} (mntr)"),
+            )
+        ]
+        assert "Rec709.icm" in errors[0]
+        assert "(mntr)" in errors[0]
+        assert not config.getcfg("measurement_report.devlink_profile")
+
+    def test_missing_device_link_is_not_offered(self, window, tmp_path):
+        """The path is derived from the settings, even if there is no 3D LUT."""
+        panel = window.panel
+        path = tmp_path / "derived.icc"
+        config.setcfg("measurement_report.devlink_profile", str(path))
+
+        panel.mr_update_controls()
+
+        assert panel.devlink_profile_ctrl.path() == ""
+        assert panel.devlink_profile_ctrl._combo.findData(str(path)) == -1
+        # Kept, so that it gets used once the 3D LUT has been created
+        assert config.getcfg("measurement_report.devlink_profile") == str(path)
+
+        path.touch()
+        panel.mr_update_controls()
+
+        assert panel.devlink_profile_ctrl.path() == str(path)
+
+    def test_missing_file_error_resets_the_shown_path(
+        self, window, monkeypatch, tmp_path
+    ):
+        errors = []
+        panel = window.panel
+        monkeypatch.setattr(panel, "_error", errors.append)
+        path = tmp_path / "existing.icc"
+        path.touch()
+        config.setcfg("measurement_report.devlink_profile", str(path))
+        missing = str(tmp_path / "missing.icc")
+        panel.devlink_profile_ctrl.set_path(missing)
+
+        panel.set_profile("devlink")
+
+        assert errors == [lang.getstr("file.missing", missing)]
+        assert panel.devlink_profile_ctrl.path() == str(path)
+
+    def test_missing_hint_names_the_simulation_checkbox(self, qapp):
+        assert len(lang.LDICT) >= 10
+        for code, strings in lang.LDICT.items():
+            assert (
+                strings["simulation_profile"]
+                in strings["warning.devlink_profile.missing"]
+            ), code
+            assert strings["profile.not_devicelink"].count("%s") == 2, code
+
+
+class TestCheckboxClicks:
+    """Clicking a box must change its setting both ways (issue 1042)."""
+
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "use_simulation_profile_as_output",
+            "use_devlink_profile",
+            "use_simulation_profile",
+        ],
+    )
+    def test_untick_and_tick(self, window, name):
+        from DisplayCAL.icc_profile import ICCProfile
+
+        panel = window.panel
+        panel.simulation_profile = ICCProfile(config.get_data_path("ref/Rec709.icm"))
+        config.setcfg("measurement_report.chart.fields", "RGB")
+        for key in (
+            "use_simulation_profile",
+            "use_simulation_profile_as_output",
+            "use_devlink_profile",
+        ):
+            config.setcfg(f"measurement_report.{key}", 1)
+        panel.mr_update_main_controls()
+        checkbox = {
+            "use_simulation_profile": panel.simulation_profile_cb,
+            "use_simulation_profile_as_output": (
+                panel.use_simulation_profile_as_output_cb
+            ),
+            "use_devlink_profile": panel.devlink_profile_cb,
+        }[name]
+        assert checkbox.isChecked()
+
+        checkbox.click()
+        assert not checkbox.isChecked()
+        assert config.getcfg(f"measurement_report.{name}") == 0
+
+        checkbox.click()
+        assert checkbox.isChecked()
+        assert config.getcfg(f"measurement_report.{name}") == 1

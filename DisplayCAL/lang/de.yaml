@@ -2939,6 +2939,9 @@
 "profile.no_vcgt": |-
   Das Profil enthält keine Kalibrierungskurven.
 
+"profile.not_devicelink": |-
+  „%s“ ist kein Gerätelink-Profil, sondern vom Typ „%s“. Ein Gerätelink-Profil wird nur zum Verifizieren einer 3D LUT benötigt und wird neben ihr gespeichert.
+
 "profile.only_named_color": |-
   Nur Profile des Typs „Named Color“ können verwendet werden.
 
@@ -3891,7 +3894,7 @@
   Das benutzerspezifische Autostart-Verzeichnis konnte nicht ermittelt werden.
 
 "warning.devlink_profile.missing": |-
-  Es ist kein Gerätelink-Profil ausgewählt, daher wird keine 3D LUT auf die gemessenen Felder angewendet und der Bericht zeigt den Bildschirm selbst im Vergleich zum Simulationsprofil. Um eine 3D LUT zu verifizieren, wählen Sie das Gerätelink-Profil, das neben ihr gespeichert wurde.
+  Es ist kein Gerätelink-Profil ausgewählt, daher wird keine 3D LUT auf die gemessenen Felder angewendet und der Bericht zeigt den Bildschirm selbst im Vergleich zum Simulationsprofil. Um eine 3D LUT zu verifizieren, wählen Sie das Gerätelink-Profil, das neben ihr gespeichert wurde. Um das Anzeigegeräteprofil selbst zu verifizieren, deaktivieren Sie „Simulationsprofil“.
 
 "warning.discard_changes": |-
   Möchten Sie die Änderungen an den aktuellen Einstellungen wirklich verwerfen?

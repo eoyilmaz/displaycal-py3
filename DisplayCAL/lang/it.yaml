@@ -1987,6 +1987,8 @@
   Il profilo non contiene informazioni sul target.
 "profile.no_vcgt": |-
   Il profilo non contiene curve di calibrazione.
+"profile.not_devicelink": |-
+  “%s” non è un profilo di collegamento dispositivo. Un profilo di collegamento dispositivo serve solo per verificare una 3D LUT e viene salvato accanto ad essa.
 "profile.only_named_color": |-
   Possono essere usati solo profili di tipo “Named Color”.
 "profile.quality": |-
@@ -2628,7 +2630,7 @@
 "warning.autostart_user": |-
   Avviso: voce avvio automatico utente non impostata.
 "warning.devlink_profile.missing": |-
-  Nessun profilo di collegamento dispositivo selezionato, quindi nessuna 3D LUT viene applicata alle patch misurate e il rapporto mostra lo schermo stesso rispetto al profilo di simulazione. Per verificare una 3D LUT, seleziona il profilo di collegamento dispositivo salvato accanto ad essa.
+  Nessun profilo di collegamento dispositivo selezionato, quindi nessuna 3D LUT viene applicata alle patch misurate e il rapporto mostra lo schermo stesso rispetto al profilo di simulazione. Per verificare una 3D LUT, seleziona il profilo di collegamento dispositivo salvato accanto ad essa. Per verificare il profilo display stesso, disattiva “Profilo simulazione”.
 "warning.discard_changes": |-
   Vuoi scartare le modifiche?
 "warning.gamap.out_viewcond.nondisplay": |-

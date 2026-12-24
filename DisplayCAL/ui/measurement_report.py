@@ -1343,15 +1343,19 @@ class ReportPanel(QWidget):
                 or (which == "devlink" and profile.profileClass != b"link")
             ):
                 if not silent:
-                    self._error(
-                        lang.getstr(
+                    if which == "devlink":
+                        message = lang.getstr(
+                            "profile.not_devicelink", os.path.basename(path)
+                        )
+                    else:
+                        message = lang.getstr(
                             "profile.unsupported",
                             (
                                 profile.profileClass.decode("utf-8"),
                                 profile.colorSpace.decode("utf-8"),
                             ),
                         )
-                    )
+                    self._error(message)
             else:
                 result = self._apply_valid_profile(
                     which, profile, XYZbpout if which == "output" else None, silent

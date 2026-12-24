@@ -335,3 +335,29 @@ class TestDevlinkProfileMissingHint:
         )
         config.setcfg("3dlut.enable", 1)
         assert self._hint_shown(sim_window) is False
+
+
+class TestDevlinkProfileErrors:
+    """Issue 1042: a display profile was picked as the device link profile."""
+
+    def test_display_profile_error_explains_device_link(self, window, monkeypatch):
+        errors = []
+        monkeypatch.setattr(window.panel, "_error", errors.append)
+        config.setcfg("measurement_report.devlink_profile", "")
+        path = config.get_data_path("ref/Rec709.icm")
+        window.panel.devlink_profile_ctrl.set_path(path)
+
+        assert window.panel.set_profile("devlink") is None
+
+        assert errors == [lang.getstr("profile.not_devicelink", "Rec709.icm")]
+        assert "Rec709.icm" in errors[0]
+        assert not config.getcfg("measurement_report.devlink_profile")
+
+    def test_missing_hint_names_the_simulation_checkbox(self, qapp):
+        assert len(lang.LDICT) >= 10
+        for code, strings in lang.LDICT.items():
+            assert (
+                strings["simulation_profile"]
+                in strings["warning.devlink_profile.missing"]
+            ), code
+            assert strings["profile.not_devicelink"].count("%s") == 1, code

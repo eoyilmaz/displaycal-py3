@@ -10661,6 +10661,8 @@ class MainWindow(BaseWindow):
         display_match = False
         instrument_match = False
         has_instrument_id = False
+        # Loading a profile turns the 3D LUT tab off, see below
+        lut3d_tab_was_enabled = bool(getcfg("3dlut.tab.enable"))
         if is_profile:
             calibration_file.apply_icc_profile_load_defaults(path, is_preset)
             options_dispcal, options_colprof = get_options_from_profile(profile)
@@ -10688,6 +10690,10 @@ class MainWindow(BaseWindow):
 
         if not options_dispcal and not options_colprof:
             if is_profile:
+                if lut3d_tab_was_enabled:
+                    # Nothing gets loaded, so the 3D LUT settings stay in use
+                    setcfg("3dlut.tab.enable", 1)
+                    setcfg("3dlut.tab.enable.backup", 1)
                 if not silent:
                     message_box.information(
                         self,
@@ -10730,6 +10736,8 @@ class MainWindow(BaseWindow):
             instrument_match,
             has_instrument_id,
         )
+        if lut3d_tab_was_enabled and not getcfg("3dlut.tab.enable"):
+            calibration_file.reset_lut3d_verification_settings()
         self._apply_lut3d_path()
         calibration_file.apply_lut3d_display_overrides(simset)
         setcfg("settings.changed", 0)

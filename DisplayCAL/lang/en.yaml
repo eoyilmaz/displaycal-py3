@@ -1995,6 +1995,8 @@
   The profile does not contain target information.
 "profile.no_vcgt": |-
   The profile does not contain calibration curves.
+"profile.not_devicelink": |-
+  “%s” is not a device link profile. A device link profile is only needed to verify a 3D LUT and is saved next to it.
 "profile.only_named_color": |-
   Only profiles of type “Named Color” can be used.
 "profile.quality": |-
@@ -2636,7 +2638,7 @@
 "warning.autostart_user": |-
   The user-specific autostart directory could not be determined.
 "warning.devlink_profile.missing": |-
-  No device link profile is selected, so no 3D LUT is applied to the measured patches and the report shows the display itself against the simulation profile. To verify a 3D LUT, select the device link profile that was saved next to it.
+  No device link profile is selected, so no 3D LUT is applied to the measured patches and the report shows the display itself against the simulation profile. To verify a 3D LUT, select the device link profile that was saved next to it. To verify the display profile itself, turn off “Simulation profile”.
 "warning.discard_changes": |-
   Do you really want to discard the changes to the current settings?
 "warning.gamap.out_viewcond.nondisplay": |-

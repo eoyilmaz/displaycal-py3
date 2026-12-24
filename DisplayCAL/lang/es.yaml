@@ -1987,6 +1987,8 @@
   El perfil no contiene información de objetivo.
 "profile.no_vcgt": |-
   El perfil no contiene curvas de calibracion.
+"profile.not_devicelink": |-
+  «%s» no es un perfil de enlace de dispositivo. Un perfil de enlace de dispositivo solo es necesario para verificar una 3D LUT y se guarda junto a ella.
 "profile.only_named_color": |-
   Solo se pueden usar perfiles del tipo “Named Color”.
 "profile.quality": |-
@@ -2628,7 +2630,7 @@
 "warning.autostart_user": |-
   El directorio de autoarranque específico del usuario no se pudo determinar.
 "warning.devlink_profile.missing": |-
-  No hay ningún perfil de enlace de dispositivo seleccionado, por lo que no se aplica ninguna 3D LUT a los parches medidos y el informe muestra la propia pantalla frente al perfil de simulación. Para verificar una 3D LUT, seleccione el perfil de enlace de dispositivo que se guardó junto a ella.
+  No hay ningún perfil de enlace de dispositivo seleccionado, por lo que no se aplica ninguna 3D LUT a los parches medidos y el informe muestra la propia pantalla frente al perfil de simulación. Para verificar una 3D LUT, seleccione el perfil de enlace de dispositivo que se guardó junto a ella. Para verificar el propio perfil de pantalla, desactive «Perfil de simulación».
 "warning.discard_changes": |-
   ¿Realmente desea descartar los cambios en la configuración actual?
 "warning.gamap.out_viewcond.nondisplay": |-

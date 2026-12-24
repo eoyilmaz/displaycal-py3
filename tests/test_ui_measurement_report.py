@@ -20,6 +20,10 @@ pytest.importorskip("qtpy")
 from DisplayCAL import config  # noqa: E402
 from DisplayCAL import localization as lang  # noqa: E402
 
+# Imported here for the ``_no_report_error_dialog`` fixture in ``conftest.py``,
+# which only guards the module if it's imported before the first test
+import DisplayCAL.ui.measurement_report  # noqa: E402, F401
+
 
 @pytest.fixture(scope="session")
 def qapp():

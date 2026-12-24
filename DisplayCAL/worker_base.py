@@ -17,6 +17,7 @@ import subprocess as sp
 import sys
 import tempfile
 import textwrap
+import threading
 import traceback
 from binascii import hexlify
 from typing import TYPE_CHECKING
@@ -317,10 +318,16 @@ def printcmdline(cmd, args=None, fn=None, cwd=None):
 
 
 class ThreadAbort:
-    """Thread abort event class."""
+    """Thread abort event class.
+
+    The event is only shared between threads. ``pool_slice()`` replaces it with
+    one that can be shared with worker processes for as long as it uses a pool.
+    A ``multiprocessing.Event`` would take several named semaphores per
+    instance, and macOS only has a limited number of them (#1236).
+    """
 
     def __init__(self):
-        self.event = mp.Event()
+        self.event = threading.Event()
 
     def __bool__(self) -> bool:
         """Check if the event is set.

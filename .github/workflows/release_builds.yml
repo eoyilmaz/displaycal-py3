@@ -166,50 +166,7 @@ jobs:
           python native_build.py py2app --arch=$TARGET_ARCH
 
       - name: Force Ad-Hoc Signing
-        run: |
-          for APP_PATH in dist/*/DisplayCAL-*/*.app; do
-            echo "Signing $APP_PATH..."
-            find -L "$APP_PATH" -type f -name "*.dylib" -exec codesign --remove-signature {} +
-            find -L "$APP_PATH" -type f -name "*.so" -exec codesign --remove-signature {} +
-            find -L "$APP_PATH" -type d -name "*.framework" -exec codesign --remove-signature {} +
-            find -L "$APP_PATH/Contents" -type d -name "*.app" -exec codesign --remove-signature {} +
-            # PySide6 ships its Qt6 .framework bundles *without* the usual
-            # macOS framework symlinks (no Versions/Current, no top-level
-            # <Name>/Resources symlinks) -- Versions/A/<Name> sits there as
-            # a bare, non-symlinked Mach-O binary. codesign's bundle
-            # executable-discovery relies on those symlinks (plus
-            # Info.plist's CFBundleExecutable) to find the real binary, so
-            # pointing codesign at the .framework directory itself only
-            # touches Resources/Info.plist and never reaches
-            # Versions/A/<Name> at all -- confirmed locally: after signing
-            # every *.framework directory below, `codesign --verify --strict`
-            # on QtCore.framework/Versions/A/QtCore still failed with "code
-            # or signature have been modified", and dlopen'ing
-            # PySide6/QtCore.abi3.so reproduced the exact crash users saw
-            # ("Invalid Page" SIGKILL). Must strip and re-sign each
-            # framework's real binary directly, in addition to the
-            # .framework directory itself.
-            find -L "$APP_PATH/Contents" -type d -name "*.framework" | while read -r FW; do
-              NAME=$(basename "$FW" .framework)
-              find -L "$FW/Versions" -mindepth 2 -maxdepth 2 -type f -name "$NAME" -exec codesign --remove-signature {} +
-            done
-            find -L "$APP_PATH/Contents" -type f \( -name "*.dylib" -o -name "*.so" \) -exec codesign -s - -f -o linker-signed {} +
-            # PySide6 ships nested .app bundles (Assistant, Designer, Linguist),
-            # and codesign refuses to sign anything that contains a not yet
-            # signed one with "code object is not signed at all, in
-            # subcomponent: ...". So .app dirs must be signed first, then each
-            # framework's real binary, then the .framework directory pass.
-            find -L "$APP_PATH/Contents" -type d -name "*.app" -exec codesign -s - -f -o linker-signed {} +
-            # Sign each Qt framework's real binary directly -- see the
-            # matching comment in the strip-signatures pass above for why
-            # the .framework-directory pass below can't reach it.
-            find -L "$APP_PATH/Contents" -type d -name "*.framework" | while read -r FW; do
-              NAME=$(basename "$FW" .framework)
-              find -L "$FW/Versions" -mindepth 2 -maxdepth 2 -type f -name "$NAME" -exec codesign -s - -f -o linker-signed {} +
-            done
-            find -L "$APP_PATH/Contents" -type d -name "*.framework" -exec codesign -s - -f -o linker-signed {} +
-            codesign --force --deep --options runtime --entitlements misc/entitlements.plist --sign - "$APP_PATH"
-          done
+        run: misc/sign_macos_apps.sh dist/py2app.*/DisplayCAL-* misc/entitlements.plist
 
       - name: Build macOS DMG
         run: |

@@ -5961,7 +5961,9 @@ def test_stored_window_size_is_limited_to_the_screen(
 
     window.show()
 
-    assert window.size() == _available_size(window)
+    # The minimum width can exceed that of the test screen, depending on the fonts
+    expected = _available_size(window).expandedTo(window.minimumSizeHint())
+    assert window.size() == expected
 
 
 @pytest.mark.parametrize("state", ("isMinimized", "isMaximized", "isFullScreen"))

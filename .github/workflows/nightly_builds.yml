@@ -614,7 +614,11 @@ jobs:
       - name: Install flatpak-builder
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y flatpak flatpak-builder
+          # The recommended packages (ffmpeg, GStreamer, desktop portals) are
+          # not needed for the build and add about 75 MB of downloads. elfutils
+          # is also only recommended, but it is needed to strip debug info.
+          sudo apt-get install -y --no-install-recommends \
+            flatpak flatpak-builder elfutils
           sudo flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
 
       - name: Install Flatpak runtime and SDK

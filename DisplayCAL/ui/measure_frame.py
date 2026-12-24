@@ -794,15 +794,26 @@ class MeasureFrame(BaseWindow):
         Used when the display to measure changes (e.g. the next display of a
         chain), so the measurement area doesn't stay on the previous one.
 
+        A window that was never shown is always moved: it reports ``0, 0`` as
+        its position, so it seems to be on the primary display, but unless it
+        is moved explicitly it opens on its parent's display.
+
         Args:
             screen (QScreen | None): The screen, ``None`` to stay put.
         """
-        if screen is None or self._current_screen() == screen:
+        if screen is None:
+            return
+        shown_before = self._current_geometry is not None
+        if shown_before and self._current_screen() == screen:
             return
         relative = (
             getcfg("dimensions.measureframe") or DEFAULTS["dimensions.measureframe"]
         )
         x, y, scale = (float(v) for v in relative.split(","))
+        # Create the native window first: if it is moved before that, Qt doesn't
+        # know the title bar height, and on macOS the window ends up lower by
+        # that much each time it is shown
+        self.winId()
         # Onto the screen first: placement is relative to the current screen
         centre = screen.geometry().center()
         self.move(centre.x() - self.width() // 2, centre.y() - self.height() // 2)
@@ -1055,6 +1066,15 @@ def main() -> int:
 
     window.measure_requested.connect(_request_measure)
     app.top_window = window
+    # Before showing it, otherwise it takes the display it opens on as the one
+    # to measure
+    display_index = getcfg("display.number") - 1
+    if 0 <= display_index < len(worker.displays):
+        window.move_to_screen(
+            screen_for_argyll_display(
+                worker.displays[display_index], QApplication.screens()
+            )
+        )
     window.show()
     window.listen()
     app.exec()

@@ -73,10 +73,31 @@ CHILD = textwrap.dedent(
     setcfg("dimensions.measureframe", "0.5,0.5,1.0")
     setcfg("display.number", int(sys.argv[1]))
 
-    window._present_measureframe()
-    app.processEvents()
+    if "--standalone" in sys.argv:
+        from DisplayCAL.ui import measure_frame
 
-    frame = window.measureframe
+        frames = []
+
+        class Frame(measure_frame.MeasureFrame):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                frames.append(self)
+
+        measure_frame.MeasureFrame = Frame
+        measure_frame.config.initcfg = lambda *a, **k: None
+
+        class App:  # Return from main() with the window still open
+            get_or_create = classmethod(lambda cls: cls())
+            exec = staticmethod(app.processEvents)
+
+        measure_frame.Application = App
+        measure_frame.main()
+        frame = frames[0]
+    else:
+        window._present_measureframe()
+        app.processEvents()
+        frame = window.measureframe
+
     if "--drag" in sys.argv:
         # Drag it onto the other display, as the user would
         other = next(
@@ -158,3 +179,16 @@ def test_dragging_onto_a_scaled_display_chooses_it(tmp_path):
 
 def test_dragging_off_a_scaled_display_chooses_the_other(tmp_path):
     assert _present(tmp_path, 2, "--drag") == ("Built-in Retina Display", 1)
+
+
+@pytest.mark.parametrize(
+    "display_number, screen", [(1, "Built-in Retina Display"), (2, "TYPE-C")]
+)
+def test_standalone_window_opens_on_the_chosen_display(
+    tmp_path, display_number, screen
+):
+    """The window run as a subprocess (Linux) goes there too (#1223)."""
+    assert _present(tmp_path, display_number, "--standalone") == (
+        screen,
+        display_number,
+    )

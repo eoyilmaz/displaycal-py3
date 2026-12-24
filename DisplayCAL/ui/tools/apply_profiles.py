@@ -51,6 +51,7 @@ import subprocess
 import sys
 import threading
 from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from qtpy.QtCore import QObject, Qt, QTimer, Signal
 from qtpy.QtGui import QIcon
@@ -73,6 +74,10 @@ from DisplayCAL.ui.application import Application
 from DisplayCAL.ui.assets import get_theme_pixmap, pil_to_qpixmap, rotate_hue
 from DisplayCAL.ui.scripting import ScriptingHostMixin
 from DisplayCAL.ui.tools.tray_notification import TrayNotification
+
+if TYPE_CHECKING:
+    from DisplayCAL.ui.tools.profile_associations import ProfileAssociationsDialog
+    from DisplayCAL.ui.tools.profile_info import ProfileInfoWindow
 
 _BITDEPTHS = (8, 10, 12, 14, 16)
 
@@ -600,6 +605,11 @@ class QtProfileLoader(profile_loader.ProfileLoader):
     """
 
     tray: ApplyProfilesTrayIcon | None
+    #: The open profile associations dialog, also refreshed by the inherited
+    #: hot-plug handling
+    profile_associations_dlg: ProfileAssociationsDialog | None = None
+    #: The profile information window opened from that dialog
+    profile_info_window: ProfileInfoWindow | None = None
 
     def _bootstrap_app(self) -> None:
         """No-op: the Qt ``Application`` is already constructed by :func:`main`."""
@@ -879,14 +889,37 @@ class QtProfileLoader(profile_loader.ProfileLoader):
         itself would just show no displays anywhere else since
         ``self.monitors`` stays empty off Windows.
 
+        The dialog isn't modal, a modal one would block the profile information
+        window it opens (#1176). If it is already open it is just raised.
+
         Args:
             event: Unused; kept for interface parity with the wx override.
         """
         print("Set profile associations")
         from DisplayCAL.ui.tools.profile_associations import ProfileAssociationsDialog
 
-        dlg = ProfileAssociationsDialog(self)
-        dlg.exec()
+        dlg = self.profile_associations_dlg
+        if dlg is None:
+            dlg = ProfileAssociationsDialog(self)
+            dlg.finished.connect(self._on_profile_associations_finished)
+            self.profile_associations_dlg = dlg
+        if dlg.isMinimized():
+            dlg.showNormal()
+        else:
+            dlg.show()
+        dlg.raise_()
+        dlg.activateWindow()
+
+    def _on_profile_associations_finished(self, _result: int = 0) -> None:
+        """Forget and delete the profile associations dialog once it is closed.
+
+        Args:
+            _result (int): The dialog result (unused).
+        """
+        dlg = self.profile_associations_dlg
+        self.profile_associations_dlg = None
+        if dlg is not None:
+            dlg.deleteLater()
 
     def open_display_settings(self, event: object = None) -> None:
         """Open the Windows display settings.

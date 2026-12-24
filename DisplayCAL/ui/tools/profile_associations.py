@@ -194,7 +194,6 @@ class ProfileAssociationsDialog(QDialog):
         # the SDR list is shown read-only as the in-effect fallback (#1119).
         self.fallback_mode = False
         self._identification_overlays: dict = {}
-        self._profile_info_window = None
 
         self.setWindowTitle(lang.getstr("profile_associations"))
         self.setWindowIcon(QIcon(get_theme_pixmap(32, "display")))
@@ -328,6 +327,8 @@ class ProfileAssociationsDialog(QDialog):
             lambda: self.update_profiles(timer=True)
         )
         self.update_profiles_timer.start(1000)
+        # The Close button and Escape hide the dialog without a close event
+        self.finished.connect(self._stop_refreshing)
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
         """Stop the refresh timer and close any identification overlays.
@@ -335,12 +336,20 @@ class ProfileAssociationsDialog(QDialog):
         Args:
             event (QCloseEvent): The close event.
         """
+        self._stop_refreshing()
+        super().closeEvent(event)
+
+    def _stop_refreshing(self, _result: int = 0) -> None:
+        """Stop the refresh timer and close any identification overlays.
+
+        Args:
+            _result (int): The dialog result (unused).
+        """
         self.update_profiles_timer.stop()
         for overlay in list(self._identification_overlays.values()):
             if overlay is not None:
                 overlay.close()
         self._identification_overlays.clear()
-        super().closeEvent(event)
 
     # -- selection / enable state -----------------------------------------
 
@@ -389,8 +398,14 @@ class ProfileAssociationsDialog(QDialog):
 
     # -- refresh -------------------------------------------------------------
 
-    def update(self) -> None:
-        """Refresh the display list and profile-list enable states."""
+    def update(self, event: object = None) -> None:
+        """Refresh the display list and profile-list enable states.
+
+        Args:
+            event: Truthy if this refresh should raise the window to get the
+                user's attention, as the inherited hot-plug handling does when
+                the display configuration changed.
+        """
         self.monitors = list(self.pl.monitors)
         self.display_combo.blockSignals(True)
         self.display_combo.clear()
@@ -415,6 +430,9 @@ class ProfileAssociationsDialog(QDialog):
             )
             self.fix_profile_associations_cb.blockSignals(False)
         self.update_profiles()
+        if event and not self.isActiveWindow():
+            self.raise_()
+            self.activateWindow()
 
     def update_profiles(
         self,
@@ -551,9 +569,10 @@ class ProfileAssociationsDialog(QDialog):
 
         from DisplayCAL.ui.tools.profile_info import ProfileInfoWindow
 
-        if self._profile_info_window is None:
-            self._profile_info_window = ProfileInfoWindow()
-        window = self._profile_info_window
+        # Owned by the loader, it stays open when this dialog is closed
+        if self.pl.profile_info_window is None:
+            self.pl.profile_info_window = ProfileInfoWindow()
+        window = self.pl.profile_info_window
         window.load_profile(profile_path)
         if window.isMinimized():
             window.showNormal()

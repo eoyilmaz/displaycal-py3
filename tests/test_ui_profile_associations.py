@@ -27,7 +27,11 @@ os.environ.setdefault("QT_API", "pyside6")
 
 pytest.importorskip("qtpy")
 
+from qtpy.QtWidgets import QWidget  # noqa: E402
+
 from DisplayCAL.ui.tools import profile_associations as pa  # noqa: E402
+from DisplayCAL.ui.tools import profile_info  # noqa: E402
+from DisplayCAL.ui.tools.apply_profiles import QtProfileLoader  # noqa: E402
 
 
 @pytest.fixture(scope="session")
@@ -53,6 +57,7 @@ class _StubPL:
         self.lock = threading.Lock()
         self._next = False
         self.child_devices_count = {}
+        self.profile_info_window = None
 
     def _can_fix_profile_associations(self):
         return False
@@ -156,6 +161,78 @@ def test_close_stops_refresh_timer(qapp):
     assert dialog.update_profiles_timer.isActive()
     dialog.close()
     assert not dialog.update_profiles_timer.isActive()
+
+
+@pytest.mark.parametrize("how", ["accept", "reject", "close"])
+def test_every_way_of_closing_stops_the_refresh_timer(qapp, how):
+    """``accept()`` and ``reject()`` don't send a close event."""
+    dialog = _make_dialog(qapp)
+    dialog.show()
+    getattr(dialog, how)()
+    assert not dialog.update_profiles_timer.isActive()
+
+
+@pytest.fixture
+def loader(qapp, monkeypatch):
+    """A ``QtProfileLoader`` without its tray, IPC host and threads."""
+    pl = QtProfileLoader.__new__(QtProfileLoader)
+    pl.monitors = []
+    pl.lock = threading.Lock()
+    monkeypatch.setattr(pl, "_can_fix_profile_associations", lambda: False)
+    yield pl
+    if pl.profile_associations_dlg is not None:
+        pl.profile_associations_dlg.close()
+
+
+def test_dialog_does_not_block_other_windows(qapp, loader):
+    """A modal dialog blocks the profile information window (#1176)."""
+    loader._set_profile_associations()
+    assert loader.profile_associations_dlg.isVisible()
+    assert not loader.profile_associations_dlg.isModal()
+    assert qapp.activeModalWidget() is None
+
+
+def test_dialog_is_opened_only_once(loader):
+    loader._set_profile_associations()
+    dialog = loader.profile_associations_dlg
+    loader._set_profile_associations()
+    assert loader.profile_associations_dlg is dialog
+
+    dialog.accept()
+    assert loader.profile_associations_dlg is None
+    loader._set_profile_associations()
+    assert loader.profile_associations_dlg is not dialog
+
+
+def test_hotplug_refresh_updates_the_open_dialog(loader):
+    """The inherited hot-plug handling calls ``update(True)``."""
+    loader._set_profile_associations()
+    loader.monitors = [("Display 1", {}, {}, None)]
+    loader.profile_associations_dlg.update(True)
+    assert loader.profile_associations_dlg.display_combo.count() == 1
+
+
+def test_profile_info_window_outlives_the_dialog(loader, monkeypatch):
+    class _InfoWindow(QWidget):
+        def load_profile(self, path):
+            self.path = path
+
+    monkeypatch.setattr(pa, "ICCProfile", lambda path: None)
+    monkeypatch.setattr(profile_info, "ProfileInfoWindow", _InfoWindow)
+    loader._set_profile_associations()
+    dialog = loader.profile_associations_dlg
+    dialog.profiles = ["test.icc"]
+    dialog.profiles_table.setRowCount(1)
+    dialog.profiles_table.setCurrentCell(0, 0)
+    dialog.show_profile_info()
+    window = loader.profile_info_window
+    try:
+        assert window.path == "test.icc"
+        dialog.accept()
+        assert window.isVisible()
+        assert loader.profile_info_window is window
+    finally:
+        window.close()
 
 
 def test_identify_displays_with_no_monitors_is_a_noop(qapp):

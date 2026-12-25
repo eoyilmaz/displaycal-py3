@@ -147,6 +147,8 @@ class UpdateCheckController(QObject):
         """
         self._silent = silent
         self._thread = CallThread(self._fetch, parent=self)
+        # Quitting doesn't have to wait for the retries of a failed request
+        self._thread.exit_timeout_ms = 0
         self._thread.done.connect(self._on_fetched)
         self._thread.start()
 

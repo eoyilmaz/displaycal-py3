@@ -45,7 +45,7 @@ import os
 import sys
 from collections.abc import Callable
 
-from qtpy.QtCore import QObject, QThread, Signal
+from qtpy.QtCore import QObject, Signal
 from qtpy.QtWidgets import (
     QButtonGroup,
     QCheckBox,
@@ -69,6 +69,7 @@ from DisplayCAL.icc_profile import ICCProfile, ICCProfileInvalidError
 from DisplayCAL.meta import NAME as APPNAME
 from DisplayCAL.ui import file_dialog, message_box
 from DisplayCAL.ui.application import Application
+from DisplayCAL.ui.background_thread import BackgroundThread
 from DisplayCAL.ui.base_window import BaseWindow
 from DisplayCAL.ui.file_drop import FileDropTarget
 from DisplayCAL.ui.tools.profile_info import ProfileInfoWindow
@@ -80,7 +81,7 @@ if sys.platform == "win32":
     from DisplayCAL import util_win
 
 
-class _InstallThread(QThread):
+class _InstallThread(BackgroundThread):
     """Run :meth:`Worker.install_profile` off the GUI thread.
 
     Args:

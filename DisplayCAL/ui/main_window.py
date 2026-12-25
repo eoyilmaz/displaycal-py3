@@ -6147,6 +6147,12 @@ class MainWindow(BaseWindow):
         """
         self.worker.enumerate_displays_and_ports(silent=True)
         self.update_controls()
+        # The display profile may be another one now, and its black point
+        # couldn't be looked up if ArgyllCMS was missing until now
+        self._report_panel.mr_update_controls()
+        self._update_measurement_report_btn_enabled()
+        if self._lut3d_window is not None:
+            self._lut3d_window.retry_profile_lookup()
 
     def get_measurement_mode(self) -> str | None:
         """Return the mode code for the currently selected combo entry.

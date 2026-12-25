@@ -42,7 +42,7 @@ from qtpy.QtWidgets import QApplication, QSplashScreen
 
 from DisplayCAL import audio, colormath, config
 from DisplayCAL import localization as lang
-from DisplayCAL.config import getcfg, hascfg
+from DisplayCAL.config import getcfg, is_first_run
 from DisplayCAL.meta import VERSION_STRING
 from DisplayCAL.options import FORCE_SKIP_INITIAL_INSTRUMENT_DETECTION
 from DisplayCAL.ui.background_thread import BackgroundThread
@@ -115,7 +115,7 @@ def welcome_message() -> str:
     """
     return "\n".join(
         [
-            lang.getstr("welcome_back" if hascfg("recent_cals") else "welcome"),
+            lang.getstr("welcome" if is_first_run() else "welcome_back"),
             lang.getstr("startup"),
         ]
     )

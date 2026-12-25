@@ -266,6 +266,27 @@ def _no_report_error_dialog(monkeypatch):
 
 
 @pytest.fixture
+def user_config_file(monkeypatch, tmp_path):
+    """Path of a user config file that doesn't exist yet, as on the first run.
+
+    Call ``config.initcfg()`` to start with it. The settings in memory are empty
+    during the test, and put back after it.
+    """
+    previous = dict(config.CFG["Default"])
+    config.CFG["Default"].clear()
+    monkeypatch.setattr(config, "CONFIG_HOME", str(tmp_path / "user"))
+    monkeypatch.setattr(config, "CONFIG_SYS", str(tmp_path / "system"))
+    monkeypatch.setattr(config, "CFGINITED", {})
+    monkeypatch.setattr(config, "_FIRST_RUN", None)
+    (tmp_path / "user").mkdir()
+    (tmp_path / "system").mkdir()
+    yield tmp_path / "user" / f"{config.APPBASENAME}.ini"
+    config.CFG["Default"].clear()
+    for name, value in previous.items():
+        setcfg(name, value)
+
+
+@pytest.fixture
 def real_launch_file():
     """Return the real ``util_os.launch_file()``, not the no-op stub above.
 

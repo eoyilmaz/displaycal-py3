@@ -2812,6 +2812,23 @@ CFGINITED = {}
 # #828).
 MAX_CFG_FILE_SIZE = 10 * 1024 * 1024
 
+_FIRST_RUN: None | bool = None
+
+
+def is_first_run() -> bool:
+    """Check if the user had no configuration file when the application started.
+
+    The answer is settled by the first `initcfg()` call, because the file can be
+    moved away (if it is corrupted) or created afterwards.
+
+    Returns:
+        bool: True if there was no user configuration file, False otherwise.
+    """
+    global _FIRST_RUN
+    if _FIRST_RUN is None:
+        _FIRST_RUN = not os.path.isfile(os.path.join(CONFIG_HOME, f"{APPBASENAME}.ini"))
+    return _FIRST_RUN
+
 
 def initcfg(
     module: None | str = None,
@@ -2832,6 +2849,7 @@ def initcfg(
         force_load (bool): If True, force reloading the configuration files.
             Defaults to False.
     """
+    is_first_run()  # Before the configuration file is touched
     cfgbasename = f"{APPBASENAME}-{module}" if module else APPBASENAME
     makecfgdir()
     cfg_full_path = os.path.join(CONFIG_HOME, f"{cfgbasename}.ini")

@@ -137,9 +137,9 @@ from DisplayCAL.config import (
     get_total_patches,
     get_verified_path,
     getcfg,
-    hascfg,
     initcfg,
     is_ccxx_testchart,
+    is_first_run,
     is_profile,
     is_ui_native_wayland,
     restart_application,
@@ -20985,7 +20985,7 @@ class StartupFrame(start_cls):
         self.Pulse(
             "\n".join(
                 [
-                    lang.getstr("welcome_back" if hascfg("recent_cals") else "welcome"),
+                    lang.getstr("welcome" if is_first_run() else "welcome_back"),
                     lang.getstr("startup"),
                 ]
             )

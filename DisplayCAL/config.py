@@ -3512,17 +3512,29 @@ _init_testcharts()
 RUNTYPE = runtimeconfig(PYFILE)
 
 
-if sys.platform in ("darwin", "win32") and not os.getenv("SSL_CERT_FILE"):
-    try:
-        import certifi
-    except ImportError:
-        CAFILE = None
-    else:
-        CAFILE = certifi.where()
-        if CAFILE and not os.path.isfile(CAFILE):
-            CAFILE = None
-    if not CAFILE:
+def _setup_cafile() -> None:
+    """Point `SSL_CERT_FILE` to a CA file that exists.
+
+    An existing file is left alone. A path that doesn't exist is replaced, as
+    py2app sets one if the Python used for the build has no CA file (#1244).
+    """
+    if os.path.isfile(os.getenv("SSL_CERT_FILE", "")):
+        return
+    cafile = None
+    if not ISAPP:
+        # In the macOS app this would be a temporary copy, extracted from a ZIP
+        try:
+            import certifi
+        except ImportError:
+            pass
+        else:
+            cafile = certifi.where()
+    if not cafile or not os.path.isfile(cafile):
         # Use our bundled CA file
-        CAFILE = get_data_path("cacert.pem")
-    if CAFILE and isinstance(CAFILE, str):
-        os.environ["SSL_CERT_FILE"] = CAFILE
+        cafile = get_data_path("cacert.pem")
+    if cafile and isinstance(cafile, str):
+        os.environ["SSL_CERT_FILE"] = cafile
+
+
+if sys.platform in ("darwin", "win32"):
+    _setup_cafile()

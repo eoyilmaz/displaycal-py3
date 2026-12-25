@@ -448,3 +448,82 @@ class TestCheckboxClicks:
         checkbox.click()
         assert checkbox.isChecked()
         assert config.getcfg(f"measurement_report.{name}") == 1
+
+
+class TestBlackpointLookup:
+    """Looking up the black point without ArgyllCMS (issue #1250)."""
+
+    @pytest.fixture
+    def display_profile(self, monkeypatch):
+        """Use a real profile as the current one, and record error dialogs."""
+        from DisplayCAL.icc_profile import ICCProfile
+
+        profile = ICCProfile(
+            os.path.join(
+                os.path.dirname(__file__),
+                "data",
+                "icc",
+                "vcgt_cm_test_cyanish_reddish.icc",
+            )
+        )
+        monkeypatch.setattr(config, "get_current_profile", lambda *a, **k: profile)
+        return profile
+
+    @pytest.fixture
+    def errors(self, monkeypatch):
+        """Record the error dialogs."""
+        errors = []
+        monkeypatch.setattr(
+            DisplayCAL.ui.measurement_report.ReportPanel,
+            "_error",
+            lambda self, message: errors.append(message),
+        )
+        return errors
+
+    @staticmethod
+    def _missing(self, *args, **kwargs):
+        raise RuntimeError("xicclu not found")
+
+    def test_construction_logs_the_error(
+        self, monkeypatch, capsys, display_profile, errors, request
+    ):
+        from DisplayCAL.worker import Worker
+
+        monkeypatch.setattr(Worker, "xicclu", self._missing)
+        window = request.getfixturevalue("window")
+        assert errors == []
+        assert "xicclu not found" in capsys.readouterr().out
+        assert getattr(window.panel, "output_profile", None) is None
+
+    @pytest.mark.parametrize("odata", [None, []])
+    def test_user_choice_shows_the_error(
+        self, window, monkeypatch, display_profile, errors, odata
+    ):
+        from DisplayCAL.worker import Worker
+
+        monkeypatch.setattr(
+            Worker,
+            "xicclu",
+            self._missing if odata is None else lambda self, *a, **k: odata,
+        )
+        window.panel.output_profile = None
+        assert window.panel.set_profile("output") is None
+        assert len(errors) == 1
+
+    def test_refresh_looks_it_up_again(
+        self, window, monkeypatch, display_profile, errors
+    ):
+        from DisplayCAL.worker import Worker
+
+        monkeypatch.setattr(Worker, "xicclu", self._missing)
+        window.panel.output_profile = None
+        window.panel.mr_update_controls()
+        assert getattr(window.panel, "output_profile", None) is None
+
+        monkeypatch.setattr(
+            Worker, "xicclu", lambda self, *a, **k: [[0.1, 0.2, 0.3]]
+        )
+        window.panel.mr_update_controls()
+        assert window.panel.output_profile is display_profile
+        assert window.panel.XYZbpout == [0.1, 0.2, 0.3]
+        assert errors == []

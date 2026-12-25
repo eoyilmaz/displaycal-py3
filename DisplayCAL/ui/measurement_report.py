@@ -1422,12 +1422,12 @@ class ReportPanel(QWidget):
         )
         if changed:
             if which == "simulation":
-                odata = self._lookup_blackpoint(profile)
+                odata = self._lookup_blackpoint(profile, silent)
                 if odata is None:
                     return False
                 self.XYZbpin = odata
             elif which == "output":
-                odata = self._lookup_blackpoint(profile)
+                odata = self._lookup_blackpoint(profile, silent)
                 if odata is None:
                     return False
                 if odata[1]:
@@ -1446,11 +1446,15 @@ class ReportPanel(QWidget):
                 self.mr_update_main_controls()
         return profile
 
-    def _lookup_blackpoint(self, profile: ICCProfile) -> list | None:
+    def _lookup_blackpoint(
+        self, profile: ICCProfile, silent: bool = False
+    ) -> list | None:
         """Look up a profile's XYZ blackpoint via ``xicclu``.
 
         Args:
             profile (ICCProfile): The profile to look up.
+            silent (bool): Log errors instead of showing a dialog, e.g. as
+                ArgyllCMS may not be installed yet at startup.
 
         Returns:
             list | None: The XYZ blackpoint, or ``None`` on error (the control
@@ -1459,12 +1463,16 @@ class ReportPanel(QWidget):
         try:
             odata = self.worker.xicclu(profile, (0, 0, 0), pcs="x")
         except Exception as exception:  # noqa: BLE001
-            self._error(str(exception))
-            return None
-        if len(odata) != 1 or len(odata[0]) != 3:
-            self._error(f"Blackpoint is invalid: {odata}")
-            return None
-        return odata[0]
+            error = str(exception)
+        else:
+            if len(odata) == 1 and len(odata[0]) == 3:
+                return odata[0]
+            error = f"Blackpoint is invalid: {odata}"
+        if silent:
+            print(f"{profile.filename}: Couldn't look up the black point:", error)
+        else:
+            self._error(error)
+        return None
 
     def _simulation_profile_toggled(self, _checked: bool = False) -> None:
         """Handle a click on the use-simulation-profile checkbox.

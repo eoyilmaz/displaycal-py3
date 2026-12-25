@@ -8909,6 +8909,21 @@ def test_instrument_setup_sees_instruments_of_the_macports_argyll(window, monkey
     assert seen == ["i1 Pro 2"]
 
 
+def test_detecting_devices_looks_up_the_profiles_again(window, monkeypatch):
+    """The black points are missing until ArgyllCMS is set up (issue #1250)."""
+    calls = []
+    monkeypatch.setattr(
+        window._report_panel, "mr_update_controls", lambda: calls.append("report")
+    )
+    monkeypatch.setattr(
+        window,
+        "_lut3d_window",
+        SimpleNamespace(retry_profile_lookup=lambda: calls.append("3dlut")),
+    )
+    window.detect_displays_and_ports_btn_handler()
+    assert calls == ["report", "3dlut"]
+
+
 def test_main_window_registers_its_missing_argyll_prompt(window, monkeypatch):
     """check_set_argyll_bin() shows this window's prompt, not the wx dialogs."""
     monkeypatch.setattr(argyll, "check_argyll_bin", lambda paths=None: False)

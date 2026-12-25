@@ -52,6 +52,7 @@ from qtpy.QtWidgets import (
 
 from DisplayCAL import colormath, config
 from DisplayCAL import localization as lang
+from DisplayCAL.argyll import check_argyll_bin
 from DisplayCAL.argyll_names import VIDEO_ENCODINGS
 from DisplayCAL.config import (
     DEFAULTS,
@@ -1134,7 +1135,7 @@ class LUT3DWindow(BaseWindow):
                 self.input_profile is None
                 or getcfg("3dlut.input.profile") != profile.filename
             ):
-                odata = self._lookup_blackpoint(profile)
+                odata = self._lookup_blackpoint(profile, silent)
                 if odata is None:
                     return False
                 self.XYZbpin = odata
@@ -1148,7 +1149,7 @@ class LUT3DWindow(BaseWindow):
                 self.output_profile is None
                 or getcfg("3dlut.output.profile") != profile.filename
             ):
-                odata = self._lookup_blackpoint(profile)
+                odata = self._lookup_blackpoint(profile, silent)
                 if odata is None:
                     return False
                 if odata[1]:
@@ -1164,11 +1165,15 @@ class LUT3DWindow(BaseWindow):
         self._update_create_enabled(profile)
         return profile
 
-    def _lookup_blackpoint(self, profile: ICCProfile) -> list | None:
+    def _lookup_blackpoint(
+        self, profile: ICCProfile, silent: bool = False
+    ) -> list | None:
         """Look up a profile's XYZ blackpoint via ``xicclu``.
 
         Args:
             profile (ICCProfile): The profile to look up.
+            silent (bool): Log errors instead of showing a dialog, e.g. as
+                ArgyllCMS may not be installed yet at startup.
 
         Returns:
             list | None: The XYZ blackpoint, or ``None`` on error.
@@ -1176,12 +1181,16 @@ class LUT3DWindow(BaseWindow):
         try:
             odata = self.worker.xicclu(profile, (0, 0, 0), pcs="x")
         except Exception as exception:  # noqa: BLE001
-            self._error(str(exception))
-            return None
-        if len(odata) != 1 or len(odata[0]) != 3:
-            self._error(f"Blackpoint is invalid: {odata}")
-            return None
-        return odata[0]
+            error = str(exception)
+        else:
+            if len(odata) == 1 and len(odata[0]) == 3:
+                return odata[0]
+            error = f"Blackpoint is invalid: {odata}"
+        if silent:
+            print(f"{profile.filename}: Couldn't look up the black point:", error)
+        else:
+            self._error(error)
+        return None
 
     def _show_device_link_layout(self) -> None:
         """Hide the output/abstract/gamut controls for a device-link input."""
@@ -1284,6 +1293,22 @@ class LUT3DWindow(BaseWindow):
             self.abstract_profile_ctrl_handler(None)
             self.output_profile_ctrl_handler(None)
             self.lut3d_update_shared_controls()
+
+    def retry_profile_lookup(self) -> None:
+        """Apply the profiles again if they couldn't be looked up before.
+
+        Without ArgyllCMS the profiles aren't applied and "Create" stays
+        disabled. Called by the main window once ArgyllCMS may be available.
+        """
+        if self.input_profile is not None and self.output_profile is not None:
+            return
+        if self._thread is not None and self._thread.isRunning():
+            return
+        if not check_argyll_bin():
+            # Getting the version would ask for ArgyllCMS again
+            return
+        self.worker.set_argyll_version("collink")
+        self.update_controls()
 
     def update_linking_controls(self) -> None:
         """Update the TRC apply-mode radios from the input/output profiles."""

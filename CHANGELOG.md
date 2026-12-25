@@ -4,7 +4,7 @@ All notable changes to DisplayCAL since the Python 3 port (3.9.x) are listed her
 
 The changelog of the original Python 2 DisplayCAL by Florian Höch (3.8.9.3 and earlier) is kept in [CHANGELOG-legacy.html](CHANGELOG-legacy.html).
 
-## 3.10.1 - Unreleased
+## [3.10.1](https://github.com/eoyilmaz/displaycal-py3/releases/tag/3.10.1) - 2026-12-25
 
 DisplayCAL 3.10.1 is a bug fix release for 3.10.0. Most of the fixes are for the new Qt user interface, the profile loader on Windows and the macOS and Linux packages. Thanks to everyone who reported the problems they found.
 

@@ -829,3 +829,35 @@ def test_setup_cafile_uses_the_bundled_file_in_the_macos_app(tmp_path, monkeypat
     config._setup_cafile()
 
     assert os.environ["SSL_CERT_FILE"] == str(bundled)
+
+
+# is_first_run (#1251)
+
+
+def test_is_first_run_ignores_other_config_files(user_config_file, tmp_path):
+    """Only the user's own main config file tells that the user was here before."""
+    content = "[Default]\nlang = en\n"
+    for name in ("apply-profiles", "testchart-editor"):
+        path = user_config_file.with_name(f"{config.APPBASENAME}-{name}.ini")
+        path.write_text(content)
+    (tmp_path / "system" / user_config_file.name).write_text(content)
+    config.initcfg()
+    assert config.is_first_run()
+
+
+def test_is_first_run_when_config_file_is_created_later(user_config_file):
+    """Writing the config during the first run must not change the answer."""
+    config.initcfg()
+    assert config.writecfg()
+    assert user_config_file.is_file()
+    config.initcfg()
+    assert config.is_first_run()
+
+
+def test_is_first_run_with_corrupted_config_file(monkeypatch, user_config_file):
+    """A returning user isn't new because the config file had to be moved away."""
+    monkeypatch.setattr(config, "MAX_CFG_FILE_SIZE", 64)
+    user_config_file.write_text("[Default]\nlast_icc_path = " + "x" * 200 + "\n")
+    config.initcfg()
+    assert not user_config_file.exists()
+    assert not config.is_first_run()

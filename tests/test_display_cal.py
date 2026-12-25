@@ -472,6 +472,29 @@ def test_init_startup_frame(monkeypatch) -> None:
 
 
 @pytest.mark.skipif(
+    sys.platform == "darwin" and os.getenv("GITHUB_ACTIONS") == "true",
+    reason="StartupFrame is failing on CI macOS machines, skipping test.",
+)
+@pytest.mark.parametrize("first_run", [True, False])
+def test_startup_frame_welcome_message(
+    monkeypatch, user_config_file, first_run: bool
+) -> None:
+    """Only a user with a config file is welcomed back (#1251)."""
+    if not first_run:
+        user_config_file.write_text("[Default]\nlang = en\n")
+    config.initcfg()
+    messages = []
+    # See test_init_startup_frame()
+    monkeypatch.setattr(StartupFrame, "startup", lambda self: None)
+    monkeypatch.setattr(StartupFrame, "Pulse", lambda self, msg: messages.append(msg))
+    monkeypatch.setattr(StartupFrame, "Show", lambda self: None)
+    monkeypatch.setattr(StartupFrame, "ShowModal", lambda self: None, raising=False)
+    StartupFrame()
+    key = "welcome" if first_run else "welcome_back"
+    assert messages[0].split("\n")[0] == lang.getstr(key)
+
+
+@pytest.mark.skipif(
     sys.platform == "darwin",
     reason="MeasurementFileCheckSanityDialog hard-crashes the pytest-xdist worker "
     "process on macOS due to wxPython grid widget creation in a subprocess context.",

@@ -22,6 +22,7 @@ os.environ.setdefault("QT_API", "pyside6")
 pytest.importorskip("qtpy")
 
 from DisplayCAL import config  # noqa: E402
+from DisplayCAL import localization as lang  # noqa: E402
 from DisplayCAL.config import setcfg  # noqa: E402
 from DisplayCAL.ui import startup  # noqa: E402
 
@@ -78,13 +79,17 @@ class _FakeWorker:
 # --- pure helpers ------------------------------------------------------------
 
 
-def test_welcome_message_differs_first_run_vs_returning(monkeypatch):
-    monkeypatch.setattr(startup, "hascfg", lambda *a, **k: False)
-    first_run = startup.welcome_message()
-    monkeypatch.setattr(startup, "hascfg", lambda *a, **k: True)
-    returning = startup.welcome_message()
-    assert first_run and returning
-    assert first_run != returning
+def test_welcome_message_on_first_run(user_config_file):
+    """A user without a config file is new (#1251)."""
+    config.initcfg()
+    assert startup.welcome_message().split("\n")[0] == lang.getstr("welcome")
+
+
+def test_welcome_message_for_returning_user(user_config_file):
+    """A user with a config file is not new, even without a recent profile (#1251)."""
+    user_config_file.write_text("[Default]\nlang = en\n")
+    config.initcfg()
+    assert startup.welcome_message().split("\n")[0] == lang.getstr("welcome_back")
 
 
 def test_should_enumerate_ports_when_no_instruments_configured():

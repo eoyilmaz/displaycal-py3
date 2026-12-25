@@ -31,6 +31,7 @@ DisplayCAL 3.10.1 is a bug fix release for 3.10.0. Most of the fixes are for the
 - Fixed deleted profiles coming back in the Settings dropdown after a restart, and the dropdown showing a different file than the loaded one, which could make delete remove the wrong profile. ([#1202](https://github.com/eoyilmaz/displaycal-py3/pull/1202), [#1205](https://github.com/eoyilmaz/displaycal-py3/pull/1205) by @eoyilmaz)
 - Fixed loading a file discarding unsaved settings without asking. ([#1199](https://github.com/eoyilmaz/displaycal-py3/pull/1199) by @eoyilmaz)
 - Fixed settings changed right before closing the main window being lost. ([#1205](https://github.com/eoyilmaz/displaycal-py3/pull/1205) by @eoyilmaz)
+- Fixed a crash when closing DisplayCAL while it's still checking for updates or running another background task, for example without a network connection. ([#1248](https://github.com/eoyilmaz/displaycal-py3/pull/1248) by @eoyilmaz)
 - Fixed the measurement window opening on the display of the main window instead of the selected one, and then changing the selected display. ([#1224](https://github.com/eoyilmaz/displaycal-py3/pull/1224) by @eoyilmaz)
 - Fixed the display adjustment window showing the target white level of the previous run. ([#1225](https://github.com/eoyilmaz/displaycal-py3/pull/1225) by @eoyilmaz)
 - The display adjustment window shows coloured dots instead of the letters R, G and B. ([#1222](https://github.com/eoyilmaz/displaycal-py3/pull/1222) by @eoyilmaz)

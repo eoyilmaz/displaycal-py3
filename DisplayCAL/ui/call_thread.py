@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from qtpy.QtCore import QObject, QThread, Signal, Slot
+from qtpy.QtCore import QObject, Signal, Slot
+
+from DisplayCAL.ui.background_thread import BackgroundThread
 
 
-class CallThread(QThread):
+class CallThread(BackgroundThread):
     """Run a zero-argument callable off the GUI thread.
 
     Pass a ``parent`` unless the creator blocks on :meth:`QThread.wait`. A

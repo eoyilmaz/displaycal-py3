@@ -30,6 +30,7 @@ from DisplayCAL import localization as lang
 from DisplayCAL.argyll import get_argyll_utilname
 from DisplayCAL.meta import NAME as APPNAME
 from DisplayCAL.ui import message_box
+from DisplayCAL.ui.background_thread import BackgroundThread
 from DisplayCAL.ui.progress_dialog import ProgressDialog
 
 if TYPE_CHECKING:
@@ -284,7 +285,7 @@ def _reset_abort_state(worker: object) -> None:
     worker.thread_abort = False
 
 
-class _ProducerThread(QThread):
+class _ProducerThread(BackgroundThread):
     """Run a worker producer off the GUI thread.
 
     The producer (e.g. ``Worker.measure``) blocks while Argyll runs; running it

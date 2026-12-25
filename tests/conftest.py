@@ -1,3 +1,4 @@
+import atexit
 import os
 import sys
 import tempfile
@@ -68,6 +69,10 @@ def pytest_sessionfinish(session, exitstatus):
     # actual (conditional) os._exit() happens later, not in this hook.
     global _pytest_exitstatus
     _pytest_exitstatus = exitstatus
+    background_thread = sys.modules.get("DisplayCAL.ui.background_thread")
+    if exitstatus and background_thread:
+        # It would end the process with exit code 0 if a test left a thread running
+        atexit.unregister(background_thread.exit_if_threads_are_running)
 
 
 if (
@@ -75,7 +80,6 @@ if (
     and sys.platform == "darwin"
     and sys.version_info[:2] == (3, 13)
 ):
-    import atexit
 
     def _exit_before_native_shutdown_crash():
         """Sidestep a native, traceback-less segfault during CPython 3.13's

@@ -36,7 +36,7 @@ import sys
 import traceback
 from collections.abc import Callable
 
-from qtpy.QtCore import QCoreApplication, QObject, QRect, Qt, QThread, QTimer, Signal
+from qtpy.QtCore import QCoreApplication, QObject, QRect, Qt, QTimer, Signal
 from qtpy.QtGui import QColor, QPainter, QPixmap
 from qtpy.QtWidgets import QApplication, QSplashScreen
 
@@ -45,6 +45,7 @@ from DisplayCAL import localization as lang
 from DisplayCAL.config import getcfg, hascfg
 from DisplayCAL.meta import VERSION_STRING
 from DisplayCAL.options import FORCE_SKIP_INITIAL_INSTRUMENT_DETECTION
+from DisplayCAL.ui.background_thread import BackgroundThread
 from DisplayCAL.worker import Worker
 
 #: Fade steps for the version-number overlay (``StartupFrame``'s
@@ -217,7 +218,7 @@ def play_startup_sound() -> None:
     sound.safe_play()
 
 
-class _EnumerateThread(QThread):
+class _EnumerateThread(BackgroundThread):
     """Run :meth:`Worker.enumerate_displays_and_ports` off the GUI thread.
 
     Args:

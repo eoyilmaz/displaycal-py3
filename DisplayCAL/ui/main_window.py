@@ -127,7 +127,7 @@ from hashlib import md5
 from io import StringIO
 from typing import TYPE_CHECKING
 
-from qtpy.QtCore import QEvent, QSize, Qt, QThread, QTimer, Signal
+from qtpy.QtCore import QEvent, QSize, Qt, QTimer, Signal
 from qtpy.QtGui import QAction, QActionGroup, QColor, QIcon, QPainter, QPixmap
 from qtpy.QtWidgets import (
     QApplication,
@@ -219,6 +219,7 @@ from DisplayCAL.ui.assets import (
     get_theme_pixmap,
     get_themed_pixmap,
 )
+from DisplayCAL.ui.background_thread import BackgroundThread
 from DisplayCAL.ui.base_window import BaseWindow
 from DisplayCAL.ui.ccxx_plot_window import CCXXPlotWindow
 from DisplayCAL.ui.colorimeter_correction_io import (
@@ -400,7 +401,7 @@ class MeasurementAction(enum.Enum):
     PROFILE = "profile"
 
 
-class _MeasureframeSubprocessThread(QThread):
+class _MeasureframeSubprocessThread(BackgroundThread):
     """Run the measure-frame subprocess off the UI thread.
 
     The Qt equivalent of the wx ``delayedresult`` producer around
@@ -432,7 +433,7 @@ class _MeasureframeSubprocessThread(QThread):
         self.process = process
 
 
-class _ProfileInstallThread(QThread):
+class _ProfileInstallThread(BackgroundThread):
     """Run :meth:`Worker.install_profile` off the GUI thread.
 
     Backs :class:`~DisplayCAL.ui.profile_finish_dialog.ProfileFinishDialog`'s
@@ -463,7 +464,7 @@ class _ProfileInstallThread(QThread):
         self.done.emit(result)
 
 
-class _SessionArchiveThread(QThread):
+class _SessionArchiveThread(BackgroundThread):
     """Run :func:`~DisplayCAL.calibration_file.create_session_archive` off-thread.
 
     The Qt equivalent of wx's ``worker.start(create_session_archive_consumer,
@@ -490,7 +491,7 @@ class _SessionArchiveThread(QThread):
         self.done.emit(result)
 
 
-class _SessionArchiveImportThread(QThread):
+class _SessionArchiveImportThread(BackgroundThread):
     """Run :func:`~DisplayCAL.calibration_file.import_session_archive` off-thread.
 
     The Qt equivalent of wx's ``worker.start(import_session_archive_consumer,
@@ -515,7 +516,7 @@ class _SessionArchiveImportThread(QThread):
         self.done.emit(result)
 
 
-class _ArgyllDownloadThread(QThread):
+class _ArgyllDownloadThread(BackgroundThread):
     """Download and extract an ArgyllCMS release archive off the GUI thread.
 
     Qt port of wx's ``Worker.process_argyll_download`` /

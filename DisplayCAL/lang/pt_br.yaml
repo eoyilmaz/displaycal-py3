@@ -1,0 +1,2724 @@
+"*": |-
+  Nota aos tradutores: chaves ainda não traduzidas são marcadas com um asterisco inicial (*). Remova o asterisco ao traduzir. Mantenha os marcadores de formato (sinal de porcentagem seguido do especificador, ex.: %s, %i, %f etc.) intactos.
+"!author": |-
+  Cleber Tavano
+"!language": |-
+  Português (Brasil)
+"!language_name": |-
+  PORTUGUESE (BRAZIL)
+"3dlut": |-
+  3D LUT
+"3dlut.1dlut.videolut.nonlinear": |-
+  A calibração 1D LUT das tabelas gama da placa de vídeo do dispositivo não é linear, mas a 3D LUT contém calibração 1D LUT aplicada. Redefina manualmente as tabelas gama da placa de vídeo para linear antes de usar a 3D LUT, ou crie uma 3D LUT sem calibração aplicada (para isso, ative “Mostrar opções avançadas” no menu “Opções” e desative “Aplicar calibração (vcgt)” e também “Criar 3D LUT após a Criação de Perfil” nas configurações de 3D LUT; depois, crie uma nova 3D LUT).
+"3dlut.bitdepth.input": |-
+  Profundidade de bits de entrada da 3D LUT
+"3dlut.bitdepth.output": |-
+  Profundidade de bits de saída da 3D LUT
+"3dlut.confirm_relcol_rendering_intent": |-
+  Deseja que a 3D LUT também use o ponto branco medido (a intenção de renderização da 3D LUT será definida como colorimétrica relativa)?
+"3dlut.content.colorspace": |-
+  Espaço de cor do conteúdo
+"3dlut.create": |-
+  Criar 3D LUT...
+"3dlut.create_after_profiling": |-
+  Criar 3D LUT após a Criação de Perfil
+"3dlut.enable": |-
+  Ativar 3D LUT
+"3dlut.encoding.input": |-
+  Codificação de entrada
+"3dlut.encoding.output": |-
+  Codificação de saída
+"3dlut.encoding.output.warning.madvr": |-
+  Aviso: esta codificação de saída não é recomendada e causará clipping se o madVR não estiver configurado para saída em “Níveis de TV (16-235)” em “Dispositivos” → “%s” → “Propriedades”. Use por sua conta e risco!
+"3dlut.encoding.type_2": |-
+  TV Rec. 2020 YCbCr UHD
+"3dlut.encoding.type_5": |-
+  TV Rec. 709 1250/50Hz YCbCr HD
+"3dlut.encoding.type_6": |-
+  TV Rec. 601 YCbCr SD
+"3dlut.encoding.type_7": |-
+  TV Rec. 709 1125/60Hz YCbCr HD
+"3dlut.encoding.type_C": |-
+  TV Rec. 2020 Luminância Constante YCbCr UHD
+"3dlut.encoding.type_T": |-
+  TV RGB 16-235 (corte WTW)
+"3dlut.encoding.type_X": |-
+  TV xvYCC Rec. 709 YCbCr HD
+"3dlut.encoding.type_n": |-
+  RGB faixa completa 0-255
+"3dlut.encoding.type_t": |-
+  TV RGB 16-235
+"3dlut.encoding.type_x": |-
+  TV xvYCC Rec. 601 YCbCr (primárias Rec. 709) SD
+"3dlut.format": |-
+  Formato de arquivo de 3D LUT
+"3dlut.format.3dl": |-
+  Autodesk / Kodak (.3dl)
+"3dlut.format.ReShade": |-
+  ReShade (.png, .fx)
+"3dlut.format.cube": |-
+  IRIDAS (.cube)
+"3dlut.format.dcl": |-
+  DeviceControl (.dcl)
+"3dlut.format.eeColor": |-
+  eeColor Processor (.txt)
+"3dlut.format.icc": |-
+  Perfil de link de dispositivo (.icc/.icm)
+"3dlut.format.madVR": |-
+  madVR (.3dlut)
+"3dlut.format.madVR.hdr": |-
+  Processar conteúdo HDR
+"3dlut.format.madVR.hdr.confirm": |-
+  Lembre-se de que é preciso ter perfilado o monitor em modo HDR. Se o monitor não suportar HDR nativamente, clique em “Cancelar”.
+"3dlut.format.madVR.hdr_to_sdr": |-
+  Converter conteúdo HDR para SDR
+"3dlut.format.mga": |-
+  Pandora (.mga)
+"3dlut.format.png": |-
+  PNG (.png)
+"3dlut.format.spi3d": |-
+  Sony Imageworks (.spi3d)
+"3dlut.frame.title": |-
+  Criar 3D LUT
+"3dlut.hdr.rolloff.diffuse_white": |-
+  Branco difuso (referência 94,38 cd/m²)
+"3dlut.hdr.system_gamma": |-
+  Gama do sistema (referência 1,2)
+"3dlut.holder.assign_preset": |-
+  Atribuir 3D LUT à predefinição:
+"3dlut.holder.out_of_memory": |-
+  %s está sem espaço de armazenamento para 3D LUT (mínimo de %i KB necessários). Apague algumas 3D LUTs de %s para liberar espaço. Consulte a documentação de %s para mais detalhes.
+"3dlut.input.colorspace": |-
+  Espaço de cor de origem
+"3dlut.input.profile": |-
+  Perfil de origem
+"3dlut.install": |-
+  Instalar 3D LUT
+"3dlut.install.failure": |-
+  Falha ao instalar a 3D LUT (erro desconhecido).
+"3dlut.install.success": |-
+  3D LUT instalada com sucesso!
+"3dlut.install.unsupported": |-
+  A instalação de 3D LUT não é suportada para o formato selecionado.
+"3dlut.madvr.colorspace.unsupported": |-
+  O espaço de cor de origem %s com coordenadas primárias de cromaticidade xy vermelho %.4f %.4f, verde %.4f %.4f, azul %.4f %.4f não é suportado pelo madVR para instalação automática. Atribua a 3D LUT manualmente no madVR.
+"3dlut.save_as": |-
+  Salvar 3D LUT como...
+"3dlut.settings": |-
+  Configurações de 3D LUT
+"3dlut.size": |-
+  Resolução da 3D LUT
+"3dlut.tab.enable": |-
+  Ativar aba 3D LUT
+"3dlut.use_abstract_profile": |-
+  Perfil abstrato (“Look”)
+"CMP_Digital_Target-3.cie": |-
+  CMP Digital Target 3
+"CMP_Digital_Target-4.cie": |-
+  CMP Digital Target 4
+"CMYK_IDEAlliance_ControlStrip_2009.ti1": |-
+  CMYK IDEAlliance Control Strip 2009
+"CMYK_IDEAlliance_ISO_12647-7_Control_Wedge_2013.ti1": |-
+  CMYK IDEAlliance ISO 12647-7 Control Wedge 2013
+"CMYK_ISO_12647-7_outer_gamut.ti1": |-
+  CMYK ISO 12647-7 outer gamut
+"ColorChecker.cie": |-
+  ColorChecker
+"ColorCheckerDC.cie": |-
+  ColorChecker DC
+"ColorCheckerPassport.cie": |-
+  ColorChecker Passport
+"ColorCheckerSG.cie": |-
+  ColorChecker SG
+"FograStrip2.ti1": |-
+  Fogra Media Wedge CMYK V2.0
+"FograStrip3.ti1": |-
+  Fogra Media Wedge CMYK V3.0
+"ISO_12646-2008_color_accuracy_and_gray_balance.ti1": |-
+  ISO 12646:2008 color accuracy and gray balance
+"ISO_14861_color_accuracy_RGB318.ti1": |-
+  ISO 14861:2015 color accuracy and gray balance
+"QPcard_201.cie": |-
+  QPcard 201
+"QPcard_202.cie": |-
+  QPcard 202
+"SpyderChecker24.cie": |-
+  SpyderCHECKR24 (D65)
+"SpyderChecker.cie": |-
+  SpyderCHECKR (D65)
+"Untethered": |-
+  Sem vínculo
+"[rgb]TRC": |-
+  Curvas de resposta tonal
+"aborted": |-
+  ...abortado.
+"aborting": |-
+  Abortando, aguarde (isso pode levar alguns segundos)...
+"abstract_profile": |-
+  Perfil abstrato
+"active_matrix_display": |-
+  Monitor de matriz ativa
+"adaptive_mode_unavailable": |-
+  O modo adaptativo está disponível apenas com o ArgyllCMS 1.1.0 RC3 ou superior.
+"add": |-
+  Adicionar...
+"adjust_rolloff": |-
+  Ajustar atenuação (roll-off)
+"advanced": |-
+  Avançado
+"allow_skip_sensor_cal": |-
+  Permitir ignorar a autocalibração do instrumento
+"ambient.measure": |-
+  Medir luz ambiente
+"ambient.measure.color.unsupported": |-
+  %s: Não foi possível determinar a cor da luz ambiente usando este instrumento porque o sensor ambiente parece ser monocromático (obteve apenas uma leitura de nível de luz).
+"ambient.measure.light_level.missing": |-
+  Não foi obtida nenhuma leitura de nível de luz.
+"ambient.set": |-
+  Deseja também definir o nível de luz ambiente para o valor medido?
+"app.client.connect": |-
+  Cliente de script %s:%s conectado
+"app.client.disconnect": |-
+  Cliente de script %s:%s desconectado
+"app.client.ignored": |-
+  Tentativa de conexão do cliente de script %s:%s recusada: %s
+"app.client.network.disallowed": |-
+  Tentativa de conexão do cliente de script %s:%s recusada: clientes de rede não são permitidos.
+"app.confirm_restore_defaults": |-
+  Deseja realmente descartar suas alterações e restaurar os padrões?
+"app.detected": |-
+  %s detectado.
+"app.detected.calibration_loading_disabled": |-
+  %s detectado. Carregamento de calibração desativado.
+"app.detection_lost": |-
+  %s não é mais detectado.
+"app.detection_lost.calibration_loading_enabled": |-
+  %s não é mais detectado. Carregamento de calibração ativado.
+"app.incoming_message": |-
+  Solicitação de script recebida de %s:%s: %s
+"app.incoming_message.invalid": |-
+  Solicitação de script inválida!
+"app.listening": |-
+  Configurando host de script em %s:%s
+"app.otherinstance": |-
+  %s já está em execução.
+"app.otherinstance.notified": |-
+  A instância já em execução foi notificada.
+"apply": |-
+  Aplicar
+"apply_black_output_offset": |-
+  Aplicar compensação de saída do preto (100%)
+"apply_cal": |-
+  Aplicar calibração (vcgt)
+"apply_cal.error": |-
+  Não foi possível aplicar a calibração.
+"archive.create": |-
+  Criar arquivo compactado...
+"archive.import": |-
+  Importar arquivo...
+"archive.include_3dluts": |-
+  Deseja incluir arquivos 3D LUT no pacote (não recomendado, aumenta o tamanho do arquivo)?
+"argyll.debug.warning1": |-
+  Use esta opção apenas se realmente precisar de informações de depuração (por exemplo, para diagnosticar funcionalidades do ArgyllCMS). Em geral, ela é útil apenas para desenvolvedores de software na análise e resolução de problemas. Tem certeza de que deseja ativar a saída de depuração?
+"argyll.debug.warning2": |-
+  Lembre-se de desativar a saída de depuração para o funcionamento normal do software.
+"argyll.dir": |-
+  Diretório de executáveis do ArgyllCMS:
+"argyll.dir.invalid": |-
+  Executáveis do ArgyllCMS não encontrados!
+  Selecione o diretório que contém os arquivos executáveis (possivelmente com prefixo ou sufixo “argyll-” / “-argyll”): %s
+"argyll.use_homebrew": |-
+  Usar instalação do Homebrew (%s)
+"argyll.use_macports": |-
+  Usar instalação do MacPorts (%s)
+"argyll.error.detail": |-
+  Mensagem detalhada de erro do ArgyllCMS:
+"argyll.instrument.configuration_files.install": |-
+  Instalar arquivos de configuração de instrumentos do ArgyllCMS...
+"argyll.instrument.configuration_files.install.success": |-
+  Instalação dos arquivos de configuração de instrumentos do ArgyllCMS concluída.
+"argyll.instrument.configuration_files.uninstall": |-
+  Desinstalar arquivos de configuração de instrumentos do ArgyllCMS...
+"argyll.instrument.configuration_files.uninstall.success": |-
+  Desinstalação dos arquivos de configuração de instrumentos do ArgyllCMS concluída.
+"argyll.instrument.driver.missing": |-
+  O driver do ArgyllCMS para o seu dispositivo de medição parece não estar instalado ou está instalado incorretamente. Verifique se o dispositivo aparece no Gerenciador de Dispositivos do Windows em “Argyll LibUSB-1.0A devices” e (re)instale o driver se necessário. Consulte a documentação para instruções de instalação.
+"argyll.instrument.drivers.install": |-
+  Instalar drivers de instrumentos do ArgyllCMS...
+"argyll.instrument.drivers.install.confirm": |-
+  Você só precisa instalar os drivers específicos do ArgyllCMS se tiver um instrumento de medição que não seja ColorMunki Display, i1 Display Pro, Huey, ColorHug, specbos, spectraval ou K-10.
+
+  Deseja continuar?
+"argyll.instrument.drivers.install.failure": |-
+  Falha na instalação dos drivers de instrumentos do ArgyllCMS.
+"argyll.instrument.drivers.install.restart": |-
+  É necessário desativar a Imposição de Assinatura de Driver para instalar os drivers de instrumentos do ArgyllCMS. Para isso, o sistema precisa ser reiniciado. Selecione “Solução de problemas” na tela que aparecer, depois “Opções avançadas”, “Configurações de inicialização” e, por fim, “Reiniciar”. Na inicialização, selecione “Desabilitar imposição de assinatura de driver”. Após reiniciar, escolha “Instalar drivers de instrumentos do ArgyllCMS...” no menu novamente para instalar os drivers. Se não vir a opção “Solução de problemas”, consulte a seção “Instrument driver installation under Windows” da documentação do DisplayCAL para um método alternativo.
+"argyll.instrument.drivers.uninstall": |-
+  Desinstalar drivers de instrumentos do ArgyllCMS...
+"argyll.instrument.drivers.uninstall.confirm": |-
+  Observação: a desinstalação não afeta drivers de instrumentos em uso no momento, apenas remove o driver do Repositório de Drivers do Windows. Se quiser voltar a um driver fornecido pelo fabricante, será necessário usar o Gerenciador de Dispositivos do Windows para alternar manualmente. Para isso, clique com o botão direito no instrumento e selecione “Atualizar driver...”, depois “Procurar drivers no meu computador”, “Permitir que eu escolha em uma lista de drivers disponíveis no meu computador” e, por fim, selecione o driver do fabricante na lista.
+
+  Deseja continuar?
+"argyll.instrument.drivers.uninstall.failure": |-
+  Falha na desinstalação dos drivers de instrumentos do ArgyllCMS.
+"argyll.instrument.drivers.uninstall.success": |-
+  Desinstalação dos drivers de instrumentos do ArgyllCMS concluída.
+"argyll.malformed_ccxx": |-
+  O ArgyllCMS não pode funcionar enquanto houver arquivos de correção de colorímetro malformados. Eles serão movidos automaticamente para a lixeira.
+"argyll.util.not_found": |-
+  Executável “%s” do ArgyllCMS não encontrado!
+"as_measured": |-
+  Conforme medição
+"audio.lib": |-
+  Módulo de áudio: %s
+"auth": |-
+  Autenticação
+"auth.failed": |-
+  Falha na autenticação.
+"auto": |-
+  Automático
+"auto_optimized": |-
+  Otimizado automaticamente
+"autostart_remove_old": |-
+  Removendo entrada antiga de inicialização automática
+"backing_xyz": |-
+  XYZ de fundo
+"backlight": |-
+  Luz de fundo
+"bitdepth": |-
+  Profundidade de bits
+"black": |-
+  Preto
+"black_lab": |-
+  Preto L*a*b*
+"black_point": |-
+  Ponto preto
+"black_point_compensation": |-
+  Compensação de ponto preto
+"black_point_compensation.3dlut.warning": |-
+  Ao criar uma 3D LUT, a configuração de perfilamento de compensação de ponto preto deve ser desativada, pois ela afeta o funcionamento do ajuste da curva tonal. Deseja desativar a compensação de ponto preto?
+"black_point_compensation.info": |-
+  A compensação de ponto preto evita com eficácia o estouro/esmagamento de pretos, mas reduz a precisão da conversão de cores.
+"black_white": |-
+  Preto e branco
+"black_xyz": |-
+  XYZ do preto
+"blacklevel": |-
+  Nível de preto
+"blue": |-
+  Azul
+"blue_gamma": |-
+  Gama do azul
+"blue_lab": |-
+  Azul L*a*b*
+"blue_matrix_column": |-
+  Coluna da matriz do azul
+"blue_maximum": |-
+  Máximo do azul
+"blue_minimum": |-
+  Mínimo do azul
+"blue_tone_response_curve": |-
+  Curva de resposta tonal do azul
+"blue_xyz": |-
+  XYZ do azul
+"bradford": |-
+  Bradford (recomendação ICC)
+"brightness": |-
+  Brilho
+"browse": |-
+  Procurar...
+"bs": |-
+  Bianco & Schettini
+"bs_pc": |-
+  Bianco & Schettini com restrição de positividade
+"bug_report": |-
+  Relatar um bug...
+"button.calibrate": |-
+  Apenas calibrar
+"button.calibrate_and_profile": |-
+  Calibrar e Criar Perfil
+"button.profile": |-
+  Apenas perfilar
+"cal_extraction_failed": |-
+  Não foi possível extrair os dados de calibração do perfil.
+"calculated_checksum": |-
+  Checksum calculado
+"calibrate_instrument": |-
+  Autocalibração do instrumento
+"calibration": |-
+  Calibração
+"calibration.ambient_viewcond_adjust": |-
+  Ajuste de nível de luz ambiente
+"calibration.ambient_viewcond_adjust.info": |-
+  Para aplicar um ajuste de condição de visualização ao calcular as curvas de calibração, marque a caixa e informe o nível de luz ambiente. Você também pode medir a luz ambiente, se o instrumento suportar.
+"calibration.black_luminance": |-
+  Nível de preto
+"calibration.black_output_offset": |-
+  Compensação de saída do preto
+"calibration.black_point_correction": |-
+  Correção de ponto preto
+"calibration.black_point_correction_choice": |-
+  Você pode desativar a correção de ponto preto para otimizar o nível de preto e a taxa de contraste (recomendado para a maioria dos monitores LCD), ou ativá-la para que o preto tenha o mesmo matiz do ponto branco (recomendado para a maioria dos monitores CRT). Selecione sua preferência de correção de ponto preto.
+"calibration.black_point_rate": |-
+  Taxa
+"calibration.check_all": |-
+  Verificar configurações
+"calibration.complete": |-
+  Calibração concluída!
+"calibration.create_fast_matrix_shaper": |-
+  Criar perfil matricial
+"calibration.create_fast_matrix_shaper_choice": |-
+  Deseja criar um perfil rápido de matriz/shaper a partir das medições de calibração ou apenas calibrar?
+"calibration.do_not_use_video_lut": |-
+  Não usar a tabela de gama da placa de vídeo para aplicar a calibração
+"calibration.do_not_use_video_lut.warning": |-
+  Deseja realmente alterar a configuração recomendada?
+"calibration.embed": |-
+  Incorporar curvas de calibração no perfil
+"calibration.file": |-
+  Configurações
+"calibration.file.invalid": |-
+  O arquivo de configurações escolhido é inválido.
+"calibration.file.none": |-
+  <Nenhum>
+"calibration.incomplete": |-
+  A calibração não foi concluída.
+"calibration.interactive_display_adjustment": |-
+  Ajuste interativo do monitor
+"calibration.interactive_display_adjustment.black_level.crt": |-
+  Selecione “Iniciar medição” e ajuste os controles de brilho e/ou offset RGB do monitor para atingir o nível desejado.
+"calibration.interactive_display_adjustment.black_point.crt": |-
+  Selecione “Iniciar medição” e ajuste os controles de offset RGB do monitor para atingir o ponto preto desejado.
+"calibration.interactive_display_adjustment.check_all": |-
+  Selecione “Iniciar medição” para verificar as configurações gerais.
+"calibration.interactive_display_adjustment.generic_hint.plural": |-
+  Uma boa correspondência é obtida se todas as barras puderem ser levadas à posição marcada no centro.
+"calibration.interactive_display_adjustment.generic_hint.singular": |-
+  Uma boa correspondência é obtida se a barra puder ser levada à posição marcada no centro.
+"calibration.interactive_display_adjustment.start": |-
+  Iniciar medição
+"calibration.interactive_display_adjustment.stop": |-
+  Parar medição
+"calibration.interactive_display_adjustment.white_level.crt": |-
+  Selecione “Iniciar medição” e ajuste os controles de contraste e/ou ganho RGB do monitor para atingir o nível desejado.
+"calibration.interactive_display_adjustment.white_level.lcd": |-
+  Selecione “Iniciar medição” e ajuste o controle de luz de fundo/brilho do monitor para atingir o nível desejado.
+"calibration.interactive_display_adjustment.white_point": |-
+  Selecione “Iniciar medição” e ajuste os controles de temperatura de cor e/ou ganho RGB do monitor para atingir o ponto branco desejado.
+"calibration.load": |-
+  Carregar configurações...
+"calibration.load.handled_by_os": |-
+  O carregamento da calibração é gerenciado pelo sistema operacional.
+"calibration.load_error": |-
+  Não foi possível carregar as curvas de calibração.
+"calibration.load_from_cal": |-
+  Carregar curvas de calibração do arquivo de calibração...
+"calibration.load_from_cal_or_profile": |-
+  Carregar curvas de calibração do arquivo de calibração ou do perfil...
+"calibration.load_from_display_profile": |-
+  Carregar curvas de calibração do perfil atual do dispositivo de vídeo
+"calibration.load_from_display_profiles": |-
+  Carregar calibração do(s) perfil(is) atual(is) do dispositivo de vídeo
+"calibration.load_from_profile": |-
+  Carregar curvas de calibração do perfil...
+"calibration.load_success": |-
+  Curvas de calibração carregadas com sucesso.
+"calibration.loading": |-
+  Carregando curvas de calibração do arquivo...
+"calibration.loading_from_display_profile": |-
+  Carregando curvas de calibração do perfil atual do dispositivo de vídeo...
+"calibration.luminance": |-
+  Nível de branco
+"calibration.lut_viewer.title": |-
+  Curvas
+"calibration.preserve": |-
+  Preservar estado da calibração
+"calibration.preview": |-
+  Visualizar calibração
+"calibration.quality": |-
+  Qualidade da calibração
+"calibration.quality.high": |-
+  Alta
+"calibration.quality.low": |-
+  Baixa
+"calibration.quality.medium": |-
+  Média
+"calibration.quality.ultra": |-
+  Ultra
+"calibration.quality.verylow": |-
+  Muito baixa
+"calibration.reset": |-
+  Redefinir tabela de gama da placa de vídeo
+"calibration.reset_error": |-
+  Não foi possível redefinir a tabela de gama da placa de vídeo.
+"calibration.reset_success": |-
+  tabela de gama da placa de vídeo redefinida com sucesso.
+"calibration.resetting": |-
+  Redefinindo tabela de gama da placa de vídeo para linear...
+"calibration.settings": |-
+  Configurações de calibração
+"calibration.show_actual_lut": |-
+  Mostrar curvas de calibração da placa de vídeo
+"calibration.show_lut": |-
+  Mostrar curvas
+"calibration.skip": |-
+  Avançar para criação de perfil
+"calibration.speed": |-
+  Velocidade da calibração
+"calibration.speed.high": |-
+  Alta
+"calibration.speed.low": |-
+  Baixa
+"calibration.speed.medium": |-
+  Média
+"calibration.speed.veryhigh": |-
+  Muito alta
+"calibration.speed.verylow": |-
+  Muito baixa
+"calibration.start": |-
+  Avançar para calibração
+"calibration.update": |-
+  Atualizar calibração
+"calibration.update_profile_choice": |-
+  Deseja também atualizar as curvas de calibração no perfil existente ou apenas calibrar?
+"calibration.use_linear_instead": |-
+  Usar calibração linear em vez disso
+"calibration.verify": |-
+  Verificar calibração
+"calibration_profiling.complete": |-
+  Calibração e criação de perfil concluídas!
+"calibrationloader.description": |-
+  Define perfis ICC e carrega curvas de calibração para todos os dispositivos de vídeo configurados
+"can_be_used_independently": |-
+  Pode ser usado de forma independente
+"cancel": |-
+  Cancelar
+"cat02": |-
+  CAT02 (do CIECAM02)
+"cat02bs": |-
+  CAT02 (do CIECAM02, modificação Brill & Süsstrunk)
+"cat97s": |-
+  CAT97s (do CIECAM97s)
+"cathode_ray_tube_display": |-
+  Monitor de raios catódicos (CRT)
+"ccmx.use_four_color_matrix_method": |-
+  Minimizar diferença de cromaticidade xy
+"ccss.CCFLFamily_07Feb11": |-
+  Família LCD CCFL (AC, EIZO, HP)
+"ccss.FSI_XM55U_23Jan19": |-
+  Família WOLED, modo de gama SDR Rec. 709 (FSI XM55U/XM65U, LG OLED)
+"ccss.GBrLED_25Jul12": |-
+  LCD GB-r-LED IPS (Dell U2413)
+"ccss.HP_DC3": |-
+  LCD PFS Phosphor WLED IPS, 94% Adobe RGB/90% P3 (HP DreamColor)
+"ccss.HP_DreamColor_Z24x_NewPanel": |-
+  LCD PFS Phosphor WLED IPS, 98% Adobe RGB/96% P3 (HP DreamColor Z24x G2)
+"ccss.HP_ZBOOK": |-
+  LCD PFS Phosphor WLED IPS, 100% Adobe RGB (HP ZBook)
+"ccss.LG OLED 6-Series (i1 Pro 2, ColorMunki Photo)": |-
+  WOLED (LG OLED 6-Series)
+"ccss.MacBookProRetina2016": |-
+  LCD PFS Phosphor WLED IPS, 99% P3 (MacBook Pro Retina 2016)
+"ccss.NEC_64_690E_PA242W_2013-02-28": |-
+  LCD GB-r-LED IPS (NEC PA242W)
+"ccss.OLEDFamily_20Jul12": |-
+  RGB OLED (Sony PVM-2541)
+"ccss.OLEDFamily_28Aug18": |-
+  Família RGB OLED (Sony PVM-2541, Samsung Galaxy S7, Lenovo LEN4140)
+"ccss.PFS_Phosphor_Adobe_RGB_31Jan17": |-
+  LCD PFS Phosphor WLED, 98% Adobe RGB
+"ccss.PFS_Phosphor_Family_31Jan17": |-
+  Família LCD PFS Phosphor WLED
+"ccss.Panasonic VVX17P051J00": |-
+  LCD PFS Phosphor WLED IPS, 94% P3 (Panasonic VVX17P051J00 no Lenovo P70)
+"ccss.PlasmaFamily_20Jul12": |-
+  Plasma
+"ccss.ProjectorFamily_07Feb11": |-
+  Família de projetores (Marantz, HP, Panasonic)
+"ccss.RGBLEDFamily_07Feb11": |-
+  Família LCD RGB LED (HP, SOYO)
+"ccss.RG_Phosphor_Family_13Dec11": |-
+  Família LCD RG Phosphor LED (AUO B156HW01 V.4 no Lenovo W520/W530)
+"ccss.RG_Phosphor_Family_25Jul12": |-
+  Família LCD GB-r-LED/RG Phosphor LED (AUO B156HW01 V.4, Dell U2413)
+"ccss.Samsung Q9 75_ (i1 Pro)": |-
+  LCD Quantum Dot LED (Samsung QLED Q9)
+"ccss.WGCCFLFamily_07Feb11": |-
+  Família LCD CCFL Wide Gamut (NEC PA241W/PA271W)
+"ccss.WLEDFamily_07Feb11": |-
+  Família LCD White LED (AC, LG, Samsung)
+"ccss.WRGB_OLED_LG": |-
+  WOLED, modo de gama SDR Rec. 709 (LG OLED B7)
+"ccxx.ti1": |-
+  Carta de verificação para correção de colorímetro
+"centered": |-
+  Centralizado
+"channel_1_c_xy": |-
+  Canal 1 (C) xy
+"channel_1_gamma_at_50_input": |-
+  Gama do canal 1 em 50% de entrada
+"channel_1_is_linear": |-
+  Canal 1 é linear
+"channel_1_maximum": |-
+  Máximo do canal 1
+"channel_1_minimum": |-
+  Mínimo do canal 1
+"channel_1_r_xy": |-
+  Canal 1 (R) xy
+"channel_1_unique_values": |-
+  Valores únicos do canal 1
+"channel_2_g_xy": |-
+  Canal 2 (G) xy
+"channel_2_gamma_at_50_input": |-
+  Gama do canal 2 em 50% de entrada
+"channel_2_is_linear": |-
+  Canal 2 é linear
+"channel_2_m_xy": |-
+  Canal 2 (M) xy
+"channel_2_maximum": |-
+  Máximo do canal 2
+"channel_2_minimum": |-
+  Mínimo do canal 2
+"channel_2_unique_values": |-
+  Valores únicos do canal 2
+"channel_3_b_xy": |-
+  Canal 3 (B) xy
+"channel_3_gamma_at_50_input": |-
+  Gama do canal 3 em 50% de entrada
+"channel_3_is_linear": |-
+  Canal 3 é linear
+"channel_3_maximum": |-
+  Máximo do canal 3
+"channel_3_minimum": |-
+  Mínimo do canal 3
+"channel_3_unique_values": |-
+  Valores únicos do canal 3
+"channel_3_y_xy": |-
+  Canal 3 (Y) xy
+"channel_4_k_xy": |-
+  Canal 4 (K) xy
+"channels": |-
+  Canais
+"characterization_device_values": |-
+  Valores do dispositivo de caracterização
+"characterization_measurement_values": |-
+  Valores de medição de caracterização
+"characterization_target": |-
+  Alvo de caracterização
+"checking_lut_access": |-
+  Verificando acesso à tabela de gama da placa de vídeo para o monitor %s...
+"checksum": |-
+  Soma de verificação
+"checksum_ok": |-
+  Soma de verificação OK
+"chromatic_adaptation": |-
+  Adaptação cromática...
+"chromatic_adaptation_matrix": |-
+  Matriz de adaptação cromática
+"chromatic_adaptation_transform": |-
+  Transformação de adaptação cromática
+"chromaticity_illuminant_relative": |-
+  Cromaticidade (relativa ao iluminante)
+"chromecast_limitations_warning": |-
+  Observe que a precisão do Chromecast não é tão boa quanto a de um monitor conectado diretamente ou madTPG, devido ao uso de conversão RGB para YCbCr e upscaling pelo Chromecast.
+"cie2012_2": |-
+  CIE 2012 2°
+"cie2015_2": |-
+  CIE 2015 2°
+"clear": |-
+  Limpar
+"close": |-
+  Fechar
+"cmccat97": |-
+  CMCCAT97
+"cmccat2000": |-
+  CMCCAT2000
+"color": |-
+  Cor
+"color_look_up_table": |-
+  Tabela de consulta de cores (CLUT)
+"color_model": |-
+  Modelo de cor
+"color_space_conversion_profile": |-
+  Perfil de conversão de espaço de cor
+"colorant_order": |-
+  Ordem dos corantes
+"colorants_pcs_relative": |-
+  Corantes (relativos ao PCS)
+"colorimeter_correction.create": |-
+  Criar correção de colorímetro...
+"colorimeter_correction.create.details": |-
+  Verifique os campos abaixo e altere-os quando necessário. A descrição também deve conter detalhes importantes (por exemplo, configurações específicas do monitor, observador CIE não padrão ou similares).
+"colorimeter_correction.create.failure": |-
+  Falha ao criar a correção.
+"colorimeter_correction.create.info": |-
+  Para criar uma correção de colorímetro, você precisa primeiro medir as cores de teste necessárias com um espectrofotômetro e, caso queira criar uma matriz de correção em vez de uma correção espectral, também com o colorímetro.
+
+  Como alternativa, você também pode usar medições existentes escolhendo “Procurar...”.
+"colorimeter_correction.create.success": |-
+  Correção criada com sucesso.
+"colorimeter_correction.create.warning": |-
+  Certifique-se de medir o dispositivo de vídeo na sua gama nativa e não restringi-lo artificialmente (por modos de emulação ou meios semelhantes) ao criar uma correção de colorímetro.
+"colorimeter_correction.file.none": |-
+  Nenhum
+"colorimeter_correction.import": |-
+  Importar correções de colorímetro de outros softwares de criação de perfil de vídeo...
+"colorimeter_correction.import.choose": |-
+  Escolha o arquivo de correção de colorímetro para importar.
+"colorimeter_correction.import.failure": |-
+  Não foi possível importar nenhuma correção de colorímetro.
+"colorimeter_correction.import.partial_warning": |-
+  Não foi possível importar todas as correções de colorímetro de %s. %i de %i entradas precisaram ser ignoradas.
+"colorimeter_correction.import.success": |-
+  Correções de colorímetro e/ou modos de medição foram importados com sucesso dos seguintes softwares:
+
+  %s
+"colorimeter_correction.info": |-
+  Informações da correção de colorímetro
+"colorimeter_correction.instrument_mismatch": |-
+  A correção de colorímetro selecionada não é adequada para o instrumento selecionado.
+"colorimeter_correction.upload": |-
+  Enviar correção de colorímetro...
+"colorimeter_correction.upload.confirm": |-
+  Deseja enviar a correção de colorímetro para o banco de dados online (recomendado)? Qualquer arquivo enviado será considerado em domínio público, para que possa ser usado livremente.
+"colorimeter_correction.upload.deny": |-
+  Esta correção de colorímetro não pode ser enviada.
+"colorimeter_correction.upload.exists": |-
+  A correção de colorímetro já existe no banco de dados.
+"colorimeter_correction.upload.failure": |-
+  A correção não pôde ser inserida no banco de dados online.
+"colorimeter_correction.upload.success": |-
+  A correção foi enviada com sucesso para o banco de dados online.
+"colorimeter_correction.web_check": |-
+  Verificar online por correção de colorímetro...
+"colorimeter_correction.web_check.choose": |-
+  As seguintes correções de colorímetro para o monitor e o instrumento selecionados foram encontradas:
+"colorimeter_correction.web_check.failure": |-
+  Nenhuma correção de colorímetro para o monitor e o instrumento selecionados foi encontrada.
+"colorimeter_correction.web_check.info": |-
+  Observe que todas as correções de colorímetro foram enviadas por vários usuários, e a utilidade delas para o seu caso específico cabe a você avaliar. Elas podem ou não melhorar a precisão absoluta do seu colorímetro com o seu monitor.
+"colorimeter_correction_matrix_file": |-
+  Correção
+"colorimeter_correction_matrix_file.choose": |-
+  Escolher correção de colorímetro...
+"colorimetric_intent_image_state": |-
+  Estado colorimétrico da imagem
+"colors_pcs_relative": |-
+  Cores (relativas ao PCS)
+"colorspace": |-
+  Espaço de cor
+"colorspace.show_outline": |-
+  Mostrar contorno
+"commandline": |-
+  Linha de comando:
+"commands": |-
+  Comandos
+"comparison_profile": |-
+  Perfil de comparação
+"comport_detected": |-
+  Foi detectada uma alteração na configuração do instrumento/porta.
+"compression.gzip": |-
+  Compressão GZIP
+"computer.name": |-
+  Nome do computador
+"connected.to.at": |-
+  Conectado a %s em %s:%s
+"connecting.to": |-
+  Conectando a %s:%s...
+"connection.broken": |-
+  Conexão interrompida
+"connection.established": |-
+  Conexão estabelecida
+"connection.fail": |-
+  Erro de conexão (%s)
+"connection.fail.http": |-
+  Erro HTTP %s
+"connection.waiting": |-
+  Aguardando conexão em
+"continue": |-
+  Continuar
+"contrast": |-
+  Contraste
+"contribute": |-
+  Contribuir
+"converting": |-
+  Convertendo
+"copyright": |-
+  Copyright
+"corrected": |-
+  corrigido
+"create_profile": |-
+  Criar perfil a partir dos dados de medição...
+"create_profile_from_edid": |-
+  Criar perfil a partir dos dados EDID...
+"created": |-
+  Criado
+"creator": |-
+  Criador
+"current": |-
+  Atual
+"custom": |-
+  Personalizado
+"cyan": |-
+  Ciano
+"d3-e4-s2-g28-m0-b0-f0.ti1": |-
+  Carta de verificação pequena para perfis de matriz
+"d3-e4-s3-g52-m3-b0-f0.ti1": |-
+  Carta de verificação padrão
+"d3-e4-s4-g52-m4-b0-f0.ti1": |-
+  Carta de verificação pequena para perfis LUT
+"d3-e4-s5-g52-m5-b0-f0.ti1": |-
+  Carta de verificação estendida para perfis LUT
+"d3-e4-s9-g52-m9-b0-f0.ti1": |-
+  Carta de verificação grande para perfis LUT
+"d3-e4-s17-g52-m17-b0-f0.ti1": |-
+  Carta de verificação muito grande para perfis LUT
+"deactivated": |-
+  desativado
+"default": |-
+  Padrão
+"default.icc": |-
+  Padrão (Gama 2.2)
+"default_crt": |-
+  CRT padrão
+"default_rendering_intent": |-
+  Intenção de renderização padrão
+"delete": |-
+  Excluir
+"delta_e_2000_to_blackbody_locus": |-
+  ΔE 2000 até o lugar geométrico do corpo negro
+"delta_e_2000_to_daylight_locus": |-
+  ΔE 2000 até o lugar geométrico da luz do dia
+"delta_e_to_locus": |-
+  ΔE*00 até o lugar geométrico de %s
+"description": |-
+  Descrição
+"description_ascii": |-
+  Descrição (ASCII)
+"description_macintosh": |-
+  Descrição (Macintosh)
+"description_unicode": |-
+  Descrição (Unicode)
+"deselect_all": |-
+  Desmarcar tudo
+"detect_displays_and_ports": |-
+  Detectar dispositivos de vídeo e instrumentos
+"device": |-
+  Dispositivo
+"device.name.placeholder": |-
+  <Nome do dispositivo>
+"device_color_components": |-
+  Componentes de cor do dispositivo
+"device_manager.launch": |-
+  Abrir Gerenciador de Dispositivos
+"device_manufacturer_name": |-
+  Nome do fabricante do dispositivo
+"device_manufacturer_name_ascii": |-
+  Nome do fabricante do dispositivo (ASCII)
+"device_manufacturer_name_macintosh": |-
+  Nome do fabricante do dispositivo (Macintosh)
+"device_manufacturer_name_unicode": |-
+  Nome do fabricante do dispositivo (Unicode)
+"device_model_name": |-
+  Nome do modelo do dispositivo
+"device_model_name_ascii": |-
+  Nome do modelo do dispositivo (ASCII)
+"device_model_name_macintosh": |-
+  Nome do modelo do dispositivo (Macintosh)
+"device_model_name_unicode": |-
+  Nome do modelo do dispositivo (Unicode)
+"device_to_pcs_intent_0": |-
+  Dispositivo para PCS: Intenção 0
+"device_to_pcs_intent_1": |-
+  Dispositivo para PCS: Intenção 1
+"device_to_pcs_intent_2": |-
+  Dispositivo para PCS: Intenção 2
+"devicelink_profile": |-
+  Perfil de ligação de dispositivo (DeviceLink)
+"dialog.argyll.notfound.choice": |-
+  O ArgyllCMS, motor de cores necessário para executar o DisplayCAL, não parece estar instalado neste computador. Deseja baixá-lo automaticamente ou localizá-lo manualmente?
+"dialog.cal_info": |-
+  O arquivo de calibração “%s” será usado. Deseja continuar?
+"dialog.confirm_cancel": |-
+  Deseja realmente cancelar?
+"dialog.confirm_delete": |-
+  Deseja realmente excluir o(s) arquivo(s) selecionado(s)?
+"dialog.confirm_overwrite": |-
+  O arquivo “%s” já existe. Deseja sobrescrevê-lo?
+"dialog.confirm_uninstall": |-
+  Deseja realmente desinstalar o(s) arquivo(s) selecionado(s)?
+"dialog.current_cal_warning": |-
+  As curvas de calibração atuais serão usadas. Deseja continuar?
+"dialog.do_not_show_again": |-
+  Não mostrar esta mensagem novamente
+"dialog.enter_password": |-
+  Digite sua senha.
+"dialog.install_profile": |-
+  Deseja instalar o perfil “%s” e defini-lo como padrão para o monitor “%s”?
+"dialog.linear_cal_info": |-
+  Serão usadas curvas de calibração lineares. Deseja continuar?
+"dialog.load_cal": |-
+  Carregar configurações
+"dialog.select_argyll_version": |-
+  Foi encontrada a versão %s do ArgyllCMS. A versão selecionada atualmente é %s. Deseja usar a versão mais recente?
+"dialog.set_argyll_bin": |-
+  Localize o diretório onde estão os executáveis do ArgyllCMS.
+"dialog.set_profile_save_path": |-
+  Criar diretório de perfis “%s” aqui:
+"dialog.set_testchart": |-
+  Escolher arquivo de carta de teste
+"dialog.ti3_no_cal_info": |-
+  Os dados de medição não contêm curvas de calibração. Deseja realmente continuar?
+"digital_camera": |-
+  Câmera digital
+"digital_cinema_projector": |-
+  Projetor de cinema digital
+"digital_motion_picture_camera": |-
+  Câmera cinematográfica digital
+"direction.backward": |-
+  PCS → B2A → dispositivo
+"direction.backward.inverted": |-
+  PCS ← B2A ← dispositivo
+"direction.forward": |-
+  Dispositivo → A2B → PCS
+"direction.forward.inverted": |-
+  Dispositivo ← A2B ← PCS
+"directory": |-
+  Diretório
+"disconnected.from": |-
+  Desconectado de %s:%s
+"display": |-
+  Monitor
+"display-instrument": |-
+  Monitor e instrumento
+"display.connection.type": |-
+  Conexão
+"display.levels_issue_detected": |-
+  A diferença de luminância medida entre os níveis RGB 0 e 16 está abaixo de 0,02 cd/m², indicando recorte (clipping). Provavelmente a configuração de níveis de entrada e/ou nível de preto do dispositivo de vídeo está incorreta, e/ou a configuração de níveis de saída do driver gráfico está errada.
+
+  Se o seu dispositivo de vídeo tiver um ajuste para níveis de entrada, defina-o para RGB faixa completa (0–255). Se não tiver esse ajuste, configure o driver gráfico para saída de faixa limitada (16–235). Selecione “Tentar novamente” após fazer qualquer uma das alterações.
+
+  Se nem o monitor nem o driver gráfico tiverem um ajuste de faixa, você também pode corrigir os níveis de saída usando a tabela de gama da placa de vídeo clicando em “Continuar”, mas observe que essa é a solução menos recomendada.
+"display.manufacturer": |-
+  Fabricante do dispositivo de vídeo
+"display.output": |-
+  Saída #
+"display.primary": |-
+  (Principal)
+"display.properties": |-
+  Propriedades do dispositivo de vídeo
+"display.reset.info": |-
+  Restaure o dispositivo de vídeo para os padrões de fábrica e, em seguida, ajuste o brilho para um nível confortável.
+"display.settings": |-
+  Configurações do dispositivo de vídeo
+"display.tech": |-
+  Tecnologia do monitor
+"display.tech.CRT": |-
+  CRT
+"display.tech.DLP Projector": |-
+  Projetor DLP
+"display.tech.DLP Projector RGB Filter Wheel": |-
+  Projetor DLP com roda de filtros RGB
+"display.tech.DLP Projector RGBCMY Filter Wheel": |-
+  Projetor DLP com roda de filtros RGBCMY
+"display.tech.DLP Projector RGBW Filter Wheel": |-
+  Projetor DLP com roda de filtros RGBW
+"display.tech.DPL Projector RGBW Filter Wheel": |-
+  Projetor DLP com roda de filtros RGBW
+"display.tech.LCD": |-
+  LCD
+"display.tech.LCD CCFL": |-
+  LCD CCFL
+"display.tech.LCD CCFL IPS": |-
+  LCD CCFL IPS
+"display.tech.LCD CCFL TFT": |-
+  LCD CCFL TFT
+"display.tech.LCD CCFL PVA": |-
+  LCD CCFL PVA
+"display.tech.LCD CCFL VPA": |-
+  LCD CCFL PVA
+"display.tech.LCD CCFL Wide Gamut": |-
+  LCD CCFL Wide Gamut
+"display.tech.LCD CCFL Wide Gamut IPS": |-
+  LCD CCFL Wide Gamut IPS
+"display.tech.LCD CCFL Wide Gamut TFT": |-
+  LCD CCFL Wide Gamut TFT
+"display.tech.LCD CCFL Wide Gamut PVA": |-
+  LCD CCFL Wide Gamut PVA
+"display.tech.LCD CCFL Wide Gamut VPA": |-
+  LCD CCFL Wide Gamut PVA
+"display.tech.LCD GB-R Phosphor": |-
+  LCD GB-r-LED
+"display.tech.LCD GB-R Phosphor IPS": |-
+  LCD GB-r-LED IPS
+"display.tech.LCD GB-R Phosphor TFT": |-
+  LCD GB-r-LED TFT
+"display.tech.LCD GB-R Phosphor PVA": |-
+  LCD GB-r-LED PVA
+"display.tech.LCD GB-R Phosphor VPA": |-
+  LCD GB-r-LED PVA
+"display.tech.LCD PFS Phosphor": |-
+  LCD PFS Phosphor WLED
+"display.tech.LCD PFS Phosphor IPS": |-
+  LCD PFS Phosphor WLED IPS
+"display.tech.LCD PFS Phosphor TFT": |-
+  LCD PFS Phosphor WLED TFT
+"display.tech.LCD PFS Phosphor PVA": |-
+  LCD PFS Phosphor WLED PVA
+"display.tech.LCD PFS Phosphor VPA": |-
+  LCD PFS Phosphor WLED PVA
+"display.tech.LCD RG Phosphor": |-
+  LCD RG Phosphor LED
+"display.tech.LCD RG Phosphor IPS": |-
+  LCD RG Phosphor LED IPS
+"display.tech.LCD RG Phosphor TFT": |-
+  LCD RG Phosphor LED TFT
+"display.tech.LCD RG Phosphor PVA": |-
+  LCD RG Phosphor LED PVA
+"display.tech.LCD RG Phosphor VPA": |-
+  LCD RG Phosphor LED PVA
+"display.tech.LCD RGB LED": |-
+  LCD RGB LED
+"display.tech.LCD RGB LED IPS": |-
+  LCD RGB LED IPS
+"display.tech.LCD RGB LED TFT": |-
+  LCD RGB LED TFT
+"display.tech.LCD RGB LED PVA": |-
+  LCD RGB LED PVA
+"display.tech.LCD RGB LED VPA": |-
+  LCD RGB LED PVA
+"display.tech.LCD White LED": |-
+  LCD White LED
+"display.tech.LCD White LED IPS": |-
+  LCD White LED IPS
+"display.tech.LCD White LED TFT": |-
+  LCD White LED TFT
+"display.tech.LCD White LED PVA": |-
+  LCD White LED PVA
+"display.tech.LCD White LED VPA": |-
+  LCD White LED PVA
+"display.tech.LED AMOLED": |-
+  AMOLED
+"display.tech.LED OLED": |-
+  OLED
+"display.tech.LED WOLED": |-
+  WOLED
+"display.tech.Plasma": |-
+  Plasma
+"display.tech.Unknown": |-
+  Desconhecido
+"display_detected": |-
+  Foi detectada uma alteração na configuração do dispositivo de vídeo.
+"display_device_profile": |-
+  Perfil do dispositivo de vídeo
+"display_lut.link": |-
+  Vincular/desvincular monitor e acesso à tabela de gama da placa de vídeo
+"display_peak_luminance": |-
+  Luminância de pico alvo
+"display_profile.not_detected": |-
+  Nenhum perfil atual detectado para o monitor “%s”
+"display_short": |-
+  Dispositivo de vídeo (abreviado)
+"displayport": |-
+  DisplayPort
+"displays.identify": |-
+  Identificar dispositivos de vídeo
+"dlp_screen": |-
+  Tela DLP
+"donation_header": |-
+  Seu apoio é muito bem-vindo!
+"donation_message": |-
+  Se você quiser apoiar o desenvolvimento, a assistência técnica e a continuidade do DisplayCAL e do ArgyllCMS, considere fazer uma contribuição financeira. Como o DisplayCAL não seria útil sem o ArgyllCMS, todas as contribuições recebidas para o DisplayCAL serão divididas entre os dois projetos.
+
+  Para uso pessoal leve e não comercial, uma contribuição única pode ser adequada. Se você usa o DisplayCAL profissionalmente, uma contribuição anual ou mensal fará muita diferença para garantir que ambos os projetos continuem disponíveis.
+
+  Obrigado a todos os colaboradores!
+"download": |-
+  Baixar
+"download.fail": |-
+  Falha no download:
+"download.fail.empty_response": |-
+  Falha no download: %s retornou um documento vazio.
+"download.fail.wrong_size": |-
+  Falha no download: o arquivo não tem o tamanho esperado de %s bytes (recebidos %s bytes).
+"download.retrying": |-
+  Tentando baixar novamente (%i/%i) em %.1f s...
+"archive.extract.fail.delete": |-
+  Falha ao extrair o arquivo compactado, excluindo o arquivo: %s
+"download_install": |-
+  Baixar e instalar
+"downloading": |-
+  Baixando
+"drift_compensation.blacklevel": |-
+  Compensação de deriva do nível de preto
+"drift_compensation.blacklevel.info": |-
+  A compensação de deriva do nível de preto tenta conter desvios de medição causados pela deriva de calibração de preto de um instrumento em aquecimento. Para isso, uma amostra de teste preta é medida periodicamente, o que aumenta o tempo total das medições. Muitos colorímetros têm compensação de temperatura integrada, caso em que a compensação de deriva do nível de preto não deve ser necessária, mas a maioria dos espectrofotômetros não tem compensação de temperatura.
+"drift_compensation.whitelevel": |-
+  Compensação de deriva do nível de branco
+"drift_compensation.whitelevel.info": |-
+  A compensação de derivação do nível de branco tenta conter desvios de medição causados por variações de luminância de um monitor em aquecimento. Para isso, uma amostra de teste branca é medida periodicamente, o que aumenta o tempo total das medições.
+"dry_run": |-
+  Simulação (dry run)
+"dry_run.end": |-
+  Simulação encerrada.
+"dry_run.info": |-
+  Simulação. Verifique o registro para ver a linha de comando.
+"duration": |-
+  Duração
+"dvi": |-
+  DVI
+"dye_sublimation_printer": |-
+  Impressora por sublimação
+"edid.crc32": |-
+  Soma de verificação EDID CRC32
+"edid.serial": |-
+  Número de série EDID
+"elapsed_time": |-
+  Tempo decorrido
+"electrophotographic_printer": |-
+  Impressora eletrofotográfica
+"electrostatic_printer": |-
+  Impressora eletrostática
+"enable_argyll_debug": |-
+  Ativar saída de depuração do ArgyllCMS
+"enable_spyder2": |-
+  Ativar colorímetro Spyder 2...
+"enable_spyder2_failure": |-
+  Não foi possível ativar o Spyder 2. Instale o software do Spyder 2 manualmente se ainda não estiver instalado e execute este comando novamente.
+"enable_spyder2_success": |-
+  Spyder 2 ativado com sucesso.
+"entries": |-
+  Entradas
+"enumerate_ports.auto": |-
+  Detectar instrumentos automaticamente
+"enumerating_displays_and_comports": |-
+  Enumerando dispositivos de vídeo e portas de comunicação...
+"environment": |-
+  Ambiente
+"error": |-
+  Erro
+"error.access_denied.write": |-
+  Você não tem permissão de escrita em %s
+"error.already_exists": |-
+  O nome “%s” não pode ser usado porque já existe outro objeto com o mesmo nome. Escolha outro nome ou outro diretório.
+"error.autostart_creation": |-
+  Falha ao criar a entrada de inicialização automática para %s carregar as curvas de calibração no login.
+"error.autostart_remove_old": |-
+  Não foi possível remover a entrada antiga de inicialização automática que carrega as curvas de calibração no login: %s
+"error.autostart_system": |-
+  Não foi possível criar a entrada de inicialização automática em nível de sistema, pois o diretório de inicialização automática do sistema não pôde ser determinado.
+"error.autostart_user": |-
+  Não foi possível criar a entrada de inicialização automática do usuário, pois o diretório de inicialização automática do usuário não pôde ser determinado.
+"error.cal_extraction": |-
+  Não foi possível extrair a calibração de “%s”.
+"error.calibration.file_missing": |-
+  O arquivo de calibração “%s” está faltando.
+"error.calibration.file_not_created": |-
+  Nenhum arquivo de calibração foi criado.
+"error.copy_failed": |-
+  Não foi possível copiar o arquivo “%s” para “%s”.
+"error.deletion": |-
+  Ocorreu um erro ao mover arquivos para %s. Alguns arquivos podem não ter sido removidos.
+"error.dir_creation": |-
+  Não foi possível criar o diretório “%s”. Pode haver restrições de acesso. Permita a escrita ou escolha outro diretório.
+"error.dir_notdir": |-
+  Não foi possível criar o diretório “%s”, pois já existe outro objeto com o mesmo nome. Escolha outro diretório.
+"error.file.create": |-
+  Não foi possível criar o arquivo “%s”.
+"error.file.open": |-
+  Não foi possível abrir o arquivo “%s”.
+"error.file_type_unsupported": |-
+  Tipo de arquivo não suportado.
+"error.generic": |-
+  Ocorreu um erro interno.
+
+  Código do erro: %s
+  Mensagem de erro: %s
+"error.luminance.invalid": |-
+  A luminância de pico medida é inválida. Certifique-se de que o sensor do instrumento não esteja obstruído e remova qualquer tampa protetora (se houver).
+"error.luminance.not_monotonically_increasing": |-
+  A resposta de luminância medida não é monotonicamente crescente (falha do dispositivo ou do instrumento). Não é possível gerar curvas de resposta tonal.
+"error.malformed_cgats": |-
+  O arquivo %s “%s” está malformado.
+"error.measurement.file_invalid": |-
+  O arquivo de medição “%s” é inválido.
+"error.measurement.file_missing": |-
+  O arquivo de medição “%s” está faltando.
+"error.measurement.file_not_created": |-
+  Nenhum arquivo de medição foi criado.
+"error.measurement.missing_spectral": |-
+  O arquivo de medição não contém valores espectrais.
+"error.measurement.one_colorimeter": |-
+  É necessária exatamente uma medição de colorímetro.
+"error.measurement.one_reference": |-
+  É necessária exatamente uma medição de referência.
+"error.no_files_extracted_from_archive": |-
+  Nenhum arquivo foi extraído de “%s”.
+"error.not_a_session_archive": |-
+  O arquivo “%s” não parece ser um arquivo de sessão.
+"error.profile.file_missing": |-
+  O perfil “%s” está faltando.
+"error.profile.file_not_created": |-
+  Nenhum perfil foi criado.
+"error.source_dest_same": |-
+  O perfil de origem e o de destino são iguais.
+"error.spyderx.black_cal_offsets_too_high": |-
+  Os offsets de autocalibração do instrumento estão altos demais. Certifique-se de que nenhuma luz incida no sensor durante a autocalibração do instrumento (encaixe bem a tampa).
+"error.testchart.creation_failed": |-
+  Não foi possível criar o arquivo de Carta de verificação “%s”. Pode haver restrições de acesso ou o arquivo de origem não existe.
+"error.testchart.invalid": |-
+  O arquivo de Carta de verificação “%s” é inválido.
+"error.testchart.missing": |-
+  O arquivo de Carta de verificação “%s” está faltando.
+"error.testchart.missing_fields": |-
+  O arquivo de Carta de verificação “%s” não contém campos obrigatórios: %s
+"error.testchart.read": |-
+  Não foi possível ler o arquivo de Carta de verificação “%s”.
+"error.tmp_creation": |-
+  Não foi possível criar o diretório temporário de trabalho.
+"error.trashcan_unavailable": |-
+  %s não está disponível. Nenhum arquivo foi removido.
+"errors.none_found": |-
+  Nenhum erro encontrado.
+"estimated_measurement_time": |-
+  Tempo estimado de medição: aproximadamente %s hora(s) e %s minutos
+"exceptions": |-
+  Exceções...
+"executable": |-
+  Executável
+"export": |-
+  Exportar...
+"extra_args": |-
+  Definir argumentos adicionais de linha de comando...
+"factory_default": |-
+  Padrão de fábrica
+"failure": |-
+  ...falhou!
+"ffp_insertion": |-
+  Inserção de padrão em tela cheia
+"file.hash.malformed": |-
+  A integridade de %s não pode ser verificada porque o arquivo de soma de verificação está malformado.
+"file.hash.missing": |-
+  A integridade de %s não pode ser verificada porque ele não tem uma entrada no arquivo de soma de verificação.
+"file.hash.verification.fail": |-
+  Falha na verificação da soma de verificação para %s:
+
+  Esperado: %s
+  Atual: %s
+"file.invalid": |-
+  Arquivo inválido.
+"file.missing": |-
+  O arquivo “%s” não existe.
+"file.notfile": |-
+  “%s” não é um arquivo.
+"file.select": |-
+  Selecionar arquivo
+"filename": |-
+  Nome do arquivo
+"filename.upload": |-
+  Nome do arquivo de envio
+"filetype.7z": |-
+  Arquivos 7-Zip
+"filetype.any": |-
+  Qualquer tipo de arquivo
+"filetype.cal": |-
+  Arquivos de calibração (*.cal)
+"filetype.cal_icc": |-
+  Arquivos de calibração e perfil (*.cal;*.icc;*.icm)
+"filetype.ccmx": |-
+  Matrizes de correção/amostras espectrais de calibração (*.ccmx;*.ccss)
+"filetype.html": |-
+  Arquivos HTML (*.html;*.htm)
+"filetype.icc": |-
+  Arquivos de perfil (*.icc;*.icm)
+"filetype.icc_mpp": |-
+  Arquivos de perfil (*.icc;*.icm;*.mpp)
+"filetype.icc_ti1_ti3": |-
+  Arquivos de Carta de verificação (*.icc;*.icm;*.ti1;*.ti3)
+"filetype.icc_ti3": |-
+  Arquivos de medição (*.icc;*.icm;*.ti3)
+"filetype.log": |-
+  Arquivos de registro (*.log)
+"filetype.png": |-
+  Portable Network Graphics (*.png)
+"filetype.tgz": |-
+  Arquivo TAR compactado
+"filetype.ti1": |-
+  Arquivos de Carta de verificação (*.ti1)
+"filetype.ti1_ti3_txt": |-
+  Arquivos de Carta de verificação (*.ti1), arquivos de medição (*.ti3;*.txt)
+"filetype.ti3": |-
+  Arquivos de medição (*.ti3)
+"filetype.tif": |-
+  Tagged Image File (*.tif)
+"filetype.txt": |-
+  DeviceCorrections.txt
+"filetype.vrml": |-
+  Arquivos VRML (*.wrl)
+"filetype.x3d": |-
+  Arquivos X3D (*.x3d)
+"filetype.zip": |-
+  Arquivos ZIP
+"film_scanner": |-
+  Scanner de filme
+"film_writer": |-
+  Gravador de filme
+"finish": |-
+  Concluir
+"fix_output_levels_using_vcgt": |-
+  Corrigir níveis de saída usando a tabela de gama da placa de vídeo
+"flare": |-
+  Reflexo parasita (flare)
+"flexography": |-
+  Flexografia
+"focal_plane_colorimetry_estimates": |-
+  Estimativas de colorimetria no plano focal
+"forced": |-
+  forçado
+"format.select": |-
+  Selecione o formato desejado.
+"fullscreen.message": |-
+  Modo tela cheia ativado.
+  Pressione ESC para sair da tela cheia.
+"fullscreen.osx.warning": |-
+  Se você entrar no modo tela cheia usando o botão de zoom na barra de título da janela, pressione CMD + TAB para voltar ao modo normal após fechar a janela. Como alternativa, você pode ir para tela cheia clicando duas vezes na barra de título ou mantendo a tecla OPTION pressionada ao clicar no botão de zoom.
+"gamap.default_intent": |-
+  Intenção de renderização padrão
+"gamap.intents.a": |-
+  Colorimétrica absoluta
+"gamap.intents.aa": |-
+  Aparência absoluta
+"gamap.intents.aw": |-
+  Colorimétrica absoluta com escalonamento de ponto branco
+"gamap.intents.la": |-
+  Aparência com luminância compatível
+"gamap.intents.lp": |-
+  Aparência perceptual com preservação de luminância
+"gamap.intents.ms": |-
+  Preservar saturação
+"gamap.intents.p": |-
+  Perceptual
+"gamap.intents.pa": |-
+  Aparência perceptual
+"gamap.intents.r": |-
+  Colorimétrica relativa
+"gamap.intents.s": |-
+  Saturação
+"gamap.out_viewcond": |-
+  Condições de visualização de destino
+"gamap.perceptual": |-
+  Mapeamento de gama para intenção perceptual
+"gamap.profile": |-
+  Perfil de origem
+"gamap.saturation": |-
+  Mapeamento de gama para intenção de saturação
+"gamap.src_viewcond": |-
+  Condições de visualização de origem
+"gamap.viewconds.cx": |-
+  Transparências em folha avulsa em mesa de visualização
+"gamap.viewconds.jd": |-
+  Projetor em ambiente escuro
+"gamap.viewconds.jm": |-
+  Projetor em ambiente com pouca luz
+"gamap.viewconds.mb": |-
+  Monitor em ambiente de trabalho claro
+"gamap.viewconds.md": |-
+  Monitor em ambiente de trabalho escurecido
+"gamap.viewconds.mt": |-
+  Monitor em ambiente de trabalho típico
+"gamap.viewconds.ob": |-
+  Cena original — exterior iluminado
+"gamap.viewconds.pc": |-
+  Ambiente crítico de avaliação de impressão (ISO-3664 P1)
+"gamap.viewconds.pcd": |-
+  Photo CD — cena original ao ar livre
+"gamap.viewconds.pe": |-
+  Ambiente de avaliação de impressão (CIE 116-1995)
+"gamap.viewconds.pp": |-
+  Impressão reflexiva prática (ISO-3664 P2)
+"gamap.viewconds.tv": |-
+  Estúdio de televisão/cinema
+"gamapframe.title": |-
+  Opções avançadas de mapeamento de gama
+"gamut": |-
+  Gama
+"gamut.coverage": |-
+  Cobertura de gama
+"gamut.view.create": |-
+  Gerando visualizações de gama...
+"gamut.volume": |-
+  Volume de gama
+"gamut_mapping.ciecam02": |-
+  Mapeamento de gama CIECAM02
+"gamut_mapping.mode": |-
+  Modo de mapeamento de gama
+"gamut_mapping.mode.b2a": |-
+  PCS-para-dispositivo
+"gamut_mapping.mode.inverse_a2b": |-
+  Inverso dispositivo-para-PCS
+"gamut_plot.tooltip": |-
+  Clique e arraste o mouse dentro do gráfico para mover a visualização, ou aplique zoom com a roda do mouse e +/-. Clique duplo redefine a visualização.
+"generic_name_value_data": |-
+  Dados genéricos nome-valor
+"geometry": |-
+  Geometria
+"glossy": |-
+  Brilhante
+"go_to": |-
+  Ir para %s
+"go_to_website": |-
+  Ir para o site
+"gravure": |-
+  Rotogravura
+"gray_tone_response_curve": |-
+  Curva de resposta tonal de cinza
+"grayscale": |-
+  escala de cinza
+"green": |-
+  Verde
+"green_gamma": |-
+  Gama do verde
+"green_lab": |-
+  L*a*b* do verde
+"green_matrix_column": |-
+  Coluna da matriz do verde
+"green_maximum": |-
+  Máximo do verde
+"green_minimum": |-
+  Mínimo do verde
+"green_tone_response_curve": |-
+  Curva de resposta tonal do verde
+"green_xyz": |-
+  XYZ do verde
+"grid_steps": |-
+  Passos da grade
+"hdmi": |-
+  HDMI
+"hdr_maxcll": |-
+  Nível máximo de luz do conteúdo
+"hdr_mincll": |-
+  Nível mínimo de luz do conteúdo
+"header": |-
+  Calibração e caracterização de monitor com tecnologia ArgyllCMS
+"help_support": |-
+  Ajuda e suporte...
+"host.invalid.lookup_failed": |-
+  Host inválido (falha na resolução de endereço)
+"hpe_d65": |-
+  Hunt-Pointer-Estevez (HPE), iluminante D65
+"hpe_e": |-
+  Hunt-Pointer-Estevez (HPE), iluminante E
+"hue": |-
+  Matiz
+"icc_absolute_colorimetric": |-
+  Colorimétrica absoluta ICC
+"icc_version": |-
+  Versão ICC
+"if_available": |-
+  se disponível
+"illuminant": |-
+  Iluminante
+"illuminant_relative_cct": |-
+  CCT relativo ao iluminante
+"illuminant_relative_lab": |-
+  L*a*b* relativo ao iluminante
+"illuminant_relative_xyz": |-
+  XYZ relativo ao iluminante
+"illuminant_xyz": |-
+  XYZ do iluminante
+"illumination": |-
+  Iluminação
+"in": |-
+  Em
+"info.3dlut_settings": |-
+  Uma <font weight='bold'>3D LUT</font> (LUT = Look Up Table) ou perfil de ligação de dispositivo ICC pode ser usado por aplicativos compatíveis com 3D LUT ou perfil de ligação de dispositivo ICC para <font weight='bold'>correção completa de cor do monitor</font>.
+
+  <font weight='bold'>Criando várias 3D LUTs (adicionais) a partir de um perfil existente</font>
+  Com o perfil desejado selecionado em “Configurações”, desmarque a caixa “Criar 3D LUT após a criação de perfil”.
+
+  <font weight='bold'>Escolhendo o espaço de cor de origem e a curva de resposta tonal corretos</font>
+  Para 3D LUTs e perfis de ligação de dispositivo ICC, o espaço de cor de origem e a curva de resposta tonal precisam ser definidos antecipadamente e passam a fazer parte fixa da transformação global de cor (ao contrário dos perfis de dispositivo ICC, que são vinculados dinamicamente em tempo real). Como exemplo, materiais de vídeo HD costumam ser masterizados conforme o padrão Rec. 709, com gama de potência pura em torno de 2.2–2.4 (relativa com deslocamento de saída de preto de 100%) ou curva de resposta tonal Rec. 1886 (absoluta com deslocamento de saída de preto de 0%). Uma divisão entre algo semelhante ao Rec. 1886 e gama pura também é possível definindo o deslocamento de saída de preto entre 0% e 100%.
+
+  <font weight='bold'>Gama “absoluta” vs. “relativa”</font>
+  Para acomodar um nível de preto diferente de zero de um monitor real, a curva de resposta tonal precisa ser deslocada e escalonada de acordo.
+  A gama “absoluta” resulta em uma saída real em 50% de entrada que não corresponde à de uma curva de potência idealizada (a menos que o nível de preto seja zero).
+  A gama “relativa” resulta em uma saída real em 50% de entrada que corresponde à de uma curva de potência idealizada.
+
+  <font weight='bold'>Intenção de renderização</font>
+  Se você calibrou para um ponto branco diferente do exigido pelo espaço de cor de origem e quer usá-lo na 3D LUT, selecione “Colorimétrica relativa”. Caso contrário, selecione “Colorimétrica absoluta com escalonamento de ponto branco” (o escalonamento de ponto branco evita cortes no modo colorimétrico absoluto que poderiam ocorrer se o ponto branco do espaço de cor de origem estivesse fora da gama do monitor). Você também pode usar uma intenção de renderização não colorimétrica que comprima ou expanda o espaço de cor de origem para caber na gama do monitor (não recomendado quando a precisão colorimétrica é necessária).
+"info.calibration_settings": |-
+  A <font weight='bold'>calibração</font> é feita <font weight='bold'>ajustando interativamente o monitor</font> para atingir o ponto branco e/ou a luminância escolhidos, além de criar opcionalmente <font weight='bold'>curvas de calibração 1D LUT</font> (LUT = Look Up Table) para atender à curva de resposta tonal escolhida e garantir o balanço de cinza. Observe que, se durante a calibração você quiser apenas ajustar o monitor e pular a geração de curvas 1D LUT, será necessário definir a curva de resposta tonal como “Conforme medição”. A calibração 1D LUT <font weight='bold'>não</font> pode ser usada para correção completa de cor do monitor; para isso, é preciso criar um <font weight='bold'>perfil de dispositivo ICC</font> ou uma <font weight='bold'>3D LUT</font> e usá-los em aplicativos que suportem esses recursos. Ainda assim, a calibração 1D LUT complementa a criação de perfil e o uso de 3D LUT.
+"info.display_instrument": |-
+  <font weight='bold'>Desative todos os ajustes dinâmicos de imagem do seu monitor</font>, se aplicável. Isso pode incluir funções como contraste dinâmico, escurecimento, brilho automático e recursos semelhantes.
+
+  Certifique-se de que não incida luz diretamente sobre a tela do monitor.
+
+  Se o monitor for uma TV <font weight='bold'>OLED</font> ou <font weight='bold'>Plasma</font>, ou outro tipo com saída de luz variável conforme o conteúdo da imagem, ative a <font weight='bold'>compensação de deriva do nível de branco</font>.
+
+  Se o instrumento for um <font weight='bold'>espectrofotômetro</font> e você o usar em modo de contato em um monitor com nível de preto estável, convém ativar a <font weight='bold'>compensação de deriva do nível de preto do instrumento</font>.
+
+  Se o instrumento for um <font weight='bold'>colorímetro</font>, você deve usar um <font weight='bold'>modo de medição</font> ou <font weight='bold'>correção</font> adequado ao monitor ou ao tipo de tecnologia dele. Observe que alguns instrumentos (por exemplo, K-10, Spyder4/5/X) podem oferecer modos de medição já ajustados para tipos específicos de monitor.
+"info.display_instrument.warmup": |-
+  Você deve deixar o monitor <font weight='bold'>aquecer</font> por pelo menos <font weight='bold'>30 minutos</font> antes de iniciar as medições. Se usar o instrumento em modo de contato, também é boa ideia deixá-lo sobre o monitor durante esse período.
+"info.display_tech": |-
+  <font weight='bold'>LCD White LED</font> (WLED com gama de cores normal e cobertura sRGB de até 100%) é a tecnologia de retroiluminação LCD mais comum. Os monitores dessa categoria incluem a maioria dos laptops, notebooks, monitores de uso geral/escritório e gamers sem HDR de 2010 em diante, bem como Apple iMac/MacBook de 2009 até meados de 2015.
+
+  <font weight='bold'>LCD PFS Phosphor WLED</font> tem uma gama de cores ampla em duas variantes comuns, com cobertura P3 ou Adobe RGB em torno de 90–99% (segundo dados do fabricante). Os monitores comuns na categoria P3 incluem Apple iMac 4K/5K Retina (final de 2015 em diante), MacBook Pro Retina (final de 2016 em diante) e alguns monitores desktop compatíveis com HDR. A categoria Adobe RGB inclui monitores profissionais como EIZO CG2730, HP DreamColor Z24x G2 ou NEC PA271Q.
+
+  <font weight='bold'>LCD Quantum Dot LED</font> tem gama de cores ampla com cobertura P3 quase total, comumente usada em TVs Samsung QLED.
+
+  <font weight='bold'>WOLED</font> tem gama de cores ampla com alta cobertura P3, comumente usada em TVs LG OLED.
+
+  <font weight='bold'>RGB OLED/AMOLED</font> tem gama de cores ampla com cobertura Adobe RGB e/ou P3 quase total, usada em alguns monitores profissionais, notebooks e smartphones de alta qualidade.
+
+  <font weight='bold'>LCD GB-r-LED</font> (também conhecido como GB-LED) tem gama de cores ampla com cobertura Adobe RGB em torno de 99% (segundo dados do fabricante). Os monitores comuns dessa categoria incluem Dell U2413, EIZO CG247/CG277 e NEC PA242W/PA272W.
+
+  <font weight='bold'>LCD RGB LED</font> tem gama de cores ampla com cobertura Adobe RGB quase total. Os monitores comuns dessa categoria incluem Samsung XL20/XL24/XL30 e HP DreamColor LP2480zx.
+
+  <font weight='bold'>LCD CCFL</font> e <font weight='bold'>LCD CCFL Wide Gamut</font> são tecnologias de retroiluminação mais antigas, comumente usadas em monitores de 2009 e anteriores.
+"info.display_tech.linklabel.displayspecifications.com": |-
+  Encontre seu monitor/TV e a tecnologia correspondente em displayspecifications.com
+"info.display_tech.linklabel.everymac.com": |-
+  Encontre seu iMac/MacBook/iPad e a tecnologia correspondente em everymac.com
+"info.display_tech.show": |-
+  Mostrar informações sobre tecnologias comuns de monitor
+"info.mr_settings": |-
+  Você pode <font weight='bold'>verificar a precisão</font> de um perfil ICC ou 3D LUT por meio de um relatório de medição que contém estatísticas detalhadas sobre os erros de cor das amostras medidas.
+
+  Ao verificar uma 3D LUT, certifique-se de usar as mesmas configurações com que a 3D LUT foi criada.
+
+  <font weight='bold'>Dica:</font> Para criar um relatório de autoverificação em vez de um relatório de medição, mantenha a tecla ALT pressionada no teclado.
+"info.profile_settings": |-
+  A <font weight='bold'>criação de perfil</font> é o processo de <font weight='bold'>caracterizar</font> o monitor e registrar a resposta dele em um <font weight='bold'>perfil de dispositivo ICC</font>. O perfil de dispositivo ICC pode ser usado por aplicativos compatíveis com gerenciamento de cores ICC para <font weight='bold'>correção completa de cor do monitor</font> e/ou para criar uma <font weight='bold'>3D LUT</font> (LUT = Look Up Table), que cumpre a mesma função em aplicativos compatíveis com 3D LUTs.
+
+  A quantidade de amostras medidas influencia a precisão alcançável do perfil resultante. Para um perfil baseado em matriz 3x3 e curvas de qualidade razoável, algumas dezenas de amostras podem ser suficientes se o monitor tiver boas propriedades aditivas de mistura de cores e linearidade. Alguns monitores profissionais se encaixam nessa categoria. Se você busca a maior precisão possível, recomenda-se um perfil baseado em LUT com cerca de várias centenas até alguns milhares de amostras. A configuração de tabela de teste <font weight='bold'>“Otimizado automaticamente”</font> leva em conta as não linearidades e a resposta real do monitor, devendo ser usada para os melhores resultados de qualidade. Nesta opção você pode ajustar o controle deslizante para escolher a relação entre a precisão do perfil resultante e o tempo necessário para sua medição e criação.
+"infoframe.default_text": |-
+
+"infoframe.title": |-
+  Registro
+"infoframe.toggle": |-
+  Mostrar janela de registro
+"initial": |-
+  Inicial
+"initializing_gui": |-
+  Inicializando a interface...
+"ink_jet_printer": |-
+  Impressora a jato de tinta
+"input_device_profile": |-
+  Perfil do dispositivo de entrada
+"input_table": |-
+  Tabela de entrada
+"install_display_profile": |-
+  Instalar perfil do dispositivo de vídeo...
+"install_local_system": |-
+  Instalar para todo o sistema
+"install_user": |-
+  Instalar apenas para o usuário atual
+"instrument": |-
+  Instrumento
+"instrument.calibrate": |-
+  Coloque a tampa opaca no instrumento (se aplicável), ou apoie-o sobre uma superfície escura e fosca, ou sobre sua referência de calibração (se aplicável), e pressione OK para autocalibrar o instrumento.
+"instrument.calibrate.colormunki": |-
+  Ajuste o sensor do ColorMunki para a posição de autocalibração e pressione OK para calibrar o instrumento.
+"instrument.calibrate.reflective": |-
+  Posicione o instrumento sobre sua referência branca refletiva de série nº %s e pressione OK para autocalibrar o instrumento.
+"instrument.calibrate.spyderx": |-
+  Coloque a tampa opaca no instrumento, ou apoie-o sobre uma superfície escura e fosca, e pressione OK para autocalibrar o instrumento.
+"instrument.calibrating": |-
+  Calibrando o instrumento...
+"instrument.colormunki": |-
+  ColorMunki Design/Photo, i1Studio
+"instrument.connect": |-
+  Conecte o instrumento de medição agora.
+"instrument.initializing": |-
+  Configurando o instrumento, aguarde...
+"instrument.measure_ambient": |-
+  Se o seu instrumento exigir uma tampa especial para medir a luz ambiente, encaixe-a. Para medir a luz ambiente, posicione o instrumento voltado para cima, ao lado do monitor. Ou, se quiser medir uma cabine de visualização, coloque um cartão cinza sem metamerismo dentro da cabine e aponte o instrumento para ele. Outras instruções sobre como medir a luz ambiente podem estar na documentação do seu instrumento. Pressione OK para iniciar a medição.
+"instrument.place_on_screen": |-
+  Posicione o instrumento sobre a janela de teste e clique em OK para continuar.
+"instrument.place_on_screen.madvr": |-
+  (%i) Posicione o seu %s sobre a área de teste
+"instrument.reposition_sensor": |-
+  A medição falhou porque o sensor do instrumento está na posição errada. Corrija a posição do sensor e clique em OK para continuar.
+"instrument.spyder2024.measurement_mode.unsupported": |-
+  O modo de medição "%s" do Spyder 2024 não funciona com o ArgyllCMS %s devido a um bug no driver do Spyder 2024. As medições nesse modo falham ou produzem resultados pouco confiáveis.
+
+  Selecione outro modo de medição, por exemplo "LCD White LED" ou "LCD (genérico)" junto com uma correção de colorímetro (CCMX) para o seu monitor, ou atualize o ArgyllCMS assim que houver uma versão com correção.
+"internal": |-
+  Interno
+"interval": |-
+  Intervalo
+"invert_selection": |-
+  Inverter seleção
+"ipt": |-
+  IPT
+"is_embedded": |-
+  Incorporado
+"is_illuminant": |-
+  É iluminante
+"is_linear": |-
+  É linear
+"lang.confirm_restart": |-
+  O idioma será alterado na próxima vez que o DisplayCAL for iniciado. Deseja reiniciar o DisplayCAL agora?
+"laptop.icc": |-
+  Notebook (Gama 2.2)
+"level": |-
+  Nível
+"libXss.so": |-
+  Extensão de proteção de tela do X11
+"library.not_found.warning": |-
+  A biblioteca “%s” (%s) não foi encontrada. Certifique-se de que ela esteja instalada antes de prosseguir.
+"license": |-
+  Licença
+"license_info": |-
+  Licenciado sob a GPL
+"linear": |-
+  linear
+"link.address.copy": |-
+  Copiar endereço do link
+"log.autoshow": |-
+  Exibir janela de log automaticamente
+"luminance": |-
+  Luminância
+"lut_access": |-
+  Acesso à tabela de gama da placa de vídeo
+"lut_access.unsupported": |-
+  Seus drivers de vídeo ou hardware não oferecem suporte a rampas gama carregáveis ou calibração. Pode ser necessário atualizar os drivers do dispositivo.
+"macos.bugs.cal.warning": |-
+  Aplicativos que usam o CMM da Apple (módulo de gerenciamento de cores), como o Pré-Visualização e o QuickLook do macOS, não suportam correção de matiz do ponto preto de calibração.
+
+  Aplicativos que usam seu próprio gerenciamento de cores não são afetados (como o Adobe Creative Suite com Adobe ACE, aplicativos gráficos de código aberto com littleCMS como GIMP ou Krita, ou aplicativos que usam LUTs 3D para gerenciamento de cores).
+
+  Deseja desativar a correção de matiz do ponto preto de calibração?
+"macos.bugs.profile.warning": |-
+  Aplicativos que usam o CMM da Apple (módulo de gerenciamento de cores), como o Pré-Visualização e o QuickLook do macOS, não suportam tipos de perfil de vídeo diferentes de curva única + matriz com compensação de ponto preto.
+
+  Aplicativos que usam seu próprio gerenciamento de cores não são afetados (como o Adobe Creative Suite com Adobe ACE, aplicativos gráficos de código aberto com littleCMS como GIMP ou Krita, ou aplicativos que usam LUTs 3D para gerenciamento de cores).
+
+  Deseja definir o tipo de perfil como curva única + matriz e ativar a compensação de ponto preto?
+"madhcnet.outdated": |-
+  A versão instalada de %s encontrada em %s está desatualizada. Atualize para a versão mais recente do madVR (pelo menos %i.%i.%i.%i).
+"madtpg.launch.failure": |-
+  O madTPG não foi encontrado ou não pôde ser iniciado.
+"madvr.not_found": |-
+  O filtro DirectShow do madVR não foi encontrado no registro. Certifique-se de que ele esteja instalado.
+"madvr.outdated": |-
+  A versão do madVR usada está desatualizada. Atualize para a versão mais recente (pelo menos %i.%i.%i.%i).
+"madvr.wrong_levels_detected": |-
+  A diferença de luminância medida entre os níveis RGB 0 e 16 está abaixo de 0,02 cd/m². A configuração de entrada e/ou nível de preto do dispositivo de vídeo está incorreta, e/ou a configuração de níveis de saída da placa de vídeo e/ou do madVR está errada — se o driver da placa de vídeo estiver configurado para saída RGB completa (0-255), altere os níveis de saída do madVR para níveis de TV (16-235).
+"magenta": |-
+  Magenta
+"make_and_model": |-
+  Marca e modelo
+"manufacturer": |-
+  Fabricante
+"mastering_display_black_luminance": |-
+  Nível de preto do monitor de masterização
+"mastering_display_peak_luminance": |-
+  Luminância de pico do monitor de masterização
+"matrix": |-
+  Matriz
+"matte": |-
+  Fosco
+"max": |-
+  Máx.
+"maximal": |-
+  Máximo
+"measure": |-
+  Medir
+"measure.darken_background": |-
+  Manter toda tela preta
+"measure.darken_background.warning": |-
+  Atenção: se “tela preta” for escolhida, ela cobrirá toda a tela e você não poderá ver a janela de ajuste do monitor! Se tiver vários monitores, mova a janela de ajuste do monitor para outra tela antes de iniciar a medição, ou use o teclado (para abortar a medição, pressione Q. Se a medição já estiver em execução, aguarde um pouco e pressione Q novamente).
+"measure.override_display_settle_time_mult": |-
+  Ignorar multiplicador de tempo de estabilização do monitor
+"measure.override_min_display_update_delay_ms": |-
+  Ignorar atraso mínimo de atualização do monitor
+"measure.testchart": |-
+  Medir carta de teste
+"specplot.choose": |-
+  Escolha um arquivo para o specplot
+"specplot.run": |-
+  Executar specplot...
+"measureframe.center": |-
+  Centralizar
+"measureframe.center.manual": |-
+  Posicione esta janela no centro da tela
+"measureframe.info": |-
+  Mova a janela de medição para a posição desejada na tela e redimensione se necessário. Aproximadamente toda a área da janela será usada para exibir as amostras de medição de cores; o círculo é apenas um guia para ajudar a posicionar o instrumento.
+
+  Coloque o instrumento sobre a janela e clique em “Iniciar medição”. Para cancelar e voltar à janela principal, feche a janela de medição.
+"measureframe.measurebutton": |-
+  Iniciar medição
+"measureframe.title": |-
+  Área de medição
+"measureframe.zoomin": |-
+  Ampliar área de medição
+"measureframe.zoommax": |-
+  Maximizar/Restaurar
+"measureframe.zoomnormal": |-
+  Tamanho normal
+"measureframe.zoomout": |-
+  Reduzir área de medição
+"measurement.play_sound": |-
+  Feedback sonoro em medições contínuas
+"measurement.untethered": |-
+  Medição sem fio
+"measurement_file.check_sanity": |-
+  Verificar arquivo de medição...
+"measurement_file.check_sanity.auto": |-
+  Verificar arquivos de medição automaticamente
+"measurement_file.check_sanity.auto.warning": |-
+  Observe que a verificação automática de medições é um recurso experimental. Use por sua conta e risco.
+"measurement_file.choose": |-
+  Escolha um arquivo de medição
+"measurement_file.choose.colorimeter": |-
+  Escolha um arquivo de medição de colorímetro
+"measurement_file.choose.reference": |-
+  Escolha um arquivo de medição de referência
+"measurement_mode": |-
+  Modo de medição
+"measurement_mode.adaptive": |-
+  Adaptativo
+"measurement_mode.dlp": |-
+  DLP
+"measurement_mode.factory": |-
+  Calibração de fábrica
+"measurement_mode.generic": |-
+  Genérico
+"measurement_mode.highres": |-
+  Alta resolução
+"measurement_mode.lcd": |-
+  LCD (genérico)
+"measurement_mode.lcd.ccfl": |-
+  LCD CCFL
+"measurement_mode.lcd.ccfl.2": |-
+  LCD CCFL Tipo 2
+"measurement_mode.lcd.oled": |-
+  Tela OLED
+"measurement_mode.lcd.white_led": |-
+  LCD WLED
+"measurement_mode.lcd.wide_gamut.ccfl": |-
+  LCD CCFL de gama ampla
+"measurement_mode.lcd.wide_gamut.gb_led": |-
+  LCD GB-r-LED
+"measurement_mode.lcd.wide_gamut.led": |-
+  LCD WLED Fósforo PFS, LED RGB
+"measurement_mode.lcd.wide_gamut.rgb_led": |-
+  LCD LED RGB
+"measurement_mode.raw": |-
+  Dados brutos RAW
+"measurement_mode.refresh": |-
+  Atualização (genérico)
+"measurement_report": |-
+  Relatório de medição...
+"measurement_report.update": |-
+  Atualizar relatório de medição ou uniformidade...
+"measurement_report_choose_chart": |-
+  Escolha a Carta de verificação para medir.
+"measurement_report_choose_chart_or_reference": |-
+  Escolha uma tabela de cores de teste ou referência, ColorChecker
+"measurement_report_choose_profile": |-
+  Escolha o perfil de medida para validação.
+"measurement_type": |-
+  Tipo de medição
+"measurements.complete": |-
+  Medições concluídas! Deseja abrir a pasta que contém os arquivos de medição?
+"measurements.invalid": |-
+  As medições são inválidas.
+"measuring.characterization": |-
+  Medindo amostras de cor para caracterização...
+"media_attributes": |-
+  Atributos da mídia
+"media_black_point": |-
+  Ponto preto emulado da mídia
+"media_relative_colorimetric": |-
+  Colorimétrico relativo à mídia
+"media_white_point": |-
+  Ponto branco emulado da mídia
+"menu.about": |-
+  Sobre...
+"menu.file": |-
+  Arquivo
+"menu.help": |-
+  Ajuda
+"menu.language": |-
+  Idioma
+"menu.options": |-
+  Opções
+"menu.tools": |-
+  Ferramentas
+"menuitem.quit": |-
+  Sair
+"menuitem.set_argyll_bin": |-
+  Localizar executáveis do ArgyllCMS...
+"metadata": |-
+  Metadados
+"method": |-
+  Método
+"min": |-
+  Mín.
+"minimal": |-
+  Mínimo
+"model": |-
+  Modelo
+"motion_picture_film_scanner": |-
+  Scanner de filme cinematográfico
+"mswin.open_display_settings": |-
+  Abrir configurações de vídeo do Windows...
+"named_color_profile": |-
+  Perfil de cor nomeada
+"named_colors": |-
+  Cores nomeadas
+"native": |-
+  Nativo
+"negative": |-
+  Negativo
+"no": |-
+  Não
+"no_settings": |-
+  O arquivo não contém configurações.
+"no_settings.load_from_profile": |-
+  Este arquivo de calibração contém apenas curvas de calibração e nenhuma configuração, por exemplo, a tabela de gama da placa de vídeo salva durante uma sessão apenas de criação de perfil. O perfil com o mesmo nome ao lado dele contém as configurações dessa sessão:
+  %s
+
+  Carregar as configurações desse perfil em vez disso?
+"none": |-
+  Nenhum
+"not_applicable": |-
+  Não aplicável
+"not_connected": |-
+  Não conectado
+"not_found": |-
+  “%s” não foi encontrado.
+"not_now": |-
+  Agora não
+"number_of_entries": |-
+  Número de entradas
+"number_of_entries_per_channel": |-
+  Número de entradas por canal
+"observer": |-
+  Observador
+"observer.1931_2": |-
+  CIE 1931 2°
+"observer.1955_2": |-
+  Stiles e Burch 1955 2°
+"observer.1964_10": |-
+  CIE 1964 10°
+"observer.1964_10c": |-
+  Híbrido CIE 1964 10° / 1931 2°
+"observer.1978_2": |-
+  Judd e Vos 1978 2°
+"observer.2012_2": |-
+  CIE 2012 2°
+"observer.2012_10": |-
+  CIE 2012 10°
+"observer.2015_2": |-
+  CIE 2015 2°
+"observer.2015_10": |-
+  CIE 2015 10°
+"observer.shaw": |-
+  Shaw e Fairchild 1997 2°
+"oem.import.auto": |-
+  Se o seu colorímetro veio com um CD de software para Windows, insira-o agora (cancele qualquer instalação automática de software).
+
+  Se você não tiver um CD e os arquivos necessários não puderem ser encontrados de outra forma, eles serão baixados da Web.
+"oem.import.auto.download_selection": |-
+  Uma pré-seleção foi feita com base no(s) instrumento(s) detectado(s). Selecione o(s) arquivo(s) para baixar.
+"oem.import.auto_windows": |-
+  Se o software do fabricante do seu colorímetro estiver instalado, os arquivos necessários geralmente podem ser encontrados automaticamente.
+"office_web.icc": |-
+  Escritório e Web (D65, Gama 2.2)
+"offset": |-
+  Deslocamento
+"offset_lithography": |-
+  Litografia offset
+"ok": |-
+  OK
+"or": |-
+  ou
+"osd": |-
+  OSD
+"other": |-
+  Outro
+"out": |-
+  Saída
+"out_of_gamut_tag": |-
+  Marcação fora da gama
+"output.profile": |-
+  Perfil de destino
+"output_device_profile": |-
+  Perfil do dispositivo de saída
+"output_levels": |-
+  Níveis de saída
+"output_offset": |-
+  Deslocamento de saída
+"output_table": |-
+  Tabela de saída
+"overwrite": |-
+  Substituir
+"panel.surface": |-
+  Superfície do painel
+"panel.type": |-
+  Tipo de painel
+"passive_matrix_display": |-
+  Tela de matriz passiva
+"patch.layout.select": |-
+  Selecione um layout de amostras de cores:
+"patches": |-
+  Amostras de cores
+"patterngenerator.prisma.specify_host": |-
+  Informe o nome de host do seu Prisma Video Processor, por exemplo, prisma-0123 (Windows) ou prisma-0123.local (Linux/macOS). Você pode encontrar o nome de host em uma etiqueta na parte inferior do Prisma, a menos que tenha sido alterado pela interface web administrativa do Prisma. Como alternativa, informe o endereço IP (se conhecido), por exemplo, 192.168.1.234.
+"patterngenerator.sync_lost": |-
+  Sincronia perdida com o gerador de padrões.
+"pause": |-
+  Pausar
+"pcs_illuminant_xyz": |-
+  XYZ do iluminante PCS
+"pcs_relative_cct": |-
+  CCT relativo ao PCS
+"pcs_relative_lab": |-
+  L*a*b* relativo ao PCS
+"pcs_relative_xyz": |-
+  XYZ relativo ao PCS
+"pcs_to_device_intent_0": |-
+  PCS para dispositivo: Intenção 0
+"pcs_to_device_intent_1": |-
+  PCS para dispositivo: Intenção 1
+"pcs_to_device_intent_2": |-
+  PCS para dispositivo: Intenção 2
+"perceptual": |-
+  Perceptual
+"photo.icc": |-
+  Foto (D50, Gama 2.2)
+"photo_imagesetter": |-
+  Fotocompositora
+"photographic_paper_printer": |-
+  Impressora de papel fotográfico
+"platform": |-
+  Plataforma
+"please_wait": |-
+  Aguarde...
+"port.invalid": |-
+  Porta inválida: %s
+"positive": |-
+  Positivo
+"preferred_cmm": |-
+  CMM preferido
+"prepress.icc": |-
+  Pré-impressão (D50, 130 cd/m², L*)
+"preserve_hue": |-
+  Preservar matiz
+"preserve_luminance": |-
+  Preservar luminância
+"preserve_saturation": |-
+  Preservar saturação
+"preset": |-
+  Predefinição
+"preview": |-
+  Visualizar
+"profile": |-
+  Perfil
+"profile.advanced_gamap": |-
+  Avançado...
+"profile.b2a.hires": |-
+  Aumentar a resolução efetiva da tabela PCS-para-dispositivo colorimétrica
+"profile.b2a.lowres.warning": |-
+  O perfil aparentemente não tem tabelas PCS-para-dispositivo de alta qualidade, que são essenciais para o funcionamento adequado. Deseja gerar tabelas de alta qualidade agora? Isso levará alguns minutos.
+"profile.b2a.smooth": |-
+  Suavização
+"profile.choose": |-
+  Escolha um perfil.
+"profile.confirm_regeneration": |-
+  Deseja regerar o perfil?
+"profile.current": |-
+  Perfil atual
+"profile.do_not_install": |-
+  Não instalar perfil
+"profile.iccv4.unsupported": |-
+  Perfis ICC versão 4 não são suportados.
+"profile.import.success": |-
+  O perfil foi importado. Pode ser necessário atribuí-lo e ativá-lo manualmente nas configurações de “Cor” do sistema.
+"profile.info": |-
+  Informações do perfil
+"profile.info.show": |-
+  Exibir informações do perfil
+"profile.install": |-
+  Instalar perfil
+"profile.install.error": |-
+  O perfil não pôde ser instalado/ativado.
+"profile.install.success": |-
+  O perfil foi instalado e ativado.
+"profile.install.warning": |-
+  O perfil foi instalado, mas podem ocorrer problemas.
+"profile.install_local_system": |-
+  Instalar perfil como padrão do sistema
+"profile.install_network": |-
+  Instalar perfil em toda a rede
+"profile.install_user": |-
+  Instalar perfil apenas para o usuário atual
+"profile.invalid": |-
+  Perfil inválido.
+"profile.load_error": |-
+  Não foi possível carregar o perfil de vídeo.
+"profile.load_on_login": |-
+  Carregar calibração ao iniciar sessão
+"profile.load_on_login.handled_by_os": |-
+  Deixar o sistema operacional gerenciar o carregamento da calibração (baixa precisão e confiabilidade)
+"profile.name": |-
+  Nome do perfil
+"profile.name.placeholders": |-
+  Você pode usar os seguintes espaços reservados no nome do perfil:
+
+  %a	Nome abreviado do dia da semana
+  %A	Nome completo do dia da semana
+  %b	Nome abreviado do mês
+  %B	Nome completo do mês
+  %d	Dia do mês
+  %H	Hora (relógio de 24 horas)
+  %I	Hora (relógio de 12 horas)
+  %j	Dia do ano
+  %m	Mês
+  %M	Minuto
+  %p	AM/PM
+  %S	Segundo
+  %U	Semana (domingo como primeiro dia da semana)
+  %w	Dia da semana (domingo é 0)
+  %W	Semana (segunda-feira como primeiro dia da semana)
+  %y	Ano sem século
+  %Y	Ano com século
+"profile.no_embedded_ti3": |-
+  O perfil não contém dados de medição compatíveis com o Argyll.
+"profile.no_suitable_pcs_candidate": |-
+  Nenhum candidato adequado de PCS foi encontrado para as primárias do monitor.
+"profile.no_targ": |-
+  O perfil não contém informações de alvo.
+"profile.no_vcgt": |-
+  O perfil não contém curvas de calibração.
+"profile.not_devicelink": |-
+  “%s” não é um perfil de ligação de dispositivo, seu tipo é “%s”. Um perfil de ligação de dispositivo só é necessário para verificar uma LUT 3D e é salvo ao lado dela.
+"profile.only_named_color": |-
+  Apenas perfis do tipo “Cor nomeada” podem ser usados.
+"profile.quality": |-
+  Qualidade do perfil
+"profile.quality.b2a.low": |-
+  Tabelas PCS-para-dispositivo de baixa qualidade
+"profile.quality.b2a.low.info": |-
+  Escolha esta opção se o perfil for usado apenas com mapeamento inverso de gama dispositivo-para-PCS para criar uma ligação de dispositivo ou LUT 3D
+"profile.required_tags_missing": |-
+  Ao perfil faltam tags obrigatórias: %s
+"profile.self_check": |-
+  Autoverificação do perfil ΔE*76
+"profile.self_check.avg": |-
+  média
+"profile.self_check.max": |-
+  máximo
+"profile.self_check.rms": |-
+  RMS
+"profile.set_save_path": |-
+  Escolher caminho de salvamento...
+"profile.settings": |-
+  Configurações de criação de perfil
+"profile.share": |-
+  Enviar perfil...
+"profile.share.avg_dE_too_high": |-
+  O perfil apresenta um delta E alto demais (atual = %s, limite = %s).
+"profile.share.b2a_resolution_too_low": |-
+  A resolução das tabelas PCS-para-dispositivo do perfil é baixa demais.
+"profile.share.enter_info": |-
+  Você pode compartilhar seu perfil com outros usuários por meio do serviço “ICC Profile Taxi” do OpenSUSE.
+
+  Forneça uma descrição significativa e insira as propriedades do dispositivo de vídeo abaixo. Leia as configurações do dispositivo de vídeo no OSD do monitor e informe apenas as configurações aplicáveis ao seu monitor que foram alteradas em relação ao padrão.
+
+  Exemplo: para a maioria dos monitores, são o nome da predefinição escolhida, brilho, contraste, temperatura de cor e/ou ganhos RGB do ponto branco, além da gama. Em notebooks, geralmente apenas o brilho. Se você alterou outras configurações ao calibrar o monitor, informe-as também, se possível.
+"profile.share.meta_missing": |-
+  O perfil não contém as meta-informações necessárias.
+"profile.share.success": |-
+  Perfil enviado com sucesso.
+"profile.tags.A2B0.shaper_curves.input": |-
+  Curvas de conformação de entrada A2B0
+"profile.tags.A2B0.shaper_curves.output": |-
+  Curvas de conformação de saída A2B0
+"profile.tags.A2B1.shaper_curves.input": |-
+  Curvas de conformação de entrada A2B1
+"profile.tags.A2B1.shaper_curves.output": |-
+  Curvas de conformação de saída A2B1
+"profile.tags.A2B2.shaper_curves.input": |-
+  Curvas de conformação de entrada A2B2
+"profile.tags.A2B2.shaper_curves.output": |-
+  Curvas de conformação de saída A2B2
+"profile.tags.B2A0.shaper_curves.input": |-
+  Curvas de conformação de entrada B2A0
+"profile.tags.B2A0.shaper_curves.output": |-
+  Curvas de conformação de saída B2A0
+"profile.tags.B2A1.shaper_curves.input": |-
+  Curvas de conformação de entrada B2A1
+"profile.tags.B2A1.shaper_curves.output": |-
+  Curvas de conformação de saída B2A1
+"profile.tags.B2A2.shaper_curves.input": |-
+  Curvas de conformação de entrada B2A2
+"profile.tags.B2A2.shaper_curves.output": |-
+  Curvas de conformação de saída B2A2
+"profile.testchart_recommendation": |-
+  Para um perfil de maior qualidade, recomenda-se uma Carta de verificação com mais amostras, mas levará mais tempo para medir. Deseja usar a Carta de verificação recomendada?
+"profile.type": |-
+  Tipo de perfil
+"profile.type.gamma_matrix": |-
+  Gama + matriz
+"profile.type.lut.lab": |-
+  LUT L*a*b*
+"profile.type.lut.xyz": |-
+  LUT XYZ
+"profile.type.lut_matrix.xyz": |-
+  LUT XYZ + matriz
+"profile.type.lut_rg_swapped_matrix.xyz": |-
+  LUT XYZ + matriz invertida
+"profile.type.shaper_matrix": |-
+  Curvas + matriz
+"profile.type.single_gamma_matrix": |-
+  Gama único + matriz
+"profile.type.single_shaper_matrix": |-
+  Curva única + matriz
+"profile.unsupported": |-
+  Tipo de perfil (%s) e/ou espaço de cores (%s) sem suporte.
+"profile.update": |-
+  Atualizar perfil
+"profile_associations": |-
+  Associações de perfil...
+"profile_associations.advanced_color_fallback": |-
+  O Cor Avançada está ativado, mas nenhum perfil de Cor Avançada está associado a este monitor, então os perfis SDR exibidos abaixo são somente leitura. Desative o Cor Avançada para gerenciar perfis SDR ou clique em Adicionar para associar um perfil de Cor Avançada.
+"profile_associations.advanced_color_fallback.hdr": |-
+  O HDR do Windows está ativado, mas nenhum perfil HDR / Cor Avançada está associado a este monitor, então os perfis SDR exibidos abaixo são somente leitura. Desative o HDR para gerenciar perfis SDR ou clique em Adicionar para associar um perfil HDR / Cor Avançada.
+"profile_associations.advanced_color_fallback.tooltip": |-
+  Desative o HDR ou o Gerenciamento Automático de Cores para alterar associações de perfis SDR ou clique em Adicionar para associar um perfil de Cor Avançada.
+"profile_associations.advanced_color_fallback.wcg": |-
+  O Gerenciamento Automático de Cores (WCG) do Windows está ativado, mas nenhum perfil de Cor Avançada está associado a este monitor, então os perfis SDR exibidos abaixo são somente leitura. Desative o Gerenciamento Automático de Cores para gerenciar perfis SDR ou clique em Adicionar para associar um perfil de Cor Avançada.
+"profile_associations.changing_system_defaults.warning": |-
+  Você está alterando os padrões do sistema no momento
+"profile_associations.use_my_settings": |-
+  Usar minhas configurações para este dispositivo de vídeo
+"profile_class": |-
+  Classe do perfil
+"profile_connection_space_pcs": |-
+  Espaço de conexão de perfil (PCS)
+"profile_loader": |-
+  Carregador de perfil
+"profile_loader.disable": |-
+  Desativar carregador de perfil
+"profile_loader.exceptions.known_app.error": |-
+  O carregador de perfil se desativa automaticamente enquanto %s está em execução. Não é possível substituir esse comportamento.
+"profile_loader.exit_warning": |-
+  Deseja realmente sair do carregador de perfil? A calibração não será mais recarregada automaticamente se você alterar a configuração de vídeo!
+"profile_loader.fix_profile_associations": |-
+  Corrigir associações de perfil automaticamente
+"profile_loader.fix_profile_associations_warning": |-
+  Enquanto o carregador de perfil estiver em execução, ele pode cuidar das associações de perfil quando você alterar a configuração de vídeo.
+
+  Antes de prosseguir, verifique se as associações de perfil exibidas acima estão corretas. Se não estiverem, siga estes passos:
+
+  1. Abra as configurações de vídeo do Windows.
+  2. Ative todos os monitores conectados (área de trabalho estendida).
+  3. Abra as associações de perfil.
+  4. Certifique-se de que cada dispositivo de vídeo tenha o perfil correto atribuído. Em seguida, feche as associações de perfil.
+  5. Nas configurações de vídeo do Windows, reverta para a configuração de vídeo anterior e feche as configurações de vídeo.
+  6. Agora você pode ativar “Corrigir associações de perfil automaticamente”.
+"profile_loader.info": |-
+  O estado da calibração foi (re)aplicado %i vez(es) até agora hoje.
+  Clique com o botão direito no ícone para ver o menu.
+"profiling": |-
+  Criar Perfil
+"profiling.complete": |-
+  Criação de Perfil concluída!
+"profiling.incomplete": |-
+  A criação de perfil não foi concluída.
+"profiling.incomplete.files_kept": |-
+  Os arquivos desta execução, incluindo as medições, foram mantidos em:
+  %s
+  Para criar o perfil sem medir novamente, use "%s".
+"projection_television": |-
+  Televisor de projeção
+"projector": |-
+  Projetor
+"projector_mode_unavailable": |-
+  O modo projetor só está disponível com o ArgyllCMS 1.1.0 Beta ou mais recente.
+"quality.ultra.warning": |-
+  A qualidade Ultra quase nunca deve ser usada, exceto para provar que quase nunca deve ser usada (tempo de processamento longo!). Talvez seja melhor escolher qualidade alta ou média.
+"readme": |-
+  Leia-me
+"ready": |-
+  Pronto.
+"red": |-
+  Vermelho
+"red_gamma": |-
+  Gama do vermelho
+"red_lab": |-
+  L*a*b* do vermelho
+"red_matrix_column": |-
+  Coluna da matriz do vermelho
+"red_maximum": |-
+  Máximo do vermelho
+"red_minimum": |-
+  Mínimo do vermelho
+"red_tone_response_curve": |-
+  Curva de resposta tonal do vermelho
+"red_xyz": |-
+  XYZ do vermelho
+"reference": |-
+  Referência
+"reflection_hardcopy_original_colorimetry": |-
+  Colorimetria original de cópia impressa por reflexão
+"reflection_print_output_colorimetry": |-
+  Colorimetria de saída de impressão por reflexão
+"reflective": |-
+  Refletivo
+"reflective_scanner": |-
+  Scanner reflexivo
+"remaining_time": |-
+  Tempo restante (aprox.)
+"remove": |-
+  Remover
+"rendering_intent": |-
+  Intenção de renderização
+"report": |-
+  Relatório
+"report.calibrated": |-
+  Relatório sobre dispositivo de vídeo calibrado
+"report.uncalibrated": |-
+  Relatório sobre dispositivo de vídeo não calibrado
+"report.uniformity": |-
+  Medir uniformidade do dispositivo de vídeo...
+"reset": |-
+  Redefinir
+"resources.notfound.error": |-
+  Erro fatal: um arquivo obrigatório não foi encontrado:
+"resources.notfound.warning": |-
+  Aviso: alguns arquivos obrigatórios não foram encontrados:
+"response.invalid": |-
+  Resposta inválida de %s: %s
+"response.invalid.missing_key": |-
+  Resposta inválida de %s: chave ausente “%s”: %s
+"response.invalid.value": |-
+  Resposta inválida de %s: o valor da chave “%s” não corresponde ao valor esperado “%s”: %s
+"restore_defaults": |-
+  Restaurar padrões
+"retry": |-
+  Tentar novamente
+"rgb.trc": |-
+  Função de transferência RGB
+"rgb.trc.averaged": |-
+  função de transferência RGB média
+"sRGB.icc": |-
+  sRGB
+"saturation": |-
+  Saturação
+"save": |-
+  Salvar
+"save_as": |-
+  Salvar como...
+"scene_appearance_estimates": |-
+  Estimativas de aparência da cena
+"scene_colorimetry_estimates": |-
+  Estimativas de colorimetria da cena
+"scripting-client": |-
+  Cliente de script do DisplayCAL
+"scripting-client.cmdhelptext": |-
+  Pressione a tecla Tab em um prompt de comando vazio para ver os comandos possíveis no contexto atual ou para autocompletar as letras iniciais já digitadas. Digite “getcommands” para ver uma lista dos comandos suportados e parâmetros possíveis para o aplicativo conectado.
+"scripting-client.detected-hosts": |-
+  Hosts de script detectados:
+"select_all": |-
+  Selecionar tudo
+"self_check_report": |-
+  Relatório de autoverificação...
+"serial_number": |-
+  Nº de série
+"set_as_default": |-
+  Definir como padrão
+"setting.keep_current": |-
+  Manter configuração atual
+"settings.additional": |-
+  Configurações adicionais
+"settings.basic": |-
+  Configurações básicas
+"settings.new": |-
+  <Atual>
+"settings_loaded": |-
+  As curvas de calibração e as seguintes configurações de calibração foram carregadas: %s. Outras opções de calibração foram restauradas para o padrão e as opções de criação de perfil não foram alteradas.
+"settings_loaded.cal": |-
+  O perfil continha apenas configurações de calibração. Outras opções não foram alteradas. Nenhuma curva de calibração foi encontrada.
+"settings_loaded.cal_and_lut": |-
+  O perfil continha apenas configurações de calibração. Outras opções não foram alteradas e as curvas de calibração foram carregadas.
+"settings_loaded.cal_and_profile": |-
+  As configurações foram carregadas. Nenhuma curva de calibração foi encontrada.
+"settings_loaded.profile": |-
+  O perfil continha apenas configurações de criação de perfil. Outras opções não foram alteradas. Nenhuma curva de calibração foi encontrada.
+"settings_loaded.profile_and_lut": |-
+  O perfil continha apenas configurações de criação de perfil. Outras opções não foram alteradas e as curvas de calibração foram carregadas.
+"sharp": |-
+  Nítido
+"show_advanced_options": |-
+  Mostrar opções avançadas
+"show_notifications": |-
+  Mostrar notificações
+"silkscreen": |-
+  Serigrafia
+"simulation_profile": |-
+  Perfil de simulação
+"size": |-
+  Tamanho
+"skip_legacy_serial_ports": |-
+  Ignorar portas seriais legadas
+"softproof.icc": |-
+  Prova em tela (5800K, 160 cd/m², L*)
+"spectral": |-
+  Espectral
+"spectral_resolution": |-
+  Resolução espectral
+"splash.simple": |-
+  Usar tela inicial simples
+"ssl.certificate_verify_failed": |-
+  Não foi possível verificar o certificado remoto.
+"ssl.certificate_verify_failed.root_ca_missing": |-
+  Não foi possível verificar o certificado remoto porque nenhum certificado raiz adequado foi encontrado no sistema local.
+"ssl.handshake_failure": |-
+  Falha no handshake. Não foi possível estabelecer uma conexão segura.
+"startup": |-
+  Iniciando...
+"startup_sound.enable": |-
+  Ativar som de inicialização
+"success": |-
+  ...ok.
+"surround_xyz": |-
+  XYZ de entorno
+"synthicc.create": |-
+  Criar perfil ICC sintético...
+"target": |-
+  Alvo
+"tc.3d": |-
+  Criar arquivo 3D de diagnóstico
+"tc.I": |-
+  Grade cúbica centrada no corpo em espaço perceptual
+"tc.Q": |-
+  Preenchimento quase aleatório em espaço perceptual
+"tc.R": |-
+  Aleatório em espaço perceptual
+"tc.adaption": |-
+  Adaptação
+"tc.algo": |-
+  Distribuição
+"tc.angle": |-
+  Ângulo
+"tc.black": |-
+  Amostras pretas
+"tc.dark_emphasis": |-
+  Ênfase em regiões escuras
+"tc.fullspread": |-
+  Amostras interativas
+"tc.gray": |-
+  Amostras neutras
+"tc.i": |-
+  Grade cúbica centrada no corpo em espaço do dispositivo
+"tc.limit.sphere": |-
+  Limitar amostras à esfera
+"tc.limit.sphere_radius": |-
+  Raio
+"tc.multidim": |-
+  Multidimensional
+"tc.multidim.patches": |-
+  passos = %s amostras (%s neutras)
+"tc.neutral_axis_emphasis": |-
+  Ênfase no eixo neutro
+"tc.ofp": |-
+  Amostragem otimizada por ponto mais distante
+"tc.patch": |-
+  Amostras de cor
+"tc.patches.selected": |-
+  selecionados
+"tc.patches.total": |-
+  Total de amostras de cores
+"tc.precond": |-
+  Perfil de pré-condicionamento
+"tc.precond.notset": |-
+  Selecione um perfil de pré-condicionamento.
+"tc.preview.create": |-
+  Criando visualização, aguarde...
+"tc.q": |-
+  Preenchimento quase aleatório em espaço do dispositivo
+"tc.r": |-
+  Aleatório em espaço do dispositivo
+"tc.single": |-
+  Amostras de canal único
+"tc.single.perchannel": |-
+  por canal
+"tc.t": |-
+  Amostragem incremental por ponto distante
+"tc.vrml.black_offset": |-
+  Deslocamento de preto RGB (L*)
+"tc.vrml.use_D50": |-
+  Branco RGB neutro
+"tc.white": |-
+  Amostras brancas
+"technology": |-
+  Tecnologia
+"tempdir_should_still_contain_files": |-
+  Os arquivos criados ainda devem estar no diretório temporário “%s”.
+"testchart.add_saturation_sweeps": |-
+  Adicionar varreduras de saturação
+"testchart.add_ti3_patches": |-
+  Adicionar amostras de referência...
+"testchart.auto_optimize.untethered.unsupported": |-
+  O monitor virtual sem fio não suporta otimização automática de carta de teste.
+"testchart.change_patch_order": |-
+  Alterar ordem das amostras de cores
+"testchart.confirm_select": |-
+  Arquivo salvo. Deseja selecionar esta tabela de teste?
+"testchart.create": |-
+  Criar tabela de teste
+"testchart.discard": |-
+  Descartar tabela
+"testchart.dont_select": |-
+  Não selecionar
+"testchart.edit": |-
+  Editar tabela de teste...
+"testchart.export.repeat_patch": |-
+  Repetir cada amostra de cor na tabela:
+"testchart.file": |-
+  Tabela de teste
+"testchart.info": |-
+  Quantidade de amostras na tabela de cores de teste selecionadas
+"testchart.interleave": |-
+  Intercalar tabelas de cor
+"testchart.maximize_RGB_difference": |-
+  Maximizar diferença RGB
+"testchart.maximize_lightness_difference": |-
+  Maximizar diferença de luminosidade
+"testchart.maximize_rec709_luma_difference": |-
+  Maximizar diferença de luma
+"testchart.optimize_display_response_delay": |-
+  Minimizar atraso de resposta do monitor
+"testchart.patch_sequence": |-
+  Sequência de amostras de cor
+"testchart.patches_amount": |-
+  Quantidade de amostras
+"testchart.read": |-
+  Lendo tabela de teste...
+"testchart.save_or_discard": |-
+  A tabela de teste não foi salva.
+"testchart.select": |-
+  Selecionar
+"testchart.separate_fixed_points": |-
+  Escolha as amostras para adicionar em uma etapa separada.
+"testchart.set": |-
+  Escolher arquivo de tabela de teste...
+"testchart.shift_interleave": |-
+  Deslocar e intercalar
+"testchart.sort_RGB_blue_to_top": |-
+  Ordenar RGB azul para o topo
+"testchart.sort_RGB_cyan_to_top": |-
+  Ordenar RGB ciano para o topo
+"testchart.sort_RGB_gray_to_top": |-
+  Ordenar RGB cinza para o topo
+"testchart.sort_RGB_green_to_top": |-
+  Ordenar RGB verde para o topo
+"testchart.sort_RGB_magenta_to_top": |-
+  Ordenar RGB magenta para o topo
+"testchart.sort_RGB_red_to_top": |-
+  Ordenar RGB vermelho para o topo
+"testchart.sort_RGB_white_to_top": |-
+  Ordenar RGB branco para o topo
+"testchart.sort_RGB_yellow_to_top": |-
+  Ordenar RGB amarelo para o topo
+"testchart.sort_by_BGR": |-
+  Ordenar por BGR
+"testchart.sort_by_HSI": |-
+  Ordenar por HSI
+"testchart.sort_by_HSL": |-
+  Ordenar por HSL
+"testchart.sort_by_HSV": |-
+  Ordenar por HSV
+"testchart.sort_by_L": |-
+  Ordenar por L*
+"testchart.sort_by_RGB": |-
+  Ordenar por RGB
+"testchart.sort_by_RGB_sum": |-
+  Ordenar por soma de RGB
+"testchart.sort_by_rec709_luma": |-
+  Ordenar por luma
+"testchart.vary_RGB_difference": |-
+  Variar diferença RGB
+"testchart_or_reference": |-
+  Carta de verificação de cores ou referência
+"thermal_wax_printer": |-
+  Impressora de cera térmica
+"tone_values": |-
+  Valores tonais
+"transfer_function": |-
+  Função de transferência
+"translations": |-
+  Traduções
+"transparency": |-
+  Transparência
+"trashcan.linux": |-
+  lixeira
+"trashcan.mac": |-
+  lixeira
+"trashcan.windows": |-
+  lixeira
+"tray_icon_animation": |-
+  Animar ícone da bandeja
+"trc": |-
+  Curva tonal
+"trc.dicom": |-
+  DICOM
+"trc.gamma": |-
+  Gama
+"trc.hlg": |-
+  Hybrid Log-Gamma
+"trc.lstar": |-
+  L*
+"trc.rec709": |-
+  Rec. 709
+"trc.rec1886": |-
+  Rec. 1886
+"trc.should_use_viewcond_adjust": |-
+  Ao usar as curvas SMPTE 240M ou Rec. 709, você deve usar um ajuste para os níveis de luz ambiente também para obter resultados corretos. Para isso, marque a caixa próxima a “Nível de luz ambiente” e insira um valor em Lux. Você também pode medir opcionalmente a luz ambiente durante a calibração, se o seu instrumento oferecer suporte.
+"trc.smpte240m": |-
+  SMPTE 240M
+"trc.smpte2084": |-
+  SMPTE 2084
+"trc.smpte2084.hardclip": |-
+  SMPTE 2084 (corte rígido)
+"trc.smpte2084.rolloffclip": |-
+  SMPTE 2084 (corte suave)
+"trc.srgb": |-
+  sRGB
+"trc.type.absolute": |-
+  Absoluto
+"trc.type.relative": |-
+  Relativo
+"turn_off": |-
+  Desligar
+"turn_on": |-
+  Ligar
+"type": |-
+  Tipo
+"udev_hotplug.unavailable": |-
+  Nem udev nem hotplug foram detectados.
+"ui.use_qt": |-
+  Usar interface do usuário Qt (experimental)
+"ui.use_qt.confirm_restart": |-
+  O kit de interface do usuário será alterado na próxima vez que o DisplayCAL for iniciado. Deseja reiniciar o DisplayCAL agora?
+"ui.use_qt.offer": |-
+  Agora o DisplayCAL conta com uma nova interface do usuário criada com Qt. Ela se tornará o padrão no DisplayCAL 3.11 e substituirá a atual no DisplayCAL 4.0, portanto experimente e relate quaisquer problemas encontrados no GitHub.
+
+  Você pode voltar atrás a qualquer momento em “%s” → “%s” → “%s”.
+"ui.use_qt.offer.header": |-
+  Experimente a nova interface do usuário
+"ui.use_qt.offer.switch": |-
+  Alternar e reiniciar
+"unassigned": |-
+  Não atribuído
+"uninstall": |-
+  Desinstalar
+"uninstall_display_profile": |-
+  Desinstalar perfil do dispositivo de vídeo...
+"unknown": |-
+  Desconhecido
+"unmodified": |-
+  Não modificado
+"unnamed": |-
+  Sem nome
+"unspecified": |-
+  Não especificado
+"update_check": |-
+  Verificar se há atualização do aplicativo...
+"update_check.fail": |-
+  Falha ao verificar atualização do aplicativo:
+"update_check.fail.version": |-
+  Não foi possível analisar o arquivo de versão remoto do servidor %s.
+"update_check.new_version": |-
+  Uma atualização está disponível: %s
+"update_check.onstartup": |-
+  Verificar se há atualização do aplicativo ao iniciar
+"update_check.uptodate": |-
+  %s está atualizado.
+"update_now": |-
+  Atualizar agora
+"upload": |-
+  Enviar
+"use_fancy_progress": |-
+  Usar janela de progresso elaborada
+"use_separate_lut_access": |-
+  Usar acesso separado à tabela de gama da placa de vídeo
+"use_simulation_profile_as_output": |-
+  Usar perfil de simulação como perfil de vídeo
+"vcgt": |-
+  Curvas de calibração
+"vcgt.mismatch": |-
+  As tabelas gama da placa de vídeo para o monitor %s não correspondem ao estado desejado.
+"vcgt.unknown_format": |-
+  Formato desconhecido de tabela de gama da placa de vídeo no perfil “%s”.
+"verification": |-
+  Verificação
+"verification.settings": |-
+  Configurações de verificação de cores
+"verify.ti1": |-
+  Verificação normal
+"verify_extended.ti1": |-
+  Verificação estendida
+"verify_grayscale.ti1": |-
+  Verificação de escala de cinza
+"verify_large.ti1": |-
+  Verificação em larga escala
+"verify_video.ti1": |-
+  Verificação para Vídeo
+"verify_video_extended.ti1": |-
+  Verificação estendida para Vídeo
+"verify_video_extended_hlg_p3_2020.ti1": |-
+  Verificação estendida (Vídeo HDR, Rec. 2020/P3, Hybrid Log-Gamma)
+"verify_video_extended_smpte2084_100_p3_2020.ti1": |-
+  Verificação estendida (Vídeo HDR, Rec. 2020/P3, SMPTE 2084, 100 cd/m²)
+"verify_video_extended_smpte2084_200_p3_2020.ti1": |-
+  Verificação estendida (Vídeo HDR, Rec. 2020/P3, SMPTE 2084, 200 cd/m²)
+"verify_video_extended_smpte2084_500_p3_2020.ti1": |-
+  Verificação estendida (Vídeo HDR, Rec. 2020/P3, SMPTE 2084, 500 cd/m²)
+"verify_video_extended_smpte2084_1000_p3_2020.ti1": |-
+  Verificação estendida (Vídeo HDR, Rec. 2020/P3, SMPTE 2084, 1000 cd/m²)
+"verify_video_large.ti1": |-
+  Verificação em larga escala para Vídeo
+"verify_video_xl.ti1": |-
+  Verificação em extra-larga escala para Vídeo
+"verify_video_xxl.ti1": |-
+  Verificação em escala XXL para Vídeo
+"verify_video_xxxl.ti1": |-
+  Verificação em escala XXXL para Vídeo
+"verify_xl.ti1": |-
+  Verificação em extra-larga escala
+"verify_xxl.ti1": |-
+  Verificação em escala XXL
+"verify_xxxl.ti1": |-
+  Verificação em escala XXXL
+"vga": |-
+  VGA
+"video.icc": |-
+  Vídeo (D65, Rec. 1886)
+"video_Prisma.icc": |-
+  LUT 3D de vídeo para Prisma (D65, Rec. 709 / Rec. 1886)
+"video_ReShade.icc": |-
+  LUT 3D de vídeo para ReShade (D65, Rec. 709 / Rec. 1886)
+"video_camera": |-
+  Câmera de vídeo
+"video_card_gamma_table": |-
+  tabela de gama da placa de vídeo
+"video_eeColor.icc": |-
+  LUT 3D de vídeo para eeColor (D65, Rec. 709 / Rec. 1886)
+"video_madVR.icc": |-
+  LUT 3D de vídeo para madVR (D65, Rec. 709 / Rec. 1886)
+"video_madVR_ST2084.icc": |-
+  LUT 3D de vídeo para madVR HDR (D65, Rec. 2020 / SMPTE 2084 / BT.2390)
+"video_monitor": |-
+  Monitor de vídeo
+"video_resolve.icc": |-
+  LUT 3D de vídeo para Resolve (D65, Rec. 709 / Rec. 1886)
+"video_resolve_ST2084_clip.icc": |-
+  LUT 3D de vídeo para Resolve HDR (D65, Rec. 2020 / SMPTE 2084)
+"view.3d": |-
+  Visualização 3D
+"viewing_conditions": |-
+  Condições de visualização
+"viewing_conditions_description": |-
+  Descrição das condições de visualização
+"vrml_to_x3d_converter": |-
+  Conversor de VRML para X3D
+"warning": |-
+  Aviso
+"warning.already_exists": |-
+  O arquivo “%s” já existe no local escolhido e será substituído. Deseja continuar?
+"warning.autostart_system": |-
+  Não foi possível determinar o diretório de inicialização automática para todo o sistema.
+"warning.autostart_user": |-
+  Não foi possível determinar o diretório de inicialização automática específico do usuário.
+"warning.devlink_profile.missing": |-
+  Nenhum perfil de ligação de dispositivo está selecionado, portanto nenhuma LUT 3D será aplicada às amostras medidas e o relatório mostrará o próprio monitor em comparação com o perfil de simulação. Para verificar uma LUT 3D, selecione o perfil de ligação de dispositivo salvo ao lado dela. Para verificar o próprio perfil de vídeo, desative o “Perfil de simulação”.
+"warning.discard_changes": |-
+  Deseja realmente descartar as alterações nas configurações atuais?
+"warning.gamap.out_viewcond.nondisplay": |-
+  A condição de visualização de destino “%s” não é uma condição de visualização de monitor. Deseja usá-la mesmo assim?
+"warning.input_value_clipping": |-
+  Aviso: valores abaixo do ponto preto do perfil de vídeo serão cortados!
+"warning.suspicious_delta_e": |-
+  Aviso: foram encontradas medições suspeitas. Observe que esta verificação pressupõe um dispositivo de vídeo semelhante ao sRGB. Se o seu dispositivo de vídeo diferir dessa suposição (por exemplo, se tiver uma gama muito ampla ou uma resposta tonal muito distante do sRGB), os erros encontrados provavelmente não são significativos.
+
+  Um ou mais dos critérios a seguir corresponderam:
+
+  • Amostras consecutivas com valores RGB diferentes, mas ΔE*00 das medições suspeitamente baixo entre si.
+  • Cinza RGB com valores RGB crescentes em relação à amostra anterior, mas com luminosidade (L*) decrescente.
+  • Cinza RGB com valores RGB decrescentes em relação à amostra anterior, mas com luminosidade (L*) crescente.
+  • ΔE*00 e ΔL*00, ΔH*00 ou ΔC*00 excepcionalmente altos das medições em relação ao equivalente sRGB dos valores RGB.
+
+  Isso pode indicar erros de medição. Valores considerados problemáticos (que podem não ser verídicos!) estão destacados em vermelho. Verifique as medições com cuidado e marque os que deseja aceitar. Você também pode editar os valores RGB e XYZ.
+"warning.suspicious_delta_e.info": |-
+  Explicação das colunas Δ:
+
+  ΔE*00 XYZ A/B: ΔE*00 dos valores medidos em relação aos valores medidos da amostra anterior. Se este valor estiver ausente, ele não foi um fator durante a verificação. Se estiver presente, presume-se que seja baixo demais.
+
+  0,5 ΔE*00 RGB A/B: ΔE*00 do equivalente sRGB dos valores RGB em relação ao equivalente sRGB dos valores RGB da amostra anterior (com fator de 0,5). Se este valor estiver presente, representa o valor de comparação (mínimo) durante a verificação de ΔE*00 XYZ A/B supostamente baixo demais. Serve como orientação aproximada.
+
+  ΔE*00 RGB-XYZ: ΔE*00 dos valores medidos em relação ao equivalente sRGB dos valores RGB.
+  ΔL*00 RGB-XYZ: ΔL*00 dos valores medidos em relação ao equivalente sRGB dos valores RGB.
+  ΔC*00 RGB-XYZ: ΔC*00 dos valores medidos em relação ao equivalente sRGB dos valores RGB.
+  ΔH*00 RGB-XYZ: ΔH*00 dos valores medidos em relação ao equivalente sRGB dos valores RGB.
+"warning.system_file": |-
+  Aviso: “%s” é um arquivo do sistema. Deseja realmente continuar?
+"webserver.waiting": |-
+  Servidor web aguardando em
+"welcome": |-
+  Bem-vindo!
+"welcome_back": |-
+  Bem-vindo de volta!
+"white": |-
+  Branco
+"whitepoint": |-
+  Ponto de branco
+"whitepoint.colortemp": |-
+  Temperatura de cor
+"whitepoint.colortemp.locus.blackbody": |-
+  Corpo negro
+"whitepoint.colortemp.locus.curve": |-
+  Curva de temperatura de cor
+"whitepoint.colortemp.locus.daylight": |-
+  Luz do dia
+"whitepoint.set": |-
+  Você também deseja definir o ponto de branco para o valor medido?
+"whitepoint.simulate": |-
+  Simular ponto de branco
+"whitepoint.simulate.relative": |-
+  Relativo ao ponto de branco do perfil de vídeo
+"whitepoint.visual_editor": |-
+  Editor visual de ponto de branco
+"whitepoint.visual_editor.display_changed.warning": |-
+  Atenção: a configuração de vídeo mudou e o editor visual de ponto de branco pode não conseguir mais restaurar os perfis de vídeo corretamente. Verifique as associações de perfil de vídeo com cuidado após fechar o editor e reinicie o DisplayCAL.
+"whitepoint.visual_editor.panel.dock": |-
+  Acoplar painel à janela do editor
+"whitepoint.visual_editor.panel.float": |-
+  Destacar painel em uma janela própria
+"whitepoint.xy": |-
+  Coordenadas XY de cromaticidade
+"window.title": |-
+  DisplayCAL
+"windows.version.unsupported": |-
+  Esta versão do Windows não é suportada.
+"windows_only": |-
+  Apenas para Windows
+"working_dir": |-
+  Pasta de trabalho:
+"xyz_scaling": |-
+  Escalonamento XYZ (“von Kries incorreto”)
+"yellow": |-
+  Amarelo
+"yellow_lab": |-
+  Amarelo L*a*b*
+"yellow_xyz": |-
+  Amarelo XYZ
+"yes": |-
+  Sim
+

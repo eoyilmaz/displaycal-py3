@@ -29,7 +29,14 @@ THEME_ICON_SIZES = (512, 256, 128, 64, 48, 32, 24, 22, 16)
 #: ``display_cal.py`` (English shows the US flag; Ukrainian, Korean and both
 #: Chinese variants are mapped to their national flag rather than a literal
 #: language code).
-LANGUAGE_FLAG_MAP = {"en": "us", "ko": "kr", "ukr": "ua", "zh_hk": "cn", "zh_cn": "cn"}
+LANGUAGE_FLAG_MAP = {
+    "en": "us",
+    "ko": "kr",
+    "pt_br": "br",
+    "ukr": "ua",
+    "zh_hk": "cn",
+    "zh_cn": "cn",
+}
 
 
 def get_theme_pixmap(size: int, name: str) -> QPixmap:

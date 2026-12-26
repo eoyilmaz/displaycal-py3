@@ -24,6 +24,10 @@ Files: ${APPNAME}/lang/ko.yaml
 Copyright: 2017-${YEAR}, 김환(Howard Kim)
 License: GPL-3+
 
+Files: ${APPNAME}/lang/pt_br.yaml
+Copyright: 2026-${YEAR}, Cleber Tavano
+License: GPL-3+
+
 Files: ${APPNAME}/lang/ru.yaml
 Copyright: 2019-${YEAR}, Alex Sikorsky
 License: GPL-3+

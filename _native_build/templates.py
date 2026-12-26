@@ -2,9 +2,19 @@ import os
 import re
 from hashlib import sha1
 from pathlib import Path
-from time import gmtime, strftime
+from time import gmtime, strftime, time
 
 from _native_build import meta
+
+
+def get_build_time() -> int:
+    """Return the timestamp to use for the generated files.
+
+    This is `SOURCE_DATE_EPOCH` if it is set, so that builds are reproducible
+    (see https://reproducible-builds.org/specs/source-date-epoch/), the current
+    time otherwise.
+    """
+    return int(os.environ.get("SOURCE_DATE_EPOCH") or time())
 
 
 def format_changelog(changelog, fmt="appstream"):

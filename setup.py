@@ -26,7 +26,6 @@ the appdata.xml.
 """
 
 import sys
-import time
 from pathlib import Path
 
 pydir = Path(__file__).resolve().parent
@@ -38,6 +37,7 @@ sys.path.insert(1, str(pydir))
 def setup() -> None:
     """Ensure the dist/ template files exist, then run the real build."""
     import native_build
+    from _native_build.templates import get_build_time
 
     argv = sys.argv
     try:
@@ -52,7 +52,7 @@ def setup() -> None:
     native_build.replace_placeholders(
         pydir / "misc" / "debian.copyright",
         pydir / "dist" / "copyright",
-        int(time.time()),
+        get_build_time(),
     )
 
     from DisplayCAL._setup import main

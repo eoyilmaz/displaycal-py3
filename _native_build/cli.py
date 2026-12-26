@@ -1,13 +1,12 @@
 import glob
 import shutil
 import sys
-import time
 from pathlib import Path
 
 from _native_build import appdata as appdata_mod
 from _native_build import inno as inno_mod
 from _native_build import meta, version
-from _native_build.templates import replace_placeholders
+from _native_build.templates import get_build_time, replace_placeholders
 
 pydir = Path(__file__).resolve().parent.parent
 
@@ -114,7 +113,7 @@ def setup():
     meta.load()
 
     if not lastmod_time:
-        lastmod_time = int(time.time())
+        lastmod_time = get_build_time()
 
     if purge or purge_dist:
         # remove the "build" and "DisplayCAL.egg-info" directories and their

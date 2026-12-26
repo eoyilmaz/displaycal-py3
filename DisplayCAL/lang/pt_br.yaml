@@ -63,7 +63,7 @@
 "3dlut.format.eeColor": |-
   eeColor Processor (.txt)
 "3dlut.format.icc": |-
-  Perfil de link de dispositivo (.icc/.icm)
+  Perfil de ligação de dispositivo (.icc/.icm)
 "3dlut.format.madVR": |-
   madVR (.3dlut)
 "3dlut.format.madVR.hdr": |-
@@ -342,7 +342,7 @@
 "cal_extraction_failed": |-
   Não foi possível extrair os dados de calibração do perfil.
 "calculated_checksum": |-
-  Checksum calculado
+  Soma de verificação calculada
 "calibrate_instrument": |-
   Autocalibração do instrumento
 "calibration": |-
@@ -452,7 +452,7 @@
 "calibration.reset_error": |-
   Não foi possível redefinir a tabela de gama da placa de vídeo.
 "calibration.reset_success": |-
-  tabela de gama da placa de vídeo redefinida com sucesso.
+  Tabela de gama da placa de vídeo redefinida com sucesso.
 "calibration.resetting": |-
   Redefinindo tabela de gama da placa de vídeo para linear...
 "calibration.settings": |-
@@ -600,7 +600,7 @@
 "channels": |-
   Canais
 "characterization_device_values": |-
-  Valores do dispositivo de caracterização
+  Valores de dispositivo da caracterização
 "characterization_measurement_values": |-
   Valores de medição de caracterização
 "characterization_target": |-
@@ -1056,7 +1056,7 @@
 "drift_compensation.whitelevel": |-
   Compensação de deriva do nível de branco
 "drift_compensation.whitelevel.info": |-
-  A compensação de derivação do nível de branco tenta conter desvios de medição causados por variações de luminância de um monitor em aquecimento. Para isso, uma amostra de teste branca é medida periodicamente, o que aumenta o tempo total das medições.
+  A compensação de deriva do nível de branco tenta conter desvios de medição causados por variações de luminância de um monitor em aquecimento. Para isso, uma amostra de teste branca é medida periodicamente, o que aumenta o tempo total das medições.
 "dry_run": |-
   Simulação (dry run)
 "dry_run.end": |-
@@ -1118,7 +1118,7 @@
 "error.copy_failed": |-
   Não foi possível copiar o arquivo “%s” para “%s”.
 "error.deletion": |-
-  Ocorreu um erro ao mover arquivos para %s. Alguns arquivos podem não ter sido removidos.
+  Ocorreu um erro ao mover arquivos para a %s. Alguns arquivos podem não ter sido removidos.
 "error.dir_creation": |-
   Não foi possível criar o diretório “%s”. Pode haver restrições de acesso. Permita a escrita ou escolha outro diretório.
 "error.dir_notdir": |-
@@ -1177,7 +1177,7 @@
 "error.tmp_creation": |-
   Não foi possível criar o diretório temporário de trabalho.
 "error.trashcan_unavailable": |-
-  %s não está disponível. Nenhum arquivo foi removido.
+  A %s não está disponível. Nenhum arquivo foi removido.
 "errors.none_found": |-
   Nenhum erro encontrado.
 "estimated_measurement_time": |-
@@ -1204,7 +1204,7 @@
   Falha na verificação da soma de verificação para %s:
 
   Esperado: %s
-  Atual: %s
+  Obtido: %s
 "file.invalid": |-
   Arquivo inválido.
 "file.missing": |-
@@ -1429,7 +1429,7 @@
 "illumination": |-
   Iluminação
 "in": |-
-  Em
+  Entrada
 "info.3dlut_settings": |-
   Uma <font weight='bold'>3D LUT</font> (LUT = Look Up Table) ou perfil de ligação de dispositivo ICC pode ser usado por aplicativos compatíveis com 3D LUT ou perfil de ligação de dispositivo ICC para <font weight='bold'>correção completa de cor do monitor</font>.
 
@@ -1437,7 +1437,7 @@
   Com o perfil desejado selecionado em “Configurações”, desmarque a caixa “Criar 3D LUT após a criação de perfil”.
 
   <font weight='bold'>Escolhendo o espaço de cor de origem e a curva de resposta tonal corretos</font>
-  Para 3D LUTs e perfis de ligação de dispositivo ICC, o espaço de cor de origem e a curva de resposta tonal precisam ser definidos antecipadamente e passam a fazer parte fixa da transformação global de cor (ao contrário dos perfis de dispositivo ICC, que são vinculados dinamicamente em tempo real). Como exemplo, materiais de vídeo HD costumam ser masterizados conforme o padrão Rec. 709, com gama de potência pura em torno de 2.2–2.4 (relativa com deslocamento de saída de preto de 100%) ou curva de resposta tonal Rec. 1886 (absoluta com deslocamento de saída de preto de 0%). Uma divisão entre algo semelhante ao Rec. 1886 e gama pura também é possível definindo o deslocamento de saída de preto entre 0% e 100%.
+  Para 3D LUTs e perfis de ligação de dispositivo ICC, o espaço de cor de origem e a curva de resposta tonal precisam ser definidos antecipadamente e passam a fazer parte fixa da transformação global de cor (ao contrário dos perfis de dispositivo ICC, que são vinculados dinamicamente em tempo real). Como exemplo, materiais de vídeo HD costumam ser masterizados conforme o padrão Rec. 709, com gama de potência pura em torno de 2.2–2.4 (relativa com compensação de saída do preto de 100%) ou curva de resposta tonal Rec. 1886 (absoluta com compensação de saída do preto de 0%). Uma divisão entre algo semelhante ao Rec. 1886 e gama pura também é possível definindo a compensação de saída do preto entre 0% e 100%.
 
   <font weight='bold'>Gama “absoluta” vs. “relativa”</font>
   Para acomodar um nível de preto diferente de zero de um monitor real, a curva de resposta tonal precisa ser deslocada e escalonada de acordo.
@@ -1543,7 +1543,7 @@
 "instrument.spyder2024.measurement_mode.unsupported": |-
   O modo de medição "%s" do Spyder 2024 não funciona com o ArgyllCMS %s devido a um bug no driver do Spyder 2024. As medições nesse modo falham ou produzem resultados pouco confiáveis.
 
-  Selecione outro modo de medição, por exemplo "LCD White LED" ou "LCD (genérico)" junto com uma correção de colorímetro (CCMX) para o seu monitor, ou atualize o ArgyllCMS assim que houver uma versão com correção.
+  Selecione outro modo de medição, por exemplo "LCD WLED" ou "LCD (genérico)" junto com uma correção de colorímetro (CCMX) para o seu monitor, ou atualize o ArgyllCMS assim que houver uma versão com correção.
 "internal": |-
   Interno
 "interval": |-
@@ -1627,13 +1627,13 @@
 "measure": |-
   Medir
 "measure.darken_background": |-
-  Manter toda tela preta
+  Manter toda a tela preta
 "measure.darken_background.warning": |-
-  Atenção: se “tela preta” for escolhida, ela cobrirá toda a tela e você não poderá ver a janela de ajuste do monitor! Se tiver vários monitores, mova a janela de ajuste do monitor para outra tela antes de iniciar a medição, ou use o teclado (para abortar a medição, pressione Q. Se a medição já estiver em execução, aguarde um pouco e pressione Q novamente).
+  Atenção: se “Manter toda a tela preta” for escolhida, o fundo preto cobrirá toda a tela e você não poderá ver a janela de ajuste do monitor! Se tiver vários monitores, mova a janela de ajuste do monitor para outra tela antes de iniciar a medição, ou use o teclado (para abortar a medição, pressione Q. Se a medição já estiver em execução, aguarde um pouco e pressione Q novamente).
 "measure.override_display_settle_time_mult": |-
-  Ignorar multiplicador de tempo de estabilização do monitor
+  Substituir multiplicador de tempo de estabilização do monitor
 "measure.override_min_display_update_delay_ms": |-
-  Ignorar atraso mínimo de atualização do monitor
+  Substituir atraso mínimo de atualização do monitor
 "measure.testchart": |-
   Medir carta de teste
 "specplot.choose": |-
@@ -1663,7 +1663,7 @@
 "measurement.play_sound": |-
   Feedback sonoro em medições contínuas
 "measurement.untethered": |-
-  Medição sem fio
+  Medição sem vínculo
 "measurement_file.check_sanity": |-
   Verificar arquivo de medição...
 "measurement_file.check_sanity.auto": |-
@@ -1717,9 +1717,9 @@
 "measurement_report_choose_chart": |-
   Escolha a Carta de verificação para medir.
 "measurement_report_choose_chart_or_reference": |-
-  Escolha uma tabela de cores de teste ou referência, ColorChecker
+  Escolha uma carta de verificação ou referência.
 "measurement_report_choose_profile": |-
-  Escolha o perfil de medida para validação.
+  Escolha o perfil a ser validado.
 "measurement_type": |-
   Tipo de medição
 "measurements.complete": |-
@@ -1731,11 +1731,11 @@
 "media_attributes": |-
   Atributos da mídia
 "media_black_point": |-
-  Ponto preto emulado da mídia
+  Ponto preto da mídia
 "media_relative_colorimetric": |-
   Colorimétrico relativo à mídia
 "media_white_point": |-
-  Ponto branco emulado da mídia
+  Ponto branco da mídia
 "menu.about": |-
   Sobre...
 "menu.file": |-
@@ -2022,7 +2022,7 @@
 "profile.share": |-
   Enviar perfil...
 "profile.share.avg_dE_too_high": |-
-  O perfil apresenta um delta E alto demais (atual = %s, limite = %s).
+  O perfil apresenta um delta E alto demais (obtido = %s, limite = %s).
 "profile.share.b2a_resolution_too_low": |-
   A resolução das tabelas PCS-para-dispositivo do perfil é baixa demais.
 "profile.share.enter_info": |-
@@ -2072,11 +2072,11 @@
 "profile.type.lut_matrix.xyz": |-
   LUT XYZ + matriz
 "profile.type.lut_rg_swapped_matrix.xyz": |-
-  LUT XYZ + matriz invertida
+  LUT XYZ + matriz trocada
 "profile.type.shaper_matrix": |-
   Curvas + matriz
 "profile.type.single_gamma_matrix": |-
-  Gama único + matriz
+  Gama única + matriz
 "profile.type.single_shaper_matrix": |-
   Curva única + matriz
 "profile.unsupported": |-
@@ -2086,7 +2086,7 @@
 "profile_associations": |-
   Associações de perfil...
 "profile_associations.advanced_color_fallback": |-
-  O Cor Avançada está ativado, mas nenhum perfil de Cor Avançada está associado a este monitor, então os perfis SDR exibidos abaixo são somente leitura. Desative o Cor Avançada para gerenciar perfis SDR ou clique em Adicionar para associar um perfil de Cor Avançada.
+  A Cor Avançada está ativada, mas nenhum perfil de Cor Avançada está associado a este monitor, então os perfis SDR exibidos abaixo são somente leitura. Desative a Cor Avançada para gerenciar perfis SDR ou clique em Adicionar para associar um perfil de Cor Avançada.
 "profile_associations.advanced_color_fallback.hdr": |-
   O HDR do Windows está ativado, mas nenhum perfil HDR / Cor Avançada está associado a este monitor, então os perfis SDR exibidos abaixo são somente leitura. Desative o HDR para gerenciar perfis SDR ou clique em Adicionar para associar um perfil HDR / Cor Avançada.
 "profile_associations.advanced_color_fallback.tooltip": |-
@@ -2254,7 +2254,7 @@
 "settings_loaded.profile_and_lut": |-
   O perfil continha apenas configurações de criação de perfil. Outras opções não foram alteradas e as curvas de calibração foram carregadas.
 "sharp": |-
-  Nítido
+  Sharp
 "show_advanced_options": |-
   Mostrar opções avançadas
 "show_notifications": |-
@@ -2312,7 +2312,7 @@
 "tc.dark_emphasis": |-
   Ênfase em regiões escuras
 "tc.fullspread": |-
-  Amostras interativas
+  Amostras iterativas
 "tc.gray": |-
   Amostras neutras
 "tc.i": |-
@@ -2332,7 +2332,7 @@
 "tc.patch": |-
   Amostras de cor
 "tc.patches.selected": |-
-  selecionados
+  selecionadas
 "tc.patches.total": |-
   Total de amostras de cores
 "tc.precond": |-
@@ -2366,7 +2366,7 @@
 "testchart.add_ti3_patches": |-
   Adicionar amostras de referência...
 "testchart.auto_optimize.untethered.unsupported": |-
-  O monitor virtual sem fio não suporta otimização automática de carta de teste.
+  O monitor virtual sem vínculo não suporta otimização automática de carta de teste.
 "testchart.change_patch_order": |-
   Alterar ordem das amostras de cores
 "testchart.confirm_select": |-
@@ -2384,9 +2384,9 @@
 "testchart.file": |-
   Tabela de teste
 "testchart.info": |-
-  Quantidade de amostras na tabela de cores de teste selecionadas
+  Quantidade de amostras na tabela de teste selecionada
 "testchart.interleave": |-
-  Intercalar tabelas de cor
+  Intercalar
 "testchart.maximize_RGB_difference": |-
   Maximizar diferença RGB
 "testchart.maximize_lightness_difference": |-
@@ -2608,7 +2608,7 @@
 "video_camera": |-
   Câmera de vídeo
 "video_card_gamma_table": |-
-  tabela de gama da placa de vídeo
+  Tabela de gama da placa de vídeo
 "video_eeColor.icc": |-
   LUT 3D de vídeo para eeColor (D65, Rec. 709 / Rec. 1886)
 "video_madVR.icc": |-
@@ -2655,7 +2655,7 @@
   • Cinza RGB com valores RGB decrescentes em relação à amostra anterior, mas com luminosidade (L*) crescente.
   • ΔE*00 e ΔL*00, ΔH*00 ou ΔC*00 excepcionalmente altos das medições em relação ao equivalente sRGB dos valores RGB.
 
-  Isso pode indicar erros de medição. Valores considerados problemáticos (que podem não ser verídicos!) estão destacados em vermelho. Verifique as medições com cuidado e marque os que deseja aceitar. Você também pode editar os valores RGB e XYZ.
+  Isso pode indicar erros de medição. Valores considerados problemáticos (o que não é necessariamente verdade!) estão destacados em vermelho. Verifique as medições com cuidado e marque os que deseja aceitar. Você também pode editar os valores RGB e XYZ.
 "warning.suspicious_delta_e.info": |-
   Explicação das colunas Δ:
 
@@ -2702,7 +2702,7 @@
 "whitepoint.visual_editor.panel.float": |-
   Destacar painel em uma janela própria
 "whitepoint.xy": |-
-  Coordenadas XY de cromaticidade
+  Coordenadas xy de cromaticidade
 "window.title": |-
   DisplayCAL
 "windows.version.unsupported": |-
@@ -2721,4 +2721,3 @@
   Amarelo XYZ
 "yes": |-
   Sim
-

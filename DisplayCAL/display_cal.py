@@ -3418,7 +3418,14 @@ class MainFrame(ReportFrame, BaseFrame, LUT3DMixin):
         ]
         llist.sort()
         # Map language code to ISO 3166-1 alpha-2 country code
-        lmap = {"en": "us", "ko": "kr", "ukr": "ua", "zh_hk": "cn", "zh_cn": "cn"}
+        lmap = {
+            "en": "us",
+            "ko": "kr",
+            "pt_br": "br",
+            "ukr": "ua",
+            "zh_hk": "cn",
+            "zh_cn": "cn",
+        }
         for lstr, lcode in llist:
             menuitem = languages.Append(-1, "&" + lstr, kind=wx.ITEM_RADIO)
             if (lcode2 := lmap.get(lcode, lcode).upper()) in flagart.catalog and (

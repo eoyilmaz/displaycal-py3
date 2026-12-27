@@ -9,13 +9,13 @@
 "3dlut": |-
   3D LUT
 "3dlut.1dlut.videolut.nonlinear": |-
-  A calibração 1D LUT das tabelas gama da placa de vídeo do dispositivo não é linear, mas a 3D LUT contém calibração 1D LUT aplicada. Redefina manualmente as tabelas gama da placa de vídeo para linear antes de usar a 3D LUT, ou crie uma 3D LUT sem calibração aplicada (para isso, ative “Mostrar opções avançadas” no menu “Opções” e desative “Aplicar calibração (vcgt)” e também “Criar 3D LUT após a Criação de Perfil” nas configurações de 3D LUT; depois, crie uma nova 3D LUT).
+  A calibração 1D LUT das tabelas de gama da placa de vídeo do dispositivo não é linear, mas o 3D LUT contém calibração 1D LUT aplicada. Redefina manualmente as tabelas de gama da placa de vídeo para linear antes de usar o 3D LUT, ou crie um 3D LUT sem calibração aplicada (para isso, ative “Mostrar opções avançadas” no menu “Opções” e desative “Aplicar calibração (vcgt)” e também “Criar 3D LUT após a Criação de Perfil” nas configurações de 3D LUT; depois, crie um novo 3D LUT).
 "3dlut.bitdepth.input": |-
-  Profundidade de bits de entrada da 3D LUT
+  Profundidade de bits de entrada do 3D LUT
 "3dlut.bitdepth.output": |-
-  Profundidade de bits de saída da 3D LUT
+  Profundidade de bits de saída do 3D LUT
 "3dlut.confirm_relcol_rendering_intent": |-
-  Deseja que a 3D LUT também use o ponto branco medido (a intenção de renderização da 3D LUT será definida como colorimétrica relativa)?
+  Deseja que o 3D LUT também use o ponto de branco medido? A intenção de renderização do 3D LUT será definida como colorimétrica relativa.
 "3dlut.content.colorspace": |-
   Espaço de cor do conteúdo
 "3dlut.create": |-
@@ -63,7 +63,7 @@
 "3dlut.format.eeColor": |-
   eeColor Processor (.txt)
 "3dlut.format.icc": |-
-  Perfil de ligação de dispositivo (.icc/.icm)
+  Perfil de link de dispositivo (.icc/.icm)
 "3dlut.format.madVR": |-
   madVR (.3dlut)
 "3dlut.format.madVR.hdr": |-
@@ -87,7 +87,7 @@
 "3dlut.holder.assign_preset": |-
   Atribuir 3D LUT à predefinição:
 "3dlut.holder.out_of_memory": |-
-  %s está sem espaço de armazenamento para 3D LUT (mínimo de %i KB necessários). Apague algumas 3D LUTs de %s para liberar espaço. Consulte a documentação de %s para mais detalhes.
+  %s está sem espaço de armazenamento para 3D LUT (mínimo de %i KB necessários). Apague alguns 3D LUTs de %s para liberar espaço. Consulte a documentação de %s para mais detalhes.
 "3dlut.input.colorspace": |-
   Espaço de cor de origem
 "3dlut.input.profile": |-
@@ -97,11 +97,11 @@
 "3dlut.install.failure": |-
   Falha ao instalar a 3D LUT (erro desconhecido).
 "3dlut.install.success": |-
-  3D LUT instalada com sucesso!
+  3D LUT instalado com sucesso!
 "3dlut.install.unsupported": |-
   A instalação de 3D LUT não é suportada para o formato selecionado.
 "3dlut.madvr.colorspace.unsupported": |-
-  O espaço de cor de origem %s com coordenadas primárias de cromaticidade xy vermelho %.4f %.4f, verde %.4f %.4f, azul %.4f %.4f não é suportado pelo madVR para instalação automática. Atribua a 3D LUT manualmente no madVR.
+  O espaço de cor de origem %s com coordenadas primárias de cromaticidade xy vermelho %.4f %.4f, verde %.4f %.4f, azul %.4f %.4f não é suportado pelo madVR para instalação automática. Atribua o 3D LUT manualmente no madVR.
 "3dlut.save_as": |-
   Salvar 3D LUT como...
 "3dlut.settings": |-
@@ -292,13 +292,13 @@
 "black_lab": |-
   Preto L*a*b*
 "black_point": |-
-  Ponto preto
+  Ponto de preto
 "black_point_compensation": |-
-  Compensação de ponto preto
+  Compensação de ponto de preto
 "black_point_compensation.3dlut.warning": |-
-  Ao criar uma 3D LUT, a configuração de perfilamento de compensação de ponto preto deve ser desativada, pois ela afeta o funcionamento do ajuste da curva tonal. Deseja desativar a compensação de ponto preto?
+  Ao criar um 3D LUT, a configuração de perfilamento de compensação de ponto de preto deve ser desativada, pois ela afeta o funcionamento do ajuste da curva tonal. Deseja desativar a compensação de ponto de preto?
 "black_point_compensation.info": |-
-  A compensação de ponto preto evita com eficácia o estouro/esmagamento de pretos, mas reduz a precisão da conversão de cores.
+  A compensação de ponto de preto evita com eficácia o estouro/esmagamento de pretos, mas reduz a precisão da conversão de cores.
 "black_white": |-
   Preto e branco
 "black_xyz": |-
@@ -342,7 +342,7 @@
 "cal_extraction_failed": |-
   Não foi possível extrair os dados de calibração do perfil.
 "calculated_checksum": |-
-  Soma de verificação calculada
+  Checksum calculado
 "calibrate_instrument": |-
   Autocalibração do instrumento
 "calibration": |-
@@ -356,9 +356,9 @@
 "calibration.black_output_offset": |-
   Compensação de saída do preto
 "calibration.black_point_correction": |-
-  Correção de ponto preto
+  Correção de ponto de preto
 "calibration.black_point_correction_choice": |-
-  Você pode desativar a correção de ponto preto para otimizar o nível de preto e a taxa de contraste (recomendado para a maioria dos monitores LCD), ou ativá-la para que o preto tenha o mesmo matiz do ponto branco (recomendado para a maioria dos monitores CRT). Selecione sua preferência de correção de ponto preto.
+  Você pode desativar a correção de ponto de preto para otimizar o nível de preto e a taxa de contraste (recomendado para a maioria dos monitores LCD), ou ativá-la para que o preto tenha o mesmo matiz do ponto de branco (recomendado para a maioria dos monitores CRT). Selecione sua preferência de correção de ponto de preto.
 "calibration.black_point_rate": |-
   Taxa
 "calibration.check_all": |-
@@ -388,7 +388,7 @@
 "calibration.interactive_display_adjustment.black_level.crt": |-
   Selecione “Iniciar medição” e ajuste os controles de brilho e/ou offset RGB do monitor para atingir o nível desejado.
 "calibration.interactive_display_adjustment.black_point.crt": |-
-  Selecione “Iniciar medição” e ajuste os controles de offset RGB do monitor para atingir o ponto preto desejado.
+  Selecione “Iniciar medição” e ajuste os controles de offset RGB do monitor para atingir o ponto de preto desejado.
 "calibration.interactive_display_adjustment.check_all": |-
   Selecione “Iniciar medição” para verificar as configurações gerais.
 "calibration.interactive_display_adjustment.generic_hint.plural": |-
@@ -404,7 +404,7 @@
 "calibration.interactive_display_adjustment.white_level.lcd": |-
   Selecione “Iniciar medição” e ajuste o controle de luz de fundo/brilho do monitor para atingir o nível desejado.
 "calibration.interactive_display_adjustment.white_point": |-
-  Selecione “Iniciar medição” e ajuste os controles de temperatura de cor e/ou ganho RGB do monitor para atingir o ponto branco desejado.
+  Selecione “Iniciar medição” e ajuste os controles de temperatura de cor e/ou ganho RGB do monitor para atingir o ponto de branco desejado.
 "calibration.load": |-
   Carregar configurações...
 "calibration.load.handled_by_os": |-
@@ -550,7 +550,7 @@
 "ccss.WRGB_OLED_LG": |-
   WOLED, modo de gama SDR Rec. 709 (LG OLED B7)
 "ccxx.ti1": |-
-  Carta de verificação para correção de colorímetro
+  Carta de teste para correção de colorímetro
 "centered": |-
   Centralizado
 "channel_1_c_xy": |-
@@ -1056,7 +1056,7 @@
 "drift_compensation.whitelevel": |-
   Compensação de deriva do nível de branco
 "drift_compensation.whitelevel.info": |-
-  A compensação de deriva do nível de branco tenta conter desvios de medição causados por variações de luminância de um monitor em aquecimento. Para isso, uma amostra de teste branca é medida periodicamente, o que aumenta o tempo total das medições.
+  A compensação de derivação do nível de branco tenta conter desvios de medição causados por variações de luminância de um monitor em aquecimento. Para isso, uma amostra de teste branca é medida periodicamente, o que aumenta o tempo total das medições.
 "dry_run": |-
   Simulação (dry run)
 "dry_run.end": |-
@@ -1118,7 +1118,7 @@
 "error.copy_failed": |-
   Não foi possível copiar o arquivo “%s” para “%s”.
 "error.deletion": |-
-  Ocorreu um erro ao mover arquivos para a %s. Alguns arquivos podem não ter sido removidos.
+  Ocorreu um erro ao mover arquivos para %s. Alguns arquivos podem não ter sido removidos.
 "error.dir_creation": |-
   Não foi possível criar o diretório “%s”. Pode haver restrições de acesso. Permita a escrita ou escolha outro diretório.
 "error.dir_notdir": |-
@@ -1165,19 +1165,19 @@
 "error.spyderx.black_cal_offsets_too_high": |-
   Os offsets de autocalibração do instrumento estão altos demais. Certifique-se de que nenhuma luz incida no sensor durante a autocalibração do instrumento (encaixe bem a tampa).
 "error.testchart.creation_failed": |-
-  Não foi possível criar o arquivo de Carta de verificação “%s”. Pode haver restrições de acesso ou o arquivo de origem não existe.
+  Não foi possível criar o arquivo de carta de teste “%s”. Pode haver restrições de acesso ou o arquivo de origem não existe.
 "error.testchart.invalid": |-
-  O arquivo de Carta de verificação “%s” é inválido.
+  O arquivo de carta de teste “%s” é inválido.
 "error.testchart.missing": |-
-  O arquivo de Carta de verificação “%s” está faltando.
+  O arquivo de carta de teste “%s” está faltando.
 "error.testchart.missing_fields": |-
-  O arquivo de Carta de verificação “%s” não contém campos obrigatórios: %s
+  O arquivo de carta de teste “%s” não contém campos obrigatórios: %s
 "error.testchart.read": |-
-  Não foi possível ler o arquivo de Carta de verificação “%s”.
+  Não foi possível ler o arquivo de carta de teste “%s”.
 "error.tmp_creation": |-
   Não foi possível criar o diretório temporário de trabalho.
 "error.trashcan_unavailable": |-
-  A %s não está disponível. Nenhum arquivo foi removido.
+  %s não está disponível. Nenhum arquivo foi removido.
 "errors.none_found": |-
   Nenhum erro encontrado.
 "estimated_measurement_time": |-
@@ -1234,7 +1234,7 @@
 "filetype.icc_mpp": |-
   Arquivos de perfil (*.icc;*.icm;*.mpp)
 "filetype.icc_ti1_ti3": |-
-  Arquivos de Carta de verificação (*.icc;*.icm;*.ti1;*.ti3)
+  Arquivos de Carta de teste (*.icc;*.icm;*.ti1;*.ti3)
 "filetype.icc_ti3": |-
   Arquivos de medição (*.icc;*.icm;*.ti3)
 "filetype.log": |-
@@ -1244,9 +1244,9 @@
 "filetype.tgz": |-
   Arquivo TAR compactado
 "filetype.ti1": |-
-  Arquivos de Carta de verificação (*.ti1)
+  Arquivos de Carta de teste (*.ti1)
 "filetype.ti1_ti3_txt": |-
-  Arquivos de Carta de verificação (*.ti1), arquivos de medição (*.ti3;*.txt)
+  Arquivos de Carta de teste (*.ti1), arquivos de medição (*.ti3;*.txt)
 "filetype.ti3": |-
   Arquivos de medição (*.ti3)
 "filetype.tif": |-
@@ -1289,7 +1289,7 @@
 "gamap.intents.aa": |-
   Aparência absoluta
 "gamap.intents.aw": |-
-  Colorimétrica absoluta com escalonamento de ponto branco
+  Colorimétrica absoluta com escalonamento de ponto de branco
 "gamap.intents.la": |-
   Aparência com luminância compatível
 "gamap.intents.lp": |-
@@ -1373,7 +1373,7 @@
 "gray_tone_response_curve": |-
   Curva de resposta tonal de cinza
 "grayscale": |-
-  escala de cinza
+  Escala de cinza
 "green": |-
   Verde
 "green_gamma": |-
@@ -1433,11 +1433,11 @@
 "info.3dlut_settings": |-
   Uma <font weight='bold'>3D LUT</font> (LUT = Look Up Table) ou perfil de ligação de dispositivo ICC pode ser usado por aplicativos compatíveis com 3D LUT ou perfil de ligação de dispositivo ICC para <font weight='bold'>correção completa de cor do monitor</font>.
 
-  <font weight='bold'>Criando várias 3D LUTs (adicionais) a partir de um perfil existente</font>
+  <font weight='bold'>Criando vários 3D LUTs (adicionais) a partir de um perfil existente</font>
   Com o perfil desejado selecionado em “Configurações”, desmarque a caixa “Criar 3D LUT após a criação de perfil”.
 
   <font weight='bold'>Escolhendo o espaço de cor de origem e a curva de resposta tonal corretos</font>
-  Para 3D LUTs e perfis de ligação de dispositivo ICC, o espaço de cor de origem e a curva de resposta tonal precisam ser definidos antecipadamente e passam a fazer parte fixa da transformação global de cor (ao contrário dos perfis de dispositivo ICC, que são vinculados dinamicamente em tempo real). Como exemplo, materiais de vídeo HD costumam ser masterizados conforme o padrão Rec. 709, com gama de potência pura em torno de 2.2–2.4 (relativa com compensação de saída do preto de 100%) ou curva de resposta tonal Rec. 1886 (absoluta com compensação de saída do preto de 0%). Uma divisão entre algo semelhante ao Rec. 1886 e gama pura também é possível definindo a compensação de saída do preto entre 0% e 100%.
+  Para 3D LUTs e perfis de ligação de dispositivo ICC, o espaço de cor de origem e a curva de resposta tonal precisam ser definidos antecipadamente e passam a fazer parte fixa da transformação global de cor (ao contrário dos perfis de dispositivo ICC, que são vinculados dinamicamente em tempo real). Como exemplo, materiais de vídeo HD costumam ser masterizados conforme o padrão Rec. 709, com gama de potência pura em torno de 2.2–2.4 (relativa com deslocamento de saída de preto de 100%) ou curva de resposta tonal Rec. 1886 (absoluta com deslocamento de saída de preto de 0%). Uma divisão entre algo semelhante ao Rec. 1886 e gama pura também é possível definindo o deslocamento de saída de preto entre 0% e 100%.
 
   <font weight='bold'>Gama “absoluta” vs. “relativa”</font>
   Para acomodar um nível de preto diferente de zero de um monitor real, a curva de resposta tonal precisa ser deslocada e escalonada de acordo.
@@ -1445,9 +1445,9 @@
   A gama “relativa” resulta em uma saída real em 50% de entrada que corresponde à de uma curva de potência idealizada.
 
   <font weight='bold'>Intenção de renderização</font>
-  Se você calibrou para um ponto branco diferente do exigido pelo espaço de cor de origem e quer usá-lo na 3D LUT, selecione “Colorimétrica relativa”. Caso contrário, selecione “Colorimétrica absoluta com escalonamento de ponto branco” (o escalonamento de ponto branco evita cortes no modo colorimétrico absoluto que poderiam ocorrer se o ponto branco do espaço de cor de origem estivesse fora da gama do monitor). Você também pode usar uma intenção de renderização não colorimétrica que comprima ou expanda o espaço de cor de origem para caber na gama do monitor (não recomendado quando a precisão colorimétrica é necessária).
+  Se você calibrou para um ponto de branco diferente do exigido pelo espaço de cor de origem e quer usá-lo no 3D LUT, selecione “Colorimétrica relativa”. Caso contrário, selecione “Colorimétrica absoluta com escalonamento de ponto de branco” (o escalonamento de ponto de branco evita cortes no modo colorimétrico absoluto que poderiam ocorrer se o ponto de branco do espaço de cor de origem estivesse fora da gama do monitor). Você também pode usar uma intenção de renderização não colorimétrica que comprima ou expanda o espaço de cor de origem para caber na gama do monitor (não recomendado quando a precisão colorimétrica é necessária).
 "info.calibration_settings": |-
-  A <font weight='bold'>calibração</font> é feita <font weight='bold'>ajustando interativamente o monitor</font> para atingir o ponto branco e/ou a luminância escolhidos, além de criar opcionalmente <font weight='bold'>curvas de calibração 1D LUT</font> (LUT = Look Up Table) para atender à curva de resposta tonal escolhida e garantir o balanço de cinza. Observe que, se durante a calibração você quiser apenas ajustar o monitor e pular a geração de curvas 1D LUT, será necessário definir a curva de resposta tonal como “Conforme medição”. A calibração 1D LUT <font weight='bold'>não</font> pode ser usada para correção completa de cor do monitor; para isso, é preciso criar um <font weight='bold'>perfil de dispositivo ICC</font> ou uma <font weight='bold'>3D LUT</font> e usá-los em aplicativos que suportem esses recursos. Ainda assim, a calibração 1D LUT complementa a criação de perfil e o uso de 3D LUT.
+  A <font weight='bold'>calibração</font> é feita <font weight='bold'>ajustando interativamente o monitor</font> para atingir o ponto de branco e/ou a luminância escolhidos, além de criar opcionalmente <font weight='bold'>curvas de calibração 1D LUT</font> (LUT = Look Up Table) para atender à curva de resposta tonal escolhida e garantir o balanço de cinza. Observe que, se durante a calibração você quiser apenas ajustar o monitor e pular a geração de curvas 1D LUT, será necessário definir a curva de resposta tonal como “Conforme medição”. A calibração 1D LUT <font weight='bold'>não</font> pode ser usada para correção completa de cor do monitor; para isso, é preciso criar um <font weight='bold'>perfil de dispositivo ICC</font> ou um <font weight='bold'>3D LUT</font> e usá-los em aplicativos que suportem esses recursos. Ainda assim, a calibração 1D LUT complementa a criação de perfil e o uso de 3D LUT.
 "info.display_instrument": |-
   <font weight='bold'>Desative todos os ajustes dinâmicos de imagem do seu monitor</font>, se aplicável. Isso pode incluir funções como contraste dinâmico, escurecimento, brilho automático e recursos semelhantes.
 
@@ -1485,13 +1485,13 @@
 "info.mr_settings": |-
   Você pode <font weight='bold'>verificar a precisão</font> de um perfil ICC ou 3D LUT por meio de um relatório de medição que contém estatísticas detalhadas sobre os erros de cor das amostras medidas.
 
-  Ao verificar uma 3D LUT, certifique-se de usar as mesmas configurações com que a 3D LUT foi criada.
+  Ao verificar um 3D LUT, certifique-se de usar as mesmas configurações com que o 3D LUT foi criado.
 
   <font weight='bold'>Dica:</font> Para criar um relatório de autoverificação em vez de um relatório de medição, mantenha a tecla ALT pressionada no teclado.
 "info.profile_settings": |-
-  A <font weight='bold'>criação de perfil</font> é o processo de <font weight='bold'>caracterizar</font> o monitor e registrar a resposta dele em um <font weight='bold'>perfil de dispositivo ICC</font>. O perfil de dispositivo ICC pode ser usado por aplicativos compatíveis com gerenciamento de cores ICC para <font weight='bold'>correção completa de cor do monitor</font> e/ou para criar uma <font weight='bold'>3D LUT</font> (LUT = Look Up Table), que cumpre a mesma função em aplicativos compatíveis com 3D LUTs.
+  A <font weight='bold'>criação de perfil</font> é o processo de <font weight='bold'>caracterizar</font> o monitor e registrar a resposta dele em um <font weight='bold'>perfil de dispositivo ICC</font>. O perfil de dispositivo ICC pode ser usado por aplicativos compatíveis com gerenciamento de cores ICC para <font weight='bold'>correção completa de cor do monitor</font> e/ou para criar um <font weight='bold'>3D LUT</font> (LUT = Look Up Table), que cumpre a mesma função em aplicativos compatíveis com 3D LUTs.
 
-  A quantidade de amostras medidas influencia a precisão alcançável do perfil resultante. Para um perfil baseado em matriz 3x3 e curvas de qualidade razoável, algumas dezenas de amostras podem ser suficientes se o monitor tiver boas propriedades aditivas de mistura de cores e linearidade. Alguns monitores profissionais se encaixam nessa categoria. Se você busca a maior precisão possível, recomenda-se um perfil baseado em LUT com cerca de várias centenas até alguns milhares de amostras. A configuração de tabela de teste <font weight='bold'>“Otimizado automaticamente”</font> leva em conta as não linearidades e a resposta real do monitor, devendo ser usada para os melhores resultados de qualidade. Nesta opção você pode ajustar o controle deslizante para escolher a relação entre a precisão do perfil resultante e o tempo necessário para sua medição e criação.
+  A quantidade de amostras medidas influencia a precisão alcançável do perfil resultante. Para um perfil baseado em matriz 3x3 e curvas de qualidade razoável, algumas dezenas de amostras podem ser suficientes se o monitor tiver boas propriedades aditivas de mistura de cores e linearidade. Alguns monitores profissionais se encaixam nessa categoria. Se você busca a maior precisão possível, recomenda-se um perfil baseado em LUT com cerca de várias centenas até alguns milhares de amostras. A configuração da carta de teste <font weight='bold'>“Otimizada automaticamente”</font> leva em conta as não linearidades e a resposta real do monitor, devendo ser usada para os melhores resultados de qualidade. Nesta opção você pode ajustar o controle deslizante para escolher a relação entre a precisão do perfil resultante e o tempo necessário para sua medição e criação.
 "infoframe.default_text": |-
 
 "infoframe.title": |-
@@ -1583,19 +1583,19 @@
 "lut_access": |-
   Acesso à tabela de gama da placa de vídeo
 "lut_access.unsupported": |-
-  Seus drivers de vídeo ou hardware não oferecem suporte a rampas gama carregáveis ou calibração. Pode ser necessário atualizar os drivers do dispositivo.
+  Seus drivers de vídeo ou hardware não oferecem suporte a rampas de gama carregáveis ou de calibração. Pode ser necessário atualizar os drivers do dispositivo.
 "macos.bugs.cal.warning": |-
-  Aplicativos que usam o CMM da Apple (módulo de gerenciamento de cores), como o Pré-Visualização e o QuickLook do macOS, não suportam correção de matiz do ponto preto de calibração.
+  Aplicativos que usam o CMM da Apple (módulo de gerenciamento de cores), como o Pré-Visualização e o QuickLook do macOS, não suportam correção de matiz do ponto de preto de calibração.
 
-  Aplicativos que usam seu próprio gerenciamento de cores não são afetados (como o Adobe Creative Suite com Adobe ACE, aplicativos gráficos de código aberto com littleCMS como GIMP ou Krita, ou aplicativos que usam LUTs 3D para gerenciamento de cores).
+  Aplicativos que usam seu próprio gerenciamento de cores não são afetados (como o Adobe Creative Suite com Adobe ACE, aplicativos gráficos de código aberto com littleCMS como GIMP ou Krita, ou aplicativos que usam 3D LUTs para gerenciamento de cores).
 
-  Deseja desativar a correção de matiz do ponto preto de calibração?
+  Deseja desativar a correção de matiz do ponto de preto de calibração?
 "macos.bugs.profile.warning": |-
-  Aplicativos que usam o CMM da Apple (módulo de gerenciamento de cores), como o Pré-Visualização e o QuickLook do macOS, não suportam tipos de perfil de vídeo diferentes de curva única + matriz com compensação de ponto preto.
+  Aplicativos que usam o CMM da Apple (módulo de gerenciamento de cores), como o Pré-Visualização e o QuickLook do macOS, não suportam tipos de perfil de vídeo diferentes de curva única + matriz com compensação de ponto de preto.
 
-  Aplicativos que usam seu próprio gerenciamento de cores não são afetados (como o Adobe Creative Suite com Adobe ACE, aplicativos gráficos de código aberto com littleCMS como GIMP ou Krita, ou aplicativos que usam LUTs 3D para gerenciamento de cores).
+  Aplicativos que usam seu próprio gerenciamento de cores não são afetados (como o Adobe Creative Suite com Adobe ACE, aplicativos gráficos de código aberto com littleCMS como GIMP ou Krita, ou aplicativos que usam 3D LUTs para gerenciamento de cores).
 
-  Deseja definir o tipo de perfil como curva única + matriz e ativar a compensação de ponto preto?
+  Deseja definir o tipo de perfil como curva única + matriz e ativar a compensação de ponto de preto?
 "madhcnet.outdated": |-
   A versão instalada de %s encontrada em %s está desatualizada. Atualize para a versão mais recente do madVR (pelo menos %i.%i.%i.%i).
 "madtpg.launch.failure": |-
@@ -1627,9 +1627,9 @@
 "measure": |-
   Medir
 "measure.darken_background": |-
-  Manter toda a tela preta
+  Manter toda tela preta
 "measure.darken_background.warning": |-
-  Atenção: se “Manter toda a tela preta” for escolhida, o fundo preto cobrirá toda a tela e você não poderá ver a janela de ajuste do monitor! Se tiver vários monitores, mova a janela de ajuste do monitor para outra tela antes de iniciar a medição, ou use o teclado (para abortar a medição, pressione Q. Se a medição já estiver em execução, aguarde um pouco e pressione Q novamente).
+  Atenção: se “tela preta” for escolhida, ela cobrirá toda a tela e você não poderá ver a janela de ajuste do monitor! Se tiver vários monitores, mova a janela de ajuste do monitor para outra tela antes de iniciar a medição, ou use o teclado (para abortar a medição, pressione Q. Se a medição já estiver em execução, aguarde um pouco e pressione Q novamente).
 "measure.override_display_settle_time_mult": |-
   Substituir multiplicador de tempo de estabilização do monitor
 "measure.override_min_display_update_delay_ms": |-
@@ -1715,11 +1715,11 @@
 "measurement_report.update": |-
   Atualizar relatório de medição ou uniformidade...
 "measurement_report_choose_chart": |-
-  Escolha a Carta de verificação para medir.
+  Escolha a carta de teste para medir.
 "measurement_report_choose_chart_or_reference": |-
-  Escolha uma carta de verificação ou referência.
+  Escolha uma tabela de cores de referência, como o ColorChecker
 "measurement_report_choose_profile": |-
-  Escolha o perfil a ser validado.
+  Escolha o perfil de medida para validação.
 "measurement_type": |-
   Tipo de medição
 "measurements.complete": |-
@@ -1731,11 +1731,11 @@
 "media_attributes": |-
   Atributos da mídia
 "media_black_point": |-
-  Ponto preto da mídia
+  Ponto de preto da mídia
 "media_relative_colorimetric": |-
   Colorimétrico relativo à mídia
 "media_white_point": |-
-  Ponto branco da mídia
+  Ponto de branco da mídia
 "menu.about": |-
   Sobre...
 "menu.file": |-
@@ -1996,7 +1996,7 @@
 "profile.no_vcgt": |-
   O perfil não contém curvas de calibração.
 "profile.not_devicelink": |-
-  “%s” não é um perfil de ligação de dispositivo, seu tipo é “%s”. Um perfil de ligação de dispositivo só é necessário para verificar uma LUT 3D e é salvo ao lado dela.
+  “%s” não é um perfil de ligação de dispositivo, seu tipo é “%s”. Um perfil de ligação de dispositivo só é necessário para verificar um 3D LUT e é salvo ao seu lado.
 "profile.only_named_color": |-
   Apenas perfis do tipo “Cor nomeada” podem ser usados.
 "profile.quality": |-
@@ -2004,7 +2004,7 @@
 "profile.quality.b2a.low": |-
   Tabelas PCS-para-dispositivo de baixa qualidade
 "profile.quality.b2a.low.info": |-
-  Escolha esta opção se o perfil for usado apenas com mapeamento inverso de gama dispositivo-para-PCS para criar uma ligação de dispositivo ou LUT 3D
+  Escolha esta opção se o perfil for usado apenas com mapeamento inverso de gama dispositivo-para-PCS para criar uma ligação de dispositivo ou 3D LUT
 "profile.required_tags_missing": |-
   Ao perfil faltam tags obrigatórias: %s
 "profile.self_check": |-
@@ -2030,7 +2030,7 @@
 
   Forneça uma descrição significativa e insira as propriedades do dispositivo de vídeo abaixo. Leia as configurações do dispositivo de vídeo no OSD do monitor e informe apenas as configurações aplicáveis ao seu monitor que foram alteradas em relação ao padrão.
 
-  Exemplo: para a maioria dos monitores, são o nome da predefinição escolhida, brilho, contraste, temperatura de cor e/ou ganhos RGB do ponto branco, além da gama. Em notebooks, geralmente apenas o brilho. Se você alterou outras configurações ao calibrar o monitor, informe-as também, se possível.
+  Exemplo: para a maioria dos monitores, são o nome da predefinição escolhida, brilho, contraste, temperatura de cor e/ou ganhos RGB do ponto de branco, além da gama. Em notebooks, geralmente apenas o brilho. Se você alterou outras configurações ao calibrar o monitor, informe-as também, se possível.
 "profile.share.meta_missing": |-
   O perfil não contém as meta-informações necessárias.
 "profile.share.success": |-
@@ -2060,7 +2060,7 @@
 "profile.tags.B2A2.shaper_curves.output": |-
   Curvas de conformação de saída B2A2
 "profile.testchart_recommendation": |-
-  Para um perfil de maior qualidade, recomenda-se uma Carta de verificação com mais amostras, mas levará mais tempo para medir. Deseja usar a Carta de verificação recomendada?
+  Para um perfil de maior qualidade, recomenda-se uma Carta de teste com mais amostras, mas levará mais tempo para medir. Deseja usar a Carta de teste recomendada?
 "profile.type": |-
   Tipo de perfil
 "profile.type.gamma_matrix": |-
@@ -2076,7 +2076,7 @@
 "profile.type.shaper_matrix": |-
   Curvas + matriz
 "profile.type.single_gamma_matrix": |-
-  Gama única + matriz
+  Gama único + matriz
 "profile.type.single_shaper_matrix": |-
   Curva única + matriz
 "profile.unsupported": |-
@@ -2086,7 +2086,7 @@
 "profile_associations": |-
   Associações de perfil...
 "profile_associations.advanced_color_fallback": |-
-  A Cor Avançada está ativada, mas nenhum perfil de Cor Avançada está associado a este monitor, então os perfis SDR exibidos abaixo são somente leitura. Desative a Cor Avançada para gerenciar perfis SDR ou clique em Adicionar para associar um perfil de Cor Avançada.
+  O Cor Avançada está ativado, mas nenhum perfil de Cor Avançada está associado a este monitor, então os perfis SDR exibidos abaixo são somente leitura. Desative o Cor Avançada para gerenciar perfis SDR ou clique em Adicionar para associar um perfil de Cor Avançada.
 "profile_associations.advanced_color_fallback.hdr": |-
   O HDR do Windows está ativado, mas nenhum perfil HDR / Cor Avançada está associado a este monitor, então os perfis SDR exibidos abaixo são somente leitura. Desative o HDR para gerenciar perfis SDR ou clique em Adicionar para associar um perfil HDR / Cor Avançada.
 "profile_associations.advanced_color_fallback.tooltip": |-
@@ -2332,7 +2332,7 @@
 "tc.patch": |-
   Amostras de cor
 "tc.patches.selected": |-
-  selecionadas
+  selecionados
 "tc.patches.total": |-
   Total de amostras de cores
 "tc.precond": |-
@@ -2366,25 +2366,25 @@
 "testchart.add_ti3_patches": |-
   Adicionar amostras de referência...
 "testchart.auto_optimize.untethered.unsupported": |-
-  O monitor virtual sem vínculo não suporta otimização automática de carta de teste.
+  O monitor virtual desvinculado não suporta otimização automática de carta de teste.
 "testchart.change_patch_order": |-
   Alterar ordem das amostras de cores
 "testchart.confirm_select": |-
-  Arquivo salvo. Deseja selecionar esta tabela de teste?
+  Arquivo salvo. Deseja selecionar esta carta de teste?
 "testchart.create": |-
-  Criar tabela de teste
+  Criar carta de teste
 "testchart.discard": |-
-  Descartar tabela
+  Descartar carta de teste
 "testchart.dont_select": |-
   Não selecionar
 "testchart.edit": |-
-  Editar tabela de teste...
+  Editar carta de teste...
 "testchart.export.repeat_patch": |-
   Repetir cada amostra de cor na tabela:
 "testchart.file": |-
-  Tabela de teste
+  Carta de teste
 "testchart.info": |-
-  Quantidade de amostras na tabela de teste selecionada
+  Quantidade de amostras selecionadas na carta de cores de teste
 "testchart.interleave": |-
   Intercalar
 "testchart.maximize_RGB_difference": |-
@@ -2400,15 +2400,15 @@
 "testchart.patches_amount": |-
   Quantidade de amostras
 "testchart.read": |-
-  Lendo tabela de teste...
+  Lendo carta de teste...
 "testchart.save_or_discard": |-
-  A tabela de teste não foi salva.
+  A carta de teste não foi salva.
 "testchart.select": |-
   Selecionar
 "testchart.separate_fixed_points": |-
   Escolha as amostras para adicionar em uma etapa separada.
 "testchart.set": |-
-  Escolher arquivo de tabela de teste...
+  Escolher arquivo de carta de teste...
 "testchart.shift_interleave": |-
   Deslocar e intercalar
 "testchart.sort_RGB_blue_to_top": |-
@@ -2446,7 +2446,7 @@
 "testchart.vary_RGB_difference": |-
   Variar diferença RGB
 "testchart_or_reference": |-
-  Carta de verificação de cores ou referência
+  Carta de teste de cores ou referência
 "thermal_wax_printer": |-
   Impressora de cera térmica
 "tone_values": |-
@@ -2554,7 +2554,7 @@
 "vcgt": |-
   Curvas de calibração
 "vcgt.mismatch": |-
-  As tabelas gama da placa de vídeo para o monitor %s não correspondem ao estado desejado.
+  As tabelas de gama da placa de vídeo para o monitor %s não correspondem ao estado desejado.
 "vcgt.unknown_format": |-
   Formato desconhecido de tabela de gama da placa de vídeo no perfil “%s”.
 "verification": |-
@@ -2602,25 +2602,25 @@
 "video.icc": |-
   Vídeo (D65, Rec. 1886)
 "video_Prisma.icc": |-
-  LUT 3D de vídeo para Prisma (D65, Rec. 709 / Rec. 1886)
+  3D LUT de vídeo para Prisma (D65, Rec. 709 / Rec. 1886)
 "video_ReShade.icc": |-
-  LUT 3D de vídeo para ReShade (D65, Rec. 709 / Rec. 1886)
+  3D LUT de vídeo para ReShade (D65, Rec. 709 / Rec. 1886)
 "video_camera": |-
   Câmera de vídeo
 "video_card_gamma_table": |-
   Tabela de gama da placa de vídeo
 "video_eeColor.icc": |-
-  LUT 3D de vídeo para eeColor (D65, Rec. 709 / Rec. 1886)
+  3D LUT de vídeo para eeColor (D65, Rec. 709 / Rec. 1886)
 "video_madVR.icc": |-
-  LUT 3D de vídeo para madVR (D65, Rec. 709 / Rec. 1886)
+  3D LUT de vídeo para madVR (D65, Rec. 709 / Rec. 1886)
 "video_madVR_ST2084.icc": |-
-  LUT 3D de vídeo para madVR HDR (D65, Rec. 2020 / SMPTE 2084 / BT.2390)
+  3D LUT de vídeo para madVR HDR (D65, Rec. 2020 / SMPTE 2084 / BT.2390)
 "video_monitor": |-
   Monitor de vídeo
 "video_resolve.icc": |-
-  LUT 3D de vídeo para Resolve (D65, Rec. 709 / Rec. 1886)
+  3D LUT de vídeo para Resolve (D65, Rec. 709 / Rec. 1886)
 "video_resolve_ST2084_clip.icc": |-
-  LUT 3D de vídeo para Resolve HDR (D65, Rec. 2020 / SMPTE 2084)
+  3D LUT de vídeo para Resolve HDR (D65, Rec. 2020 / SMPTE 2084)
 "view.3d": |-
   Visualização 3D
 "viewing_conditions": |-
@@ -2638,15 +2638,15 @@
 "warning.autostart_user": |-
   Não foi possível determinar o diretório de inicialização automática específico do usuário.
 "warning.devlink_profile.missing": |-
-  Nenhum perfil de ligação de dispositivo está selecionado, portanto nenhuma LUT 3D será aplicada às amostras medidas e o relatório mostrará o próprio monitor em comparação com o perfil de simulação. Para verificar uma LUT 3D, selecione o perfil de ligação de dispositivo salvo ao lado dela. Para verificar o próprio perfil de vídeo, desative o “Perfil de simulação”.
+  Nenhum perfil de ligação de dispositivo está selecionado, portanto nenhum 3D LUT será aplicado às amostras medidas e o relatório mostrará o próprio monitor em comparação com o perfil de simulação. Para verificar um 3D LUT, selecione o perfil de ligação de dispositivo salvo ao lado dele. Para verificar o próprio perfil de vídeo, desative o “Perfil de simulação”.
 "warning.discard_changes": |-
   Deseja realmente descartar as alterações nas configurações atuais?
 "warning.gamap.out_viewcond.nondisplay": |-
   A condição de visualização de destino “%s” não é uma condição de visualização de monitor. Deseja usá-la mesmo assim?
 "warning.input_value_clipping": |-
-  Aviso: valores abaixo do ponto preto do perfil de vídeo serão cortados!
+  Aviso: valores abaixo do ponto de preto do perfil de vídeo serão cortados!
 "warning.suspicious_delta_e": |-
-  Aviso: foram encontradas medições suspeitas. Observe que esta verificação pressupõe um dispositivo de vídeo semelhante ao sRGB. Se o seu dispositivo de vídeo diferir dessa suposição (por exemplo, se tiver uma gama muito ampla ou uma resposta tonal muito distante do sRGB), os erros encontrados provavelmente não são significativos.
+  Aviso: foram encontradas medições suspeitas. Observe que esta verificação pressupõe um dispositivo de vídeo semelhante ao sRGB. Se o seu dispositivo de vídeo diferir dessa suposição (por exemplo, se tiver uma gama de cores muito ampla ou uma resposta tonal muito distante do sRGB), os erros encontrados provavelmente não são significativos.
 
   Um ou mais dos critérios a seguir corresponderam:
 
@@ -2655,7 +2655,7 @@
   • Cinza RGB com valores RGB decrescentes em relação à amostra anterior, mas com luminosidade (L*) crescente.
   • ΔE*00 e ΔL*00, ΔH*00 ou ΔC*00 excepcionalmente altos das medições em relação ao equivalente sRGB dos valores RGB.
 
-  Isso pode indicar erros de medição. Valores considerados problemáticos (o que não é necessariamente verdade!) estão destacados em vermelho. Verifique as medições com cuidado e marque os que deseja aceitar. Você também pode editar os valores RGB e XYZ.
+  Isso pode indicar erros de medição. Valores considerados problemáticos (o que não é necessariamente verdade) estão destacados em vermelho. Verifique as medições com cuidado e marque os que deseja aceitar. Você também pode editar os valores RGB e XYZ.
 "warning.suspicious_delta_e.info": |-
   Explicação das colunas Δ:
 
@@ -2702,7 +2702,7 @@
 "whitepoint.visual_editor.panel.float": |-
   Destacar painel em uma janela própria
 "whitepoint.xy": |-
-  Coordenadas xy de cromaticidade
+  Coordenadas XY de cromaticidade
 "window.title": |-
   DisplayCAL
 "windows.version.unsupported": |-

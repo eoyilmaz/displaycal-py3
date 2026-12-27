@@ -97,3 +97,25 @@ def test_about_window_banner_is_taller_than_header_bar(qapp):
     assert banner is not None
     assert banner.height() == 2 * aw.HEADER_BANNER_SIZE[1]
     window.close()
+
+
+def test_about_banner_grows_for_larger_font(qapp):
+    from qtpy.QtCore import Qt
+
+    window = aw.AboutWindow(None)
+    window.show()
+    qapp.processEvents()
+    banner = window.findChild(aw.HeaderBanner)
+    assert banner is not None
+
+    font = banner.font()
+    font.setPixelSize(40)
+    banner.setFont(font)
+    window.resize(window.width(), window.height() + 200)
+    qapp.processEvents()
+
+    rect = banner.rect().adjusted(window._TAGLINE_INSET, 0, -12, -10)
+    flags = int(Qt.AlignLeft | Qt.AlignBottom | Qt.TextWordWrap)
+    bounds = banner.fontMetrics().boundingRect(rect, flags, banner._tagline)
+    assert bounds.top() >= 41
+    window.close()

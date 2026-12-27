@@ -231,7 +231,6 @@ from DisplayCAL.ui.colorimeter_correction_window import CreateCorrectionWindow
 from DisplayCAL.ui.display_adjustment_window import DisplayAdjustmentWindow
 from DisplayCAL.ui.gamap_window import GamapWindow
 from DisplayCAL.ui.header_banner import (
-    HEADER_BANNER_SIZE,
     HeaderBanner,
     header_banner_pixmap,
     header_continuation_pixmap,
@@ -3408,7 +3407,6 @@ class MainWindow(BaseWindow):
             lang.getstr("header"),
             self._HEADER_LOGO_INSET,
         )
-        banner.setFixedHeight(HEADER_BANNER_SIZE[1])
         # Matches the actual gradient sampled from ``theme/header@2x.png``: it
         # reaches its final blue by the vertical midpoint and stays flat below
         # that (a plain 2-stop linear gradient over-darkens the top half).

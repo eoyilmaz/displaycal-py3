@@ -5306,6 +5306,25 @@ def _srgb_preset_path(window):
     raise AssertionError("sRGB preset not found in recent_cals")
 
 
+def test_header_banner_grows_for_larger_font(window, qapp):
+    from qtpy.QtCore import Qt
+
+    window.show()
+    qapp.processEvents()
+    banner = window.findChild(mw.HeaderBanner)
+    assert banner is not None
+
+    font = banner.font()
+    font.setPixelSize(32)
+    banner.setFont(font)
+    qapp.processEvents()
+
+    rect = banner.rect().adjusted(window._HEADER_LOGO_INSET, 0, -12, -10)
+    flags = int(Qt.AlignLeft | Qt.AlignBottom | Qt.TextWordWrap)
+    bounds = banner.fontMetrics().boundingRect(rect, flags, banner._tagline)
+    assert bounds.top() >= 41
+
+
 def test_header_combo_lists_new_settings_and_presets(window):
     items = [
         window.calibration_file_ctrl.itemText(i)

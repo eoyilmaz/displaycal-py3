@@ -89,9 +89,11 @@ class AboutWindow(BaseWindow):
         # overlapping it -- the same reason wx's own About dialog draws this
         # banner at ``size=(320, 120)`` instead of the header bar's ``64``.
         banner = HeaderBanner(
-            header_banner_pixmap(), lang.getstr("header"), self._TAGLINE_INSET
+            header_banner_pixmap(),
+            lang.getstr("header"),
+            self._TAGLINE_INSET,
+            min_height=2 * HEADER_BANNER_SIZE[1],
         )
-        banner.setFixedHeight(2 * HEADER_BANNER_SIZE[1])
         banner.setStyleSheet(
             "background: qlineargradient(x1:0, y1:0, x2:0, y2:1,"
             " stop:0 #093d75, stop:0.5 #0e59a9, stop:1 #0e59a9);"

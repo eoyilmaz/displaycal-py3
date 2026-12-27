@@ -63,7 +63,7 @@
 "3dlut.format.eeColor": |-
   eeColor Processor (.txt)
 "3dlut.format.icc": |-
-  Perfil de link de dispositivo (.icc/.icm)
+  Perfil de ligação de dispositivo (.icc/.icm)
 "3dlut.format.madVR": |-
   madVR (.3dlut)
 "3dlut.format.madVR.hdr": |-
@@ -95,7 +95,7 @@
 "3dlut.install": |-
   Instalar 3D LUT
 "3dlut.install.failure": |-
-  Falha ao instalar a 3D LUT (erro desconhecido).
+  Falha ao instalar o 3D LUT (erro desconhecido).
 "3dlut.install.success": |-
   3D LUT instalado com sucesso!
 "3dlut.install.unsupported": |-
@@ -107,7 +107,7 @@
 "3dlut.settings": |-
   Configurações de 3D LUT
 "3dlut.size": |-
-  Resolução da 3D LUT
+  Resolução do 3D LUT
 "3dlut.tab.enable": |-
   Ativar aba 3D LUT
 "3dlut.use_abstract_profile": |-
@@ -342,7 +342,7 @@
 "cal_extraction_failed": |-
   Não foi possível extrair os dados de calibração do perfil.
 "calculated_checksum": |-
-  Checksum calculado
+  Soma de verificação calculada
 "calibrate_instrument": |-
   Autocalibração do instrumento
 "calibration": |-
@@ -762,17 +762,17 @@
 "cyan": |-
   Ciano
 "d3-e4-s2-g28-m0-b0-f0.ti1": |-
-  Carta de verificação pequena para perfis de matriz
+  Carta de teste pequena para perfis de matriz
 "d3-e4-s3-g52-m3-b0-f0.ti1": |-
-  Carta de verificação padrão
+  Carta de teste padrão
 "d3-e4-s4-g52-m4-b0-f0.ti1": |-
-  Carta de verificação pequena para perfis LUT
+  Carta de teste pequena para perfis LUT
 "d3-e4-s5-g52-m5-b0-f0.ti1": |-
-  Carta de verificação estendida para perfis LUT
+  Carta de teste estendida para perfis LUT
 "d3-e4-s9-g52-m9-b0-f0.ti1": |-
-  Carta de verificação grande para perfis LUT
+  Carta de teste grande para perfis LUT
 "d3-e4-s17-g52-m17-b0-f0.ti1": |-
-  Carta de verificação muito grande para perfis LUT
+  Carta de teste muito grande para perfis LUT
 "deactivated": |-
   desativado
 "default": |-
@@ -1056,7 +1056,7 @@
 "drift_compensation.whitelevel": |-
   Compensação de deriva do nível de branco
 "drift_compensation.whitelevel.info": |-
-  A compensação de derivação do nível de branco tenta conter desvios de medição causados por variações de luminância de um monitor em aquecimento. Para isso, uma amostra de teste branca é medida periodicamente, o que aumenta o tempo total das medições.
+  A compensação de deriva do nível de branco tenta conter desvios de medição causados por variações de luminância de um monitor em aquecimento. Para isso, uma amostra de teste branca é medida periodicamente, o que aumenta o tempo total das medições.
 "dry_run": |-
   Simulação (dry run)
 "dry_run.end": |-
@@ -1431,7 +1431,7 @@
 "in": |-
   Entrada
 "info.3dlut_settings": |-
-  Uma <font weight='bold'>3D LUT</font> (LUT = Look Up Table) ou perfil de ligação de dispositivo ICC pode ser usado por aplicativos compatíveis com 3D LUT ou perfil de ligação de dispositivo ICC para <font weight='bold'>correção completa de cor do monitor</font>.
+  Um <font weight='bold'>3D LUT</font> (LUT = Look Up Table) ou perfil de ligação de dispositivo ICC pode ser usado por aplicativos compatíveis com 3D LUT ou perfil de ligação de dispositivo ICC para <font weight='bold'>correção completa de cor do monitor</font>.
 
   <font weight='bold'>Criando vários 3D LUTs (adicionais) a partir de um perfil existente</font>
   Com o perfil desejado selecionado em “Configurações”, desmarque a caixa “Criar 3D LUT após a criação de perfil”.
@@ -1629,7 +1629,7 @@
 "measure.darken_background": |-
   Manter toda tela preta
 "measure.darken_background.warning": |-
-  Atenção: se “tela preta” for escolhida, ela cobrirá toda a tela e você não poderá ver a janela de ajuste do monitor! Se tiver vários monitores, mova a janela de ajuste do monitor para outra tela antes de iniciar a medição, ou use o teclado (para abortar a medição, pressione Q. Se a medição já estiver em execução, aguarde um pouco e pressione Q novamente).
+  Atenção: se “Manter toda tela preta” for escolhida, o fundo preto cobrirá toda a tela e você não poderá ver a janela de ajuste do monitor! Se tiver vários monitores, mova a janela de ajuste do monitor para outra tela antes de iniciar a medição, ou use o teclado (para abortar a medição, pressione Q. Se a medição já estiver em execução, aguarde um pouco e pressione Q novamente).
 "measure.override_display_settle_time_mult": |-
   Substituir multiplicador de tempo de estabilização do monitor
 "measure.override_min_display_update_delay_ms": |-
@@ -1717,9 +1717,9 @@
 "measurement_report_choose_chart": |-
   Escolha a carta de teste para medir.
 "measurement_report_choose_chart_or_reference": |-
-  Escolha uma tabela de cores de referência, como o ColorChecker
+  Escolha uma carta de teste ou referência.
 "measurement_report_choose_profile": |-
-  Escolha o perfil de medida para validação.
+  Escolha o perfil a ser validado.
 "measurement_type": |-
   Tipo de medição
 "measurements.complete": |-
@@ -2332,7 +2332,7 @@
 "tc.patch": |-
   Amostras de cor
 "tc.patches.selected": |-
-  selecionados
+  selecionadas
 "tc.patches.total": |-
   Total de amostras de cores
 "tc.precond": |-
@@ -2384,7 +2384,7 @@
 "testchart.file": |-
   Carta de teste
 "testchart.info": |-
-  Quantidade de amostras selecionadas na carta de cores de teste
+  Quantidade de amostras na carta de teste selecionada
 "testchart.interleave": |-
   Intercalar
 "testchart.maximize_RGB_difference": |-
@@ -2702,7 +2702,7 @@
 "whitepoint.visual_editor.panel.float": |-
   Destacar painel em uma janela própria
 "whitepoint.xy": |-
-  Coordenadas XY de cromaticidade
+  Coordenadas xy de cromaticidade
 "window.title": |-
   DisplayCAL
 "windows.version.unsupported": |-

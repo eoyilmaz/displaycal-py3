@@ -1907,17 +1907,7 @@ def test_profile_type_ctrl_resets_testchart_on_type_change(window, monkeypatch):
     assert getcfg("testchart.file") == "auto"
 
 
-def test_profile_type_ctrl_resets_testchart_within_same_category_too(
-    window, monkeypatch
-):
-    # wx's ``set_default_testchart`` runs unconditionally on every profile-
-    # type-handler call (only the separate CCXX-recommendation dialog is
-    # gated on ``force``/a real event) -- a custom testchart is reset even
-    # for a same-category "s" -> "S" change. ``force`` (True only on an
-    # actual category change) has no observable effect here: it only
-    # protects a testchart whose basename is already one of the bundled
-    # default names, and every ``TESTCHART_DEFAULTS`` entry resolves to
-    # "auto" today, which short-circuits before ``force`` is ever consulted.
+def test_profile_type_ctrl_keeps_testchart_within_same_category(window, monkeypatch):
     monkeypatch.setattr(mw.QMessageBox, "question", lambda *a, **k: mw.QMessageBox.Ok)
     # "S" (index 4) is profile.type's default, so the combo already sits
     # there at construction -- drive it through the widget (not a bare
@@ -1925,9 +1915,10 @@ def test_profile_type_ctrl_resets_testchart_within_same_category_too(
     # setCurrentIndex(4) is a genuine transition that fires the signal.
     window.profile_type_ctrl.setCurrentIndex(3)  # 3xCurve+MTX ("s")
     window._set_testchart(window._testchart_paths[1])
-    assert getcfg("testchart.file") != "auto"
+    chart = getcfg("testchart.file")
+    assert chart != "auto"
     window.profile_type_ctrl.setCurrentIndex(4)  # 1xCurve+MTX ("S"), same category
-    assert getcfg("testchart.file") == "auto"
+    assert getcfg("testchart.file") == chart
 
 
 def test_set_testchart_accepts_non_normalized_path(window, tmp_path):

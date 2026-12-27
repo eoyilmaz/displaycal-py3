@@ -18423,7 +18423,7 @@ class MainFrame(ReportFrame, BaseFrame, LUT3DMixin):
             not force
             and (
                 lang.getstr(os.path.basename(path))
-                in ["", *self.default_testchart_names]
+                not in ["", *self.default_testchart_names]
             )
             and os.path.isfile(path)
         ):
@@ -19311,7 +19311,7 @@ class MainFrame(ReportFrame, BaseFrame, LUT3DMixin):
                             (option,),
                             (),
                         ),
-                        "W": (self.set_whitepoint_config_with_option, (option,), ()),
+                        "w": (self.set_whitepoint_config_with_option, (option,), ()),
                         "b": (
                             self.set_calibration_luminance_config_with_option,
                             (option,),
@@ -19392,7 +19392,7 @@ class MainFrame(ReportFrame, BaseFrame, LUT3DMixin):
                         "Q": (
                             self.set_tristimulus_observer_config_with_option,
                             (option,),
-                            ("update_ccmx_items"),
+                            ("update_ccmx_items",),
                         ),
                         "E": (self.set_video_levels_config_with_option, (), ()),
                     }
@@ -19410,11 +19410,18 @@ class MainFrame(ReportFrame, BaseFrame, LUT3DMixin):
                     local_var_names = config_option_data[2]
                     return_values = func(*args)
                     if return_values is not None:
-                        # we have some return values, set locals
-                        for local_var_name, return_value in zip(
-                            local_var_names, return_values
-                        ):
-                            locals()[local_var_name] = return_value
+                        updated = dict(zip(local_var_names, return_values, strict=True))
+                        display_match = updated.get("display_match", display_match)
+                        display_changed = updated.get(
+                            "display_changed", display_changed
+                        )
+                        black_point_correction = updated.get(
+                            "black_point_correction", black_point_correction
+                        )
+                        ccmx = updated.get("ccmx", ccmx)
+                        update_ccmx_items = updated.get(
+                            "update_ccmx_items", update_ccmx_items
+                        )
 
                 if trc and not black_point_correction:
                     setcfg("calibration.black_point_correction.auto", 1)

@@ -32,6 +32,13 @@ def _restore_config():
     config.CFG["Default"] = saved
 
 
+def test_apply_calibration_options_restores_xy_whitepoint():
+    cf.apply_calibration_options(["w0.3127,0.3290"], None)
+
+    assert getcfg("whitepoint.x", False) == 0.3127
+    assert getcfg("whitepoint.y", False) == 0.3290
+
+
 class FakeProfile:
     """Minimal stand-in for :class:`~DisplayCAL.icc_profile.ICCProfile`."""
 

@@ -563,7 +563,7 @@ def resolve_default_testchart(
         path = dist.paths[dist.names.index(basename)]
         corrected = path
     already_default = lang.getstr(os.path.basename(path)) in ("", *names)
-    if not force and already_default and os.path.isfile(path):
+    if not force and not already_default and os.path.isfile(path):
         return DefaultTestchartResolution(corrected, None, None)
     if not force and already_default:
         ti1 = os.path.basename(path)

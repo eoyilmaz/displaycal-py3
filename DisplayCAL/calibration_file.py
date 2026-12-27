@@ -388,7 +388,7 @@ _DISPCAL_OPTION_SETTERS = {
     "y": main_settings.set_measurement_mode_config_with_option,
     "t": main_settings.set_whitepoint_temperature_config_with_option,
     "T": main_settings.set_whitepoint_temperature_config_with_option,
-    "W": main_settings.set_whitepoint_config_with_option,
+    "w": main_settings.set_whitepoint_config_with_option,
     "b": main_settings.set_calibration_luminance_config_with_option,
     "g": main_settings.set_tone_response_curve_config_with_option,
     "G": main_settings.set_tone_response_curve_config_with_option,

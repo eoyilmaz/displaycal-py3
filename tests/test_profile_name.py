@@ -186,10 +186,6 @@ class TestDiscoverDistributedTestcharts:
 
 class TestDefaultTestchartNames:
     def test_only_contains_auto_today(self):
-        # Every ``TESTCHART_DEFAULTS`` entry currently resolves to "auto" --
-        # this is the fact ``resolve_default_testchart`` below relies on to
-        # explain why a custom testchart always gets reset regardless of
-        # ``force``.
         assert pn.default_testchart_names() == ["auto"]
 
 
@@ -198,10 +194,7 @@ class TestResolveDefaultTestchart:
         result = pn.resolve_default_testchart("auto", "l", "h", force=False)
         assert result == pn.DefaultTestchartResolution(None, "auto", None)
 
-    def test_custom_testchart_resets_to_auto_regardless_of_force(self):
-        # Not a bug: with every ``TESTCHART_DEFAULTS`` entry being "auto", a
-        # testchart whose basename isn't a recognized default name always
-        # falls through to the type-default branch, independent of ``force``.
+    def test_missing_custom_testchart_resets_to_auto_regardless_of_force(self):
         empty_dist = pn.DistributedTestcharts([], [])
         for force in (False, True):
             result = pn.resolve_default_testchart(
@@ -215,12 +208,9 @@ class TestResolveDefaultTestchart:
         result = pn.resolve_default_testchart(basename, "l", "h", dist=dist)
         assert result.corrected_file == dist.paths[0]
 
-    def test_already_default_and_present_short_circuits_unless_forced(
-        self, monkeypatch, tmp_path
-    ):
+    def test_existing_custom_testchart_is_kept_unless_forced(self, tmp_path):
         existing = tmp_path / "custom.ti1"
         existing.write_text("dummy")
-        monkeypatch.setattr(pn, "default_testchart_names", lambda: ["custom.ti1"])
         empty_dist = pn.DistributedTestcharts([], [])
 
         left_alone = pn.resolve_default_testchart(

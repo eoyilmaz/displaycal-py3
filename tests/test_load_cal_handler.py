@@ -12,8 +12,8 @@ PREVIOUS = "/somewhere/previous.ccmx"
 
 @pytest.fixture(autouse=True)
 def _init_config():
-    """Start each test with the default config and restore the old one after it."""
-    config.initcfg()
+    """Give each test a clean config and put the previous one back after it."""
+    # Take the snapshot before initcfg(), which loads the ini file from disk.
     previous = dict(config.CFG["Default"])
     config.CFG["Default"].clear()
     config.initcfg()
@@ -109,3 +109,5 @@ def test_option_without_a_usable_file_keeps_the_selection(
     setcfg("colorimeter_correction_matrix_file", f"AUTO:{PREVIOUS}")
     load(tmp_path, monkeypatch, [option], correction_exists=False)
     assert getcfg("colorimeter_correction_matrix_file") == f"AUTO:{PREVIOUS}"
+    
+                                               

@@ -758,7 +758,7 @@ class CGATS(MutableMapping):
                     i += 1
                 value = line[token_start:i]
                 if value:
-                    if value[0:1] == b'"' == value[-2:-1]:
+                    if len(value) > 1 and value[0:1] == b'"' == value[-1:]:
                         # Unquote
                         value = value[1:-1]
                         # Need to unescape double quote -> single quote

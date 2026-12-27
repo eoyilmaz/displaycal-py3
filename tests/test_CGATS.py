@@ -1258,6 +1258,31 @@ def test_cgats_text_field_survives_a_write(data_files):
     for name in names:
         assert b'"%s"' % name in raw
 
-    # The reader keeps the surrounding quotes of a text field as part of the
-    # value, so strip them here before comparing.
-    assert [name.strip(b'"') for name in _sample_names(CGATS(raw))] == names
+    assert _sample_names(CGATS(raw)) == names
+
+
+def test_cgats_quoted_text_field_is_stable_over_repeated_writes() -> None:
+    """Quotes around a text field are not part of the value and don't pile up."""
+    raw = (
+        b"CTI2\n\n"
+        b"BEGIN_DATA_FORMAT\n"
+        b"SAMPLE_ID SAMPLE_LOC RGB_R RGB_G RGB_B SAMPLE_NAME\n"
+        b"END_DATA_FORMAT\n\n"
+        b"NUMBER_OF_SETS 2\n"
+        b"BEGIN_DATA\n"
+        b'1 "A1" 0 0 0 "Light Cyan"\n'
+        b'2 "A2" 1 1 1 "say ""hi"""\n'
+        b"END_DATA\n"
+    )
+
+    for _ in range(3):
+        cgats = CGATS(raw)
+        samples = list(cgats[0]["DATA"].values())
+        assert [sample["SAMPLE_LOC"] for sample in samples] == [b"A1", b"A2"]
+        assert [sample["SAMPLE_NAME"] for sample in samples] == [
+            b"Light Cyan",
+            b'say "hi"',
+        ]
+        raw = bytes(cgats)
+        assert b'"A1"' in raw
+        assert b'"""A1"""' not in raw

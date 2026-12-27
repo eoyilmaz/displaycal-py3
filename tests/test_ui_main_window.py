@@ -5306,6 +5306,22 @@ def _srgb_preset_path(window):
     raise AssertionError("sRGB preset not found in recent_cals")
 
 
+def _settle_banner(qapp, banner):
+    """Process events until the layout gave `banner` the height it asks for.
+
+    Depending on the Qt version this takes more than one pass.
+    """
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        qapp.processEvents()
+        if banner.height() == banner.heightForWidth(banner.width()):
+            return
+    raise AssertionError(
+        f"banner is {banner.height()} px tall, "
+        f"expected {banner.heightForWidth(banner.width())} px"
+    )
+
+
 def test_header_banner_grows_for_larger_font(window, qapp):
     from qtpy.QtCore import Qt
 
@@ -5317,7 +5333,7 @@ def test_header_banner_grows_for_larger_font(window, qapp):
     font = banner.font()
     font.setPixelSize(32)
     banner.setFont(font)
-    qapp.processEvents()
+    _settle_banner(qapp, banner)
 
     rect = banner.rect().adjusted(window._HEADER_LOGO_INSET, 0, -12, -10)
     flags = int(Qt.AlignLeft | Qt.AlignBottom | Qt.TextWordWrap)
@@ -5344,13 +5360,13 @@ def test_header_artwork_stays_continuous_for_larger_font(window, qapp):
     font = banner.font()
     font.setPixelSize(8)
     banner.setFont(font)
-    qapp.processEvents()
+    _settle_banner(qapp, banner)
     assert banner.height() == HEADER_BANNER_SIZE[1]
     expected = grab_artwork()
 
     font.setPixelSize(24)
     banner.setFont(font)
-    qapp.processEvents()
+    _settle_banner(qapp, banner)
     assert banner.height() > HEADER_BANNER_SIZE[1]
     assert grab_artwork() == expected
 

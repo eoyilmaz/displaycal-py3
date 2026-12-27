@@ -7,6 +7,7 @@ See ``DisplayCAL/ui/MAINFRAME_PORT_PLAN.md`` (Stage 3, Help menu).
 """
 
 import os
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -99,6 +100,22 @@ def test_about_window_banner_is_taller_than_header_bar(qapp):
     window.close()
 
 
+def _settle_banner(qapp, banner):
+    """Process events until the layout gave `banner` the height it asks for.
+
+    Depending on the Qt version this takes more than one pass.
+    """
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        qapp.processEvents()
+        if banner.height() == banner.heightForWidth(banner.width()):
+            return
+    raise AssertionError(
+        f"banner is {banner.height()} px tall, "
+        f"expected {banner.heightForWidth(banner.width())} px"
+    )
+
+
 def test_about_banner_grows_for_larger_font(qapp):
     from qtpy.QtCore import Qt
 
@@ -112,7 +129,7 @@ def test_about_banner_grows_for_larger_font(qapp):
     font.setPixelSize(40)
     banner.setFont(font)
     window.resize(window.width(), window.height() + 200)
-    qapp.processEvents()
+    _settle_banner(qapp, banner)
 
     rect = banner.rect().adjusted(window._TAGLINE_INSET, 0, -12, -10)
     flags = int(Qt.AlignLeft | Qt.AlignBottom | Qt.TextWordWrap)

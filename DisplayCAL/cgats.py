@@ -112,9 +112,7 @@ def rpad(value: int | float | complex | str, width: int) -> bytes:  # noqa: PYI0
         value (int | float | complex | str): The value to format.
         width (int): The width to pad the string to.
     """
-    strval = b""
-    if not isinstance(value, bytes):
-        strval = bytes(str(value), "UTF-8")
+    strval = value if isinstance(value, bytes) else bytes(str(value), "UTF-8")
 
     if not isinstance(value, (int, float, complex)):
         # Return quoted string representation
@@ -131,6 +129,25 @@ def rpad(value: int | float | complex | str, width: int) -> bytes:  # noqa: PYI0
             else:
                 strval = bytes(str(round(value)), "UTF-8")
     return strval
+
+
+def padded_width(value: int | float | complex | bytes, width: int) -> int:
+    """Return width, plus room for the minus sign of a negative number.
+
+    A field of a CGATS table may hold text instead of a number - Argyll writes
+    SAMPLE_NAME that way - and text has no sign to make room for, nor anything
+    to compare with zero.
+
+    Args:
+        value (int | float | complex | bytes): The value to format.
+        width (int): The width to pad the string to.
+
+    Returns:
+        int: The width, one wider for a negative number.
+    """
+    if isinstance(value, (int, float, complex)) and value < 0:
+        return width + 1
+    return width
 
 
 def sort_rgb_gray_to_top(a: tuple, b: tuple) -> int:
@@ -993,7 +1010,7 @@ class CGATS(MutableMapping):
         if self.type == b"SAMPLE":
             result.append(
                 b" ".join(
-                    rpad(self[item], self.parent.vmaxlen + (1 if self[item] < 0 else 0))
+                    rpad(self[item], padded_width(self[item], self.parent.vmaxlen))
                     for item in list(self.parent.parent["DATA_FORMAT"].values())
                 )
             )
@@ -1025,8 +1042,7 @@ class CGATS(MutableMapping):
                     [
                         rpad(
                             data[key][item.decode("utf-8")],
-                            data.vmaxlen
-                            + (1 if data[key][item.decode("utf-8")] < 0 else 0),
+                            padded_width(data[key][item.decode("utf-8")], data.vmaxlen),
                         )
                         for item in list(data.parent["DATA_FORMAT"].values())
                     ]

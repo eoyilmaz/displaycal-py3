@@ -7,7 +7,13 @@ from typing import TypedDict
 import pytest
 from _pytest.fixtures import SubRequest
 
-from DisplayCAL.cgats import CGATS, CGATSValueError, parse_float, stable_sort_by_l
+from DisplayCAL.cgats import (
+    CGATS,
+    CGATSValueError,
+    parse_float,
+    rpad,
+    stable_sort_by_l,
+)
 from DisplayCAL.dev.mocks import check_call
 
 
@@ -1221,3 +1227,37 @@ END_DATA
     assert str(exc_info.value) == (
         "Invalid data type for 'XYZ_X' (expected float, got bytes)"
     )
+
+
+def test_rpad_keeps_a_bytes_value() -> None:
+    """A bytes value is quoted as it is, not turned into an empty string."""
+    assert rpad(b"Cyan", 5) == b'"Cyan"'
+    assert rpad(b'say "hi"', 5) == b'"say ""hi"""'
+
+
+def _sample_names(node: CGATS) -> list[bytes]:
+    """Collect the SAMPLE_NAME values of every sample below a CGATS node."""
+    names = []
+    if node.type == b"SAMPLE":
+        names.append(node["SAMPLE_NAME"])
+    for value in node.values():
+        if isinstance(value, CGATS):
+            names.extend(_sample_names(value))
+    return names
+
+
+def test_cgats_text_field_survives_a_write(data_files):
+    """A table with a text column can be written back without crashing or
+    losing the text (SAMPLE_NAME holds text, and text has no sign)."""
+    cgats = CGATS(cgats=data_files["cgats5.tsv"].absolute())
+    names = _sample_names(cgats)
+    assert names[0] == b"Cyan"
+
+    raw = bytes(cgats)
+
+    for name in names:
+        assert b'"%s"' % name in raw
+
+    # The reader keeps the surrounding quotes of a text field as part of the
+    # value, so strip them here before comparing.
+    assert [name.strip(b'"') for name in _sample_names(CGATS(raw))] == names

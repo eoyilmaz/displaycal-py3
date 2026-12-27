@@ -96,12 +96,14 @@ class HeaderBanner(QWidget):
         parent: QWidget | None = None,
         *,
         min_height: int = HEADER_BANNER_SIZE[1],
+        continuation: QPixmap | None = None,
     ) -> None:
         super().__init__(parent)
         self._pixmap = pixmap
         self._tagline = tagline
         self._inset = inset
         self._min_height = min_height
+        self._continuation = continuation
         self._layout_width = 0
         self.resize(self.width(), min_height)
         policy = QSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
@@ -160,6 +162,8 @@ class HeaderBanner(QWidget):
         painter = QPainter(self)
         if not self._pixmap.isNull():
             painter.drawPixmap(0, 0, self._pixmap)
+        if self._continuation is not None:
+            painter.drawPixmap(0, HEADER_BANNER_SIZE[1], self._continuation)
         painter.setPen(QColor("white"))
         rect = self._tagline_rect(self.width(), self.height())
         painter.drawText(rect, self._TEXT_FLAGS, self._tagline)

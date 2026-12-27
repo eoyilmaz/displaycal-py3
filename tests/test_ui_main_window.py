@@ -5325,6 +5325,36 @@ def test_header_banner_grows_for_larger_font(window, qapp):
     assert bounds.top() >= 41
 
 
+def test_header_artwork_stays_continuous_for_larger_font(window, qapp):
+    """The banner and the bar below it each paint a part of the same artwork."""
+    from qtpy.QtCore import QRect
+
+    from DisplayCAL.ui.header_banner import HEADER_BANNER_SIZE
+
+    window.show()
+    qapp.processEvents()
+    banner = window.findChild(mw.HeaderBanner)
+    assert banner is not None
+    header = banner.parentWidget()
+
+    def grab_artwork():
+        # Left of the texts, from the banner down into the bar below it.
+        return header.grab(QRect(0, banner.y(), 70, 100)).toImage()
+
+    font = banner.font()
+    font.setPixelSize(8)
+    banner.setFont(font)
+    qapp.processEvents()
+    assert banner.height() == HEADER_BANNER_SIZE[1]
+    expected = grab_artwork()
+
+    font.setPixelSize(24)
+    banner.setFont(font)
+    qapp.processEvents()
+    assert banner.height() > HEADER_BANNER_SIZE[1]
+    assert grab_artwork() == expected
+
+
 def test_header_combo_lists_new_settings_and_presets(window):
     items = [
         window.calibration_file_ctrl.itemText(i)

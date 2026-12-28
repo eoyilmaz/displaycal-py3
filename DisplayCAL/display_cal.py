@@ -19240,16 +19240,7 @@ class MainFrame(ReportFrame, BaseFrame, LUT3DMixin):
             debug_print("[D] options_dispcal:", options_dispcal)
             debug_print("[D] options_colprof:", options_colprof)
             ccxxsetting = getcfg("colorimeter_correction_matrix_file").split(":", 1)[0]
-            # Values returned by the option setters below. They are collected in
-            # a dict because assigning through locals() does not update local
-            # variables inside a function.
-            parsed = {
-                "ccmx": None,
-                "update_ccmx_items": update_ccmx_items,
-                "display_match": display_match,
-                "display_changed": display_changed,
-                "black_point_correction": black_point_correction,
-            }
+            ccmx = None
             # Check if TRC was set
             trc = False
             if options_dispcal:
@@ -19290,11 +19281,7 @@ class MainFrame(ReportFrame, BaseFrame, LUT3DMixin):
                     dispcal_options_to_config_map = {
                         "d": (
                             self.set_display_number_config_with_option,
-                            (
-                                option,
-                                parsed["display_match"],
-                                parsed["display_changed"],
-                            ),
+                            (option, display_match, display_changed),
                             ("display_match", "display_changed"),
                         ),
                         "m": (
@@ -19352,7 +19339,7 @@ class MainFrame(ReportFrame, BaseFrame, LUT3DMixin):
                         ),
                         "k": (
                             self.set_black_point_correction_config_with_option,
-                            (option, parsed["black_point_correction"]),
+                            (option, black_point_correction),
                             ("black_point_correction",),
                         ),
                         "A": (
@@ -19405,7 +19392,7 @@ class MainFrame(ReportFrame, BaseFrame, LUT3DMixin):
                         "Q": (
                             self.set_tristimulus_observer_config_with_option,
                             (option,),
-                            ("update_ccmx_items",),
+                            ("update_ccmx_items"),
                         ),
                         "E": (self.set_video_levels_config_with_option, (), ()),
                     }
@@ -19423,24 +19410,17 @@ class MainFrame(ReportFrame, BaseFrame, LUT3DMixin):
                     local_var_names = config_option_data[2]
                     return_values = func(*args)
                     if return_values is not None:
-                        parsed.update(zip(local_var_names, return_values))
+                        # we have some return values, set locals
+                        for local_var_name, return_value in zip(
+                            local_var_names, return_values
+                        ):
+                            locals()[local_var_name] = return_value
 
-                if trc and not parsed["black_point_correction"]:
+                if trc and not black_point_correction:
                     setcfg("calibration.black_point_correction.auto", 1)
-            if parsed["ccmx"] and not os.path.isfile(parsed["ccmx"]):
-                # Either the named file is not on this computer, or the option
-                # is numeric (e.g. -X1) and there is no file name at all
-                print("Colorimeter correction file not found:", parsed["ccmx"])
-                parsed["ccmx"] = None
-            if parsed["ccmx"]:
-                # A correction named by the file takes precedence over "AUTO",
-                # which would otherwise replace it with another one
-                ccxxsetting = ""
-            display_match = parsed["display_match"]
-            display_changed = parsed["display_changed"]
             self.update_whitepoint_config_from_temperature()
             update_ccmx_items = self.update_ccmx_items_from_path(
-                parsed["ccmx"], path, ccxxsetting, parsed["update_ccmx_items"]
+                ccmx, path, ccxxsetting, update_ccmx_items
             )
 
             if options_colprof:
@@ -19516,7 +19496,11 @@ class MainFrame(ReportFrame, BaseFrame, LUT3DMixin):
                     local_var_names = config_option_data[2]
                     return_values = func(*args)
                     if return_values is not None:
-                        parsed.update(zip(local_var_names, return_values))
+                        # we have some return values, set locals
+                        for local_var_name, return_value in zip(
+                            local_var_names, return_values
+                        ):
+                            locals()[local_var_name] = return_value
 
             setcfg("calibration.file", path)
             if b"CTI3" in ti3_lines:

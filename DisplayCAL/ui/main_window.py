@@ -10735,7 +10735,9 @@ class MainWindow(BaseWindow):
             self._load_legacy_cal(path, ti3_lines, silent=silent)
             return
 
-        calibration_file.apply_calibration_options(options_dispcal, options_colprof)
+        calibration_file.apply_calibration_options(
+            options_dispcal, options_colprof, path
+        )
         setcfg("calibration.file", path)
         if b"CTI3" in ti3_lines:
             setcfg("testchart.file", path)
@@ -10758,6 +10760,7 @@ class MainWindow(BaseWindow):
         setcfg("settings.changed", 0)
         writecfg()
         self.update_controls()
+        self.update_colorimeter_correction_matrix_ctrl_items()
         if is_profile or options_dispcal:
             self._apply_vcgt(path, silent=True)
 

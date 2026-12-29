@@ -4,6 +4,7 @@ import os
 import subprocess
 import sys
 import threading
+from types import SimpleNamespace
 
 import pytest
 
@@ -16,6 +17,7 @@ from qtpy.QtCore import QEventLoop, Qt, QTimer  # noqa: E402
 from qtpy.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
 from DisplayCAL import debughelpers  # noqa: E402
+from DisplayCAL import worker as worker_module  # noqa: E402
 from DisplayCAL.ui import error_dialog, message_box  # noqa: E402
 from DisplayCAL.ui.application import Application  # noqa: E402
 
@@ -262,3 +264,79 @@ def test_other_threads_do_not_wait_for_the_dialog(qapp, monkeypatch):
     loop.exec()
     assert shown_on == [threading.main_thread()]
     assert not error_dialog._pending_requests
+
+
+@pytest.fixture
+def stuck_worker(monkeypatch):
+    """A worker with a subprocess that can't be terminated."""
+    monkeypatch.setattr(worker_module, "ABORT_TIMEOUT", 0)
+    monkeypatch.setattr(worker_module.Worker, "_wait_for_exit", lambda *args: None)
+    worker = worker_module.Worker()
+    worker.cmd = "spotread"
+    worker.measure_cmd = False
+    worker.subprocess = SimpleNamespace(
+        isalive=lambda: True, terminate=lambda force=False: False
+    )
+    return worker
+
+
+def _abort(worker):
+    """Abort like the Qt windows do, and wait until that is done."""
+    worker.abort_subprocess()
+    for thread in threading.enumerate():
+        if thread.name == "quit_terminate_cmd":
+            thread.join(10)
+            assert not thread.is_alive()
+    QApplication.processEvents()
+
+
+@pytest.mark.parametrize("producer_finished", [False, True])
+def test_unkillable_subprocess_is_shown(boxes, stuck_worker, producer_finished):
+    """The abort runs on a background thread, the box on the GUI thread (#1275)."""
+    if producer_finished:
+        stuck_worker.thread = threading.Thread(target=int)
+        stuck_worker.thread.start()
+        stuck_worker.thread.join(10)
+    _abort(stuck_worker)
+    assert [(box.text(), box.icon()) for box in boxes] == [
+        (stuck_worker._get_unkillable_message(), QMessageBox.Warning)
+    ]
+
+
+def test_unkillable_subprocess_is_left_to_a_running_producer(boxes, stuck_worker):
+    """``exec_cmd()`` returns the message as error then, don't show it twice."""
+    done = threading.Event()
+    stuck_worker.thread = threading.Thread(target=done.wait, args=(10,))
+    stuck_worker.thread.start()
+    try:
+        _abort(stuck_worker)
+    finally:
+        done.set()
+        stuck_worker.thread.join(10)
+    assert boxes == []
+
+
+def test_unexpected_error_while_aborting_is_shown(boxes, stuck_worker, monkeypatch):
+    monkeypatch.setattr(stuck_worker, "quit_terminate_cmd", lambda: 1 / 0)
+    _abort(stuck_worker)
+    assert len(boxes) == 1
+    assert "division by zero" in boxes[0].text()
+    assert boxes[0].detailedText() == ""
+    assert not stuck_worker.abort_requested
+
+
+@pytest.mark.parametrize("unexpected_error", [False, True])
+def test_aborting_without_qt_only_logs(monkeypatch, stuck_worker, unexpected_error):
+    """``show_error_dialog()`` could create a ``QApplication`` then."""
+    monkeypatch.setattr(worker_module, "running_qt_application", lambda: None)
+    shown = []
+    monkeypatch.setattr(worker_module, "show_error_dialog", lambda *a: shown.append(a))
+    logged = []
+    monkeypatch.setattr(stuck_worker, "log", lambda *a, **kw: logged.append(str(a[0])))
+    message = stuck_worker._get_unkillable_message()
+    if unexpected_error:
+        monkeypatch.setattr(stuck_worker, "quit_terminate_cmd", lambda: 1 / 0)
+        message = "division by zero"
+    _abort(stuck_worker)
+    assert shown == []
+    assert message in "\n".join(logged)

@@ -273,6 +273,7 @@ if sys.platform not in ("darwin", "win32"):
 if sys.platform == "win32" and sys.getwindowsversion() >= (6,):
     from DisplayCAL.util_os import win64_disable_file_system_redirection
 
+from DisplayCAL.util_qt import running_qt_application
 from DisplayCAL.util_str import (
     make_filename_safe,
     safe_asciize,
@@ -4459,8 +4460,10 @@ END_DATA
         """Terminate the subprocess and reset the abort state accordingly."""
         try:
             result = self.quit_terminate_cmd()
-        except Exception:
+        except Exception as exception:
             self.log(traceback.format_exc(), fn=LOG)
+            if running_qt_application() is not None:
+                show_error_dialog(exception, str(exception))
             result = False
         thread = getattr(self, "thread", None)
         if not result or thread is None or not thread.is_alive():
@@ -15694,6 +15697,8 @@ BEGIN_DATA
                 # the subprocess and returns this message as error instead.
                 message = self._get_unkillable_message()
                 self.log(f"{APPNAME}: {message}", fn=logfn)
+                if running_qt_application() is not None:
+                    show_error_dialog(Warning(message), message)
         if self.patterngenerator:
             self.patterngenerator.listening = False
         return not subprocess_isalive

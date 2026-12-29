@@ -159,6 +159,7 @@ from DisplayCAL.debughelpers import (
     UntracedError,
     Warn,
     handle_error,
+    show_error_dialog,
 )
 from DisplayCAL.edid import WMIError, get_display_name_from_system_profiler, get_edid
 from DisplayCAL.icc_profile import (
@@ -273,6 +274,7 @@ if sys.platform not in ("darwin", "win32"):
 if sys.platform == "win32" and sys.getwindowsversion() >= (6,):
     from DisplayCAL.util_os import win64_disable_file_system_redirection
 
+from DisplayCAL.util_qt import running_qt_application
 from DisplayCAL.util_str import (
     make_filename_safe,
     safe_asciize,
@@ -4852,9 +4854,9 @@ END_DATA
             if wx.GetApp() is not None:
                 show_result_dialog(result, getattr(self, "progress_wnd", None))
             else:
-                # No Qt equivalent of show_result_dialog yet; at least log the
-                # error instead of crashing on the wx-only dialog.
                 self.log(f"{APPNAME}: {safe_str(result)}", fn=LOG)
+                if running_qt_application() is not None:
+                    show_error_dialog(result, str(result))
             result = False
         thread = getattr(self, "thread", None)
         if not result or thread is None or not thread.is_alive():
@@ -16482,9 +16484,9 @@ BEGIN_DATA
                 if have_wx_app:
                     wx.CallAfter(show_result_dialog, Warning(message), self.owner)
                 else:
-                    # No Qt equivalent of show_result_dialog yet; at least log
-                    # the warning instead of crashing on the wx-only dialog.
                     self.log(f"{APPNAME}: {message}", fn=logfn)
+                    if running_qt_application() is not None:
+                        show_error_dialog(Warning(message), message)
         if self.patterngenerator:
             self.patterngenerator.listening = False
         return not subprocess_isalive

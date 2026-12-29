@@ -22,8 +22,6 @@ never invoke it this way from the Qt startup path either):
   ever recurses into checking the snapshot channel afterwards, a self-chained
   check this module does not reproduce (a manual "Check for updates" click
   from the Qt UI only checks the stable release);
-* the ZeroInstall packaging path (``zeroinstall``, hard-coded ``False`` in wx
-  already);
 * the in-app auto-download-and-run-the-installer flow
   (``app_update_confirm``'s ``worker.start(consumer, worker.download, ...)``
   branch) for the *update-available* dialogs — the Qt

@@ -7,7 +7,6 @@ import contextlib
 import ctypes
 import math
 import os
-import re
 import sys
 import threading
 import time
@@ -43,11 +42,10 @@ from DisplayCAL.icc_profile import (
     unset_display_profile,
 )
 from DisplayCAL.meta import (
-    DOMAIN,
-    VERSION_STRING,
+    NAME as APPNAME,
 )
 from DisplayCAL.meta import (
-    NAME as APPNAME,
+    VERSION_STRING,
 )
 from DisplayCAL.options import DEBUG, VERBOSE
 from DisplayCAL.util_mac import osascript
@@ -55,7 +53,6 @@ from DisplayCAL.util_os import (
     is_superuser,
     islink,
     readlink,
-    which,
 )
 from DisplayCAL.util_str import safe_asciize
 
@@ -734,27 +731,8 @@ class ProfileLoader:
                 os.path.join(PYDIR, "..", f"{APPNAME}-apply-profiles.pyw")
             )
             if os.path.exists(pyw):
-                # Running from source or 0install
-                # Check if this is a 0install implementation, in which
-                # case we want to call 0launch with the appropriate
-                # command
-                if re.match(
-                    r"sha\d+(?:new)?", os.path.basename(os.path.dirname(PYDIR))
-                ):
-                    cmd = which("0install-win.exe") or "0install-win.exe"
-                    loader_args.extend(
-                        [
-                            "run",
-                            "--batch",
-                            "--no-wait",
-                            "--offline",
-                            "--command=run-apply-profiles",
-                            f"http://{DOMAIN}/0install/{APPNAME}.xml",
-                        ]
-                    )
-                else:
-                    # Running from source
-                    loader_args.append(pyw)
+                # Running from source
+                loader_args.append(pyw)
             else:
                 # Regular install
                 loader_args.append(

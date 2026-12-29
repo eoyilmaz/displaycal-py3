@@ -15,12 +15,12 @@ from DisplayCAL._setup import (
 
 
 @pytest.mark.parametrize(
-    "tgt_dir, key, pkgname, subkey, excludes",
-    [["DisplayCAL", "doc", None, None, ["LICENSE.txt"]]],
+    "tgt_dir, key, pkgname, excludes",
+    [["DisplayCAL", "doc", None, ["LICENSE.txt"]]],
 )
-def test_get_data_returns_relative_paths(tgt_dir, key, pkgname, subkey, excludes):
+def test_get_data_returns_relative_paths(tgt_dir, key, pkgname, excludes):
     """DisplayCAL._setup.get_data() returns relative paths."""
-    result = get_data(tgt_dir, key, pkgname, subkey, excludes)
+    result = get_data(tgt_dir, key, pkgname, excludes)
     all_paths = []
     for r in result:
         all_paths += r[1]
@@ -40,7 +40,6 @@ def test_scripts_do_not_duplicate_gui_scripts() -> None:
 
     attrs = _build_base_attrs(
         do_py2app=False,
-        setuptools_flag=False,
         scripts=scripts,
         package_data={},
         data_files=[],
@@ -55,34 +54,26 @@ def test_scripts_do_not_duplicate_gui_scripts() -> None:
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="needs os.geteuid()")
-@pytest.mark.parametrize("is_rpm_build", [False, True])
 def test_linux_app_data_is_only_installed_in_the_package(
-    monkeypatch: pytest.MonkeyPatch, is_rpm_build: bool
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """App data isn't duplicated in share/DisplayCAL on Linux (#1175)."""
     monkeypatch.setattr(_setup.sys, "platform", "linux")
-    # None when the tests run on macOS
+    # These are None when the tests run on macOS
     monkeypatch.setattr(_setup, "AUTOSTART", "/etc/xdg/autostart")
+    monkeypatch.setattr(_setup, "AUTOSTART_HOME", "/home/user/.config/autostart")
 
-    _doc, data, package_data, _scripts, data_files = _collect_data_files(
-        do_py2app=False,
-        sdist=False,
-        doc_layout="deb",
-        install_data=None,
-        is_rpm_build=is_rpm_build,
-        skip_instrument_conf_files=not is_rpm_build,
-        prefix="/usr",
-        use_sdl=False,
+    package_data, _scripts, data_files = _collect_data_files(
+        do_py2app=False, sdist=False, doc_layout="deb"
     )
 
-    assert data == os.path.join("share", "DisplayCAL")
+    data = os.path.join("share", "DisplayCAL")
     in_share = {
         target
         for target, files in data_files
         if files and (target == data or target.startswith(data + os.path.sep))
     }
-    # The RPM postinstall script links the udev rules from there
-    assert in_share == ({os.path.join(data, "usb")} if is_rpm_build else set())
+    assert in_share == set()
     # `native_build.py manifest` picks the app data up from here
     assert "lang/*.yaml" in package_data["DisplayCAL"]
     # The files which do belong in share/ are still installed

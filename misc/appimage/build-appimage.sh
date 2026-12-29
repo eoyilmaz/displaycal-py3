@@ -143,7 +143,7 @@ if [ -d "$QT_DIR" ]; then
 
   # Same idea for the plugin tree: keep only the plugin kinds our own Qt
   # bundling config for the frozen Windows/macOS builds also keeps (see
-  # DisplayCAL/setup.py's py2app qt_plugins option and
+  # DisplayCAL/_setup.py's py2app qt_plugins option and
   # DisplayCAL/freeze.py's copy_qt_plugins()), plus a few small always-safe
   # ones. NOT sqldrivers: DisplayCAL never uses QtSql (already pruned
   # above), and libqsqlodbc.so still depends on the system's ODBC driver

@@ -571,12 +571,11 @@
 
 						<h4>Sur toutes les plate-formes :</h4>
 						<ul>
-							<li><a href="https://python.org/">Python</a> &gt;= v2.5 &lt;= v2.7.x (la version 2.7.x est recommandée. Utilisateurs de Mac OS X : si vous désirez compiler le module C d’extension de ${APPNAME}, il est conseillé d’installer <strong>d’abord</strong> XCode et <strong>ensuite</strong> la version officielle de Python de python.org) ;</li>
+							<li><a href="https://python.org/">Python</a> &gt;= 3.11 ;</li>
 							<li><a href="https://www.numpy.org/">NumPy</a> ;</li>
 							<li>Kit de développement de <abbr title="Interface Utilisateur Graphique">GUI<sup><a href="#definition_GUI">[4]</a></sup> <a href="https://doc.qt.io/qtforpython/">Qt for Python</a></abbr>.</li>
 							<li><a href="https://pypi.org/project/certifi/">Certifi</a>.</li>
 							<li><a href="https://pypi.org/project/psutil/">psutil</a> (optional but recommended).</li>
-							<li><a href="https://pypi.org/project/faulthandler/">faulthandler</a> (optional).</li>
 							<li><a href="https://pypi.org/project/PyChromecast/">PyChromecast</a> (if you want to use a Chromecast device).</li>
 						</ul>
 
@@ -600,40 +599,10 @@
 					</div>
 				</div>
 
-				<div id="requirements-source-compile">
-					<h3>Exigences supplémentaires pour compiler le module d’extension en C</h3>
-
-					<div>
-						<p>Vous pouvez normalement <a href="#install">sauter</a> cette section, car le code source contient des versions pré-compilées du module d’extension en C qu’utilise ${APPNAME}.</p>
-
-						<h4>Linux :</h4>
-						<ul>
-						<li>GCC et les en-têtes de développement pour Python + X11 + Xrandr + Xinerama + Xxf86vm s’ils ne sont pas déjà installés, ils devraient être disponibles depuis	 le système de paquets de votre distribution.</li>
-						</ul>
-
-						<h4>Mac OS X :</h4>
-						<ul>
-							<li><a href="https://developer.apple.com/xcode/">XCode</a> ;</li>
-							<li><a href="https://pypi.org/project/py2app/">py2app</a> si vous désirez construire un exécutable autonome. Sur une version de Mac OS X antérieure à 10.5, installez d’abord setuptools : <code>sudo python util/ez_setup.py setuptools</code></li>
-						</ul>
-
-						<h4>Windows :</h4>
-						<ul>
-							<li>Un compilateur C (par ex. <a href="https://www.visualstudio.com/vs/visual-studio-express/">MS Visual C++ Express</a> ou <a href="http://www.mingw.org">MinGW</a>. Si vous utilisez la version officielle Python 2.6 ou plus récente de python.org, je recommande d’utiliser Visual C++ Express, car il fonctionne directement) ;</li>
-							<li><a href="https://pypi.org/project/py2exe/">py2exe</a> si vous désirez construire un exécutable autonome.</li>
-						</ul>
-					</div>
-				</div>
-
 				<div id="requirements-source-run">
 					<h3 id="runsource">Fonctionnement direct depuis les sources</h3>
 					<div>
-						<p>Une fois satisfaites toutes les <a href="#requirements-source">exigences supplémentaires pour utiliser le code source</a>, vous pouvez simplement lancer depuis un terminal l’un quelconque des fichiers <code>.pyw</code> inclus, par ex. <code>python2 ${APPNAME}.pyw</code>, ou installer le logiciel afin d’y avoir accès depuis le menu des applications de votre gestionnaire de bureau avec <code>python2 setup.py install</code>. Lancez <code>python2 setup.py --help</code> pour voir les options disponibles.</p>
-
-					   <p>Instructions d en une seule fois à partir du code source provenant de SVN :</p>
-
-						<p>Lancez  <code>python2 setup.py</code> pour créer le fichier de version afin de ne pas avoir de fenêtre de mise à jour au démarrage.</p>
-						<p>Si le module d’extension pré-compilé qui fait partie des sources ne fonctionne pas pour vous, (dans ce cas, vous remarquerez que les dimensions de la fenêtre mobile ne correspondent pas exactement aux dimensions de la fenêtre sans marges générée par ArgyllCMS lors des mesures de l’écran) ou que vous désirez absolument le reconstruire, lancez <code>python2 setup.py build_ext -i</code> pour le reconstruire en partant de zéro (vous devez d’abord satisfaire aux <a href="#requirements-source-compile">exigences supplémentaires pour compiler le module d’extension en C).</a></p>
+						<p>Une fois satisfaites toutes les <a href="#requirements-source">exigences supplémentaires pour utiliser le code source</a>, vous pouvez lancer ${APPNAME} directement depuis un terminal, dans le répertoire des sources, avec <code>python -m DisplayCAL</code>. Les outils autonomes peuvent être lancés avec les fichiers <code>.pyw</code> inclus, par ex. <code>python DisplayCAL-profile-info.pyw</code>.</p>
 					</div>
 				</div>
 			</div>
@@ -725,59 +694,39 @@
 				<div>
 					<p>Voir la section des « Prérequis » pour un  <a href="#runsource">fonctionnement direct depuis les sources</a>.</p>
 
-					<p>À partir de la version 0.2.5b de ${APPNAME}, vous pouvez utiliser les commandes standard distutils/setuptools avec setup.py pour construire, installer et créer des paquets. <code>sudo python setup.py install</code> compilera les modules d’extension et effectuera une installation standard. Lancez <code>python setup.py --help</code> ou <code>python setup.py --help-commands</code>  pour davantage d’informations. Quelques commandes et options supplémentaires ne faisant pas partie de distutils ni de setuptools (et qui n’apparaissent donc pas dans l’aide) sont aussi disponibles :</p>
+					<p>Pour installer ${APPNAME} à partir du code source, lancez <code>pip install .</code> dans le répertoire des sources. Pour créer l’archive des sources et le paquet wheel, lancez <code>python -m build</code> (nécessite le paquet <a href="https://pypi.org/project/build/">build</a>). Les fichiers sont placés dans le répertoire <code>dist</code>.</p>
 
-					<h4>Commandes de configuration supplémentaires</h4>
+					<p>Utilisez <code>native_build.py</code> pour créer les autres fichiers et paquets, par ex. <code>python native_build.py py2app</code>.</p>
+
+					<h4>Commandes</h4>
 					<div class="info">
 						<dl>
-							<dt><code>0install</code></dt>
-								<dd>Crée/met à jour des « feeds » 0install et crée des paquets d’applications Mac OS X pour faire tourner ces feeds.</dd>
 							<dt><code>appdata</code></dt>
-								<dd>Crée/met à jour le fichier <a href="https://people.freedesktop.org/~hughsient/appdata/">AppData</a>.</dd>
-							<dt><code>bdist_appdmg</code> (Mac OS X uniquement)</dt>
-								<dd>Crée un DMG à partir des paquets d’applications précédemment créés (par les commandes py2app ou bdist_standalone), ou si utilisé conjointement à la commande <code>0install</code>.</dd>
-							<dt><code>bdist_deb</code> (Linux/basé sur Debian)</dt>
-								<dd>Crée un paquet Debian (.deb) pouvant être installé, un peu comme le fait la commande standard distutils bdist_rpm pour les paquets RPM. Prérequis :
-								vous devez d’abord installer alien et rpmdb, créer une base de données RPM virtuelle via <code>sudo rpmdb --initdb</code>, éditer ensuite (ou créer initialement) le fichier setup.cfg (vous pouvez vous inspirer de misc/setup.ubuntu9.cfg comme exemple fonctionnel). Sous Ubuntu, exécuter utils/dist_ubuntu.sh va automatiquement utiliser le fichier setup.cfg correct. Si vous utilisez  Ubuntu 11.04 ou toute autre distribution basée sur debian ayant Python 2.7 par défaut, vous devrez éditer /usr/lib/python2.7/distutils/command/bdist_rpm.py, et modifier la ligne <code>install_cmd = ('%s install <span style="color: #c00">-O1</span> --root=$RPM_BUILD_ROOT '</code> en <code>install_cmd = ('%s install --root=$RPM_BUILD_ROOT '</code> en supprimant l’indicateur <code><span style="color: #c00">-O1</span></code>. Vous devrez aussi modifier /usr/lib/rpm/brp-compress afin qu’il n’ait aucune action (par ex. changez le contenu du fichier en <code>exit 0</code>, mais n’oubliez pas d’en créer une copie de sauvegarde auparavant) sinon, vous aurez des erreurs lors de la construction.</dd>
-							<dt><code>bdist_pyi</code></dt>
-								<dd>Peut remplacer <code>bdist_standalone</code>, et utilise <a href="http://www.pyinstaller.org/">PyInstaller</a> plutôt que bbfreeze/py2app/py2exe.</dd>
-							<dt><code>bdist_standalone</code></dt>
-								<dd>Crée une application autonome qui n’exige pas d’installation de Python. Utilise bbfreeze sous Linux, py2app sous Mac OS X et py2exe sous Windows. setup.py essaiera de télécharger et d’installer automatiquement ces paquets pour vous — s’ils ne sont pas déjà installés — en utilisant le commutateur --use-distutils. Note : sous Mac OS X, les anciennes versions de py2app (avant 0.4) ne peuvent pas accéder aux fichiers situés à l’intérieur des fichiers « œufs» (« eggs ») de python (qui, de base, sont des dossiers compressé en ZIP). Setuptools, qui est nécessaire pour py2app, sera normalement installé sous la forme « d’œuf », ce qui empêche les anciennes versions des py2app d’accéder à son contenu. Afin de corriger ceci, vous devrez supprimer tous les fichiers setuptools-&lt;version&gt;-py&lt;python-version&gt;.egg déjà installés du répertoire site-packages de votre installation de Python (on le trouve en général sous <code>/Library/Frameworks/Python.framework/Versions/Current/lib</code>). Exécutez ensuite <code>sudo python util/ez_setup.py -Z setuptools</code> qui va installer setuptools « dépaqueté », permettant ainsi à py2app d’accéder à tous ses fichiers. Ceci n’est plus un problème avec py2app 0.4 ou plus récent.</dd>
-							<dt><code>buildservice</code></dt>
-								<dd>Crée des fichiers de contrôle pour openSUSE Build Service (ceci est aussi effectué implicitement lors de l’appel à <code>sdist</code>).</dd>
-							<dt><code>finalize_msi</code> (Windows uniquement)</dt>
-								<dd>Ajoute les icônes et un raccourci dans le menu démarrer pour l’installateur MSI précédemment créé par <code>bdist_msi</code>. Le succès de la création de MSI  nécessite une <a href="https://bugs.python.org/file15898/msilib_make_short.diff">msilib patchée</a> (<a href="https://bugs.python.org/issue7639">information</a> <a href="https://bugs.python.org/issue1128">additionnelles</a>).</dd>
-
-							<dt><code>inno</code> (Windows uniquement	)</dt>
-								<dd>Crée les scripts <a href="http://www.jrsoftware.org/isinfo.php">Inno Setup</a> qui peuvent être utilisés pour compiler les exécutables de configuration pour les applications autonomes générées par les commandes <code>py2exe</code> ou <code>bdist_standalone</code> pour 0install.</dd>
+							<dd>Crée/met à jour le fichier <a href="https://people.freedesktop.org/~hughsient/appdata/">AppData</a>.</dd>
+							<dt><code>inno</code> (Windows uniquement)</dt>
+							<dd>Crée les scripts Inno Setup utilisés pour construire l’installateur Windows.</dd>
+							<dt><code>manifest</code></dt>
+							<dd>Crée/met à jour le fichier <code>MANIFEST.in</code>.</dd>
+							<dt><code>py2app</code> (macOS uniquement)</dt>
+							<dd>Crée les paquets d’applications autonomes (nécessite le paquet <a href="https://pypi.org/project/py2app/">py2app</a>).</dd>
 							<dt><code>purge</code></dt>
-								<dd>Supprime  les répertoires ainsi que leur contenu <code>build</code> et <code>${APPNAME}.egg-info</code>.</dd>
+							<dd>Supprime les répertoires <code>build</code> et <code>DisplayCAL.egg-info</code> ainsi que leur contenu.</dd>
 							<dt><code>purge_dist</code></dt>
-								<dd>Supprime le répertoire <code>dist</code> ainsi que son contenu.</dd>
+							<dd>Supprime le répertoire <code>dist</code> ainsi que son contenu.</dd>
 							<dt><code>readme</code></dt>
-								<dd>Crée README.html en analysant misc/README.template.html et en remplaçant les variables de substitution comme la date et les numéros de version.</dd>
-							<dt><code>uninstall</code></dt>
-								<dd>Désinstalle le paquet. Vous pouvez indiquer les mêmes options que pour la commande <code>install</code>.</dd>
+							<dd>Crée/met à jour <code>README-fr.html</code> en analysant <code>misc/README-fr.template.html</code> et en remplaçant les variables telles que la date et le numéro de version.</dd>
 						</dl>
 					</div>
 
-					<h4>Options de configuration supplémentaires</h4>
+					<h4>Options</h4>
 					<div class="info">
 						<dl>
-							<dt><code>--cfg=&lt;name&gt;</code></dt>
-								<dd>Utiliser un fichier setup.cfg de remplacement, par ex. adapté à une distribution de Linux donnée. Le fichier setup.cfg d’origine est préservé et il sera restauré ensuite. Le fichier de remplacement doit exister sous misc/setup.&lt;name&gt;.cfg</dd>
 							<dt><code>-n</code>, <code>--dry-run</code></dt>
-								<dd>N’effectue aucune action. Utile en combinaison avec la commande uninstall afin de voir les fichiers qui seraient supprimés.</dd>
-							<dt><code>--skip-instrument-configuration-files</code></dt>
-								<dd>Passer outre l’installation des règles udev et des scripts hotplug.</dd>
-							<dt><code>--skip-postinstall</code></dt>
-								<dd>Passer outre la post-installation sous Linux (une entrée sera cependant créée dans le menu des applications de votre bureau, mais elle pourra n’être visible qu’après que vous vous soyez déconnecté et reconnecté ou après que vous ayez redémarré l’ordinateur) et sous Windows (il ne sera créé aucun raccourci dans le menu Démarrer).</dd>
-							<dt><code>--stability=stable | testing | developer | buggy | insecure</code></dt>
-								<dd>Définir la stabilité de l’implémentation qui est ajoutée/mise à jour par la commande <code>0install</code>.</dd>
-							<dt><code>--use-distutils</code></dt>
-								<dd>Forcer setup à utiliser distutils (par défaut) plutôt que setuptools pour la configuration. Ceci est utile en combinaison avec les commandes bdist*, parce que cela évite une dépendance artificielle sur setuptools. C’est en fait un commutateur, utilisez-le une fois et le choix sera mémorisé jusqu’à ce que vous utilisiez le commutateur <code>--use-setuptools</code> (voir paragraphe suivant).</dd>
-							<dt><code>--use-setuptools</code></dt>
-							<dd>Forcer setup à essayer d’utiliser setuptools plutôt que de distutils pour la configuration. Ceci est en fait un commutateur, utilisez-le une fois et le choix sera mémorisé jusqu’à ce que vous utilisiez le commutateur <code>--use-distutils</code> (voir ci-dessus).</dd>
+							<dd>Affiche seulement ce qui serait fait, sans modifier de fichiers.</dd>
+							<dt><code>--force-arch=…</code></dt>
+							<dd>Définit l’architecture du processeur pour la commande <code>inno</code>.</dd>
+							<dt><code>--stability=stable | testing</code></dt>
+							<dd>Définit la stabilité pour la commande <code>readme</code>.</dd>
 						</dl>
 					</div>
 				</div>

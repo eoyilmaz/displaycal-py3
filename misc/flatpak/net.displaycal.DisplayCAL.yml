@@ -48,12 +48,11 @@ modules:
       - python3 -m build --wheel --no-isolation --outdir dist .
       - pip3 install --prefix=/app --no-build-isolation dist/displaycal-*.whl
       # displaycal-apply-profiles has no pip console-script entry point (it's
-      # dispatched via argv[0] sniffing in DisplayCAL/main.py, wired up only
-      # by the legacy setup.py packaging path), so it's skipped here rather
-      # than shipping a desktop entry with a dangling Exec=. Likewise,
-      # eeColor-to-madVR-converter has no misc/*.desktop file at all (setup.py
-      # excludes it the same way, see its Zeroinstall entry-point generation),
-      # so there's nothing under /app/share/applications to rename for it.
+      # dispatched via argv[0] sniffing in DisplayCAL/main.py), so it's
+      # skipped here rather than shipping a desktop entry with a dangling
+      # Exec=. Likewise, eeColor-to-madVR-converter has no misc/*.desktop file
+      # at all, so there's nothing under /app/share/applications to rename for
+      # it.
       - >-
         for pair in
         displaycal-vrml-to-x3d-converter:vrml-to-x3d-converter

@@ -5810,10 +5810,7 @@ END_DATA
                             )
                         )
                         if os.path.exists(py):
-                            # Running from source or 0install
-                            # If parent is running from 0install, the child
-                            # will inherit the correct environment (PYTHONPATH)
-                            # so no need to run child through 0install
+                            # Running from source
                             # Need to run unbuffered so we can grab
                             # progress
                             interp_args.append("-u")
@@ -11472,27 +11469,8 @@ BEGIN_DATA
                 os.path.join(PYDIR, "..", f"{APPNAME}-apply-profiles.pyw")
             )
             if os.path.exists(pyw):
-                # Running from source or 0install
-                # Check if this is a 0install implementation, in which
-                # case we want to call 0launch with the appropriate
-                # command
-                if re.match(
-                    r"sha\d+(?:new)?", os.path.basename(os.path.dirname(PYDIR))
-                ):
-                    cmd = which("0install-win.exe") or "0install-win.exe"
-                    loader_args.extend(
-                        [
-                            "run",
-                            "--batch",
-                            "--no-wait",
-                            "--offline",
-                            "--command=run-apply-profiles",
-                            f"http://{DOMAIN}/0install/{APPNAME}.xml",
-                        ]
-                    )
-                else:
-                    # Running from source
-                    loader_args.append(pyw)
+                # Running from source
+                loader_args.append(pyw)
             else:
                 # Regular install
                 loader_args.append(
@@ -11705,27 +11683,15 @@ BEGIN_DATA
             )
             icon = f"{APPNAME.lower()}-apply-profiles"
             if os.path.exists(pyw):
-                # Running from source, or 0install/installer install
-                # Check if this is a 0install implementation, in which
-                # case we want to call 0launch with the appropriate
-                # command
-                if re.match(
-                    r"sha\d+(?:new)?", os.path.basename(os.path.dirname(PYDIR))
-                ):
-                    executable = (
-                        "0launch --console --offline "
-                        "--command=run-apply-profiles "
-                        f"http://{DOMAIN}/0install/{APPNAME}.xml"
-                    )
-                else:
-                    icon = os.path.join(
-                        PYDIR,
-                        "theme",
-                        "icons",
-                        "256x256",
-                        f"{APPNAME.lower()}-apply-profiles.png",
-                    )
-                    executable = pyw
+                # Running from source
+                icon = os.path.join(
+                    PYDIR,
+                    "theme",
+                    "icons",
+                    "256x256",
+                    f"{APPNAME.lower()}-apply-profiles.png",
+                )
+                executable = pyw
             else:
                 # Regular install
                 executable = f"{APPNAME.lower()}-apply-profiles"

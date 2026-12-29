@@ -41,7 +41,6 @@ from __future__ import annotations
 
 import codecs
 import os
-import re
 import subprocess as sp
 import sys
 import tempfile
@@ -55,11 +54,10 @@ import winerror
 
 # Local Imports
 from DisplayCAL.config import AUTOSTART, AUTOSTART_HOME, get_data_path
-from DisplayCAL.meta import DOMAIN
 from DisplayCAL.meta import NAME as APPNAME
 from DisplayCAL.options import DEBUG
 from DisplayCAL.safe_print import ENC
-from DisplayCAL.util_os import is_superuser, which
+from DisplayCAL.util_os import is_superuser
 from DisplayCAL.util_str import indent, universal_newlines
 from DisplayCAL.util_win import run_as_admin, win_ver
 
@@ -887,41 +885,11 @@ def setup_profile_loader_task(exe: str, exedir: str, pydir: str) -> None:
         loader_args = []
         if os.path.basename(exe).lower() in ("python.exe", "pythonw.exe"):
             cmd = os.path.join(exedir, "pythonw.exe")
-            pyw = os.path.normpath(
-                os.path.join(pydir, "..", f"{APPNAME}-apply-profiles.pyw")
+            loader_args.append(
+                get_data_path(
+                    "/".join(["scripts", f"{APPNAME}-apply-profiles-launcher"])
+                )
             )
-            script = get_data_path(
-                "/".join(["scripts", f"{APPNAME}-apply-profiles-launcher"])
-            )
-            if os.path.exists(pyw):
-                # Running from source or 0install
-                # Check if this is a 0install implementation, in which
-                # case we want to call 0launch with the appropriate
-                # command
-                if re.match(
-                    r"sha\d+(?:new)?",
-                    os.path.basename(os.path.dirname(pydir)),
-                ):
-                    # No stub needed as 0install-win acts as stub
-                    cmd = which("0install-win.exe") or "0install-win.exe"
-                    loader_args.extend(
-                        [
-                            "run",
-                            "--batch",
-                            "--no-wait",
-                            "--offline",
-                            "--command=run-apply-profiles",
-                            "--",
-                            f"http://{DOMAIN}/0install/{APPNAME}.xml",
-                            "--task",
-                        ]
-                    )
-                else:
-                    # Running from source
-                    loader_args.append(script)
-            else:
-                # Regular (site-packages) install
-                loader_args.append(script)
         else:
             # Standalone executable
             cmd = os.path.join(pydir, f"{APPNAME}-apply-profiles-launcher.exe")

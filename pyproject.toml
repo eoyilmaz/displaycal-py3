@@ -54,25 +54,6 @@ GitHub = "https://github.com/eoyilmaz/displaycal-py3"
 Repository = "https://github.com/eoyilmaz/displaycal-py3.git"
 Download = "https://github.com/eoyilmaz/displaycal-py3/releases/"
 
-[tool.distutils.bdist_rpm]
-doc-files = "LICENSE.txt README.html screenshots/ theme/"
-fix-python = 1
-packager = "Erkan Ozgur Yilmaz <eoyilmaz@gmail.com>"
-post-install = "util/rpm_postinstall.sh"
-post-uninstall = "util/rpm_postuninstall.sh"
-release = 1
-# keep_temp = 1
-
-[tool.distutils.bdist_wheel]
-universal = 0
-
-[tool.distutils.install]
-record = "INSTALLED_FILES"
-
-[tool.bdist_wininst]
-bitmap = "misc/media/install-py.bmp"
-install_script = "util/DisplayCAL_postinstall.py"
-
 [tool.setuptools]
 include-package-data = false
 
@@ -147,7 +128,6 @@ exclude = [
     "DisplayCAL/ref",
     "dist",
     "docs",
-    "INSTALLED_FILES",
     "MANIFEST.in",
     "misc",
     "screenshots",

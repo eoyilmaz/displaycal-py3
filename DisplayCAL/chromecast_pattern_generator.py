@@ -4,30 +4,11 @@ It includes classes to send color patterns, manage connections, and interact
 with the Chromecast's pattern generator app for use in display calibration
 workflows.
 """
-# 0install: Make sure imported protobuf is from implementation to ensure
-# correct version
 
 from __future__ import annotations
 
-import sys
 from time import sleep
 from typing import TextIO
-
-if not getattr(sys, "frozen", False):
-    import os
-    import re
-
-    for pth in sys.path:
-        if os.path.basename(pth).startswith("protobuf-") and re.match(
-            r"sha\d+(?:new)?", os.path.basename(os.path.dirname(pth))
-        ):
-            if "google" in sys.modules:
-                del sys.modules["google"]
-            syspath = sys.path[:]
-            sys.path[:] = [pth]
-
-            sys.path[:] = syspath
-            break
 
 from pychromecast import get_chromecasts
 from pychromecast.controllers import BaseController

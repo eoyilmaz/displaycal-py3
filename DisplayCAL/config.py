@@ -83,7 +83,7 @@ PYFILE = (
     or os.path.join(os.path.dirname(__file__), "main.py")
 )
 PYPATH = EXE if ISEXE else os.path.abspath(PYFILE)
-# Mac OS X: isapp should only be true for standalone, not 0install
+# Mac OS X: isapp should only be true for standalone
 ISAPP = (
     sys.platform == "darwin"
     and EXE.split(os.path.sep)[-3:-1] == ["Contents", "MacOS"]

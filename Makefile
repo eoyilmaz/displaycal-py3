@@ -1,6 +1,5 @@
 SHELL:=bash
 NUM_CPUS = $(shell nproc ||  grep -c '^processor' /proc/cpuinfo)
-SETUP_PY_FLAGS = --use-distutils
 VERSION_FILE=$(CURDIR)/DisplayCAL/VERSION
 VERSION := $(shell cat $(VERSION_FILE))
 VIRTUALENV_DIR:=.venv
@@ -52,9 +51,6 @@ clean: FORCE
 
 clean-all: clean
 	@printf "\n\033[36m--- $@: Clean All---\033[0m\n"
-	-rm -f INSTALLED_FILES
-	-rm -f setuptools-*.egg
-	-rm -f use-distutils
 	-rm -f main.py
 	-rm -Rf htmlcov
 	-rm .coverage.*

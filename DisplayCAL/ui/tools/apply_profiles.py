@@ -30,7 +30,10 @@ icon's busy animation) are overridden below via the toolkit hooks
 (``_post_to_gui_thread``/``_post_to_gui_thread_delayed``,
 ``_enumerate_own_top_level_windows``, ``_animate_busy_icon``,
 ``_request_forced_shutdown``) -- the polling/decision logic itself is
-inherited unchanged, same as everything else. The
+inherited unchanged, same as everything else. That thread only looks for changed
+displays after ``ProfileLoader._display_changed`` was called, which a
+:class:`~DisplayCAL.ui.tools.display_change_window.DisplayChangeWindow` does
+here in place of wx's ``EVT_DISPLAY_CHANGED``. The
 ``apply-profiles``/``reset-vcgt`` IPC commands and a tray double-click still
 also call ``QtProfileLoader.trigger_reapply()`` for an immediate
 (backgrounded) re-apply rather than waiting on the poller's ~3 second cycle;
@@ -73,6 +76,7 @@ from DisplayCAL.profile_loader import calibration_management_isenabled
 from DisplayCAL.ui.application import Application
 from DisplayCAL.ui.assets import get_theme_pixmap, pil_to_qpixmap, rotate_hue
 from DisplayCAL.ui.scripting import ScriptingHostMixin
+from DisplayCAL.ui.tools.display_change_window import DisplayChangeWindow
 from DisplayCAL.ui.tools.tray_notification import TrayNotification
 
 if TYPE_CHECKING:
@@ -610,6 +614,8 @@ class QtProfileLoader(profile_loader.ProfileLoader):
     profile_associations_dlg: ProfileAssociationsDialog | None = None
     #: The profile information window opened from that dialog
     profile_info_window: ProfileInfoWindow | None = None
+    #: Reports display changes on Windows
+    _display_change_window: DisplayChangeWindow | None = None
 
     def _bootstrap_app(self) -> None:
         """No-op: the Qt ``Application`` is already constructed by :func:`main`."""
@@ -649,6 +655,7 @@ class QtProfileLoader(profile_loader.ProfileLoader):
             self._setup_madvr(
                 lambda message: self.notify([], [message], show_notification=True)
             )
+            self._listen_for_display_changes()
             self._log_own_native_windows()
             # Count the tray's window now, so that losing it is noticed
             self._check_keep_running()
@@ -669,6 +676,20 @@ class QtProfileLoader(profile_loader.ProfileLoader):
                 name="MacOSVideoLUTWatch",
                 daemon=True,
             ).start()
+
+    def _listen_for_display_changes(self) -> None:
+        """Tell the monitoring thread when the display configuration changes.
+
+        Matches wx's ``PLFrame``, which binds ``wx.EVT_DISPLAY_CHANGED``.
+        Without it the monitoring thread never enumerates the displays again
+        (#1271).
+        """
+        try:
+            self._display_change_window = DisplayChangeWindow(
+                lambda: self._display_changed(None)
+            )
+        except Exception as exception:
+            print("Warning - could not listen for display changes:", exception)
 
     def _dispatch_call(self, func: Callable, args: tuple, delay_ms: int) -> None:
         """GUI-thread slot backing :class:`_CallBridge`.
@@ -779,6 +800,9 @@ class QtProfileLoader(profile_loader.ProfileLoader):
 
     def _teardown_ui(self) -> None:
         """Hide the tray icon and stop the IPC host."""
+        if self._display_change_window is not None:
+            self._display_change_window.destroy()
+            self._display_change_window = None
         if self.tray is not None:
             self.tray.dismiss_popup()
             self.tray.hide()

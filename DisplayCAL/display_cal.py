@@ -18423,7 +18423,7 @@ class MainFrame(ReportFrame, BaseFrame, LUT3DMixin):
             not force
             and (
                 lang.getstr(os.path.basename(path))
-                in ["", *self.default_testchart_names]
+                not in ["", *self.default_testchart_names]
             )
             and os.path.isfile(path)
         ):
@@ -19235,12 +19235,18 @@ class MainFrame(ReportFrame, BaseFrame, LUT3DMixin):
                         return
                     # The question already said there are no settings
                     silent = True
-        black_point_correction = False
         if options_dispcal or options_colprof:
             debug_print("[D] options_dispcal:", options_dispcal)
             debug_print("[D] options_colprof:", options_colprof)
             ccxxsetting = getcfg("colorimeter_correction_matrix_file").split(":", 1)[0]
-            ccmx = None
+            # Values the option setters below return, by name
+            loaded = {
+                "ccmx": None,
+                "update_ccmx_items": update_ccmx_items,
+                "display_match": display_match,
+                "display_changed": display_changed,
+                "black_point_correction": False,
+            }
             # Check if TRC was set
             trc = False
             if options_dispcal:
@@ -19281,7 +19287,11 @@ class MainFrame(ReportFrame, BaseFrame, LUT3DMixin):
                     dispcal_options_to_config_map = {
                         "d": (
                             self.set_display_number_config_with_option,
-                            (option, display_match, display_changed),
+                            (
+                                option,
+                                loaded["display_match"],
+                                loaded["display_changed"],
+                            ),
                             ("display_match", "display_changed"),
                         ),
                         "m": (
@@ -19311,7 +19321,7 @@ class MainFrame(ReportFrame, BaseFrame, LUT3DMixin):
                             (option,),
                             (),
                         ),
-                        "W": (self.set_whitepoint_config_with_option, (option,), ()),
+                        "w": (self.set_whitepoint_config_with_option, (option,), ()),
                         "b": (
                             self.set_calibration_luminance_config_with_option,
                             (option,),
@@ -19339,7 +19349,7 @@ class MainFrame(ReportFrame, BaseFrame, LUT3DMixin):
                         ),
                         "k": (
                             self.set_black_point_correction_config_with_option,
-                            (option, black_point_correction),
+                            (option, loaded["black_point_correction"]),
                             ("black_point_correction",),
                         ),
                         "A": (
@@ -19392,7 +19402,7 @@ class MainFrame(ReportFrame, BaseFrame, LUT3DMixin):
                         "Q": (
                             self.set_tristimulus_observer_config_with_option,
                             (option,),
-                            ("update_ccmx_items"),
+                            ("update_ccmx_items",),
                         ),
                         "E": (self.set_video_levels_config_with_option, (), ()),
                     }
@@ -19407,20 +19417,18 @@ class MainFrame(ReportFrame, BaseFrame, LUT3DMixin):
                     # we must have a setter function
                     func = config_option_data[0]
                     args = config_option_data[1]
-                    local_var_names = config_option_data[2]
+                    value_names = config_option_data[2]
                     return_values = func(*args)
                     if return_values is not None:
-                        # we have some return values, set locals
-                        for local_var_name, return_value in zip(
-                            local_var_names, return_values
-                        ):
-                            locals()[local_var_name] = return_value
+                        loaded.update(zip(value_names, return_values, strict=True))
 
-                if trc and not black_point_correction:
+                if trc and not loaded["black_point_correction"]:
                     setcfg("calibration.black_point_correction.auto", 1)
+            display_match = loaded["display_match"]
+            display_changed = loaded["display_changed"]
             self.update_whitepoint_config_from_temperature()
             update_ccmx_items = self.update_ccmx_items_from_path(
-                ccmx, path, ccxxsetting, update_ccmx_items
+                loaded["ccmx"], path, ccxxsetting, loaded["update_ccmx_items"]
             )
 
             if options_colprof:
@@ -19442,65 +19450,29 @@ class MainFrame(ReportFrame, BaseFrame, LUT3DMixin):
                         "gamap_default_intent",
                     ),
                 )
+                colprof_option_setters = {
+                    "q": self.set_profile_quality_config_with_option,
+                    "b": self.set_profile_quality_b2a_config_with_option,
+                    "a": lambda option: (
+                        self.set_profile_black_point_compenstation_config_with_option(
+                            option, is_preset, is_3dlut_preset
+                        )
+                    ),
+                    "s": self.set_gamap_profile_config_with_option,
+                    "S": self.set_gamap_profile_config_with_option,
+                    "c": self.set_gamap_src_viewcond_config_with_option,
+                    "d": self.set_gamap_out_viewcond_config_with_option,
+                    "t": self.set_gamap_perceptual_intent_config_with_option,
+                    "T": self.set_gamap_saturation_intent_config_with_option,
+                }
                 for option in options_colprof:
-                    colprof_options_to_config_map = {
-                        "q": (
-                            self.set_profile_quality_config_with_option,
-                            (option,),
-                            (),
-                        ),
-                        "b": (
-                            self.set_profile_quality_b2a_config_with_option,
-                            (option,),
-                            (),
-                        ),
-                        "a": (
-                            self.set_profile_black_point_compenstation_config_with_option,
-                            (option, is_preset, is_3dlut_preset),
-                            (),
-                        ),
-                        "s": (self.set_gamap_profile_config_with_option, (option,), ()),
-                        "S": (self.set_gamap_profile_config_with_option, (option,), ()),
-                        "c": (
-                            self.set_gamap_src_viewcond_config_with_option,
-                            (option,),
-                            (),
-                        ),
-                        "d": (
-                            self.set_gamap_out_viewcond_config_with_option,
-                            (option,),
-                            (),
-                        ),
-                        "t": (
-                            self.set_gamap_perceptual_intent_config_with_option,
-                            (option,),
-                            (),
-                        ),
-                        "T": (
-                            self.set_gamap_saturation_intent_config_with_option,
-                            (option,),
-                            (),
-                        ),
-                    }
-                    config_option_data = colprof_options_to_config_map.get(
-                        option[0:1], colprof_options_to_config_map.get(option[0:2])
-                    )
-                    if config_option_data is None:
+                    setter = colprof_option_setters.get(option[0:1])
+                    if setter is None:
                         debug_print(
                             f"Couldn't match data for colprof options: {option[0:1]}"
                         )
                         continue
-                    # we must have a setter function
-                    func = config_option_data[0]
-                    args = config_option_data[1]
-                    local_var_names = config_option_data[2]
-                    return_values = func(*args)
-                    if return_values is not None:
-                        # we have some return values, set locals
-                        for local_var_name, return_value in zip(
-                            local_var_names, return_values
-                        ):
-                            locals()[local_var_name] = return_value
+                    setter(option)
 
             setcfg("calibration.file", path)
             if b"CTI3" in ti3_lines:

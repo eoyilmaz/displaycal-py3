@@ -867,6 +867,19 @@ def test_settings_load_confirms_discarding_unsaved_changes(
         ctrl.SetSelection(original_selection)
 
 
+def test_load_srgb_preset_restores_calibration(mainframe: MainFrame, monkeypatch):
+    monkeypatch.setattr(display_cal, "check_set_argyll_bin", lambda *a, **kw: True)
+    setcfg("settings.changed", 0)
+    path = config.get_data_path("presets/sRGB.icc")
+
+    mainframe.load_cal_handler(None, path=path)
+
+    assert getcfg("calibration.black_point_correction.auto") == 0
+    assert getcfg("calibration.black_point_correction") == 0
+    assert getcfg("whitepoint.x", False) == 0.3127
+    assert getcfg("whitepoint.y", False) == 0.3290
+
+
 def test_load_cal_handler_proceeds_for_cal_files_with_no_profile(
     data_files, mainframe: MainFrame, monkeypatch
 ) -> None:

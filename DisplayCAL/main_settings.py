@@ -121,7 +121,7 @@ def set_gamap_profile_config_with_option(option: str) -> None:
     option = option.split(None, 1)
     setcfg("gamap_profile", option[-1][1:-1])
     setcfg("gamap_perceptual", 1)
-    if option[0:1] == "S":
+    if option[0] == "S":
         setcfg("gamap_saturation", 1)
 
 

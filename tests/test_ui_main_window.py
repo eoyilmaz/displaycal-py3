@@ -1907,17 +1907,7 @@ def test_profile_type_ctrl_resets_testchart_on_type_change(window, monkeypatch):
     assert getcfg("testchart.file") == "auto"
 
 
-def test_profile_type_ctrl_resets_testchart_within_same_category_too(
-    window, monkeypatch
-):
-    # wx's ``set_default_testchart`` runs unconditionally on every profile-
-    # type-handler call (only the separate CCXX-recommendation dialog is
-    # gated on ``force``/a real event) -- a custom testchart is reset even
-    # for a same-category "s" -> "S" change. ``force`` (True only on an
-    # actual category change) has no observable effect here: it only
-    # protects a testchart whose basename is already one of the bundled
-    # default names, and every ``TESTCHART_DEFAULTS`` entry resolves to
-    # "auto" today, which short-circuits before ``force`` is ever consulted.
+def test_profile_type_ctrl_keeps_testchart_within_same_category(window, monkeypatch):
     monkeypatch.setattr(mw.QMessageBox, "question", lambda *a, **k: mw.QMessageBox.Ok)
     # "S" (index 4) is profile.type's default, so the combo already sits
     # there at construction -- drive it through the widget (not a bare
@@ -1925,9 +1915,10 @@ def test_profile_type_ctrl_resets_testchart_within_same_category_too(
     # setCurrentIndex(4) is a genuine transition that fires the signal.
     window.profile_type_ctrl.setCurrentIndex(3)  # 3xCurve+MTX ("s")
     window._set_testchart(window._testchart_paths[1])
-    assert getcfg("testchart.file") != "auto"
+    chart = getcfg("testchart.file")
+    assert chart != "auto"
     window.profile_type_ctrl.setCurrentIndex(4)  # 1xCurve+MTX ("S"), same category
-    assert getcfg("testchart.file") == "auto"
+    assert getcfg("testchart.file") == chart
 
 
 def test_set_testchart_accepts_non_normalized_path(window, tmp_path):
@@ -5304,6 +5295,71 @@ def _srgb_preset_path(window):
         if os.path.basename(cal) == "sRGB.icc":
             return cal
     raise AssertionError("sRGB preset not found in recent_cals")
+
+
+def _settle_banner(qapp, banner):
+    """Process events until the layout gave `banner` the height it asks for.
+
+    Depending on the Qt version this takes more than one pass.
+    """
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        qapp.processEvents()
+        if banner.height() == banner.heightForWidth(banner.width()):
+            return
+    raise AssertionError(
+        f"banner is {banner.height()} px tall, "
+        f"expected {banner.heightForWidth(banner.width())} px"
+    )
+
+
+def test_header_banner_grows_for_larger_font(window, qapp):
+    from qtpy.QtCore import Qt
+
+    window.show()
+    qapp.processEvents()
+    banner = window.findChild(mw.HeaderBanner)
+    assert banner is not None
+
+    font = banner.font()
+    font.setPixelSize(32)
+    banner.setFont(font)
+    _settle_banner(qapp, banner)
+
+    rect = banner.rect().adjusted(window._HEADER_LOGO_INSET, 0, -12, -10)
+    flags = int(Qt.AlignLeft | Qt.AlignBottom | Qt.TextWordWrap)
+    bounds = banner.fontMetrics().boundingRect(rect, flags, banner._tagline)
+    assert bounds.top() >= 41
+
+
+def test_header_artwork_stays_continuous_for_larger_font(window, qapp):
+    """The banner and the bar below it each paint a part of the same artwork."""
+    from qtpy.QtCore import QRect
+
+    from DisplayCAL.ui.header_banner import HEADER_BANNER_SIZE
+
+    window.show()
+    qapp.processEvents()
+    banner = window.findChild(mw.HeaderBanner)
+    assert banner is not None
+    header = banner.parentWidget()
+
+    def grab_artwork():
+        # Left of the texts, from the banner down into the bar below it.
+        return header.grab(QRect(0, banner.y(), 70, 100)).toImage()
+
+    font = banner.font()
+    font.setPixelSize(8)
+    banner.setFont(font)
+    _settle_banner(qapp, banner)
+    assert banner.height() == HEADER_BANNER_SIZE[1]
+    expected = grab_artwork()
+
+    font.setPixelSize(24)
+    banner.setFont(font)
+    _settle_banner(qapp, banner)
+    assert banner.height() > HEADER_BANNER_SIZE[1]
+    assert grab_artwork() == expected
 
 
 def test_header_combo_lists_new_settings_and_presets(window):

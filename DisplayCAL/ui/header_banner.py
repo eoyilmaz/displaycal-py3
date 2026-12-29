@@ -9,9 +9,9 @@ instead of re-deriving it.
 
 from __future__ import annotations
 
-from qtpy.QtCore import Qt
-from qtpy.QtGui import QColor, QPainter, QPaintEvent, QPixmap
-from qtpy.QtWidgets import QWidget
+from qtpy.QtCore import QEvent, QRect, QSize, Qt
+from qtpy.QtGui import QColor, QPainter, QPaintEvent, QPixmap, QResizeEvent
+from qtpy.QtWidgets import QSizePolicy, QWidget
 
 from DisplayCAL import config
 
@@ -83,27 +83,88 @@ class HeaderBanner(QWidget):
     is the direct, dependable option.
     """
 
+    _RIGHT_MARGIN = 12
+    _BOTTOM_MARGIN = 10
+    _WORDMARK_CLEARANCE = 41  # The bitmap's wordmark ends at logical y=40.5.
+    _TEXT_FLAGS = int(Qt.AlignLeft | Qt.AlignBottom | Qt.TextWordWrap)
+
     def __init__(
-        self, pixmap: QPixmap, tagline: str, inset: int, parent: QWidget | None = None
+        self,
+        pixmap: QPixmap,
+        tagline: str,
+        inset: int,
+        parent: QWidget | None = None,
+        *,
+        min_height: int = HEADER_BANNER_SIZE[1],
+        continuation: QPixmap | None = None,
     ) -> None:
         super().__init__(parent)
         self._pixmap = pixmap
         self._tagline = tagline
         self._inset = inset
+        self._min_height = min_height
+        self._continuation = continuation
+        self._layout_width = 0
+        self.resize(self.width(), min_height)
+        policy = QSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        policy.setHeightForWidth(True)
+        self.setSizePolicy(policy)
         # Qt only auto-enables style-sheet backgrounds for the literal
         # QWidget class; a subclass with its own paintEvent needs this set
         # explicitly or its "background: qlineargradient(...)" stylesheet
         # never paints.
         self.setAttribute(Qt.WA_StyledBackground, True)
 
+    def _tagline_rect(self, width: int, height: int) -> QRect:
+        return QRect(
+            self._inset,
+            self._WORDMARK_CLEARANCE,
+            max(1, width - self._inset - self._RIGHT_MARGIN),
+            max(0, height - self._WORDMARK_CLEARANCE - self._BOTTOM_MARGIN),
+        )
+
+    def hasHeightForWidth(self) -> bool:  # noqa: D102 (Qt override)
+        return True
+
+    def heightForWidth(self, width: int) -> int:  # noqa: D102 (Qt override)
+        rect = self._tagline_rect(width, self._min_height)
+        bounds = self.fontMetrics().boundingRect(rect, self._TEXT_FLAGS, self._tagline)
+        return max(
+            self._min_height,
+            self._WORDMARK_CLEARANCE + bounds.height() + self._BOTTOM_MARGIN,
+        )
+
+    def sizeHint(self) -> QSize:  # noqa: D102 (Qt override)
+        # Avoid estimating wrapping from QWidget's initial, unlaid-out width.
+        height = self._min_height
+        if self._layout_width:
+            height = self.heightForWidth(self._layout_width)
+        return QSize(0, height)
+
+    def minimumSizeHint(self) -> QSize:  # noqa: D102 (Qt override)
+        return self.sizeHint()
+
+    def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: D102 (Qt override)
+        super().resizeEvent(event)
+        # Some layouts use only the size hints, even with height-for-width set.
+        if self._layout_width != self.width():
+            self._layout_width = self.width()
+            self.updateGeometry()
+
+    def changeEvent(self, event: QEvent) -> None:  # noqa: D102 (Qt override)
+        super().changeEvent(event)
+        if event.type() in (QEvent.FontChange, QEvent.ApplicationFontChange):
+            self.updateGeometry()
+            self.update()
+
     def paintEvent(self, event: QPaintEvent) -> None:  # noqa: D102 (Qt override)
         super().paintEvent(event)
         painter = QPainter(self)
         if not self._pixmap.isNull():
             painter.drawPixmap(0, 0, self._pixmap)
+        if self._continuation is not None:
+            painter.drawPixmap(0, HEADER_BANNER_SIZE[1], self._continuation)
         painter.setPen(QColor("white"))
-        rect = self.rect().adjusted(self._inset, 0, -12, -10)
-        painter.drawText(
-            rect, int(Qt.AlignLeft | Qt.AlignBottom | Qt.TextWordWrap), self._tagline
-        )
+        rect = self._tagline_rect(self.width(), self.height())
+        painter.drawText(rect, self._TEXT_FLAGS, self._tagline)
         painter.end()

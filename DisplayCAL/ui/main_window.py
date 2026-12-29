@@ -1161,8 +1161,9 @@ class _HeaderPanelBar(QWidget):
     approach already used by :class:`~DisplayCAL.ui.header_banner.HeaderBanner`.
     """
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self, banner: HeaderBanner, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        self._banner = banner
         self._continuation = header_continuation_pixmap()
         self.setAttribute(Qt.WA_StyledBackground, True)
 
@@ -1170,7 +1171,9 @@ class _HeaderPanelBar(QWidget):
         super().paintEvent(event)
         if not self._continuation.isNull():
             painter = QPainter(self)
-            painter.drawPixmap(0, 0, self._continuation)
+            # The banner paints the part it covers when it is taller.
+            y = HEADER_BANNER_SIZE[1] - self._banner.height()
+            painter.drawPixmap(0, y, self._continuation)
             painter.end()
 
 
@@ -3407,8 +3410,8 @@ class MainWindow(BaseWindow):
             header_banner_pixmap(),
             lang.getstr("header"),
             self._HEADER_LOGO_INSET,
+            continuation=header_continuation_pixmap(),
         )
-        banner.setFixedHeight(HEADER_BANNER_SIZE[1])
         # Matches the actual gradient sampled from ``theme/header@2x.png``: it
         # reaches its final blue by the vertical midpoint and stays flat below
         # that (a plain 2-stop linear gradient over-darkens the top half).
@@ -3418,7 +3421,7 @@ class MainWindow(BaseWindow):
         )
         outer.addWidget(banner)
 
-        bar = _HeaderPanelBar()
+        bar = _HeaderPanelBar(banner)
         bar.setObjectName("headerpanel")
         # Scoped to the object name (not a bare "QWidget { ... }" rule) so the
         # background doesn't cascade into descendants: any style sheet on a

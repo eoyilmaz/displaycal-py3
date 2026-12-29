@@ -63,11 +63,19 @@ docker run --rm --network none \
   "${DEPS_IMAGE}" \
   sh -c "set -e
     ${INSTALL_PACKAGE}
+    # The offscreen platform below doesn't need the X11 libraries, so check
+    # that everything the real one needs is there
+    qxcb=\$(find /opt/displaycal/venv/ -name libqxcb.so)
+    test -n \"\${qxcb}\"
+    if ldd \"\${qxcb}\" | grep 'not found'; then
+      echo 'Libraries missing for the Qt xcb platform plugin' >&2
+      exit 1
+    fi
     /opt/displaycal/venv/bin/python -c '
-import dbus, wx
+import dbus
 import DisplayCAL.ui
 import qtpy
 from qtpy.QtWidgets import QApplication
 app = QApplication([])
-print(\"DisplayCAL imports OK, wx\", wx.version(), \"Qt\", qtpy.QT_VERSION)
+print(\"DisplayCAL imports OK, Qt\", qtpy.QT_VERSION)
 '"

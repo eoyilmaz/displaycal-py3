@@ -41,8 +41,7 @@ if TYPE_CHECKING:
 
 
 # Exit codes the measure-frame subprocess reports back to the parent. They are
-# the contract with :func:`DisplayCAL.ui.measure_frame.main`, mirroring the wx
-# ``wx_measure_frame`` codes so the wx and Qt frames stay interchangeable.
+# the contract with :func:`DisplayCAL.ui.measure_frame.main`.
 MEASUREFRAME_EXITCODE_MEASURE = 255  # user pressed Measure -> run pending flow
 MEASUREFRAME_EXITCODE_OK = 0  # frame closed/cancelled cleanly
 MEASUREFRAME_EXITCODE_FAILED = -1  # subprocess never ran (spawn failure)

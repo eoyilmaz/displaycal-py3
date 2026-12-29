@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import configparser
 import io
+import logging
 import os
 import pathlib
 import shutil
@@ -31,6 +32,7 @@ from DisplayCAL.icc_profile import (
     MakeAndModelType,
 )
 from DisplayCAL.meta import DOMAIN
+from DisplayCAL.rect import Rect
 from DisplayCAL.worker import (
     Sudo,
     Worker,
@@ -352,8 +354,6 @@ def test_get_pattern_geometry_position(monkeypatch, native_wayland):
 # @pytest.mark.skip(reason="Test segfaults with python 3.12 - further investigation required.")
 def test_generate_b2a_from_inverse_table(data_files, setup_argyll):
     """Test Worker.generate_B2A_from_inverse_table() method"""
-    import wx
-
     from DisplayCAL.argyll import ARGYLL_UTILS
     from DisplayCAL.config import setcfg, writecfg
 
@@ -366,8 +366,6 @@ def test_generate_b2a_from_inverse_table(data_files, setup_argyll):
     ARGYLL_UTILS.clear()
     writecfg()  # pool workers (SpawnPoolWorker-*) read config from disk
 
-    # for some reason we sometimes need to have a wx.App() running
-    _ = wx.GetApp() or wx.App()
     worker = Worker()
     icc_profile1 = ICCProfile(
         profile=data_files[
@@ -450,9 +448,6 @@ def test_generate_b2a_whitepoint_check_tolerance(data_files, monkeypatch) -> Non
     wrongly rejected with "Invalid white XYZ". It now uses a 0.01 tolerance,
     which still catches a grossly wrong white from a failed inverse lookup.
     """
-    import wx
-
-    _ = wx.GetApp() or wx.App()
     worker = Worker()
     profile = ICCProfile(
         profile=data_files[
@@ -580,19 +575,13 @@ def test_get_pwd():
 
 
 def test_worker_password_prompt_defaults_to_none():
-    """A fresh Worker has no password-prompt seam (wx fallback stays default)."""
+    """A fresh Worker has no password-prompt seam until the UI sets it."""
     worker = Worker()
     assert worker.password_prompt is None
 
 
-def test_detected_levels_issue_confirm_prefers_progress_wnd_confirm3():
-    """Under Qt (progress_wnd.confirm3 present), no wx ConfirmDialog is built.
-
-    Worker._detect_video_levels() used to build/show a 3-button wx
-    ConfirmDialog directly, which asserts with "No wx.App created yet" when
-    there is no running wx.App (the Qt UI path). detected_levels_issue_confirm
-    must route through progress_wnd.confirm3() instead when it's available.
-    """
+def test_detected_levels_issue_confirm_uses_progress_wnd_confirm3():
+    """The detected levels question is asked through progress_wnd.confirm3()."""
     worker = Worker()
     seen = {}
 
@@ -605,11 +594,9 @@ def test_detected_levels_issue_confirm_prefers_progress_wnd_confirm3():
             return "alt"
 
     worker.progress_wnd = FakeProgressWnd()
-    worker._detected_levels_issue_confirm_wait = True
     worker.detected_levels_issue_confirm()
-    assert seen  # confirm3 was actually called, not the wx dialog
+    assert seen
     assert worker._use_detected_video_levels is True
-    assert worker._detected_levels_issue_confirm_wait is False
 
 
 def test_detect_video_levels_msvc_nan_readings_report_invalid_luminance(
@@ -659,22 +646,9 @@ END_DATA
     assert str(result) == lang.getstr("error.luminance.invalid")
 
 
-def test_abort_subprocess_confirm_prefers_progress_wnd_confirm(monkeypatch):
-    """confirm=True routes through progress_wnd.confirm(), never a wx ConfirmDialog.
-
-    abort_subprocess() used to build a wx ConfirmDialog directly whenever
-    confirm=True and progress_wnd was set, which asserts with "No wx.App
-    created yet" under the Qt UI (no running wx.App) -- the same hazard
-    already fixed for detected_levels_issue_confirm() above. It must prefer a
-    callable progress_wnd.confirm() instead, mirroring _prompt_confirm().
-    """
-    import DisplayCAL.worker as worker_module
+def test_abort_subprocess_confirm_uses_progress_wnd_confirm():
+    """confirm=True asks through progress_wnd.confirm()."""
     from DisplayCAL import localization as lang
-
-    def _boom(*_args, **_kwargs):
-        raise AssertionError("must not construct a wx ConfirmDialog under Qt")
-
-    monkeypatch.setattr(worker_module, "ConfirmDialog", _boom)
 
     worker = Worker()
     seen = {}
@@ -691,7 +665,7 @@ def test_abort_subprocess_confirm_prefers_progress_wnd_confirm(monkeypatch):
 
     worker.abort_subprocess(confirm=True)
 
-    assert seen  # confirm() was actually called, not the wx dialog
+    assert seen
     assert seen["msg"] == lang.getstr("dialog.confirm_cancel")
     # Declining leaves the abort request cleared rather than proceeding.
     assert worker.abort_requested is False
@@ -708,7 +682,6 @@ def test_abort_subprocess_confirm_true_proceeds_past_guard(monkeypatch):
         return MagicMock()
 
     monkeypatch.setattr(worker_module.threading, "Thread", _fake_thread)
-    monkeypatch.setattr(worker_module.wx, "GetApp", lambda: None)
 
     worker = Worker()
     worker.use_patterngenerator = False
@@ -720,7 +693,6 @@ def test_abort_subprocess_confirm_true_proceeds_past_guard(monkeypatch):
     worker.abort_subprocess(confirm=True)
 
     assert worker.subprocess_abort is True
-    # The Qt-safe (no wx.App) termination path actually ran.
     assert started
 
 
@@ -731,25 +703,18 @@ def test_abort_subprocess_confirm_true_proceeds_past_guard(monkeypatch):
 )
 def test_worker_authenticate_threads_password_prompt(monkeypatch):
     """Worker.authenticate() passes Worker.password_prompt to Sudo.authenticate()."""
-    import wx
-
-    # authenticate() unconditionally constructs a BetterWindowDisabler(),
-    # which calls wx.GetTopLevelWindows(); under GTK/Linux with no wx.App
-    # running this crashes the process natively (no Python traceback), not
-    # just a normal assertion, taking the whole pytest-xdist worker down.
-    _ = wx.GetApp() or wx.App()
     worker = Worker()
     prompt_seam = object()
     worker.password_prompt = prompt_seam
     seen = {}
 
-    def fake_sudo_authenticate(self, args, title, parent=None, prompt=None):
+    def fake_sudo_authenticate(self, args, prompt):
         seen["prompt"] = prompt
         return "allowed", "s3cr3t"
 
     monkeypatch.setattr(Sudo, "authenticate", fake_sudo_authenticate)
 
-    result = worker.authenticate(sys.executable, "Title")
+    result = worker.authenticate(sys.executable)
 
     assert seen["prompt"] is prompt_seam
     assert result is True
@@ -871,7 +836,7 @@ class _FakeSudoProcess:
 
 
 def test_sudo_authenticate_uses_prompt_seam(monkeypatch):
-    """Sudo.authenticate() calls a given prompt callable instead of the wx dialog."""
+    """Sudo.authenticate() calls a given prompt callable to ask for the password."""
     from DisplayCAL import wexpect
     from DisplayCAL import worker as worker_module
 
@@ -896,7 +861,7 @@ def test_sudo_authenticate_uses_prompt_seam(monkeypatch):
         prompts.append(msg)
         return "hunter2"
 
-    result, pwd = sudo.authenticate(["true"], "Title", prompt=fake_prompt)
+    result, pwd = sudo.authenticate(["true"], prompt=fake_prompt)
 
     assert result == "allowed"
     assert pwd == "hunter2"
@@ -918,7 +883,7 @@ def test_sudo_authenticate_prompt_cancel_returns_false(monkeypatch):
         worker_module.wexpect, "spawn", lambda *args, **kwargs: fake_process
     )
 
-    result, pwd = sudo.authenticate(["true"], "Title", prompt=lambda msg: None)
+    result, pwd = sudo.authenticate(["true"], prompt=lambda msg: None)
 
     assert result is False
     assert pwd == ""
@@ -952,7 +917,7 @@ def test_sudo_authenticate_prompt_retries_on_rejected_password(monkeypatch):
         prompts.append(msg)
         return "wrong" if len(prompts) == 1 else "right"
 
-    result, pwd = sudo.authenticate(["true"], "Title", prompt=fake_prompt)
+    result, pwd = sudo.authenticate(["true"], prompt=fake_prompt)
 
     assert result == "allowed"
     assert pwd == "right"
@@ -1290,10 +1255,7 @@ def test_prepare_dispcal_1(monkeypatch: pytest.MonkeyPatch):
 )
 def test_get_argyll_version_string_returns_a_proper_value():
     """get_argyll_version_string() returns a proper value."""
-    import wx
-
     config.initcfg()
-    app = wx.GetApp() or wx.App()
 
     assert get_argyll_version_string(name="ccxxmake", silent=False) != "0.0.0"
 
@@ -2030,7 +1992,7 @@ def test_install_profile_gcm_logs_colord_query_errors(monkeypatch, error_name, l
     )
     fake_worker = SimpleNamespace(
         log=log.append,
-        _progress_wnd=None,
+        progress_wnd=None,
         exec_cmd=lambda cmd, args, **_kwargs: commands.append((cmd, args)),
     )
     profile = SimpleNamespace(ID=b"\x01" * 16, filename="/tmp/test.icc")
@@ -2039,3 +2001,82 @@ def test_install_profile_gcm_logs_colord_query_errors(monkeypatch, error_name, l
 
     assert log == ([error] if logged else [])
     assert commands == [("gcm-import", ["/tmp/test.icc"])]
+
+
+def test_sudo_authenticate_without_prompt_fails(monkeypatch):
+    """Sudo.authenticate() fails without starting sudo if there is no prompt."""
+    from DisplayCAL import worker as worker_module
+
+    sudo = Sudo()
+    monkeypatch.setattr(
+        worker_module.wexpect,
+        "spawn",
+        lambda *args, **kwargs: pytest.fail("sudo must not be started"),
+    )
+    result, pwd = sudo.authenticate(["true"], None)
+    assert not result
+    assert str(result) == "No way to ask for the password"
+    assert pwd == ""
+
+
+@pytest.mark.parametrize(
+    "rects, display_no, expected",
+    [
+        ([(0, 0, 1920, 1080)], 1, True),
+        ([(0, 0, 1920, 1080)], 2, False),
+        ([(0, 0, 1920, 1080), (1920, 0, 1920, 1080)], 2, True),
+        # Separate X screens
+        ([(0, 0, 1920, 1080), (0, 0, 1920, 1080)], 1, False),
+        ([(0, 0, 1920, 1080), (1919, 0, 1920, 1080)], 2, False),
+    ],
+)
+def test_check_display_conf_oy_compat(rects, display_no, expected):
+    """oyranos-monitor can only be used if the displays don't overlap."""
+    worker = Worker()
+    worker.display_rects = [Rect(*rect) for rect in rects]
+    assert worker.check_display_conf_oy_compat(display_no) is expected
+
+
+@pytest.mark.parametrize("log_interaction", [False, True])
+def test_clear_cmd_output_interact_logger(monkeypatch, log_interaction):
+    """The interaction is only logged to a file if log_interaction is set."""
+    from DisplayCAL import worker as worker_module
+
+    names = []
+
+    def fake_get_file_logger(name, *args, **kwargs):
+        names.append(name)
+        return logging.getLogger("test_interact")
+
+    monkeypatch.setattr(worker_module, "get_file_logger", fake_get_file_logger)
+    worker = Worker()
+    names.clear()
+    worker.log_interaction = log_interaction
+    worker.clear_cmd_output()
+    assert names == (["interact"] if log_interaction else [])
+
+
+def test_patterngenerator_send_waits_for_pattern_window(monkeypatch):
+    """The RGB color goes to show_pattern(), and is waited for."""
+    worker = Worker()
+    monkeypatch.setattr(Worker, "_use_patternwindow", True)
+    shown = []
+
+    def show_pattern(rgb):
+        shown.append(rgb)
+        assert worker._patterngenerator_wait is True
+        worker.pattern_shown()
+
+    worker.show_pattern = show_pattern
+    worker.patterngenerator_send((0.25, 0.5, 0.75))
+    assert shown == [(0.25, 0.5, 0.75)]
+    assert worker._patterngenerator_wait is False
+
+
+def test_patterngenerator_send_without_pattern_window_returns(monkeypatch):
+    """Without anything to show the color it must not wait forever."""
+    worker = Worker()
+    monkeypatch.setattr(Worker, "_use_patternwindow", True)
+    worker._patterngenerator_wait = False
+    worker.patterngenerator_send((0.25, 0.5, 0.75))
+    assert worker._patterngenerator_wait is False

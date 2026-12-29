@@ -1,11 +1,9 @@
 """Audio wrapper module.
 
-Can use SDL, pyglet, pyo or wx.
+Can use SDL, pyglet or pyo.
 pyglet or SDL will be used by default if available.
 pyglet can only be used if version >= 1.2.2 is available.
 pyo is still buggy under Linux and has a few quirks under Windows.
-wx doesn't support fading, changing volume, multiple concurrent sounds,
-and only supports wav format.
 
 Example:
 sound = Sound("test.wav", loop=True)
@@ -47,7 +45,6 @@ if TYPE_CHECKING:
     import pyo  # noqa: TC004
     import sdl  # noqa: TC004
     import sdl2  # noqa: TC004
-    import wx
 
 
 # Workaround for pyglet crash on exit
@@ -99,36 +96,36 @@ def init(
     channels: int = 2,
     buffersize: int = 2048,
     reinit: str = False,
-) -> None | pyglet.media | pyo.Server | sdl.Mixer | sdl2.Mixer | wx.Sound:
+) -> None | pyglet.media | pyo.Server | sdl.Mixer | sdl2.Mixer:
     """(Re-)Initialize sound subsystem.
 
     Args:
-        lib (str): The audio library to use (e.g., "SDL", "pyglet", "pyo", "wx").
+        lib (str): The audio library to use (e.g., "SDL", "pyglet", "pyo").
         samplerate (int): The sample rate to use.
         channels (int): The number of audio channels.
         buffersize (int): The size of the audio buffer.
         reinit (bool): Whether to reinitialize the sound subsystem.
 
     Returns:
-        None | pyglet.media | pyo.Server | sdl.Mixer | sdl2.Mixer | wx.Sound:
+        None | pyglet.media | pyo.Server | sdl.Mixer | sdl2.Mixer:
             The initialized audio library or None if no suitable library was found.
     """
     # Note on buffer size: Too high values cause crackling during fade, too low
     # values cause choppy playback of ogg files when using pyo (good value for
     # pyo is >= 2048)
-    global _INITIALIZED, _LIB, _LIB_VERSION, _SERVER, pyglet, pyo, sdl, wx
+    global _INITIALIZED, _LIB, _LIB_VERSION, _SERVER, pyglet, pyo, sdl
     if _INITIALIZED and not reinit:
         # To re-initialize, explicitly set reinit to True
         return None
     # Select the audio library we're going to use.
-    # User choice or SDL > pyglet > pyo > wx
+    # User choice or SDL > pyglet > pyo
     if not lib:
         if sys.platform in ("darwin", "win32"):
             # Mac OS X, Windows
-            libs = ("pyglet", "SDL", "pyo", "wx")
+            libs = ("pyglet", "SDL", "pyo")
         else:
             # Linux
-            libs = ("SDL", "pyglet", "pyo", "wx")
+            libs = ("SDL", "pyglet", "pyo")
 
         audio_lib = None
         for lib_ in libs:
@@ -149,26 +146,10 @@ def init(
         _init_pyo(samplerate, channels, buffersize)
     elif lib == "SDL":
         _init_sdl(samplerate, channels, buffersize)
-    elif lib == "wx":
-        _init_wx()
     if not _LIB:
         raise RuntimeError("No audio library available")
     _INITIALIZED = True
     return _SERVER
-
-
-def _init_wx() -> None:
-    """Initialize wx audio subsystem."""
-    global _SERVER, _LIB, _LIB_VERSION, wx
-    try:
-        import wx
-
-        _LIB = "wx"
-    except ImportError:
-        _LIB = None
-    else:
-        _SERVER = wx
-        _LIB_VERSION = wx.__version__
 
 
 def _load_audio_dll(
@@ -438,10 +419,10 @@ def _init_pyglet() -> None:
         pyglet.options["audio"] = ("pulse", "openal", "directsound", "silent")
         # pyglet's GStreamer decoder runs a GLib main loop on the default
         # main context in a background thread as soon as pyglet.media is
-        # imported. That thread then also dispatches the GTK timers wx (and
-        # Qt) rely on, so they fire off the main thread and wx asserts on
-        # every timer (#1022). Our sounds are all WAV files, which pyglet
-        # decodes without GStreamer, so keep it from loading.
+        # imported. That thread then also dispatches the GLib timers Qt relies
+        # on, so they fire off the main thread (#1022). Our sounds are all WAV
+        # files, which pyglet decodes without GStreamer, so keep it from
+        # loading.
         sys.modules.setdefault("pyglet.media.codecs.gstreamer", None)
         if sys.platform == "darwin":
             _import_pyglet_media_keeping_app_delegate()
@@ -461,7 +442,7 @@ def safe_init(
     Like init(), but catch any exceptions.
 
     Args:
-        lib (str): The audio library to use (e.g., "SDL", "pyglet", "pyo", "wx").
+        lib (str): The audio library to use (e.g., "SDL", "pyglet", "pyo").
         samplerate (int): The sample rate to use.
         channels (int): The number of audio channels.
         buffersize (int): The size of the audio buffer.
@@ -625,7 +606,6 @@ class Sound:
 
     def __init__(self, filename: str, loop: bool = False) -> None:
         self._filename = filename
-        self._is_playing = False
         self._lib = _LIB
         self._lib_version = _LIB_VERSION
         self._loop = loop
@@ -653,8 +633,6 @@ class Sound:
             # ctypes passes str as wchar_t*, SDL expects UTF-8 encoded char*
             rw = sdl.SDL_RWFromFile(self._filename.encode("UTF-8"), b"rb")
             self._snd = self._server.Mix_LoadWAV_RW(rw, 1)
-        elif self._lib == "wx":
-            self._snd = wx.Sound(self._filename)
 
     @property
     def _ch(self) -> None | int | pyglet.media.Player:
@@ -725,7 +703,7 @@ class Sound:
         Args:
             volume (float): The volume to set, between 0.0 and 1.0.
         """
-        if not self._snd or self._lib == "wx":
+        if not self._snd:
             return
         if self._lib == "pyo":
             self._snd.mul = volume
@@ -769,7 +747,7 @@ class Sound:
             fade_in = not self.volume
         if fade_in and not self.is_playing:
             return self.play(fade_ms=fade_ms)
-        if not self._snd or self._lib == "wx":
+        if not self._snd:
             return False
         self._thread += 1
         threading.Thread(
@@ -800,7 +778,7 @@ class Sound:
             )
         if self._lib == "SDL":
             return bool(self._ch is not None and self._server.Mix_Playing(self._ch))
-        return self._is_playing
+        return False
 
     def _play_pyglet(self, fade_ms: int = 0, stop_already_playing: bool = True) -> bool:
         """Play the sound using pyglet.
@@ -904,40 +882,6 @@ class Sound:
             self.fade(fade_ms, True)
         return True
 
-    def _play_wx(self, fade_ms: int = 0, stop_already_playing: bool = True) -> bool:
-        """Play the sound using wx.
-
-        Args:
-            fade_ms (int): Fade in duration in milliseconds.
-            stop_already_playing (bool): If True, stop the sound if it is
-                already playing before starting playback.
-
-        Returns:
-            bool: True if the sound was played, False otherwise.
-        """
-        if not self._snd:
-            return False
-        volume = self.volume
-        if stop_already_playing:
-            self.stop()
-        if not self.is_playing and fade_ms and volume == 1:
-            self.volume = 0
-        self._play_timestamp = time.time()
-        if self._snd.IsOk():
-            flags = wx.SOUND_ASYNC
-            if self._loop:
-                flags |= wx.SOUND_LOOP
-                # The best we can do is have the correct state reflected
-                # for looping sounds only
-                self._is_playing = True
-            # wx.Sound.Play is supposed to return True on success.
-            # When I tested this, it always returned False, but still
-            # played the sound.
-            self._snd.Play(flags)
-        if self._lib:
-            self._play_count += 1
-        return True
-
     def play(self, fade_ms: int = 0, stop_already_playing: bool = True) -> bool:
         """Play the sound.
 
@@ -955,12 +899,8 @@ class Sound:
             return self._play_pyglet(fade_ms, stop_already_playing)
         if self._lib == "pyo":
             return self._play_pyo(fade_ms, stop_already_playing)
-        if self._lib == "pyglet":
-            return self._play_pyglet(fade_ms, stop_already_playing)
         if self._lib == "SDL":
             return self._play_sdl(fade_ms, stop_already_playing)
-        if self._lib == "wx":
-            return self._play_wx(fade_ms, stop_already_playing)
         return True
 
     @property
@@ -1036,10 +976,7 @@ class Sound:
             bool: True if the sound was stopped, False otherwise.
         """
         if self._snd and self.is_playing:
-            if self._lib == "wx":
-                self._snd.Stop()
-                self._is_playing = False
-            elif fade_ms:
+            if fade_ms:
                 self.fade(fade_ms, False)
             elif self._lib == "pyglet":
                 self._ch.pause()
@@ -1049,31 +986,3 @@ class Sound:
                 self._snd.stop()
             return True
         return False
-
-
-if __name__ == "__main__":
-    import wx
-
-    from DisplayCAL.config import get_data_path
-
-    sound = Sound(get_data_path("theme/engine_hum_loop.wav"), True)
-    app = wx.App(0)
-    frame = wx.Frame(None, -1, "Test")
-    frame.Bind(
-        wx.EVT_CLOSE,
-        lambda event: (
-            sound.stop(1000) and _LIB != "wx" and time.sleep(1),
-            event.Skip(),
-        ),
-    )
-    panel = wx.Panel(frame)
-    panel.Sizer = wx.BoxSizer()
-    button = wx.Button(panel, -1, "Play")
-    button.Bind(wx.EVT_BUTTON, lambda event: not sound.is_playing and sound.play(3000))
-    panel.Sizer.Add(button, 1)
-    button = wx.Button(panel, -1, "Stop")
-    button.Bind(wx.EVT_BUTTON, lambda event: sound.is_playing and sound.stop(3000))
-    panel.Sizer.Add(button, 1)
-    panel.Sizer.SetSizeHints(frame)
-    frame.Show()
-    app.MainLoop()

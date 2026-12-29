@@ -172,7 +172,6 @@ def _mp_generate_B2A_clut(
     if DEBUG:
         print("comtypes?", "comtypes" in str(list(sys.modules.keys())))
         print("numpy?", "numpy" in str(list(sys.modules.keys())))
-        print("wx?", "wx" in str(list(sys.modules.keys())))
         print("x3dom?", "x3dom" in str(list(sys.modules.keys())))
     if not config.CFG.items(config.configparser.DEFAULTSECT):
         config.initcfg()

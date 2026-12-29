@@ -1,7 +1,7 @@
 """Toolkit-neutral settings marshalling extracted from ``display_cal.MainFrame``.
 
 This module holds the pure ``option string -> config`` logic that used to live
-as methods on the wxPython ``MainFrame``. None of it touches a GUI toolkit: it
+as methods on the former wxPython ``MainFrame``. None of it touches a GUI toolkit: it
 only reads/writes :mod:`DisplayCAL.config` and calls binding-agnostic helpers,
 so both the legacy wx ``MainFrame`` (which delegates here) and the forthcoming
 Qt main window can share it. See ``DisplayCAL/ui/MAINFRAME_PORT_PLAN.md``

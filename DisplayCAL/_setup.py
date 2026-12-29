@@ -93,7 +93,6 @@ from DisplayCAL.meta import (
     PY_MINVERSION,
     VERSION_STRING,
     VERSION_TUPLE,
-    WX_MINVERSION,
     script2pywname,
 )
 from DisplayCAL.util_os import getenvu, safe_glob
@@ -764,7 +763,7 @@ def _collect_data_files(
                     in ("16x16", "32x32", "48x48", largest_iconbundle_icon_size)
                 ):
                     # In addition to UI element icons, we also need all the app
-                    # icons we use in get_icon_bundle under macOS/Windows,
+                    # icons the windows use under macOS/Windows,
                     # otherwise they wouldn't be included (under Linux, these
                     # are included for installation to the system-wide icon
                     # theme location instead)
@@ -839,16 +838,10 @@ def _build_base_attrs(
     ext_modules = []
 
     requires = []
-    if not setuptools_flag or sys.platform != "win32":
-        # wxPython windows installer doesn't add egg-info entry, so
-        # a dependency check from pkg_resources would always fail
-        requires.append(
-            "wxPython (>= {})".format(".".join(str(n) for n in WX_MINVERSION))
-        )
     if sys.platform == "win32":
         requires.append("pywin32 (>= 213.0)")
 
-    packages = [NAME, f"{NAME}.lib", f"{NAME}.lib.agw"]
+    packages = [NAME]
 
     # name/version/description/license/classifiers/readme/entry_points
     # (gui_scripts) live in pyproject.toml's [project] table, which always
@@ -1637,18 +1630,6 @@ def main() -> None:
                     dylib = os.path.join(frameworks_dir, entry)
                     print("Removing", dylib)
                     os.remove(dylib)
-        import wx
-
-        if wx.VERSION >= (4,):
-            # Fix wxPython 4 dylibs being included in wrong location
-            wx_dylibs = os.path.join(lib_dynload_dir, "wx")
-            for entry in os.listdir(frameworks_dir):
-                if entry.startswith("libwx"):
-                    dylib = os.path.join(frameworks_dir, entry)
-                    lib_dylib = os.path.join(wx_dylibs, entry)
-                    print("Moving", dylib, "->", lib_dylib)
-                    shutil.move(dylib, lib_dylib)
-
         create_app_symlinks(dist_dir, scripts)
 
     if do_full_install and not is_rpm_build and not skip_postinstall:

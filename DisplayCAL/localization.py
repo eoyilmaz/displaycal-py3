@@ -16,14 +16,8 @@ from DisplayCAL.options import DEBUG_LOCALIZATION as DEBUG
 from DisplayCAL.util_os import expanduseru
 
 
-def init(set_wx_locale: bool = False) -> None:
-    """Populate translation dict with found language strings and set locale.
-
-    If set_wx_locale is True, set locale also for wxPython.
-
-    Args:
-        set_wx_locale (bool): Whether to set the locale for wxPython.
-    """
+def init() -> None:
+    """Populate the translation dict with the found language strings."""
     langdirs = [os.path.join(dir_, "lang") for dir_ in DATA_DIRS]
     for langdir in langdirs:
         if not os.path.exists(langdir) or not os.path.isdir(langdir):

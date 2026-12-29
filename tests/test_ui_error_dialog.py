@@ -1,4 +1,4 @@
-"""Errors never open the wx dialog in a process that runs Qt (#1141, #1144)."""
+"""Errors open a Qt dialog, from any thread and during startup (#1141, #1144)."""
 
 import os
 import subprocess
@@ -20,17 +20,9 @@ from DisplayCAL.ui import error_dialog, message_box  # noqa: E402
 from DisplayCAL.ui.application import Application  # noqa: E402
 
 # Uncaught errors in a slot, a Python thread and a QThread, with no other
-# window open. The app has to survive closing the boxes, without any wx.App.
+# window open. The app has to survive closing the boxes.
 _SCRIPT = """
 import sys, threading
-import wx
-
-created = []
-def init(self, *args, **kwargs):
-    # Never a real one, its dialog would wait for a click
-    created.append(self)
-    raise RuntimeError("wx.App created")
-wx.App.__init__ = init
 
 from qtpy.QtCore import QThread, QTimer
 from qtpy.QtWidgets import QMessageBox
@@ -79,22 +71,13 @@ result = app.exec()
 qthread.wait()
 assert result == 42, (result, shown)
 assert sorted(shown) == ["qthread", "slot", "thread"], shown
-assert created == [], created
 """
 
 # Errors before the Qt main() has created the application: the data directory
 # can't be created (with the Qt UI selected), and no language files are found.
-# The windows have to open normally afterwards, without any wx.App.
+# The windows have to open normally afterwards.
 _STARTUP_SCRIPT = """
 import os, sys
-import wx
-
-created = []
-def init(self, *args, **kwargs):
-    # Never a real one, its dialog would wait for a click
-    created.append(self)
-    raise RuntimeError("wx.App created")
-wx.App.__init__ = init
 
 from qtpy.QtCore import QTimer
 from qtpy.QtWidgets import QApplication
@@ -137,7 +120,6 @@ result = log_window.main()
 assert result == 42, result
 assert windows == [True], windows
 assert len(shown) == 1 and expected in shown[0], shown
-assert created == [], created
 """
 
 

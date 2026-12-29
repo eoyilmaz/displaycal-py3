@@ -104,103 +104,6 @@ def test_default_values_1():
     assert sorted(config.DATA_DIRS) == sorted(expected_data_dirs)
 
 
-# get_hidpi_scaling_factor
-@pytest.mark.parametrize(
-    "platform,expected",
-    [
-        ("darwin", 1.0),
-        ("win32", 1.0),
-    ],
-)
-def test_get_hidpi_scaling_factor_mac_win(monkeypatch, platform, expected):
-    monkeypatch.setattr(sys, "platform", platform)
-    assert config.get_hidpi_scaling_factor() == expected
-
-
-def test_get_hidpi_scaling_factor_xrdb(monkeypatch):
-    # Simulate Linux, xrdb present, Xft.dpi found
-    monkeypatch.setattr(sys, "platform", "linux")
-    # Patch which to return True for "xrdb"
-    monkeypatch.setattr("DisplayCAL.util_os.which", lambda name: name == "xrdb")
-    # Patch get_default_dpi to return 96
-    monkeypatch.setattr(config, "get_default_dpi", lambda: 96)
-
-    # Patch subprocess.Popen to simulate xrdb output
-    class DummyPopen:
-        def __init__(self, *a, **k):
-            pass
-
-        def communicate(self):
-            return (b"Xft.dpi:        192\n", b"")
-
-    monkeypatch.setattr("subprocess.Popen", DummyPopen)
-    assert config.get_hidpi_scaling_factor() == 2.0
-
-
-def test_get_hidpi_scaling_factor_xrdb_invalid(monkeypatch):
-    # Simulate Linux, xrdb present, Xft.dpi invalid
-    monkeypatch.setattr(sys, "platform", "linux")
-    monkeypatch.setattr("DisplayCAL.util_os.which", lambda name: name == "xrdb")
-    monkeypatch.setattr(config, "get_default_dpi", lambda: 96)
-
-    class DummyPopen:
-        def __init__(self, *a, **k):
-            pass
-
-        def communicate(self):
-            return (b"Xft.dpi:        notanumber\n", b"")
-
-    monkeypatch.setattr("subprocess.Popen", DummyPopen)
-    # Should fall through and return None
-    assert config.get_hidpi_scaling_factor() is None
-
-
-def test_get_hidpi_scaling_factor_kde(monkeypatch):
-    # Simulate Linux, no xrdb, KDE desktop, QT_SCREEN_SCALE_FACTORS set
-    monkeypatch.setattr(sys, "platform", "linux")
-    monkeypatch.setattr("DisplayCAL.util_os.which", lambda name: False)
-    monkeypatch.setenv("XDG_CURRENT_DESKTOP", "KDE")
-    monkeypatch.setenv("QT_SCREEN_SCALE_FACTORS", "1.5;2.0")
-
-    # Patch wx and real_display_size_mm to avoid wx dependency
-    class DummyWx:
-        @staticmethod
-        def GetApp():
-            return None
-
-    monkeypatch.setitem(
-        sys.modules, "DisplayCAL.wx_addons", type("mod", (), {"wx": DummyWx})
-    )
-    # Should use first factor
-    assert config.get_hidpi_scaling_factor() == 1.5
-
-
-def test_get_hidpi_scaling_factor_gnome(monkeypatch):
-    # Simulate Linux, no xrdb, not KDE, gsettings present
-    monkeypatch.setattr(sys, "platform", "linux")
-    monkeypatch.setattr("DisplayCAL.util_os.which", lambda name: name == "gsettings")
-    monkeypatch.setenv("XDG_CURRENT_DESKTOP", "GNOME")
-
-    # Patch subprocess.Popen to simulate gsettings output
-    class DummyPopen:
-        def __init__(self, *a, **k):
-            pass
-
-        def communicate(self):
-            return (b"uint32 2", b"")
-
-    monkeypatch.setattr("subprocess.Popen", DummyPopen)
-    assert config.get_hidpi_scaling_factor() == 2.0
-
-
-def test_get_hidpi_scaling_factor_none(monkeypatch):
-    # Simulate Linux, no xrdb, not KDE, no gsettings
-    monkeypatch.setattr(sys, "platform", "linux")
-    monkeypatch.setattr("DisplayCAL.util_os.which", lambda name: False)
-    monkeypatch.setenv("XDG_CURRENT_DESKTOP", "XFCE")
-    assert config.get_hidpi_scaling_factor() is None
-
-
 # getcfg debug_print fix (#698)
 
 
@@ -461,25 +364,22 @@ def test_fetch_config_files_loads_normal_sized_file(monkeypatch, tmp_path):
 
 
 @pytest.mark.parametrize(
-    "session, display, gdk_backend, qpa_platform, expected",
+    "session, display, qpa_platform, expected",
     [
-        ("wayland", ":0", None, None, ("x11", "xcb")),
-        ("wayland", ":0", "wayland", "wayland", ("wayland", "wayland")),
-        ("wayland", None, None, None, (None, None)),
-        ("x11", ":0", None, None, (None, None)),
+        ("wayland", ":0", None, "xcb"),
+        ("wayland", ":0", "wayland", "wayland"),
+        ("wayland", None, None, None),
+        ("x11", ":0", None, None),
     ],
 )
-def test_use_xwayland_for_ui(
-    monkeypatch, session, display, gdk_backend, qpa_platform, expected
-):
+def test_use_xwayland_for_ui(monkeypatch, session, display, qpa_platform, expected):
     """The UI is moved to XWayland only in a Wayland session that has XWayland.
 
-    Backends the user has set themselves are kept.
+    A platform the user has set themselves is kept.
     """
     for name, value in (
         ("XDG_SESSION_TYPE", session),
         ("DISPLAY", display),
-        ("GDK_BACKEND", gdk_backend),
         ("QT_QPA_PLATFORM", qpa_platform),
     ):
         if value is None:
@@ -489,28 +389,28 @@ def test_use_xwayland_for_ui(
 
     config.use_xwayland_for_ui()
 
-    assert (os.getenv("GDK_BACKEND"), os.getenv("QT_QPA_PLATFORM")) == expected
+    assert os.getenv("QT_QPA_PLATFORM") == expected
 
 
 @pytest.mark.parametrize(
-    "session, gdk_backend, expected",
+    "session, qpa_platform, expected",
     [
         ("wayland", None, True),
-        ("wayland", "wayland,x11", True),
-        ("wayland", "*", True),
-        ("wayland", "x11", False),
-        ("wayland", "x11,wayland", False),
+        ("wayland", "wayland;xcb", True),
+        ("wayland", "wayland-egl", True),
+        ("wayland", "xcb", False),
+        ("wayland", "xcb;wayland", False),
         ("x11", None, False),
     ],
 )
-def test_is_ui_native_wayland_wx(monkeypatch, session, gdk_backend, expected):
-    """Without a Qt application, the GDK backend decides."""
+def test_is_ui_native_wayland_no_app(monkeypatch, session, qpa_platform, expected):
+    """Without a Qt application, the platform the environment asks for decides."""
     monkeypatch.delitem(sys.modules, "qtpy", raising=False)
     monkeypatch.setenv("XDG_SESSION_TYPE", session)
-    if gdk_backend is None:
-        monkeypatch.delenv("GDK_BACKEND", raising=False)
+    if qpa_platform is None:
+        monkeypatch.delenv("QT_QPA_PLATFORM", raising=False)
     else:
-        monkeypatch.setenv("GDK_BACKEND", gdk_backend)
+        monkeypatch.setenv("QT_QPA_PLATFORM", qpa_platform)
 
     assert config.is_ui_native_wayland() is expected
 
@@ -534,7 +434,7 @@ def test_is_ui_native_wayland_qt(monkeypatch, session, platform_name, expected):
     monkeypatch.setitem(sys.modules, "qtpy.QtGui", qtgui)
     monkeypatch.setenv("XDG_SESSION_TYPE", session)
     # GDK's choice must not matter for a Qt UI
-    monkeypatch.setenv("GDK_BACKEND", "x11" if expected else "wayland")
+    monkeypatch.setenv("QT_QPA_PLATFORM", "xcb" if expected else "wayland")
 
     assert config.is_ui_native_wayland() is expected
 

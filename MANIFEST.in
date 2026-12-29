@@ -106,7 +106,6 @@ include DisplayCAL/x3d-viewer/*.html
 include DisplayCAL/x3d-viewer/*.js
 include DisplayCAL/VERSION
 include DisplayCAL/lib/*.py
-include DisplayCAL/lib/agw/*.py
 include DisplayCAL/theme/theme-info.txt
 recursive-include DisplayCAL/theme/icons *.icns *.ico
 include man/*.1

@@ -112,7 +112,6 @@ if (
 from urllib.error import URLError
 
 import pytest
-import wx
 from requests import HTTPError
 
 import DisplayCAL
@@ -131,7 +130,7 @@ from DisplayCAL.worker import Worker
 
 # Never let a test pop a real browser tab or hand a URL/file to the OS's
 # default-app opener. Help-menu / update-check / donate handlers across both
-# the wx and Qt UIs call ``util_os.launch_file`` (which shells out to macOS's
+# the UI call ``util_os.launch_file`` (which shells out to macOS's
 # ``open``) or ``webbrowser.open`` directly, and several of those handlers
 # aren't mocked by the tests that exercise them. Patching ``util_os`` here,
 # before any other DisplayCAL module has a chance to do
@@ -160,9 +159,8 @@ except ImportError:
 # Every "instrument connected" / "measurement taken" / startup chime in the
 # app goes through audio.Sound(path).safe_play() (worker.py's measurement_/
 # commit_sound, display_cal.py's startup_sound, ui/startup.py's
-# play_startup_sound(), ui/untethered_window.py, wx_windows.py's progress
-# gauge, ...). All of those call sites do `audio.Sound(...)` module-qualified
-# rather than `from DisplayCAL.audio import Sound`, so replacing the class
+# play_startup_sound(), ui/untethered_window.py, ...). All of those call
+# sites do `audio.Sound(...)` module-qualified rather than `from DisplayCAL.audio import Sound`, so replacing the class
 # attribute here -- before any other DisplayCAL module has a chance to call
 # it -- makes every one of them transparently construct the module's own
 # no-op DummySound instead, silencing beep.wav/camera_shutter.wav/
@@ -190,22 +188,6 @@ def pytest_runtest_protocol(item):
         return (yield)
     finally:
         faulthandler.cancel_dump_traceback_later()
-
-
-# Keep every wx.App alive until the session ends. On Windows, wx installs a
-# message hook that outlives the app and doesn't check if there still is one.
-# If a test drops its wx.App, the next wake-up message that a later Qt test
-# takes from the queue crashes the worker (#1140).
-_wx_apps = []
-_wx_app_init = wx.App.__init__
-
-
-def _init_and_keep_wx_app(self, *args, **kwargs):
-    _wx_apps.append(self)
-    _wx_app_init(self, *args, **kwargs)
-
-
-wx.App.__init__ = _init_and_keep_wx_app
 
 
 # Collect garbage between tests, on the main thread only, like the Qt

@@ -76,7 +76,6 @@ def _enable_spyder2(worker: Worker, path: str | None, asroot: bool) -> bool | Ex
         skip_scripts=True,
         silent=False,
         asroot=asroot,
-        title=lang.getstr("enable_spyder2"),
     )
     if asroot and sys.platform == "win32":
         # Wait for async process

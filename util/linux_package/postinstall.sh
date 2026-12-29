@@ -2,9 +2,8 @@
 # DEB/RPM post-install script.
 #
 # Sets up DisplayCAL's venv purely from what the package itself ships
-# (/opt/displaycal/wheels, see vendor_wheels.sh) plus the distro packages it
-# depends on (wxPython and dbus-python, reached through
-# --system-site-packages). It never touches the network and never compiles
+# (/opt/displaycal/wheels, see vendor_wheels.sh) plus the distro's dbus-python
+# it depends on (reached through --system-site-packages). It never touches the network and never compiles
 # anything, `--no-index` makes pip fail instead of falling back to PyPI.
 set -e
 
@@ -32,8 +31,8 @@ echo "DisplayCAL: installing the bundled dependencies ..."
   --find-links "${WHEELS_DIR}" \
   --requirement "${REQUIREMENTS}"
 
-# --no-deps, wxPython and dbus-python come from the distro and their versions
-# don't necessarily match the pins in DisplayCAL's own metadata.
+# --no-deps, dbus-python comes from the distro and its version doesn't
+# necessarily match the pins in DisplayCAL's own metadata.
 "${PIP}" install \
   --disable-pip-version-check \
   --no-index \

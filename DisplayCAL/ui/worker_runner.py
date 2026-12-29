@@ -376,8 +376,8 @@ class ProgressAdapter(QObject):
     them, that method silently no-ops for the Qt dialog.
 
     Only the surface the non-interactive measurement path touches is
-    implemented; the mid-measurement instrument prompts (``self.dlg = ...``) are
-    sub-slice 5b-iii.
+    implemented, the mid-measurement instrument prompts go through
+    :meth:`confirm` and :meth:`confirm3`.
 
     Args:
         dialog (ProgressDialog): The Qt progress dialog to drive.
@@ -400,7 +400,6 @@ class ProgressAdapter(QObject):
         self.paused = False
         self.original_msg = ""
         self.progress_type = 0
-        self.dlg = None
         # Duck-typed for Worker.audio_visual_feedback's hasattr() checks; see
         # _AnimBmpProxy and _on_patch_read.
         self.animbmp = _AnimBmpProxy(self)
@@ -679,7 +678,6 @@ class WorkerRunController(QObject):
         progress_title: str = APPNAME,
         progress_msg: str = "",
         pauseable: bool = True,
-        cancelable: bool = True,
         interactive_frame: str = "",
     ) -> None:
         """Start a worker producer with the progress dialog.
@@ -694,7 +692,6 @@ class WorkerRunController(QObject):
             progress_title (str): Progress dialog title.
             progress_msg (str): Initial progress message.
             pauseable (bool): Whether the operation can be paused.
-            cancelable (bool): Whether the operation can be cancelled.
             interactive_frame (str): Passed through to
                 ``Worker._init_run_state``. ``"ambient"`` or ``"luminance"``
                 makes a single-shot ``spotread`` run auto-answer its "hit a
@@ -704,11 +701,7 @@ class WorkerRunController(QObject):
         """
         if self.is_running:
             return
-        self._prepare_worker(
-            pauseable=pauseable,
-            cancelable=cancelable,
-            interactive_frame=interactive_frame,
-        )
+        self._prepare_worker(pauseable=pauseable, interactive_frame=interactive_frame)
         self._adapter = ProgressAdapter(self._dialog)
         self._worker.progress_wnd = self._adapter
         self._consumer = consumer
@@ -738,16 +731,13 @@ class WorkerRunController(QObject):
         self._poll.start()
         self._thread.start()
 
-    def _prepare_worker(
-        self, *, pauseable: bool, cancelable: bool, interactive_frame: str = ""
-    ) -> None:
+    def _prepare_worker(self, *, pauseable: bool, interactive_frame: str = "") -> None:
         """Initialise the worker state ``Worker.start()`` would set."""
         worker = self._worker
         worker.interactive = False
         worker._init_run_state(
             interactive_frame=interactive_frame,
             pauseable=pauseable,
-            cancelable=cancelable,
         )
 
     def _on_poll(self) -> None:
@@ -843,7 +833,6 @@ class _AdjustmentTerminal(QObject):
         self.keepGoing = True  # noqa: N815 - mirrors the wx attribute name
         self.skip = False
         self.paused = False
-        self.dlg = None
         self.original_msg = ""
         self.progress_type = 1
         self._write.connect(window.parse_output)
@@ -1145,9 +1134,7 @@ class AdjustmentController(QObject):
         """Set the interactive worker state ``Worker.start()`` would set."""
         worker = self._worker
         worker.interactive = True
-        worker._init_run_state(
-            interactive_frame="adjust", pauseable=True, cancelable=True
-        )
+        worker._init_run_state(interactive_frame="adjust", pauseable=True)
 
     def _on_send(self, key: str) -> None:
         """Forward a key requested by the window to the ``dispcal`` subprocess."""
@@ -1329,7 +1316,6 @@ class _UntetheredTerminal(QObject):
         self.keepGoing = True  # noqa: N815 - mirrors the wx attribute name
         self.skip = False
         self.paused = False
-        self.dlg = None
         self._write.connect(window.parse_txt)
         self._pulse.connect(window.pulse)
         self._cgats.connect(window.set_cgats)
@@ -1642,9 +1628,7 @@ class UntetheredController(QObject):
         """Set the interactive worker state ``Worker.start()`` would set."""
         worker = self._worker
         worker.interactive = True
-        worker._init_run_state(
-            interactive_frame="untethered", pauseable=False, cancelable=True
-        )
+        worker._init_run_state(interactive_frame="untethered", pauseable=False)
 
     def _on_send(self, key: str) -> None:
         """Forward a key requested by the window to the ``spotread`` subprocess."""
@@ -1731,7 +1715,6 @@ class _UniformityTerminal(QObject):
         # Flags the worker thread reads/writes; plain attributes are fine.
         self.keepGoing = True  # noqa: N815 - mirrors the wx attribute name
         self.skip = False
-        self.dlg = None
         self._write.connect(window.parse_txt)
         self._reset.connect(window.reset)
         self._show.connect(self._on_show)
@@ -2029,7 +2012,7 @@ class UniformityController(QObject):
         worker = self._worker
         worker.interactive = True
         worker._init_run_state(  # noqa: SLF001 - cooperating class
-            interactive_frame="uniformity", pauseable=False, cancelable=True
+            interactive_frame="uniformity", pauseable=False
         )
 
     def _on_send(self, key: str) -> None:

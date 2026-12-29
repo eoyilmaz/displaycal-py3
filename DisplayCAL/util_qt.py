@@ -1,4 +1,4 @@
-"""Qt helpers for modules shared by the wx and the Qt UI.
+"""Qt helpers for modules that also run without a UI.
 
 Nothing here imports Qt unless the process already runs a ``QApplication``.
 """
@@ -15,8 +15,7 @@ if TYPE_CHECKING:
 def running_qt_application() -> None | QApplication:
     """Return the running ``QApplication``, or None.
 
-    Looks at the running process rather than the ``ui.toolkit`` setting, which
-    the Qt UI can change before it restarts. Doesn't import Qt.
+    Doesn't import Qt.
     """
     qt_widgets = sys.modules.get("qtpy.QtWidgets")
     if qt_widgets is None:

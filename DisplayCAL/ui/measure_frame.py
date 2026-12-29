@@ -1044,7 +1044,7 @@ def main() -> int:
     :mod:`DisplayCAL.ui.measurement_flow`). The exit code is the contract with
     the parent process: ``255`` means the user pressed **Measure** (proceed to
     the pending measurement), ``0`` means the frame was closed/cancelled
-    cleanly. That mirrors the wx :mod:`DisplayCAL.wx_measure_frame` behaviour.
+    cleanly. That's what the wx measure frame did, too.
 
     Returns:
         int: The measure-frame exit code (see :attr:`MeasureFrame.exitcode`).

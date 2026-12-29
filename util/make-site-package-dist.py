@@ -1,73 +1,16 @@
 #!/usr/bin/env python3
 """Collect modules from site-packages used by DisplayCAL."""
 
-import glob
 import os
 import shutil
 import subprocess as sp
 import sys
 import sysconfig
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-from DisplayCAL.meta import WX_MINVERSION
-
-# Search for a suitable wx version
-wx_minversion_str = ".".join(str(n) for n in WX_MINVERSION[:2])
-wxversions_candidates = []
-for pth in sys.path:
-    if not pth:
-        pth = "."
-    if os.path.isdir(pth):
-        for name in glob.glob(os.path.join(pth, "wx*")):
-            base = os.path.basename(name)
-            if os.path.isdir(name) and (
-                (
-                    os.path.isdir(os.path.join(name, "wx"))
-                    and base[3:] >= wx_minversion_str
-                )
-                or base == "wx"
-            ):
-                wxversions_candidates.append(name)
-if not wxversions_candidates:
-    print("No wxPython versions >= %s found" % wx_minversion_str)
-choice = 1
-if len(wxversions_candidates) > 1:
-    print("Several wxPython versions >= %s found." % wx_minversion_str)
-    print("")
-    for i, pth in enumerate(wxversions_candidates):
-        print("%2i: %s" % (i + 1, os.path.basename(pth)))
-    print("")
-    while choice:
-        choice = input(
-            "Please select (1..%i) and press <ENTER>,\n"
-            "or press just <ENTER> to abort: " % len(wxversions_candidates)
-        )
-        if not choice:
-            sys.exit()
-        try:
-            choice = int(choice)
-        except ValueError:
-            print(
-                "Error: Only integers in range %i to %i allowed."
-                % (1, len(wxversions_candidates))
-            )
-        else:
-            break
-    wx_pth = wxversions_candidates[choice - 1]
-    print("Your choice: %s" % wx_pth)
-    if input("Press <ENTER> to continue, X <ENTER> to abort: ").upper() == "X":
-        sys.exit()
-elif wxversions_candidates:
-    wx_pth = wxversions_candidates[0]
-else:
-    wx_pth = "wx"
-
 # Packages to collect
 pkgs = {
     "numpy": ["numpy"],
     "pygame": ["pygame"],
-    "wx": [wx_pth],
     "netifaces": ["netifaces"],
     "google.protobuf": ["google.protobuf"],
     "pychromecast": ["pychromecast"],
@@ -85,13 +28,6 @@ if sys.platform == "darwin":
             "/Library/Frameworks/SDL_ttf.framework",
             "/Library/Frameworks/SDL.framework",
         ]
-    )
-    pkgs["wx"].extend(
-        glob.glob(
-            os.path.normpath(
-                os.path.join(os.path.dirname(wx_pth), "..", "..", "libwx_*.dylib")
-            )
-        )
     )
 
 dylibs = []

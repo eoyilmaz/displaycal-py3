@@ -14,7 +14,6 @@ import sys
 import tempfile
 import time
 from decimal import Decimal
-from enum import IntEnum
 from typing import TYPE_CHECKING, Any
 
 # Local Imports
@@ -46,6 +45,7 @@ from DisplayCAL.defaultpaths import (  # noqa: F401
 from DisplayCAL.meta import NAME as APPNAME
 from DisplayCAL.meta import VERSION_STRING
 from DisplayCAL.options import DEBUG
+from DisplayCAL.rect import Rect
 from DisplayCAL.safe_print import (  # noqa: F401
     ENC,  # don't remove this, imported by other modules
     FS_ENC,
@@ -64,7 +64,6 @@ from DisplayCAL.util_str import create_replace_function, strtr
 if TYPE_CHECKING:
     from DisplayCAL.icc_profile import ICCProfile
     from DisplayCAL.worker import Worker
-    from DisplayCAL.wx_addons import wx  # noqa: TC004
 
 configparser.DEFAULTSECT = "Default"  # Sadly, this line needs to be here.
 
@@ -207,8 +206,6 @@ RES_FILES = [
     "ti1/d3-e4-s5-g52-m5-b0-f0.ti1",
 ]
 
-BITMAPS = {}
-
 # Does the device not support iterative calibration?
 UNCALIBRATABLE_DISPLAYS = ("Untethered$",)
 
@@ -231,64 +228,6 @@ UNTETHERED_DISPLAYS = (
 
 # Is the device not an actual display device (i.e. is it not a TV or monitor)?
 VIRTUAL_DISPLAYS = (*UNTETHERED_DISPLAYS, "madVR$")
-
-DPISET = False
-
-
-class BitmapSizeType(IntEnum):
-    """Enum for bitmap size types."""
-
-    HighDPI_Normal = 0
-    HighDPI_4x = 1
-    HighDPI_2x = 2
-    HighDPI_2x_Original = 3
-    Original = 4
-
-    def __repr__(self) -> str:
-        """Return the enum name for str().
-
-        Returns:
-            str: The name as the string representation of this
-                ScheduleConstraint.
-        """
-        return self.name if self.name != "NONE" else "None"
-
-    __str__ = __repr__
-
-    @classmethod
-    def to_type(cls, type_: int | str | BitmapSizeType) -> BitmapSizeType:
-        """Convert the given type value to a BitmapSizeType enum.
-
-        Args:
-            type_ (int | str | BitmapSizeType]): The value to convert to a
-                BitmapSizeType to.
-
-        Raises:
-            TypeError: Input value type is invalid.
-            ValueError: Input value is invalid.
-
-        Returns:
-            BitmapSizeType: The enum.
-        """
-        acceptable_type_values = [t.name for t in cls] + [t.value for t in cls]
-        if not isinstance(type_, (int, str, BitmapSizeType)):
-            raise TypeError(
-                "type_ should be a BitmapSizeType enum value or one of "
-                f"{acceptable_type_values}, not {type_.__class__.__name__}: '{type_}'"
-            )
-        if isinstance(type_, str):
-            type_name_lut = {t.name.lower(): t.name for t in cls}
-            type_name_lut.update({t.value: t.name for t in cls})
-            type_lower_case = type_.lower()
-            if type_lower_case not in type_name_lut:
-                raise ValueError(
-                    "type_ should be a BitmapSizeType enum value or one of "
-                    f"{acceptable_type_values}, not '{type_}'"
-                )
-
-            return cls.__members__[type_name_lut[type_lower_case]]
-
-        return type_
 
 
 def debug_print(*args: Any, **kwargs: Any) -> None:  # noqa: ANN401
@@ -393,624 +332,6 @@ def check_3dlut_format(devicename: str) -> bool:
     return False
 
 
-def get_bitmap(
-    name: str,
-    display_missing_icon: bool = True,
-    scale: bool = True,
-    use_mask: bool = False,
-) -> wx.Bitmap:
-    """Create (if necessary) and return a named bitmap.
-
-    Args:
-        name (str): Has to be a relative path to a png file, omitting the extension,
-            e.g. 'theme/mybitmap' or 'theme/icons/16x16/myicon', which is searched
-            for in the data directories. If a matching file is not found, a
-            placeholder bitmap is returned. The special name 'empty' will always
-            return a transparent bitmap of the given size, e.g. '16x16/empty'
-            or just 'empty' (size defaults to 16x16 if not given).
-        display_missing_icon (bool): Whether to display a missing icon if the bitmap.
-        scale (bool): Whether to scale the bitmap.
-        use_mask (bool): Whether to use a mask for the bitmap.
-
-    Returns:
-        wx.Bitmap: The bitmap.
-    """
-    if name not in BITMAPS:
-        BITMAPS[name] = create_bitmap(name, display_missing_icon, scale, use_mask)
-    return BITMAPS[name]
-
-
-def create_bitmap(
-    name: str, display_missing_icon: bool, scale: bool, use_mask: bool
-) -> wx.Bitmap:
-    """Create a bitmap with the specified name and dimensions.
-
-    Args:
-        name (str): The name of the bitmap.
-        display_missing_icon (bool): Whether to display a missing icon if the
-            bitmap is not found.
-        scale (bool): Whether to scale the bitmap.
-        use_mask (bool): Whether to use a mask for the bitmap.
-
-    Returns:
-        wx.Bitmap: The created bitmap.
-    """
-    parts = name.split("/")
-    width = 16
-    height = 16
-    size = []
-    if len(parts) > 1:
-        size = parts[-2].split("x")
-        if len(size) == 2:
-            try:
-                width, height = list(map(int, size))
-            except ValueError:
-                size = []
-    orig_width, orig_height = width, height
-    set_default_app_dpi()
-    scale = getcfg("app.dpi") / get_default_dpi() if scale else 1
-    if scale > 1:
-        # HighDPI support
-        width = round(width * scale)
-        height = round(height * scale)
-    if parts[-1] == "empty":
-        return create_empty_bitmap(width, height, use_mask)
-    return load_bitmap(
-        name,
-        parts,
-        orig_width,
-        orig_height,
-        width,
-        height,
-        scale,
-        display_missing_icon,
-    )
-
-
-def create_empty_bitmap(w: int, h: int, use_mask: bool) -> wx.Bitmap:
-    """Create an empty bitmap with the specified dimensions.
-
-    Args:
-        w (int): Width of the bitmap.
-        h (int): Height of the bitmap.
-        use_mask (bool): Whether to use a mask for the bitmap.
-
-    Returns:
-        wx.Bitmap: The created empty bitmap.
-    """
-    from DisplayCAL.wx_addons import wx
-
-    if wx.VERSION[0] < 3:
-        use_mask = True
-    if use_mask and sys.platform == "win32":
-        bmp = wx.EmptyBitmap(w, h)
-        bmp.SetMaskColour(wx.Colour(0, 0, 0))
-    else:
-        bmp = wx.EmptyBitmapRGBA(w, h, 255, 0, 255, 0)
-    return bmp
-
-
-def load_bitmap(
-    name: str,
-    parts: list[str],
-    orig_width: int,
-    orig_height: int,
-    width: int,
-    height: int,
-    scale: float,
-    display_missing_icon: bool = True,
-) -> wx.Bitmap:
-    """Load a bitmap from the specified parts and dimensions.
-
-    Args:
-        name (str): The name of the bitmap.
-        parts (list): A list of parts representing the path to the bitmap.
-        orig_width (int): Original width of the bitmap.
-        orig_height (int): Original height of the bitmap.
-        width (int): New width of the bitmap.
-        height (int): New height of the bitmap.
-        scale (float): Scale factor for the bitmap.
-        display_missing_icon (bool): Whether to display a missing icon if the
-            bitmap is not found.
-
-    Returns:
-        wx.Bitmap: The loaded bitmap.
-    """
-    from DisplayCAL.wx_addons import wx
-
-    bmp = None
-    width, height, orig_name, name2x, name4x, color, inverted, size = (
-        extract_image_properties(parts)
-    )
-
-    path, bitmap_size_type = get_scaled_image_path(
-        parts,
-        orig_name,
-        orig_width,
-        orig_height,
-        width,
-        height,
-        scale,
-        name2x,
-        name4x,
-        size,
-    )
-    if path:
-        bmp = wx.Bitmap(path)
-        if not bmp.IsOk():
-            path = None
-    if path:
-        width, height, path, bmp = resize_and_adjust_bitmap(
-            path,
-            parts,
-            orig_name,
-            orig_width,
-            orig_height,
-            scale,
-            color,
-            inverted,
-            size,
-            bitmap_size_type,
-            bmp,
-        )
-    if not path:
-        print(f"Warning: Missing bitmap '{name}'")
-        img = wx.Image(width, height)
-        img.SetMaskColour(0, 0, 0)
-        img.InitAlpha()
-        bmp = img.ConvertToBitmap()
-        dc = wx.MemoryDC()
-        dc.SelectObject(bmp)
-        if display_missing_icon:
-            art = wx.ArtProvider.GetBitmap(wx.ART_MISSING_IMAGE, size=(width, height))
-            dc.DrawBitmap(art, 0, 0, True)
-        dc.SelectObject(wx.NullBitmap)
-    return bmp
-
-
-def extract_image_properties(
-    parts: list[str],
-) -> tuple[int, int, str, str, str, bool, list[str]]:
-    """Extract image properties from the parts list.
-
-    Args:
-        parts (list): A list of parts representing the path to the bitmap.
-
-    Returns:
-        tuple[int, int, str, str, bool, list]: A tuple containing width,
-            height, original name, color, inverted flag, and size.
-    """
-    width = None
-    height = None
-    if parts[-1].startswith(APPNAME):
-        parts[-1] = parts[-1].lower()
-    orig_name = parts[-1]
-    if "#" in orig_name:
-        # Hex format, RRGGBB or RRGGBBAA
-        orig_name, color = orig_name.split("#", 1)
-        parts[-1] = orig_name
-    else:
-        color = None
-    if inverted := orig_name.endswith("-inverted"):
-        orig_name = parts[-1] = orig_name.split("-inverted")[0]
-    size = []
-    if len(parts) > 1:
-        size = parts[-2].split("x")
-        if len(size) == 2:
-            try:
-                width, height = list(map(int, size))
-            except ValueError:
-                size = []
-    name2x = f"{orig_name}@2x"
-    name4x = f"{orig_name}@4x"
-
-    return width, height, orig_name, name2x, name4x, color, inverted, size
-
-
-def get_non_scaled_image_path(parts: list[str]) -> tuple[str | None, BitmapSizeType]:
-    """Get the path for a non-scaled image.
-
-    Args:
-        parts (list): A list of parts representing the path to the bitmap.
-
-    Returns:
-        tuple[str | None, BitmapSizeType]: A tuple containing the path to the
-            bitmap and the BitmapSizeType.
-    """
-    path = None
-    if sys.platform not in ("darwin", "win32") and parts[-1].startswith(
-        APPNAME.lower()
-    ):
-        # Search /usr/share/icons on Linux first
-        path = get_data_path(
-            "{}.png".format(os.path.join(parts[-2], "apps", parts[-1]))
-        )
-    if not path:
-        path = get_data_path(f"{os.path.sep.join(parts)}.png")
-    return path, BitmapSizeType.Original
-
-
-def get_scaled_image_path(
-    parts: list[str],
-    orig_name: str,
-    orig_width: int,
-    orig_height: int,
-    width: int,
-    height: int,
-    scale: float,
-    name2x: str,
-    name4x: str,
-    size: list[str],
-) -> tuple[None | str, BitmapSizeType]:
-    """Get the path for a scaled image.
-
-    Args:
-        parts (list[str]): A list of parts representing the path to the bitmap.
-        orig_name (str): Original name of the bitmap.
-        orig_width (int): Original width of the bitmap.
-        orig_height (int): Original height of the bitmap.
-        width (int): New width of the bitmap.
-        height (int): New height of the bitmap.
-        scale (float): Scale factor for the bitmap.
-        name2x (str): Name for the 2x scaled version.
-        name4x (str): Name for the 4x scaled version.
-        size (list[str]): Size information from parts.
-
-    Returns:
-        tuple[None | str, BitmapSizeType]: A tuple containing the path to the
-            bitmap and the BitmapSizeType.
-    """
-    path = None
-    bitmap_size_type = BitmapSizeType.Original
-
-    if scale == 1:
-        return get_non_scaled_image_path(parts)
-
-    for i in range(5):
-        bitmap_size_type = BitmapSizeType.to_type(i)
-        if len(size) == 2:
-            result = get_scaled_icon_path(
-                parts,
-                orig_name,
-                orig_width,
-                orig_height,
-                width,
-                height,
-                scale,
-                name2x,
-                name4x,
-                bitmap_size_type,
-            )
-            if not result:
-                continue
-        else:
-            result = get_scaled_theme_path(
-                parts,
-                orig_name,
-                scale,
-                name2x,
-                name4x,
-                bitmap_size_type,
-            )
-            if not result:
-                continue
-        if sys.platform not in ("darwin", "win32") and parts[-1].startswith(
-            APPNAME.lower()
-        ):
-            # Search /usr/share/icons on Linux first
-            path = get_data_path(
-                "{}.png".format(os.path.join(parts[-2], "apps", parts[-1]))
-            )
-        if not path:
-            path = get_data_path(f"{os.path.sep.join(parts)}.png")
-        if path:
-            break
-    return path, bitmap_size_type
-
-
-def get_scaled_icon_path(
-    parts: list[str],
-    orig_name: str,
-    orig_width: int,
-    orig_height: int,
-    width: int,
-    height: int,
-    scale: float,
-    name2x: str,
-    name4x: str,
-    bitmap_size_type: BitmapSizeType,
-) -> bool:
-    """Get the path for a scaled icon.
-
-    Args:
-        parts (list): A list of parts representing the path to the bitmap.
-        orig_name (str): Original name of the bitmap.
-        orig_width (int): Original width of the bitmap.
-        orig_height (int): Original height of the bitmap.
-        width (int): New width of the bitmap.
-        height (int): New height of the bitmap.
-        scale (float): Scale factor for the bitmap.
-        name2x (str): Name for the 2x scaled version.
-        name4x (str): Name for the 4x scaled version.
-        bitmap_size_type (BitmapSizeType): The bitmap size type.
-
-    Returns:
-        bool: True if the path was successfully set, False otherwise.
-    """
-    # Icon
-    if bitmap_size_type == BitmapSizeType.HighDPI_Normal:
-        # HighDPI support. Try scaled size
-        parts[-2] = f"{width:d}x{height:d}"
-    elif bitmap_size_type == BitmapSizeType.HighDPI_4x:
-        if scale < 1.75 or scale == 2:
-            return False
-        # HighDPI support. Try @4x version
-        parts[-2] = f"{orig_width:d}x{orig_height:d}"
-        parts[-1] = name4x
-    elif bitmap_size_type == BitmapSizeType.HighDPI_2x:
-        # HighDPI support. Try @2x version
-        parts[-2] = f"{orig_width:d}x{orig_height:d}"
-        parts[-1] = name2x
-    elif bitmap_size_type == BitmapSizeType.HighDPI_2x_Original:
-        # HighDPI support. Try original size times two
-        parts[-2] = f"{orig_width * 2:d}x{orig_height * 2: d}"
-        parts[-1] = orig_name
-    else:
-        # Try original size
-        parts[-2] = f"{orig_width:d}x{orig_height:d}"
-    return True
-
-
-def get_scaled_theme_path(
-    parts: list[str],
-    orig_name: str,
-    scale: float,
-    name2x: str,
-    name4x: str,
-    bitmap_size_type: BitmapSizeType,
-) -> bool:
-    """Get the path for a scaled theme image.
-
-    Args:
-        parts (list): A list of parts representing the path to the bitmap.
-        orig_name (str): Original name of the bitmap.
-        scale (float): Scale factor for the bitmap.
-        name2x (str): Name for the 2x scaled version.
-        name4x (str): Name for the 4x scaled version.
-        bitmap_size_type (BitmapSizeType): The bitmap size type.
-
-    Returns:
-        bool: True if the path was successfully set, False otherwise.
-    """
-    # Theme graphic
-    if bitmap_size_type in (
-        BitmapSizeType.HighDPI_Normal,
-        BitmapSizeType.HighDPI_2x_Original,
-    ):
-        return False
-    if bitmap_size_type == BitmapSizeType.HighDPI_4x:
-        if scale < 1.75 or scale == 2:
-            return False
-        # HighDPI support. Try @4x version
-        parts[-1] = name4x
-    elif bitmap_size_type == BitmapSizeType.HighDPI_2x:
-        # HighDPI support. Try @2x version
-        parts[-1] = name2x
-    else:
-        # Try original size
-        parts[-1] = orig_name
-    return True
-
-
-def resize_and_adjust_bitmap(
-    path: str,
-    parts: list[str],
-    orig_name: str,
-    orig_width: int,
-    orig_height: int,
-    scale: float,
-    color: None | str,
-    inverted: bool,
-    size: list[str],
-    bitmap_size_type: BitmapSizeType,
-    bmp: wx.Bitmap,
-) -> tuple[int, int, None | str]:
-    """Resize and adjust the bitmap based on the given parameters.
-
-    Args:
-        path (str): The path to the bitmap.
-        parts (list): A list of parts representing the path to the bitmap.
-        orig_name (str): Original name of the bitmap.
-        orig_width (int): Original width of the bitmap.
-        orig_height (int): Original height of the bitmap.
-        scale (float): Scale factor for the bitmap.
-        color (None | str): Color in hex format, RRGGBB or RRGGBBAA.
-        inverted (bool): Whether the bitmap should be inverted.
-        size (list): Size information from parts.
-        bitmap_size_type (BitmapSizeType): The bitmap size type.
-        bmp (wx.Bitmap): The original bitmap.
-
-    Returns:
-        tuple[int, int, None | str]: A tuple containing the width, height,
-            and path to the bitmap.
-    """
-    from DisplayCAL.wx_addons import wx
-
-    img = None
-    img, width, height = adjust_bitmap_size(
-        scale, orig_name, size, bitmap_size_type, bmp
-    )
-    if (
-        not inverted
-        and len(parts) > 2
-        and parts[-3] == "icons"
-        and (orig_width, orig_height) != (10, 10)
-        and orig_name not in ("black_luminance", "check_all", "contrast", "luminance")
-        and max(wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW)[:3]) < 102
-    ):
-        # Automatically invert B&W image if background is dark (exceptions do apply)
-        if not img:
-            img = bmp.ConvertToImage()
-        if img.IsBW():
-            inverted = True
-    # Invert after resize (avoids jaggies)
-    if inverted or color:
-        img = configure_image_channels(orig_name, color, inverted, bmp, img)
-    if img:
-        bmp = img.ConvertToBitmap()
-        if not bmp.IsOk():
-            path = None
-    return width, height, path, bmp
-
-
-def adjust_bitmap_size(
-    scale: float,
-    orig_name: str,
-    size: list[str],
-    bitmap_size_type: BitmapSizeType,
-    bmp: wx.Bitmap,
-) -> tuple[None | wx.Image, None | int, None | int]:
-    """Adjust the bitmap size based on the scale and bitmap size type.
-
-    Args:
-        scale (float): Scale factor for the bitmap.
-        orig_name (str): Original name of the bitmap.
-        size (list[str]): Size information from parts.
-        bitmap_size_type (BitmapSizeType): The bitmap size type.
-        bmp (wx.Bitmap): The original bitmap.
-
-    Returns:
-        tuple[None | wx.Image, None | int, None | int]: A tuple containing
-            the image, width, and height of the bitmap.
-    """
-    img = None
-    w = None
-    h = None
-    if scale == 1 or bitmap_size_type == BitmapSizeType.HighDPI_Normal:
-        return img, w, h
-    rescale = False
-    if bitmap_size_type in (BitmapSizeType.HighDPI_4x, BitmapSizeType.HighDPI_2x):
-        # HighDPI support. 4x/2x version, determine scaled size
-        w, h = [round(v / (2 * (3 - bitmap_size_type)) * scale) for v in bmp.Size]
-        rescale = True
-    elif len(size) == 2:
-        # HighDPI support. Icon
-        rescale = True
-    if rescale and (bmp.Size[0] != w or bmp.Size[1] != h):
-        from DisplayCAL.wx_addons import wx
-
-        # HighDPI support. Rescale
-        img = bmp.ConvertToImage()
-        if not hasattr(wx, "IMAGE_QUALITY_BILINEAR") or orig_name == "list-add":
-            # In case bilinear is not supported,
-            # and to prevent black borders after resizing for some images
-            quality = wx.IMAGE_QUALITY_NORMAL
-        elif scale < 1.5 or bitmap_size_type == BitmapSizeType.HighDPI_4x:
-            quality = wx.IMAGE_QUALITY_BICUBIC
-        else:
-            quality = wx.IMAGE_QUALITY_BILINEAR
-        img.Rescale(w, h, quality=quality)
-    return img, w, h
-
-
-def configure_image_channels(
-    orig_name: str,
-    color: None | str,
-    inverted: bool,
-    bmp: None | wx.Image,
-    img: None | wx.Image,
-) -> wx.Image:
-    """Configure image channels based on the given parameters.
-
-    Args:
-        orig_name (str): The original name of the bitmap.
-        color (None | str): Color in hex format, RRGGBB or RRGGBBAA.
-        inverted (bool): Whether the bitmap should be inverted.
-        bmp (wx.Bitmap): The original bitmap.
-        img (wx.Image | None): The image to adjust.
-
-    Returns:
-        wx.Image: The adjusted image.
-    """
-    from DisplayCAL.wx_addons import wx
-
-    factors = None
-    if not img:
-        img = bmp.ConvertToImage()
-    alpha = wx.SystemSettings.GetColour(wx.SYS_COLOUR_BTNTEXT).alpha
-    if orig_name in [
-        "applications-system",
-        "color",
-        "document-open",
-        "document-save-as",
-        "edit-delete",
-        "image-x-generic",
-        "info",
-        "install",
-        "list-add",
-        "package-x-generic",
-        "question",
-        "rgbsquares",
-        "stock_3d-color-picker",
-        "stock_lock",
-        "stock_lock-open",
-        "stock_refresh",
-        "web",
-        "window-center",
-        "zoom-best-fit",
-        "zoom-in",
-        "zoom-original",
-        "zoom-out",
-    ]:
-        # Scale 85 to 255 and adjust alpha
-        factors = (3, 3, 3, alpha / 255.0)
-    else:
-        if inverted:
-            img.Invert()
-        if alpha != 255:
-            # Only adjust alpha
-            factors = (1, 1, 1, alpha / 255.0)
-    if factors:
-        r, g, b = factors[:3]
-        alpha = factors[3] if len(factors) > 3 else 1.0
-        img = img.AdjustChannels(r, g, b, alpha)
-    if color:
-        # Hex format, RRGGBB or RRGGBBAA
-        r = int(color[0:2], 16) / 255.0
-        g = int(color[2:4], 16) / 255.0
-        b = int(color[4:6], 16) / 255.0
-        alpha = int(color[6:8], 16) / 255.0 if len(color) > 6 else 1.0
-        img = img.AdjustChannels(r, g, b, alpha)
-    return img
-
-
-def get_bitmap_as_icon(size: int, name: str, scale: bool = True) -> wx.Icon:
-    """Return a wx.Icon instance.
-
-    This is like get_icon(), but returns a wx.Icon instance instead of a
-    wx.Bitmap instance.
-
-    Get a bitmap as an icon with the specified size and name.
-
-    Args:
-        size (int): The size of the icon.
-        name (str): The name of the icon.
-        scale (bool): Whether to scale the icon.
-
-    Returns:
-        wx.Icon: The (created) icon (instance).
-    """
-    from DisplayCAL.wx_addons import wx
-
-    icon = wx.EmptyIcon()
-    if sys.platform == "darwin" and wx.VERSION >= (2, 9) and size > 128:
-        # FIXME: wxMac 2.9 doesn't support icon sizes above 128
-        size = 128
-    bmp = get_icon(size, name, scale)
-    icon.CopyFromBitmap(bmp)
-    return icon
-
-
 def get_argyll_data_dir() -> str:
     """Return ArgyllCMS data dir.
 
@@ -1075,7 +396,7 @@ def split_display_name(display: str) -> str:
 
 
 def get_argyll_display_number(geometry: tuple[int, int, int, int]) -> None | int:
-    """Translate from wx display geometry to Argyll display index.
+    """Translate from display geometry to Argyll display index.
 
     Args:
         geometry (tuple[int, int, int, int]): The geometry of the display.
@@ -1091,76 +412,18 @@ def get_argyll_display_number(geometry: tuple[int, int, int, int]) -> None | int
     return None
 
 
-def get_display_number(display_no: int) -> int:
-    """Translate from Argyll display index to wx display index.
-
-    Args:
-        display_no (int): The Argyll display index.
-
-    Returns:
-        int: The wx display index.
-    """
-    if is_virtual_display(display_no):
-        return 0
-    from DisplayCAL.wx_addons import wx
-
-    try:
-        display = getcfg("displays")[display_no]
-    except IndexError:
-        return 0
-    else:
-        if display.endswith(" [PRIMARY]"):
-            display = " ".join(display.split(" ")[:-1])
-        for i in range(wx.Display.GetCount()):
-            geometry = "{:d}, {:d}, {:d}x{:d}".format(*wx.Display(i).Geometry)
-            if display.endswith(f"@ {geometry}"):
-                debug_print(f"[D] Found display {geometry} at index {i}")
-                return i
-    return 0
-
-
-def get_display_rects() -> list[tuple[int, int, int, int]]:
+def get_display_rects() -> list[Rect]:
     """Return the Argyll enumerated display coordinates and sizes.
 
     Returns:
-        list[tuple[int, int, int, int]]: A list of wx.Rect objects representing
-            the display coordinates and sizes.
+        list[Rect]: The display coordinates and sizes.
     """
-    from DisplayCAL.wx_addons import wx
-
     display_rects = []
-    for _i, display in enumerate(getcfg("displays")):
+    for display in getcfg("displays"):
         match = re.search(r"@ (-?\d+), (-?\d+), (\d+)x(\d+)", display)
         if match:
-            display_rects.append(wx.Rect(*[int(item) for item in match.groups()]))
+            display_rects.append(Rect(*[int(item) for item in match.groups()]))
     return display_rects
-
-
-def get_icon_bundle(sizes: list[int], name: str) -> wx.IconBundle:
-    """Return a wx.IconBundle with given icon sizes.
-
-    Args:
-        sizes (list[int]): A list of icon sizes.
-        name (str): The name of the icon.
-
-    Returns:
-        wx.IconBundle: The icon bundle.
-    """
-    from DisplayCAL.wx_addons import wx
-
-    iconbundle = wx.IconBundle()
-    if not sizes:
-        # Assume ICO format
-        pth = get_data_path(f"theme/icons/{name}.ico")
-        if pth:
-            ico = wx.Icon(pth)
-            if ico.IsOk():
-                iconbundle.AddIcon(ico)
-                return iconbundle
-        sizes = [16]
-    for size in sizes:
-        iconbundle.AddIcon(get_bitmap_as_icon(size, name, False))
-    return iconbundle
 
 
 def get_instrument_name() -> str:
@@ -1195,27 +458,6 @@ def get_measureframe_dimensions(
     dimensions_measureframe[2] /= get_display_rects()[0][2]
     dimensions_measureframe[2] *= percent
     return ",".join([str(min(n, 50)) for n in dimensions_measureframe])
-
-
-def get_icon(
-    size: int, name: str, scale: bool = True, use_mask: bool = False
-) -> wx.Bitmap:
-    """Convenience function for get_bitmap('theme/icons/<size>/<name>').
-
-    Args:
-        size (int): The size of the icon.
-        name (str): The name of the icon.
-        scale (bool): Whether to scale the icon.
-        use_mask (bool): Whether to use a mask for the icon.
-
-    Returns:
-        wx.Bitmap: The icon bitmap.
-    """
-    return get_bitmap(
-        f"theme/icons/{size}x{size}/{name}",
-        scale=scale,
-        use_mask=use_mask,
-    )
 
 
 def _argyll_root_with_ref(bin_dir: None | str) -> None | str:
@@ -1319,15 +561,6 @@ def get_data_path(relpath: str, regex: None | str = None) -> None | str | list[s
     if paths:
         paths.sort(key=lambda path: os.path.basename(path).lower())
     return None if len(paths) == 0 else paths
-
-
-def get_default_dpi() -> float:
-    """Return default DPI depending on the current platform.
-
-    Returns:
-        float: The DPI value.
-    """
-    return 72.0 if sys.platform == "darwin" else 96.0
 
 
 def runtimeconfig(pyfile: str) -> str:
@@ -1643,7 +876,6 @@ DEFAULTS = {
     "3dlut.whitepoint.y": 0.329,
     "allow_skip_sensor_cal": 0,
     "app.allow_network_clients": 0,
-    "app.dpi": get_default_dpi(),
     "app.port": 15411,
     "argyll.debug": 0,
     "argyll.dir": None,
@@ -2580,20 +1812,17 @@ def use_xwayland_for_ui() -> None:
     (Argyll has no native Wayland support) runs under XWayland anyway. Running
     the UI under XWayland too puts both in the same coordinate space.
 
-    Must be called before the GUI toolkit opens its display connection, which
-    for wx is when the ``wx.App`` is created and for Qt when the
-    ``QApplication`` is created. ``GDK_BACKEND`` and ``QT_QPA_PLATFORM`` the
-    user has set themselves are left alone, so ``GDK_BACKEND=wayland`` or
-    ``QT_QPA_PLATFORM=wayland`` still give a native Wayland UI.
+    Must be called before Qt opens its display connection, which is when the
+    ``QApplication`` is created. A ``QT_QPA_PLATFORM`` the user has set
+    themselves is left alone, so ``QT_QPA_PLATFORM=wayland`` still gives a
+    native Wayland UI.
     """
     if os.getenv("XDG_SESSION_TYPE") != "wayland" or not os.getenv("DISPLAY"):
         # Not a Wayland session, or no XWayland server to fall back to
         return
-    os.environ.setdefault("GDK_BACKEND", "x11")
     os.environ.setdefault("QT_QPA_PLATFORM", "xcb")
     print(
         "Wayland session, UI backend:",
-        f"GDK_BACKEND={os.environ['GDK_BACKEND']}",
         f"QT_QPA_PLATFORM={os.environ['QT_QPA_PLATFORM']}",
     )
 
@@ -2618,12 +1847,13 @@ def is_ui_native_wayland() -> bool:
 
         app = QGuiApplication.instance()
         if app is not None:
-            # Qt UI: ask Qt which platform plugin it actually loaded
+            # Ask Qt which platform plugin it actually loaded
             return app.platformName().startswith("wayland")
-    # wx UI: the first GDK backend in the list wins, GDK prefers Wayland if
-    # none is given
-    backend = os.getenv("GDK_BACKEND", "").split(",")[0].strip()
-    return backend in ("", "*", "wayland")
+    # No Qt application yet: go by the platform plugins the environment asks
+    # for (see use_xwayland_for_ui()). The first one in the list wins, Qt
+    # prefers Wayland if none is given
+    platform = os.getenv("QT_QPA_PLATFORM", "").split(";")[0].strip()
+    return not platform or platform.startswith("wayland")
 
 
 def restart_application() -> None:
@@ -3051,228 +2281,6 @@ def validate_measurement_mode_value(name: str, value: str) -> str:
         # Argyll CMS
         value = {"n": "l", "r": "c"}.get(value, value)
     return value
-
-
-def set_default_app_dpi() -> None:
-    """Set application DPI."""
-    # Only call this after creating the wx.App object!
-    global DPISET
-    if DPISET or getcfg("app.dpi", False):
-        DPISET = True
-        return
-
-    # HighDPI support
-    from DisplayCAL.wx_addons import wx
-
-    DPISET = True
-    if sys.platform in ("darwin", "win32"):
-        # Determine screen DPI
-        dpi = wx.ScreenDC().GetPPI()[0]
-    else:
-        # Linux
-        from DisplayCAL.util_os import which
-
-        txt_scale = None
-        # XDG_CURRENT_DESKTOP delimiter is colon (':')
-        desktop = os.getenv("XDG_CURRENT_DESKTOP", "").split(":")
-        if "gtk2" in wx.PlatformInfo:
-            txt_scale = get_hidpi_scaling_factor()
-        elif desktop[0] == "KDE":
-            pass
-        # Nothing to do
-        elif which("gsettings"):
-            import subprocess as sp
-
-            p = sp.Popen(
-                [  # noqa: S607
-                    "gsettings",
-                    "get",
-                    "org.gnome.desktop.interface",
-                    "text-scaling-factor",
-                ],
-                stdin=sp.PIPE,
-                stdout=sp.PIPE,
-                stderr=sp.PIPE,
-            )
-            factor, stderr = p.communicate()
-            with contextlib.suppress(ValueError):
-                txt_scale = float(factor)
-        dpi = get_default_dpi()
-        if txt_scale:
-            dpi = round(dpi * txt_scale)
-    DEFAULTS["app.dpi"] = dpi
-    DPISET = True
-
-
-def get_hidpi_scaling_factor() -> float:
-    """Get the scaling factor for high DPI displays.
-
-    Returns:
-        float: The scaling factor for high DPI displays.
-    """
-    if sys.platform in ("darwin", "win32"):
-        return 1.0  # Handled via app DPI
-
-    # Linux
-    from DisplayCAL.util_os import which
-
-    dpi = get_hidpi_scaling_factor_from_xrdb()
-    if dpi is not None:
-        return dpi
-
-    factor = None
-
-    # XDG_CURRENT_DESKTOP delimiter is colon (':')
-    desktop = os.getenv("XDG_CURRENT_DESKTOP", "").split(":")
-    if desktop[0] == "KDE":
-        factor = get_hidpi_scaling_factor_from_kde()
-
-    if not factor and which("gsettings"):
-        factor = get_hidpi_scaling_factor_from_gnome()
-
-    if factor is not None:
-        try:
-            factor = float(factor)
-        except ValueError:
-            factor = None
-    return factor
-
-
-def get_hidpi_scaling_factor_from_xrdb() -> float:
-    """Get the scaling factor for high DPI displays from xrdb.
-
-    Returns:
-        float: The scaling factor for high DPI displays.
-    """
-    from DisplayCAL.util_os import which
-
-    if not which("xrdb"):
-        return None
-    import subprocess as sp
-
-    p = sp.Popen(
-        ["xrdb", "-query"],  # noqa: S607
-        stdin=sp.PIPE,
-        stdout=sp.PIPE,
-        stderr=sp.PIPE,
-    )
-    # Format: 'Xft.dpi:        192'
-    stdout, _ = p.communicate()
-    for line in stdout.splitlines():
-        line = line.decode()
-        if line.startswith("Xft.dpi:"):
-            split = line.split()
-            dpi = split[-1]
-            try:
-                return float(dpi) / get_default_dpi()
-            except ValueError:
-                pass
-
-    return None
-
-
-def get_hidpi_scaling_factor_from_kde() -> None | str:
-    """Get the scaling factor for high DPI displays from KDE settings.
-
-    Returns:
-        None | str: The scaling factor for high DPI displays as a string if
-            found, otherwise None.
-    """
-    # Two env-vars exist: QT_SCALE_FACTOR and QT_SCREEN_SCALE_FACTORS.
-    # According to documentation[1], the latter is 'mainly useful for debugging'
-    # that's not how it is used by KDE though.
-    # Changing display scaling via KDE settings GUI only sets
-    # QT_SCREEN_SCALE_FACTORS. We are thus currently ignoring QT_SCALE_FACTOR.
-    # [1] https://doc.qt.io/qt-5/highdpi.html
-    # QT_SCREEN_SCALE_FACTORS delimiter is semicolon (';')
-    # Format: Mapping of XrandR display names to scale factor
-    # e.g. 'VGA-1=1.5;VGA-2=2.0;'
-    # or just list of scale factors e.g. '1.5;2.0;'
-    screen_scale_factors = os.getenv("QT_SCREEN_SCALE_FACTORS", "").split(";")
-    if not screen_scale_factors:
-        return None
-
-    from DisplayCAL.wx_addons import wx
-
-    factor = None
-    match = False
-    app = wx.GetApp()
-    if not app:
-        # Use first one
-        return screen_scale_factors[0].split("=")[-1]
-
-    from DisplayCAL import real_display_size_mm
-
-    if not real_display_size_mm._displays:
-        real_display_size_mm.enumerate_displays()
-    top = app.TopWindow
-    if top:
-        tmp = False
-    else:
-        # Create temp frame if no topwindow
-        top = wx.Frame(None)
-        # Move to main window location (and thus screen)
-        x, y = (
-            getcfg("position.x", False),
-            getcfg("position.y", False),
-        )
-        if None not in (x, y):
-            top.SetSaneGeometry(x, y)
-        tmp = True
-    # Get wx display
-    wx_display = top.GetDisplay()
-    if tmp:
-        # No longer need our temp frame
-        top.Destroy()
-
-    # Search for matching display based on geometry
-    pos = wx_display.Geometry[:2]
-    size = wx_display.Geometry[2:]
-    for item in screen_scale_factors:
-        if not item:
-            break
-        name, factor = item.split("=", 1) if "=" in item else (None, item)
-        for display in real_display_size_mm._displays:
-            if (display.get("pos") != pos or display.get("size") != size) or (
-                name and display.get("xrandr_name") != name
-            ):
-                # No match
-                continue
-            # Match found
-            match = True
-            break
-
-        if match:
-            break
-
-    # Use first one
-    return screen_scale_factors[0].split("=")[-1] if not match else factor
-
-
-def get_hidpi_scaling_factor_from_gnome() -> None | str:
-    """Get the scaling factor for high DPI displays from gsettings.
-
-    Returns:
-        None | str: The scaling factor for high DPI displays as a string.
-    """
-    # GNOME
-    import subprocess as sp
-
-    factor = None
-
-    p = sp.Popen(
-        ["gsettings", "get", "org.gnome.desktop.interface", "scaling-factor"],  # noqa: S607
-        stdin=sp.PIPE,
-        stdout=sp.PIPE,
-        stderr=sp.PIPE,
-    )
-    # Format: 'unint32 1'
-    stdout, _ = p.communicate()
-    split = stdout.split()
-    if split:
-        factor = split[-1]
-
-    return factor
 
 
 def setcfg(name: str, value: Any, cfg: configparser.ConfigParser = CFG) -> None:  #  noqa: ANN401

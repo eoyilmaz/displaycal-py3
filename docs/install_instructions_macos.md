@@ -64,7 +64,7 @@ Prerequisites
 Install the dependencies through `brew`:
 
 ```shell
-brew install glib gtk+3 python@3.14
+brew install python@3.14
 ```
 
 > [!NOTE]
@@ -178,7 +178,7 @@ You can build a proper macOS app to make it easier to run the application.
 Firstly install the requirements if you didn't already done it before:
 
 ```shell
-brew install glib gtk+3 python@3.14
+brew install python@3.14
 ```
 
 Clone the source of DisplayCAL, build and install it:

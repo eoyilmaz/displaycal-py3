@@ -214,7 +214,6 @@ def replace_placeholders(
         "URL": f"https://{meta.DOMAIN.lower()}/",
         # For share counts...
         "HTTPURL": f"http://{meta.DOMAIN.lower()}/",
-        "WX_MINVERSION": ".".join(str(n) for n in meta.WX_MINVERSION),
         "YEAR": strftime("%Y", gmtime(lastmod_time or os.stat(tmpl_path).st_mtime)),
     }
     mapping.update(iterable or {})

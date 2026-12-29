@@ -147,7 +147,6 @@ def test_worker_madtpg_measurement_setup(
     monkeypatch.setattr(
         worker_module, "get_argyll_utilname", lambda name, paths=None: name
     )
-    monkeypatch.setattr(worker_module.wx, "CallAfter", lambda *args: None)
     peer = MagicMock()
     peer.__class__ = madvr.MadTPGNet if network else madvr.MadTPG
     peer.get_version.return_value = madvr.MIN_VERSION

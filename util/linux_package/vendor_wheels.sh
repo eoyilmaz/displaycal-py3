@@ -11,11 +11,10 @@
 # rather than the one running this script), and the wheels it pins are
 # downloaded next to it.
 #
-# wxPython and dbus-python are left out, PyPI only has source distributions of
-# them for Linux, so the packages depend on the distro's own builds instead
-# (python3-wxgtk4.0/python3-dbus on Debian, python3-wxpython4/python3-dbus on
-# Fedora, python3-wxPython/python3-dbus-python on openSUSE), which the venv
-# sees through --system-site-packages.
+# dbus-python is left out, PyPI only has a source distribution of it for Linux,
+# so the packages depend on the distro's own build instead (python3-dbus on
+# Debian and Fedora, python3-dbus-python on openSUSE), which the venv sees
+# through --system-site-packages.
 
 set -euo pipefail
 
@@ -34,7 +33,7 @@ mkdir -p "${DEST_DIR}"
 
 BASE_REQUIREMENTS="$(mktemp)"
 trap 'rm -f "${BASE_REQUIREMENTS}"' EXIT
-grep -vE '^[[:space:]]*(#|$)|^(wxPython|dbus-python)[[:space:]=<>!~;]' \
+grep -vE '^[[:space:]]*(#|$)|^dbus-python[[:space:]=<>!~;]' \
   "${REPO_ROOT}/requirements.txt" \
   > "${BASE_REQUIREMENTS}"
 

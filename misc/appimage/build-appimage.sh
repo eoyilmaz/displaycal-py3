@@ -1,13 +1,8 @@
 #!/bin/bash
 # Build a self-contained AppImage for the `displaycal` GUI.
 #
-# Must run on the same Ubuntu release/Python it's invoked with, since:
-#  - wxPython has no PyPI wheel for Linux; we pull the prebuilt wheel that
-#    matches this distro+Python from extras.wxpython.org instead of building
-#    it from source.
-#  - GTK3/X11/etc. are assumed to already be present on the machine that
-#    later runs the AppImage (they are not bundled), same as any other
-#    GTK-based AppImage.
+# Bundles the Python it is invoked with. The glibc of the machine it runs on
+# is the oldest one the AppImage works with.
 #
 # Usage: build-appimage.sh <wheel-path> <version> <output-path>
 set -euo pipefail
@@ -56,20 +51,10 @@ cp -a "$SYS_PYTHON_INCLUDE" "$APPDIR/usr/include/python${PYVER}"
 LIBPYTHON="$(ldd "$(command -v "python${PYVER}")" | awk '/libpython/{print $3}')"
 [ -n "$LIBPYTHON" ] && cp -L "$LIBPYTHON" "$APPDIR/usr/lib/"
 
-# 2. Install DisplayCAL and its dependencies straight into that prefix,
-#    including the Ubuntu-matched wxPython wheel.
+# 2. Install DisplayCAL and its dependencies straight into that prefix.
 "$APPDIR/usr/bin/python3" -m ensurepip --upgrade
-# --only-binary wxpython: this script only installs runtime libraries (see
-# top-of-file note), not the gtk+-3.0/libcurl dev headers a from-source
-# wxPython build needs. Without this flag, a wxPython release that has no
-# prebuilt wheel here yet (upstream published, extras.wxpython.org hasn't
-# caught up) silently falls through to a slow from-source build that then
-# fails on missing headers; this instead fails fast with a clear
-# "no matching distribution" error.
 "$APPDIR/usr/bin/python3" -m pip install --upgrade \
   --prefix "$APPDIR/usr" \
-  --find-links "https://extras.wxpython.org/wxPython4/extras/linux/gtk3/ubuntu-${UBUNTU_RELEASE}/" \
-  --only-binary wxpython \
   "$WHEEL_PATH"
 
 # 2b. Prune Qt subsystems DisplayCAL/pyqtgraph/qtpy never import (verified via

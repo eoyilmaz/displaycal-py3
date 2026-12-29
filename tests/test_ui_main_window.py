@@ -3236,6 +3236,34 @@ def test_ensure_measureframe_wires_close_guard_and_signal(window, monkeypatch):
     assert window.measureframe.isVisible() is False
 
 
+def test_measureframe_shows_pattern_requested_by_measurement_thread(
+    qapp, window, monkeypatch
+):
+    """A color sent from the measurement thread is shown by the GUI thread."""
+    monkeypatch.setattr(type(window.worker), "_use_patternwindow", True, raising=False)
+    window._ensure_measureframe()
+    threads = []
+    real_set_color = window.measureframe._panel.set_color
+
+    def set_color(color):
+        threads.append(threading.current_thread())
+        real_set_color(color)
+
+    monkeypatch.setattr(window.measureframe._panel, "set_color", set_color)
+    thread = threading.Thread(
+        target=window.worker.patterngenerator_send, args=((1.0, 0.0, 1.0),), daemon=True
+    )
+    thread.start()
+    deadline = time.monotonic() + 10
+    while thread.is_alive() and time.monotonic() < deadline:
+        qapp.processEvents()
+        time.sleep(0.005)
+    # Don't leave the thread behind if it is still waiting
+    window.worker.pattern_shown()
+    assert not thread.is_alive()
+    assert threads == [threading.main_thread()]
+
+
 def test_ensure_measureframe_close_vetoed_while_worker_busy(window, monkeypatch):
     """A close while the worker is mid-run aborts instead of restoring."""
     monkeypatch.setattr(window.worker, "is_working", lambda: True)

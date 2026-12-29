@@ -311,11 +311,10 @@ def _run_in_thread(worker, exe, spawn, monkeypatch):
 
 @pytest.fixture
 def short_waits(monkeypatch):
-    """Don't wait for real, and run the termination without a ``wx.App``."""
+    """Don't wait for real."""
     monkeypatch.setattr(worker_module, "ABORT_TIMEOUT", 0)
     monkeypatch.setattr(worker_module, "ABORT_TIMEOUT_INSTRUMENT_SETUP", 0)
     monkeypatch.setattr(Worker, "_wait_for_exit", lambda *args: None)
-    monkeypatch.setattr(worker_module.wx, "GetApp", lambda: None)
 
 
 @pytest.mark.usefixtures("short_waits")
@@ -335,9 +334,7 @@ def test_abort_while_subprocess_is_starting(measure_worker, monkeypatch):
     assert spawning.wait(10)
     # What abort_subprocess() does, but waiting for it to complete
     worker.abort_requested = worker.subprocess_abort = worker.thread_abort = True
-    worker.quit_terminate_consumer(
-        worker_module._DirectResult(worker.quit_terminate_cmd())
-    )
+    worker._quit_terminate()
     assert worker.subprocess_abort is True
     proceed.set()
     thread.join(10)
@@ -381,12 +378,13 @@ def test_skipped_command_after_abort_is_not_successful(measure_worker, monkeypat
     assert worker.exec_cmd(exe, ["-v", "x"], skip_scripts=True, silent=True) is False
 
 
-def test_abort_flag_is_cleared_without_running_producer(measure_worker):
+def test_abort_flag_is_cleared_without_running_producer(measure_worker, monkeypatch):
     """Without a running producer, a completed abort doesn't affect later commands."""
     worker, _exe = measure_worker
     worker.thread = None
     worker.subprocess_abort = True
-    worker.quit_terminate_consumer(worker_module._DirectResult(True))
+    monkeypatch.setattr(worker, "quit_terminate_cmd", lambda: True)
+    worker._quit_terminate()
     assert worker.subprocess_abort is False
 
 

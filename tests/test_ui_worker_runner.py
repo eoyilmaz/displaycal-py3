@@ -155,7 +155,6 @@ class FakeWorker:
         # Worker's full per-run state reset.
         self.interactive_frame = kwargs.get("interactive_frame", "")
         self.pauseable = kwargs.get("pauseable", False)
-        self.cancelable = kwargs.get("cancelable", True)
         self.paused = False
         self.subprocess_abort = False
         self.thread_abort = False
@@ -704,7 +703,6 @@ class FakeCalibrateWorker:
         # Stand-in for Worker._init_run_state (see FakeWorker's copy).
         self.interactive_frame = kwargs.get("interactive_frame", "")
         self.pauseable = kwargs.get("pauseable", False)
-        self.cancelable = kwargs.get("cancelable", True)
         self.paused = False
         self.subprocess_abort = False
         self.thread_abort = False
@@ -1090,7 +1088,6 @@ class FakeMeasureWorker:
         # Stand-in for Worker._init_run_state (see FakeWorker's copy).
         self.interactive_frame = kwargs.get("interactive_frame", "")
         self.pauseable = kwargs.get("pauseable", False)
-        self.cancelable = kwargs.get("cancelable", True)
         self.paused = False
         self.subprocess_abort = False
         self.thread_abort = False
@@ -1311,7 +1308,6 @@ class FakeUniformityWorker:
     def _init_run_state(self, **kwargs):
         self.interactive_frame = kwargs.get("interactive_frame", "")
         self.pauseable = kwargs.get("pauseable", False)
-        self.cancelable = kwargs.get("cancelable", True)
         self.paused = False
         self.subprocess_abort = False
         self.thread_abort = False

@@ -344,7 +344,6 @@ def restore_defaults(
     real event; ``load_cal_handler`` always calls this with no event).
     """
     override_default = {
-        "app.dpi": None,
         "calibration.black_luminance": None,
         "calibration.luminance": None,
         "gamap_src_viewcond": None,

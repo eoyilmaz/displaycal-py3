@@ -89,9 +89,6 @@ VERSION_TUPLE = parse_version(VERSION_STRING)[0]
 VERSION_IS_PRERELEASE = parse_version(VERSION_STRING)[1]
 """bool: Whether ``VERSION_STRING`` is a pre-release of ``VERSION_TUPLE``."""
 
-WX_MINVERSION = (4, 0, 0)
-WX_RECVERSION = (4, 2, 0)
-
 
 def script2pywname(script: str) -> str:
     """Convert all-lowercase script name to mixed-case pyw name."""

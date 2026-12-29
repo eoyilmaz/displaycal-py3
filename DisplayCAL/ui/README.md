@@ -1,7 +1,7 @@
 # DisplayCAL Qt UI (`DisplayCAL.ui`)
 
 This package is the user interface of DisplayCAL, built with Qt. The classic
-wxPython one is being removed for 4.0.0 (#1121).
+wxPython one was removed in 4.0.0 (#1121), the wx names below refer to it.
 
 ## Binding policy
 

@@ -162,9 +162,6 @@ extend-select = ["B950"]
 ignore = ["D107", "E203", "E501", "E701", "SC200", "W503"]
 max-complexity = 12
 max-line-length = 80
-per-file-ignores = [
-    "DisplayCAL/lib/agw/fmresources.py: B950"
-]
 
 [tool.ruff.lint]
 select = [

@@ -277,12 +277,10 @@ class WebCheckController(QObject):
     def _fetch(self) -> list | Exception:
         params = ccxx_helpers.build_web_check_params(self._worker)
         resp = http_request(
-            None,
             f"colorimetercorrections.{DOMAIN}",
             "GET",
             "/index.php",
             params,
-            silent=True,
         )
         if resp is False:
             return RuntimeError(lang.getstr("colorimeter_correction.web_check.failure"))
@@ -636,7 +634,6 @@ class UploadController(QObject):
         path = "/index.php"
         failure_msg = lang.getstr("colorimeter_correction.upload.failure")
         resp = http_request(
-            None,
             f"colorimetercorrections.{DOMAIN}",
             "GET",
             path,
@@ -646,20 +643,17 @@ class UploadController(QObject):
                     bytes(self._params["cgats"])
                 ),
             },
-            silent=True,
         )
         if resp and resp.read().strip().startswith(b"CC"):
             return "exists"
         params = dict(self._params)
         params["put"] = True
         resp = http_request(
-            None,
             f"colorimetercorrections.{DOMAIN}",
             "POST",
             path,
             params,
             failure_msg=failure_msg,
-            silent=True,
         )
         if resp is False:
             return RuntimeError(failure_msg)

@@ -185,7 +185,7 @@ def fetch_changelog_html(domain: str, path: str) -> str | None:
         domain: The host to request from.
         path: The changelog path (e.g. ``"Argyll/ChangesSummary.html"``).
     """
-    resp = http_request(None, domain, "GET", "/" + path, silent=True)
+    resp = http_request(domain, "GET", "/" + path)
     if not resp:
         return None
     return _format_changelog(resp.read().decode("utf-8", "replace"), domain)

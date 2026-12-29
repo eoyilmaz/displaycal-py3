@@ -42,7 +42,6 @@ import zipfile
 import zlib
 from binascii import hexlify
 from collections import UserString
-from collections.abc import Callable
 from functools import partial
 from hashlib import md5, sha256
 from io import BytesIO
@@ -140,7 +139,6 @@ from DisplayCAL.config import (
     PYNAME,
     SCRIPT_EXT,
     get_data_path,
-    get_icon,
     get_total_patches,
     getcfg,
     is_ccxx_testchart,
@@ -159,6 +157,7 @@ from DisplayCAL.debughelpers import (
     UntracedError,
     Warn,
     handle_error,
+    show_error_dialog,
 )
 from DisplayCAL.edid import WMIError, get_display_name_from_system_profiler, get_edid
 from DisplayCAL.icc_profile import (
@@ -189,6 +188,7 @@ from DisplayCAL.icc_profile import (
     set_display_profile,
 )
 from DisplayCAL.log import LOG, DummyLogger, LogFile, get_file_logger
+from DisplayCAL.measure_frame_dimensions import get_argyll_measureframe_dimensions
 from DisplayCAL.meta import DOMAIN, VERSION_STRING
 from DisplayCAL.meta import NAME as APPNAME
 from DisplayCAL.multiprocess import cpu_count, pool_slice
@@ -209,6 +209,7 @@ from DisplayCAL.patterngenerators import (
     ResolveLSPatternGeneratorServer,
     WebWinHTTPPatternGeneratorServer,
 )
+from DisplayCAL.rect import Rect
 from DisplayCAL.util_decimal import stripzeros
 from DisplayCAL.util_dict import dict_sort
 from DisplayCAL.util_http import encode_multipart_formdata
@@ -288,19 +289,6 @@ from DisplayCAL.worker_base import (
     _xicclu_mp,
     printcmdline,
 )
-from DisplayCAL.wx_addons import BetterCallLater, BetterWindowDisabler, wx
-from DisplayCAL.wx_display_adjustment_frame import DisplayAdjustmentFrame
-from DisplayCAL.wx_display_uniformity_frame import DisplayUniformityFrame
-from DisplayCAL.wx_measure_frame import get_argyll_measureframe_dimensions
-from DisplayCAL.wx_untethered_frame import UntetheredFrame
-from DisplayCAL.wx_windows import (
-    ConfirmDialog,
-    HtmlInfoDialog,
-    InfoDialog,
-    ProgressDialog,
-    SimpleTerminal,
-    show_result_dialog,
-)
 
 real_display_size_mm = None
 if sys.platform not in ("darwin", "win32"):
@@ -308,7 +296,6 @@ if sys.platform not in ("darwin", "win32"):
         from DisplayCAL import real_display_size_mm
     except ImportError as exception:
         warnings.warn(str(exception), ImportWarning, stacklevel=2)
-from wx.lib import delayedresult
 
 INST_CAL_MSGS = [
     "Do a reflective white calibration",
@@ -332,26 +319,6 @@ SEND_FAILURE_LOG_INTERVAL = 10
 # before it is terminated, see Worker._get_abort_timeout()
 ABORT_TIMEOUT = 20
 ABORT_TIMEOUT_INSTRUMENT_SETUP = 10
-
-keycodes = {
-    wx.WXK_NUMPAD0: ord("0"),
-    wx.WXK_NUMPAD1: ord("1"),
-    wx.WXK_NUMPAD2: ord("2"),
-    wx.WXK_NUMPAD3: ord("3"),
-    wx.WXK_NUMPAD4: ord("4"),
-    wx.WXK_NUMPAD5: ord("5"),
-    wx.WXK_NUMPAD6: ord("6"),
-    wx.WXK_NUMPAD7: ord("7"),
-    wx.WXK_NUMPAD8: ord("8"),
-    wx.WXK_NUMPAD9: ord("9"),
-    wx.WXK_NUMPAD_ADD: ord("+"),
-    wx.WXK_NUMPAD_ENTER: ord("\n"),
-    wx.WXK_NUMPAD_EQUAL: ord("="),
-    wx.WXK_NUMPAD_DIVIDE: ord("/"),
-    wx.WXK_NUMPAD_MULTIPLY: ord("*"),
-    wx.WXK_NUMPAD_SUBTRACT: ord("-"),
-}
-
 
 workers = []
 
@@ -1468,8 +1435,7 @@ def get_default_headers():
 
 
 def http_request(
-    parent=None,
-    domain=None,
+    domain,
     request_type="GET",
     path="",
     params=None,
@@ -1477,9 +1443,23 @@ def http_request(
     headers=None,
     charset="UTF-8",
     failure_msg="",
-    silent=False,
 ):
-    """HTTP request wrapper."""
+    """Send an HTTP request.
+
+    Args:
+        domain (str): The domain to connect to.
+        request_type (str): The HTTP method.
+        path (str): The path to request.
+        params (dict | None): The parameters to send.
+        files (list | None): The files to upload.
+        headers (dict | None): The headers, or None for the default ones.
+        charset (str): The encoding of the parameters.
+        failure_msg (str): Text to put in front of the logged error message.
+
+    Returns:
+        http.client.HTTPResponse | bool: The response, or False if the request
+            failed. The error is only logged, showing it is up to the caller.
+    """
     if params is None:
         params = {}
     if files:
@@ -1518,15 +1498,6 @@ def http_request(
             ]
         ).strip()
         print(msg)
-        if not silent:
-            wx.CallAfter(
-                InfoDialog,
-                parent,
-                msg=msg,
-                ok=lang.getstr("ok"),
-                bitmap=get_icon(32, "dialog-error"),
-                log=False,
-            )
         return False
     if resp.status >= 400:
         uri = "http://" + domain + path
@@ -1556,16 +1527,6 @@ def http_request(
             html,
         )
         print(html)
-        if not silent:
-            wx.CallAfter(
-                HtmlInfoDialog,
-                parent,
-                msg=msg,
-                html=html,
-                ok=lang.getstr("ok"),
-                bitmap=get_icon(32, "dialog-error"),
-                log=False,
-            )
         return False
     return resp
 
@@ -1616,25 +1577,6 @@ def insert_ti_patches_omitting_RGB_duplicates(cgats1, cgats2_path, logfn=print):
     return cgats2
 
 
-class _DirectResult:
-    """Stand-in for a ``wx.lib.delayedresult`` result delivered without wx.
-
-    Mimics the ``.get()`` contract of ``delayedresult``'s result objects
-    (return the value, or raise if it is an exception) so consumers written
-    against that API, such as ``Worker.quit_terminate_consumer``, work
-    unchanged when there is no ``wx.App`` to marshal the callback through.
-    """
-
-    def __init__(self, result):
-        self._result = result
-
-    def get(self):
-        """Return the wrapped result, raising it if it is an exception."""
-        if isinstance(self._result, Exception):
-            raise self._result
-        return self._result
-
-
 class EvalFalse:
     """Evaluate to False in boolean comparisons."""
 
@@ -1655,49 +1597,6 @@ class EvalFalse:
     def __bool__(self) -> bool:
         """Return False for boolean comparisons."""
         return False
-
-
-class DummyDialog:
-    """Dummy dialog class for testing."""
-
-    def __init__(self, *args, **kwargs):
-        self.is_shown_on_screen = True
-
-    def Close(self, force=False):
-        """Simulate closing the dialog.
-
-        Args:
-            force (bool): Whether to force close the dialog. Defaults to False.
-        """
-
-    def Destroy(self):
-        """Simulate destroying the dialog."""
-
-    def EndModal(self, id=-1):  # noqa: A002
-        """Simulate ending the modal dialog.
-
-        Args:
-            id (int): The ID of the dialog. Defaults to -1.
-        """
-        return id
-
-    def Hide(self):
-        """Simulate hiding the dialog."""
-
-    def IsShownOnScreen(self):
-        """Check if the dialog is shown on screen."""
-        return self.is_shown_on_screen
-
-    def Show(self, show=True):
-        """Simulate showing the dialog.
-
-        Args:
-            show (bool): Whether to show the dialog. Defaults to True.
-        """
-        self.is_shown_on_screen = show
-
-    def ShowModal(self):
-        """Simulate showing the dialog modally."""
 
 
 class FilteredStream:
@@ -1822,8 +1721,8 @@ class FilteredStream:
 def _is_abort(exception: Exception) -> bool:
     """Return whether an exception means the user cancelled the run.
 
-    Mirrors ``Worker._generic_consumer``: a plain ``Exception("aborted")`` is
-    a cancelled run, and an ``Info`` is reported as a result, not an error.
+    A plain ``Exception("aborted")`` is a cancelled run, and an ``Info`` is
+    reported as a result, not an error.
 
     Args:
         exception (Exception): The exception to check.
@@ -1868,55 +1767,6 @@ def _with_incomplete_run_note(exception: Exception, path: str) -> Exception:
     message = f"{message}\n\n{note}" if message else note
     cls = type(exception) if type(exception) in _MESSAGE_ONLY_EXCEPTIONS else Error
     return cls(message)
-
-
-class Producer:
-    """Generic producer.
-
-    Args:
-        worker (Worker): The worker instance that will run the producer.
-        producer (callable): The function to be called by the worker.
-        continue_next (bool): If True, the worker will continue to the next task
-            even if the producer raises an exception. Defaults to False.
-    """
-
-    def __init__(self, worker, producer, continue_next=False):
-        self.worker = worker
-        self.producer = producer
-        self.continue_next = continue_next
-
-    def __call__(self, *args, **kwargs):
-        """Call the producer function with the given arguments.
-
-        Args:
-            *args: Positional arguments to pass to the producer.
-            **kwargs: Keyword arguments to pass to the producer.
-
-        Returns:
-            The result of the producer function.
-        """
-        try:
-            result = self.producer(*args, **kwargs)
-        except Exception as exception:
-            if DEBUG:
-                messages = traceback.format_exception(exception)
-                print(
-                    "[D] Worker raised an unhandled exception: \n" + "\n".join(messages)
-                )
-            raise
-        if (
-            not self.continue_next
-            and self.worker._progress_wnd
-            and hasattr(self.worker.progress_wnd, "animbmp")
-            and self.worker.progress_wnd.progress_type in (0, 2)
-        ):
-            # Allow time for animation fadeout
-            wx.CallAfter(self.worker.progress_wnd.stop_timer, False)
-            if self.worker.progress_wnd.progress_type == 0:
-                sleep(4)
-            else:
-                sleep(1)
-        return result
 
 
 class StringWithLengthOverride(UserString):
@@ -2021,7 +1871,7 @@ class Sudo:
                 subprocess_before = subprocess_before.decode(ENC, "replace")
             print(subprocess_before)
 
-    def authenticate(self, args, title, parent=None, prompt=None):
+    def authenticate(self, args, prompt):
         """Authenticate for a given command.
 
         The return value will be a tuple (auth_successful, password).
@@ -2033,14 +1883,10 @@ class Sudo:
 
         Args:
             args (list): The command and its arguments to authenticate for.
-            title (str): The title of the password dialog.
-            parent (wx.Window | None): The parent of the password dialog.
-            prompt (Callable[[str], str | None] | None): Toolkit-neutral
-                password-prompt seam. When given, called with the prompt
-                message in place of building the wx password dialog below,
-                and expected to return the entered password, or None if the
-                user cancelled. Used by the Qt port
-                (``DisplayCAL.ui.worker_runner.PasswordPromptAdapter``).
+            prompt (Callable[[str], str | None] | None): Called with the prompt
+                message, returns the entered password, or None if the user
+                cancelled (``DisplayCAL.ui.worker_runner.PasswordPromptAdapter``).
+                Without one, authentication fails.
 
         """
         # Authentication using sudo is pretty convoluted if dealing with
@@ -2055,32 +1901,11 @@ class Sudo:
         # allowed, so we run sudo -l <command> to determine if it is
         # indeed allowed.
         pwd = ""
-        dlg = None
         if prompt is None:
-            dlg = ConfirmDialog(
-                parent,
-                title=title,
-                msg=lang.getstr("dialog.enter_password"),
-                ok=lang.getstr("ok"),
-                cancel=lang.getstr("cancel"),
-                bitmap=get_icon(32, "lock"),
+            return (
+                StringWithLengthOverride("No way to ask for the password", 0),
+                pwd,
             )
-            dlg.pwd_txt_ctrl = wx.TextCtrl(
-                dlg, -1, pwd, size=(320, -1), style=wx.TE_PASSWORD | wx.TE_PROCESS_ENTER
-            )
-            dlg.pwd_txt_ctrl.Bind(
-                wx.EVT_TEXT_ENTER, lambda event: dlg.EndModal(wx.ID_OK)
-            )
-            dlg.sizer3.Add(
-                dlg.pwd_txt_ctrl,
-                1,
-                # flag=wx.TOP | wx.ALIGN_LEFT, border=12)
-                flag=wx.TOP,
-                border=12,
-            )
-            dlg.ok.SetDefault()
-            dlg.sizer0.SetSizeHints(dlg)
-            dlg.sizer0.Layout()
         # Remove cached credentials
         self.kill()
         sudo_args = ["-p", "Password:", "true"]
@@ -2101,16 +1926,9 @@ class Sudo:
         msg = lang.getstr("dialog.enter_password")
         while p.isalive() and p.after == "Password:":
             # Ask for password
-            if dlg is None:
-                entered = prompt(msg)
-                cancelled = entered is None
-                pwd = entered or ""
-            else:
-                dlg.pwd_txt_ctrl.SetFocus()
-                result = dlg.ShowModal()
-                pwd = dlg.pwd_txt_ctrl.GetValue()
-                cancelled = result != wx.ID_OK
-            if cancelled:
+            entered = prompt(msg)
+            pwd = entered or ""
+            if entered is None:
                 self._terminate()
                 return False, pwd
             p.send(pwd + os.linesep)
@@ -2121,14 +1939,6 @@ class Sudo:
                 if errstr:
                     print(errstr)
                     msg = f"{errstr}\n\n{msg}"
-                if dlg is not None:
-                    dlg.message.SetLabel(msg)
-                    dlg.message.Wrap(dlg.GetSize()[0] - 32 - 12 * 2)
-                    dlg.pwd_txt_ctrl.SetValue("")
-                    dlg.sizer0.SetSizeHints(dlg)
-                    dlg.sizer0.Layout()
-        if dlg is not None:
-            dlg.Destroy()
         if p.after is wexpect.TIMEOUT:
             print("Error: sudo timed out")
             if not p.terminate(force=True):
@@ -2958,15 +2768,9 @@ def reload_black_videoluts(
 
 
 class Worker(WorkerBase):
-    """Worker class for ArgyllCMS.
+    """Worker class for ArgyllCMS."""
 
-    Args:
-        owner (wx.Frame, optional): The owner frame for dialogs. Defaults to
-            None. This is typically used to display dialogs or messages
-            related to the worker's operations.
-    """
-
-    def __init__(self, owner=None):
+    def __init__(self):
         WorkerBase.__init__(self)
         self.argyll_bin_dir = None
         self.argyll_version = [0, 0, 0]
@@ -2986,7 +2790,14 @@ class Worker(WorkerBase):
         self.send_buffer = None
         self._send_failures = 0
         self.partial_data = ""
-        self.owner = owner  # owner should be a wxFrame or similar
+        # Whether to log the interaction with the Argyll tools to a file. Set by
+        # the main window, see clear_cmd_output()
+        self.log_interaction = False
+        # Fills the measurement window with an RGB color, and returns without
+        # waiting for it. Whoever provides it has to call pattern_shown() once
+        # the color is on screen. Set by the main window, see
+        # patterngenerator_send()
+        self.show_pattern = None
         if sys.platform == "win32":
             self.pty_encoding = f"cp{windll.kernel32.GetACP():d}"
         else:
@@ -3042,10 +2853,9 @@ class Worker(WorkerBase):
         self.resume = False
         self.sudo = None
         self.auth_timestamp = 0
-        # Toolkit-neutral seam for the sudo password prompt Worker.authenticate()
-        # shows: None keeps the wx ConfirmDialog built inline in
-        # Sudo.authenticate(); the Qt port assigns a
-        # DisplayCAL.ui.worker_runner.PasswordPromptAdapter instead.
+        # Asks the user for the sudo password, see Sudo.authenticate(). Set by
+        # the windows that run commands as root
+        # (DisplayCAL.ui.worker_runner.PasswordPromptAdapter)
         self.password_prompt = None
         self.sessionlogfiles = {}
         self.triggers = ["Password:"]
@@ -3070,8 +2880,7 @@ class Worker(WorkerBase):
         self._detected_output_levels = False
         self._patterngenerators = {}
         self._prisma_owner_lock = Lock()
-        self._progress_dlgs = {}
-        self._progress_wnd = None
+        self.progress_wnd = None
         self._pwdstr = ""
         workers.append(self)
 
@@ -3384,7 +3193,7 @@ class Worker(WorkerBase):
             # For madVR and dummy display, -E is invalid
             args.append("-E")
 
-    def authenticate(self, cmd, title=APPNAME, parent=None):
+    def authenticate(self, cmd):
         """Athenticate (using sudo) for a given command.
 
         The return value will either be True (authentication successful and
@@ -3393,8 +3202,6 @@ class Worker(WorkerBase):
 
         Args:
             cmd (str): The command to authenticate for.
-            title (str): The title of the authentication dialog.
-            parent (wx.Window, optional): The parent window for the dialog.
 
         Returns:
             bool or None or Error: True if authentication was successful and
@@ -3413,11 +3220,6 @@ class Worker(WorkerBase):
                 cmd = which(ocmd)
         if not cmd or not os.path.isfile(cmd):
             return Error(lang.getstr("file.missing", ocmd))
-        # BetterWindowDisabler.disable() unconditionally touches
-        # wx.GetTopLevelWindows(), which needs a live wx.App -- under Qt-only
-        # operation (no wx.App running) this doesn't raise a catchable
-        # exception on Linux/GTK, it crashes the whole process natively.
-        _disabler = BetterWindowDisabler() if wx.GetApp() is not None else None
         result = True
         if not self.sudo:
             self.sudo = Sudo()
@@ -3431,17 +3233,7 @@ class Worker(WorkerBase):
                 # command cannot be run via sudo regardless of password (we check
                 # this with sudo -l <command>), we ask for a password.
                 print(lang.getstr("auth"))
-                progress_dlg = self._progress_wnd or getattr(
-                    wx.GetApp(), "progress_dlg", None
-                )
-                if parent is None:
-                    if progress_dlg and progress_dlg.IsShownOnScreen():
-                        parent = progress_dlg
-                    else:
-                        parent = self.owner
-                result, pwd = self.sudo.authenticate(
-                    args, title, parent, prompt=self.password_prompt
-                )
+                result, pwd = self.sudo.authenticate(args, self.password_prompt)
                 if result:
                     self.pwd = pwd
                     result = True
@@ -3451,7 +3243,6 @@ class Worker(WorkerBase):
                     result = Error(result)
             if result is True:
                 self.auth_timestamp = time()
-        del _disabler
         return result
 
     def blend_profile_blackpoint(
@@ -3773,9 +3564,6 @@ class Worker(WorkerBase):
     def measure_uniformity_producer(self):
         """Measure display device uniformity using spotread.
 
-        Toolkit-neutral extraction of wx's ``MainFrame
-        .measure_uniformity_producer``, so both bindings can share it.
-
         Returns:
             None | str | Exception: The result of the command execution, or
                 None if the command could not be found.
@@ -3915,50 +3703,6 @@ class Worker(WorkerBase):
         )
 
     @property
-    def progress_wnd(self):
-        """Return the main progress window.
-
-        Returns:
-            wx.Dialog: The main progress dialog window, or None if it is not
-                set.
-        """
-        if not self._progress_wnd and (
-            getattr(self, "progress_start_timer", None)
-            and self.progress_start_timer.IsRunning()
-        ):
-            if current_thread() != main_thread():
-                raise RuntimeError("GUI access in non-main thread!")
-            # Instantiate the progress dialog instantly on access
-            self.progress_start_timer.Notify()
-            self.progress_start_timer.Stop()
-        return self._progress_wnd
-
-    @progress_wnd.setter
-    def progress_wnd(self, progress_wnd):
-        """Set the main progress window.
-
-        Args:
-            progress_wnd (wx.Dialog): The progress dialog window to set.
-        """
-        self._progress_wnd = progress_wnd
-
-    @property
-    def progress_wnds(self):
-        """Return a list of all progress windows.
-
-        This includes the main progress dialog and any additional dialogs
-        created for subprocesses or other tasks. If a terminal window is
-        present, it is also included.
-
-        Returns:
-            list: A list of progress dialog windows.
-        """
-        progress_wnds = list(self._progress_dlgs.values())
-        if hasattr(self, "terminal"):
-            progress_wnds.append(self.terminal)
-        return progress_wnds
-
-    @property
     def pwd(self):
         """Return the password for sudo authentication.
 
@@ -4028,17 +3772,16 @@ class Worker(WorkerBase):
         overlapping screens (like separate X screens, which will usually
         have the same x, y coordinates)!
         So, oyranos-monitor can only be used if:
-        - The wx.Display count is > 1 which means NOT separate X screens
-          OR if we use the 1st screen
+        - There is more than one screen OR we use the 1st screen
         - The screens don't overlap
 
         """
-        if wx.Display.GetCount() <= 1 and display_no != 1:
+        if len(self.display_rects) <= 1 and display_no != 1:
             return False
         oyranos = True
         for display_rect_1 in self.display_rects:
             for display_rect_2 in self.display_rects:
-                if display_rect_1 is not display_rect_2 and display_rect_1.Intersects(
+                if display_rect_1 is not display_rect_2 and display_rect_1.intersects(
                     display_rect_2
                 ):
                     oyranos = False
@@ -4064,21 +3807,17 @@ class Worker(WorkerBase):
             self.is_ambient_measurement = False
 
     def _prompt_confirm(self, msg, ok=None, cancel=None, icon="dialog-information"):
-        """Show a modal confirmation and return whether the user confirmed.
+        """Ask the user for confirmation and return whether they confirmed.
 
-        Toolkit-neutral seam for the mid-measurement instrument prompts. A Qt
-        progress adapter (``DisplayCAL.ui.worker_runner.ProgressAdapter``)
-        services this through its ``confirm()`` method; the wx progress windows
-        have no such method, so the fallback builds the same wx ``ConfirmDialog``
-        the prompts used inline, preserving the existing behaviour exactly.
+        Shown by the progress window's ``confirm()`` method, which blocks the
+        measurement thread until the user has answered.
 
         Args:
             msg (str): The message to show.
             ok (str): The confirm button label. Defaults to the localized "ok".
             cancel (str): The cancel button label. Defaults to localized
                 "cancel".
-            icon (str): The icon name passed to ``get_icon`` for the wx dialog
-                and mapped by the Qt adapter.
+            icon (str): The name of the icon to show.
 
         Returns:
             bool: True if the user confirmed, False otherwise.
@@ -4087,20 +3826,7 @@ class Worker(WorkerBase):
             ok = lang.getstr("ok")
         if cancel is None:
             cancel = lang.getstr("cancel")
-        confirm = getattr(self.progress_wnd, "confirm", None)
-        if callable(confirm):
-            return confirm(msg, ok, cancel, icon)
-        dlg = ConfirmDialog(
-            self.progress_wnd,
-            msg=msg,
-            ok=ok,
-            cancel=cancel,
-            bitmap=get_icon(32, icon),
-        )
-        self.progress_wnd.dlg = dlg
-        dlg_result = dlg.ShowModal()
-        dlg.Destroy()
-        return dlg_result == wx.ID_OK
+        return self.progress_wnd.confirm(msg, ok, cancel, icon)
 
     def do_single_measurement(self):
         """Perform a single measurement, e.g. ambient light measurement."""
@@ -4316,8 +4042,7 @@ class Worker(WorkerBase):
             ):
                 # On the Mac dispcal's test window
                 # hides the cursor and steals focus
-                app_name = wx.GetApp().AppName if wx.GetApp() is not None else PYNAME
-                start_new_thread(mac_app_activate, (1, app_name))
+                start_new_thread(mac_app_activate, (1, PYNAME))
             # IMPORTANT: When making changes to the instrument on screen
             # detection, also apply them to appropriate part in Worker.exec_cmd
             if self.instrument_calibration_complete or (
@@ -4346,11 +4071,7 @@ class Worker(WorkerBase):
                 # to 1.8.3 under Mac OS X 10.11 El Capitan where skipping
                 # interactive display adjustment would botch the first
                 # reading (black).
-                # threading.Timer (not wx.CallLater) because under Qt this
-                # method runs inline on the measurement thread (no wx.App to
-                # pump a CallLater timer), so a wx.CallLater here would just
-                # never fire and the run would stall forever waiting on a
-                # keypress that's never sent.
+                # This runs on the measurement thread, so it must not block
                 timer = threading.Timer(1.5, self.instrument_on_screen_continue)
                 timer.daemon = True
                 timer.start()
@@ -4407,10 +4128,7 @@ class Worker(WorkerBase):
         """
         if (
             self.cmdname == get_argyll_utilname("spotread")
-            and (
-                self.progress_wnd is not getattr(self, "terminal", None)
-                or getattr(self.terminal, "Name", None) == "VisualWhitepointEditor"
-            )
+            and self.progress_wnd is not getattr(self, "terminal", None)
             and (
                 "Result is XYZ:" in txt
                 or "Result is Y:" in txt
@@ -4421,18 +4139,9 @@ class Worker(WorkerBase):
             )
         ):
             # Single spotread reading, we are done
-            if wx.GetApp() is not None:
-                wx.CallLater(1000, self.quit_terminate_cmd)
-            else:
-                # No wx.App (e.g. running under the Qt UI): this method runs
-                # inline on the measurement thread (see the similar comment
-                # in check_instrument_place_on_screen), so wx.CallLater would
-                # just raise "The wx.App object must be created first!"
-                # instead of scheduling anything. Use a plain threading.Timer
-                # instead.
-                timer = threading.Timer(1.0, self.quit_terminate_cmd)
-                timer.daemon = True
-                timer.start()
+            timer = threading.Timer(1.0, self.quit_terminate_cmd)
+            timer.daemon = True
+            timer.start()
 
     def get_skip_video_levels_detection(self):
         """Return True if we should skip video levels detection.
@@ -4570,21 +4279,7 @@ END_DATA
                 if not config.is_virtual_display():
                     # Could be a misconfiguration of display or graphics driver.
                     # Make the user aware.
-                    if wx.GetApp() is not None:
-                        self._detected_levels_issue_confirm_wait = True
-                        wx.CallAfter(self.detected_levels_issue_confirm)
-                        # Wait for call to return
-                        while (
-                            self._detected_levels_issue_confirm_wait
-                            and not self.subprocess_abort
-                        ):
-                            sleep(0.05)
-                    else:
-                        # No wx.App (e.g. running under the Qt UI): nothing to
-                        # marshal onto a wx main loop. detected_levels_issue_confirm's
-                        # Qt confirm3() call already blocks this thread until
-                        # the user answers, so call it directly.
-                        self.detected_levels_issue_confirm()
+                    self.detected_levels_issue_confirm()
                     if self._use_detected_video_levels is False:
                         return False
                     if self._use_detected_video_levels is None:
@@ -4613,20 +4308,7 @@ END_DATA
         msg = lang.getstr("display.levels_issue_detected")
         retry = lang.getstr("retry")
         alt = lang.getstr("fix_output_levels_using_vcgt")
-        confirm3 = getattr(self.progress_wnd, "confirm3", None)
-        if callable(confirm3):
-            # Qt path: no wx.App to build/show a wx ConfirmDialog against.
-            choice = confirm3(msg, retry, alt, lang.getstr("cancel"))
-        else:
-            dlg = ConfirmDialog(None, msg=msg, ok=retry, alt=alt, wrap=100)
-            result = dlg.ShowModal()
-            dlg.Destroy()
-            if result == wx.ID_OK:
-                choice = "retry"
-            elif result == wx.ID_CANCEL:
-                choice = "cancel"
-            else:
-                choice = "alt"
+        choice = self.progress_wnd.confirm3(msg, retry, alt, lang.getstr("cancel"))
         if choice == "retry":
             self._use_detected_video_levels = None
         elif choice == "cancel":
@@ -4634,7 +4316,6 @@ END_DATA
         else:
             # Fix output levels using calibration
             self._use_detected_video_levels = True
-        self._detected_levels_issue_confirm_wait = False
 
     def do_instrument_calibration(self, failed=False):
         """Ask user to initiate sensor calibration and execute.
@@ -4754,54 +4435,14 @@ END_DATA
             return
         self.abort_requested = True
         if confirm and getattr(self, "progress_wnd", None):
-            prev_dlg = getattr(self.progress_wnd, "dlg", None)
-            if (
-                prev_dlg
-                and prev_dlg.IsShownOnScreen()
-                and not isinstance(prev_dlg, DummyDialog)
-            ):
-                self.abort_requested = False
-                return
-            pause = not getattr(self.progress_wnd, "paused", False) and hasattr(
-                self.progress_wnd, "pause_continue_handler"
+            confirmed = self.progress_wnd.confirm(
+                lang.getstr("dialog.confirm_cancel"),
+                lang.getstr("yes"),
+                lang.getstr("no"),
+                "dialog-warning",
             )
-            if pause:
-                self.progress_wnd.pause_continue_handler(True)
-                self.pause_continue()
-            # Toolkit-neutral seam (see _prompt_confirm): a Qt progress_wnd
-            # (ProgressAdapter / _AdjustmentTerminal) services this through
-            # its own confirm() round-trip; only construct the wx
-            # ConfirmDialog directly when there's no such hook, otherwise it
-            # asserts (no running wx.App under the Qt UI).
-            confirm_fn = getattr(self.progress_wnd, "confirm", None)
-            if callable(confirm_fn):
-                confirmed = confirm_fn(
-                    lang.getstr("dialog.confirm_cancel"),
-                    lang.getstr("yes"),
-                    lang.getstr("no"),
-                    "dialog-warning",
-                )
-            else:
-                dlg = ConfirmDialog(
-                    self.progress_wnd,
-                    msg=lang.getstr("dialog.confirm_cancel"),
-                    ok=lang.getstr("yes"),
-                    cancel=lang.getstr("no"),
-                    bitmap=get_icon(32, "dialog-warning"),
-                )
-                self.progress_wnd.dlg = dlg
-                dlg_result = dlg.ShowModal()
-                if isinstance(prev_dlg, DummyDialog):
-                    self.progress_wnd.dlg = prev_dlg
-                dlg.Destroy()
-                confirmed = dlg_result == wx.ID_OK
             if not confirmed:
-                if pause:
-                    self.progress_wnd.Resume()
-                else:
-                    self.progress_wnd.keepGoing = True
-                    if hasattr(self.progress_wnd, "cancel"):
-                        self.progress_wnd.cancel.Enable()
+                self.progress_wnd.keepGoing = True
                 self.abort_requested = False
                 return
         self.patch_count = 0
@@ -4810,50 +4451,16 @@ END_DATA
         if self.use_patterngenerator or self.use_madnet_tpg:
             abortfilename = os.path.join(self.tempdir, ".abort")
             open(abortfilename, "w").close()
-        if wx.GetApp() is not None:
-            delayedresult.startWorker(
-                self.quit_terminate_consumer, self.quit_terminate_cmd
-            )
-        else:
-            # No wx.App (e.g. running under the Qt UI): wx.lib.delayedresult
-            # delivers both the result and any exception via wx.CallAfter,
-            # which asserts without a running wx.App. Run the termination on
-            # a plain thread and hand the result to the consumer directly.
-            def _run_quit_terminate_cmd():
-                try:
-                    result = self.quit_terminate_cmd()
-                except Exception as exception:
-                    result = exception
-                self.quit_terminate_consumer(_DirectResult(result))
+        threading.Thread(
+            target=self._quit_terminate, name="quit_terminate_cmd", daemon=True
+        ).start()
 
-            threading.Thread(
-                target=_run_quit_terminate_cmd,
-                name="quit_terminate_cmd",
-                daemon=True,
-            ).start()
-
-    def quit_terminate_consumer(self, delayedResult):
-        """Consumer for delayed result of subprocess termination.
-
-        Args:
-            delayedResult: Delayed result object containing the result of the
-                subprocess termination.
-        """
+    def _quit_terminate(self):
+        """Terminate the subprocess and reset the abort state accordingly."""
         try:
-            result = delayedResult.get()
-        except Exception as exception:
-            if hasattr(exception, "originalTraceback"):
-                self.log(exception.originalTraceback, fn=LOG)
-            else:
-                self.log(traceback.format_exc(), fn=LOG)
-            result = UnloggedError(safe_str(exception))
-        if isinstance(result, Exception):
-            if wx.GetApp() is not None:
-                show_result_dialog(result, getattr(self, "progress_wnd", None))
-            else:
-                # No Qt equivalent of show_result_dialog yet; at least log the
-                # error instead of crashing on the wx-only dialog.
-                self.log(f"{APPNAME}: {safe_str(result)}", fn=LOG)
+            result = self.quit_terminate_cmd()
+        except Exception:
+            self.log(traceback.format_exc(), fn=LOG)
             result = False
         thread = getattr(self, "thread", None)
         if not result or thread is None or not thread.is_alive():
@@ -4924,13 +4531,7 @@ END_DATA
         self.instrument_on_screen = True
         self.log(f"{APPNAME}: Instrument on screen")
         if not (
-            isinstance(self.progress_wnd, (UntetheredFrame, DisplayUniformityFrame))
-            # Toolkit-neutral seam: the Qt untethered/uniformity terminal
-            # proxies (DisplayCAL.ui.worker_runner._UntetheredTerminal /
-            # _UniformityTerminal) are not real UntetheredFrame /
-            # DisplayUniformityFrame instances (no wx App to build one), so
-            # they mark themselves with these duck-typed attributes instead.
-            or getattr(self.progress_wnd, "is_untethered_terminal", False)
+            getattr(self.progress_wnd, "is_untethered_terminal", False)
             or getattr(self.progress_wnd, "is_uniformity_terminal", False)
         ):
             self.safe_send(" ")
@@ -5018,14 +4619,11 @@ END_DATA
         self.send_buffer = None
         # Log interaction with Argyll tools
         if not hasattr(self, "logger") or (
-            isinstance(self.logger, DummyLogger)
-            and self.owner
-            and self.owner.Name == "mainframe"
+            self.log_interaction and isinstance(self.logger, DummyLogger)
         ):
-            if not self.owner or self.owner.Name != "mainframe":
-                self.logger = DummyLogger()
-            else:
-                self.logger = get_file_logger("interact")
+            self.logger = (
+                get_file_logger("interact") if self.log_interaction else DummyLogger()
+            )
         if (
             getattr(self, "thread", None)
             and self.thread.is_alive()
@@ -6809,7 +6407,7 @@ END_DATA
                                 display += " [PRIMARY]"
                             displays.append(display)
                             self.display_rects.append(
-                                wx.Rect(*[int(item) for item in match[0][1:]])
+                                Rect(*[int(item) for item in match[0][1:]])
                             )
                     elif arg == "-dcc[:n]":
                         # Chromecast
@@ -6926,9 +6524,7 @@ END_DATA
                         m_left, m_top, m_right, m_bottom = monitors[i]["Monitor"]
                         m_width = m_right - m_left
                         m_height = m_bottom - m_top
-                        self.display_rects[i] = wx.Rect(
-                            m_left, m_top, m_width, m_height
-                        )
+                        self.display_rects[i] = Rect(m_left, m_top, m_width, m_height)
                         is_primary = " [PRIMARY]" in display
                         display = " @ ".join(
                             [
@@ -7177,14 +6773,11 @@ END_DATA
         cmd,
         args=None,
         capture_output=False,
-        display_output=False,
         low_contrast=True,
         skip_scripts=False,
         silent=False,
-        parent=None,
         asroot=False,
         log_output=True,
-        title=APPNAME,
         shell=False,
         working_dir=None,
         dry_run=None,
@@ -7202,7 +6795,6 @@ END_DATA
             capture_output (bool): If True, swallows any output from the
                 command and sets the 'output' and 'errors' properties of the
                 Worker instance.
-            display_output (bool): Shows the log after the command.
             low_contrast (bool): If True sets low contrast shell colors while
                 the command is run.
             skip_scripts (bool): If True, skips the creation of shell scripts
@@ -7211,12 +6803,9 @@ END_DATA
                 created if it evaluates to False.
             silent (bool): If True, skips most output and also most error
                 dialogs (except unexpected failures).
-            parent (): Sets the parent window for auth dialog (if asroot is
-                True).
             asroot (bool): If True, on Linux runs the command using sudo.
             log_output (bool): If True, logs any output if capture_output is
                 also set.
-            title (str): Title for auth dialog (if asroot is True).
             shell (bool): If True, runs the command in a shell.
             working_dir (str): Working directory. If None, will be determined
                 from absulte path of last argument and last argument will be
@@ -7941,8 +7530,6 @@ BEGIN_DATA
             if not silent and dry_run:
                 if not self.lastcmdname or self.lastcmdname == cmdname:
                     print(lang.getstr("dry_run.end"))
-                if self.owner and hasattr(self.owner, "infoframe_toggle_handler"):
-                    wx.CallAfter(self.owner.infoframe_toggle_handler, show=True)
                 if use_madnet:
                     self.madtpg_disconnect()
                 return UnloggedInfo(lang.getstr("dry_run.info"))
@@ -7990,7 +7577,7 @@ BEGIN_DATA
                         if use_madnet:
                             self.madtpg_disconnect()
                         return Error("Authentication requested in non-GUI thread")
-                    result = self.authenticate(cmd, title, parent)
+                    result = self.authenticate(cmd)
                     if result is False:
                         if use_madnet:
                             self.madtpg_disconnect()
@@ -8614,15 +8201,8 @@ BEGIN_DATA
                         line = re.sub(r"^\.{4,}\s*$", "", line).strip()
                         self.output.append(line)
                     stdout.close()
-                    if len(self.output) and log_output:
-                        if not use_pty:
-                            self.log("".join(self.output).strip())
-                        if (
-                            display_output
-                            and self.owner
-                            and hasattr(self.owner, "infoframe_toggle_handler")
-                        ):
-                            wx.CallAfter(self.owner.infoframe_toggle_handler, show=True)
+                    if len(self.output) and log_output and not use_pty:
+                        self.log("".join(self.output).strip())
                     if tries > 0 and not use_pty:
                         stdout = tempfile.SpooledTemporaryFile()  # noqa: SIM115
                 if not silent and len(self.errors):
@@ -8822,59 +8402,6 @@ BEGIN_DATA
 
     def flush(self):
         """Flush the output and error streams of the worker."""
-
-    def _generic_consumer(
-        self, delayedResult, consumer, continue_next, *args, **kwargs
-    ):
-        """Generic consumer for delayed results.
-
-        Args:
-            delayedResult (DelayedResult): The delayed result to process.
-            consumer (callable): The consumer function to call with the result.
-            continue_next (bool): Whether to continue to the next step
-                after processing the result.
-            *args: Additional arguments to pass to the consumer.
-            **kwargs: Additional keyword arguments to pass to the consumer.
-
-        Raises:
-            UnloggedError: If an error occurs during processing.
-        """
-        # consumer must accept result as first arg
-        result = None
-        try:
-            result = delayedResult.get()
-        except Exception as exception:
-            if (
-                exception.__class__ is Exception
-                and exception.args
-                and exception.args[0] == "aborted"
-            ):
-                # Special case - aborted
-                result = False
-            elif isinstance(exception, (UntracedError, Info)):
-                result = exception
-            else:
-                if hasattr(exception, "originalTraceback"):
-                    self.log(exception.originalTraceback)
-                else:
-                    self.log(traceback.format_exc())
-                result = UnloggedError(safe_str(exception))
-        if self.progress_start_timer.IsRunning():
-            self.progress_start_timer.Stop()
-        self.finished = True
-        if not continue_next or isinstance(result, Exception) or not result:
-            self.stop_progress()
-        self.subprocess_abort = False
-        self.thread_abort = False
-        self.recent.clear()
-        self.lastmsg.clear()
-        if self.thread.is_alive():
-            # Consumer may check if thread is still alive. Technically
-            # it shouldn't be at that point when using CallAfter, but e.g. on
-            # OS X there seems to be overlap with the thread counting as
-            # 'alive' even though it already exited
-            self.thread.join()
-        wx.CallAfter(consumer, result, *args, **kwargs)
 
     def generate_A2B0(self, profile, clutres=None, logfile=None):
         """Generate a profile's A2B0 table (perceptual).
@@ -11300,12 +10827,10 @@ BEGIN_DATA
             if argyll_version_string == "0.0.0":
                 # Download version info
                 resp = http_request(
-                    None,
                     DOMAIN,
                     "GET",
                     "/Argyll/VERSION",
                     failure_msg=lang.getstr("update_check.fail"),
-                    silent=True,
                 )
                 if resp:
                     argyll_version_string = resp.read().strip()
@@ -11492,7 +11017,6 @@ BEGIN_DATA
                 skip_scripts=skip_scripts,
                 silent=silent,
                 asroot=getcfg("profile.install_scope") in ("l", "n"),
-                title=lang.getstr("profile.install"),
             )
             if not isinstance(result, Exception) and result:
                 self.output = ["Installed"]
@@ -11551,7 +11075,6 @@ BEGIN_DATA
                         low_contrast=False,
                         skip_scripts=skip_scripts,
                         silent=silent,
-                        title=lang.getstr("profile.install"),
                     )
                     output = list(self.output)
                     args.insert(0, "-Sl")
@@ -11566,7 +11089,6 @@ BEGIN_DATA
                         low_contrast=False,
                         skip_scripts=skip_scripts,
                         silent=silent,
-                        title=lang.getstr("profile.install"),
                     )
             else:
                 result = cmd
@@ -11762,8 +11284,6 @@ BEGIN_DATA
                     # removed, otherwise gcm-import may complain if it's
                     # a profile that was already in the database
                     sleep(3)
-        if self._progress_wnd and not getattr(self._progress_wnd, "dlg", None):
-            self._progress_wnd.dlg = DummyDialog()
         # Run gcm-import
         cmd, args = which("gcm-import"), [profile.filename]
         # gcm-import does not seem to return a useful exit code (it's always 1)
@@ -14378,64 +13898,6 @@ BEGIN_DATA
         """
         return any(not getattr(worker, "finished", True) for worker in workers)
 
-    def start_measurement(
-        self,
-        consumer: Callable,
-        apply_calibration: None | bool | str = True,
-        progress_msg: str = "",
-        resume: bool = False,
-        continue_next: bool = False,
-    ) -> None:
-        """Start a measurement and use a progress dialog for progress information.
-
-        Args:
-            consumer (callable): The consumer function to call with progress
-                updates.
-            apply_calibration (None | bool | str): If True, apply calibration
-                to the measurements. If it is None or a str value, it will
-                be passed as the `apply_calibration` argument to the
-                `measure` method.
-            progress_msg (str): Message to display in the progress dialog.
-            resume (bool): If True, resume from the last measurement point.
-            continue_next (bool): If True, continue to the next step after
-                measurement.
-        """
-        self.start(
-            consumer,
-            self.measure,
-            wkwargs={"apply_calibration": apply_calibration},
-            progress_msg=progress_msg,
-            resume=resume,
-            continue_next=continue_next,
-            pauseable=True,
-        )
-
-    def start_calibration(
-        self, consumer, remove=False, progress_msg="", resume=False, continue_next=False
-    ):
-        """Start a calibration and use a progress dialog for progress information.
-
-        Args:
-            consumer (callable): The consumer function to call with progress
-                updates.
-            remove (bool): If True, remove existing calibration before
-                starting.
-            progress_msg (str): Message to display in the progress dialog.
-            resume (bool): If True, resume from the last calibration point.
-            continue_next (bool): If True, continue to the next step after
-                calibration.
-        """
-        self.start(
-            consumer,
-            self.calibrate,
-            wkwargs={"remove": remove},
-            progress_msg=progress_msg,
-            resume=resume,
-            continue_next=continue_next,
-            interactive_frame="adjust",
-            pauseable=True,
-        )
-
     def madtpg_init(self):
         """Initialize madTPG connection."""
         if hasattr(self, "madtpg"):
@@ -14878,11 +14340,7 @@ BEGIN_DATA
             )
             or (
                 "Result is XYZ:" in txt
-                and not (
-                    isinstance(self.progress_wnd, UntetheredFrame)
-                    # See instrument_place_on_screen for this duck-typed seam.
-                    or getattr(self.progress_wnd, "is_untethered_terminal", False)
-                )
+                and not getattr(self.progress_wnd, "is_untethered_terminal", False)
             )
         ):
             if self.cmdname == get_argyll_utilname("dispcal") and self.repeat:
@@ -14893,11 +14351,7 @@ BEGIN_DATA
             else:
                 if getcfg("measurement.play_sound") and (
                     hasattr(self.progress_wnd, "sound_on_off_btn")
-                    or isinstance(self.progress_wnd, DisplayUniformityFrame)
-                    # See instrument_place_on_screen for this duck-typed seam.
                     or getattr(self.progress_wnd, "is_uniformity_terminal", False)
-                    or getattr(self.progress_wnd, "Name", None)
-                    == "VisualWhitepointEditor"
                 ):
                     self.commit_sound.safe_play()
                 if hasattr(self.progress_wnd, "animbmp"):
@@ -15002,6 +14456,10 @@ BEGIN_DATA
         """
         return self._patterngenerators
 
+    def pattern_shown(self):
+        """Go on measuring, the color sent with ``show_pattern()`` is on screen."""
+        self._patterngenerator_wait = False
+
     def patterngenerator_send(
         self, rgb, bgrgb=None, raise_exceptions=False, increase_sent_count=True
     ):
@@ -15049,8 +14507,11 @@ BEGIN_DATA
             # Preliminary Wayland support. This still needs a lot
             # of work as Argyll doesn't support Wayland natively yet,
             # so we use virtual display to drive our own patch window.
+            if self.show_pattern is None:
+                self.log(f"{APPNAME}: Warning - no window to show the RGB color")
+                return
             self._patterngenerator_wait = True
-            wx.CallAfter(self.owner.measureframe.show_rgb, rgb)
+            self.show_pattern(rgb)
             # Wait for call to return
             while self._patterngenerator_wait and not self.subprocess_abort:
                 sleep(0.001)
@@ -15814,11 +15275,7 @@ BEGIN_DATA
             args += parse_argument_string(getcfg("extra_args.dispread"))
         self.options_dispread = list(args)
         cgats = self.ensure_patch_sequence(inoutfile + ".ti1")
-        if getattr(self, "terminal", None) and (
-            isinstance(self.terminal, UntetheredFrame)
-            # See instrument_place_on_screen for this duck-typed seam.
-            or getattr(self.terminal, "is_untethered_terminal", False)
-        ):
+        if getattr(getattr(self, "terminal", None), "is_untethered_terminal", False):
             result = self.set_terminal_cgats(cgats)
             if isinstance(result, Exception):
                 return result, None
@@ -16030,237 +15487,6 @@ BEGIN_DATA
         args.append(inoutfile)
         return cmd, args
 
-    def progress_handler(self, event):
-        """Handle progress dialog updates and react to Argyll CMS command output."""
-        if getattr(self, "subprocess_abort", False) or getattr(
-            self, "thread_abort", False
-        ):
-            self.progress_wnd.Pulse(lang.getstr("aborting"))
-            return
-        percentage = None
-        msg = self.recent.read(FilteredStream.triggers)
-        lastmsg = self.lastmsg.read(FilteredStream.triggers).strip()
-        warning = r"\D+: Warning -.*"
-        msg = re.sub(warning, "", msg)
-        lastmsg = re.sub(warning, "", lastmsg)
-        # Filter for '=' so that 1% reading during calibration check
-        # measurements doesn't trigger swapping from the interactive adjustment
-        # to the progress window
-        if re.match(r"\s*\d+%\s*(?:[^=]+)?$", lastmsg):
-            # colprof, download progress
-            with contextlib.suppress(ValueError):
-                percentage = int(self.lastmsg.read().split("%")[0])
-        elif re.match(r"Patch \d+ of \d+", lastmsg, re.I):
-            # dispcal/dispread
-            components = lastmsg.split()
-            try:
-                start = float(components[1])
-                end = float(components[3])
-            except ValueError:
-                pass
-            else:
-                percentage = max(start - 1, 0) / end * 100
-        elif re.match(r"Added \d+/\d+", lastmsg, re.I):
-            # targen
-            components = lastmsg.lower().replace("added ", "").split("/")
-            try:
-                start = float(components[0])
-                end = float(components[1])
-            except ValueError:
-                pass
-            else:
-                percentage = start / end * 100
-        else:
-            iteration = re.search(r"It (\d+):", msg)
-            if iteration:
-                # targen
-                try:
-                    start = float(iteration.groups()[0])
-                except ValueError:
-                    pass
-                else:
-                    end = 20
-                    percentage = min(start, 20.0) / end * 100
-                    lastmsg = ""
-        if (
-            percentage is not None
-            and time() > self.starttime + 3
-            and self.progress_wnd is getattr(self, "terminal", None)
-            and not self._detecting_video_levels
-            and not getattr(getattr(self, "terminal", None), "is_measuring", False)
-        ):
-            # We no longer need keyboard interaction, switch over to
-            # progress dialog
-            wx.CallAfter(self.swap_progress_wnds)
-        self.set_progress_type()
-        if (
-            getattr(self.progress_wnd, "original_msg", None)
-            and msg != self.progress_wnd.original_msg
-        ):
-            # UGLY HACK: This 'print' call fixes a GTK assertion and
-            # segfault under Arch Linux when setting the window title.
-            # This has a chance of throwing a IOError: [Errno 9] Bad file
-            # descriptor under Windows, so check for wxGTK
-            if "__WXGTK__" in wx.PlatformInfo:
-                print("")
-            self.progress_wnd.SetTitle(self.progress_wnd.original_msg)
-            self.progress_wnd.original_msg = None
-        if percentage is not None:
-            if (
-                "Setting up the instrument" in msg
-                or "Commencing device calibration" in msg
-                or "Commencing display calibration" in msg
-                or "Calibration complete" in msg
-            ):
-                self.recent.clear()
-                msg = ""
-            keepGoing, skip = self.progress_wnd.UpdateProgress(
-                max(min(percentage, 100), 0), msg + "\n" + lastmsg
-            )
-        elif re.match(r"\d+(?:\.\d+)? (?:[KM]iB)", lastmsg, re.I):
-            keepGoing, skip = self.progress_wnd.Pulse(f"{msg}\n{lastmsg}")
-        elif getattr(self.progress_wnd, "lastmsg", "") == msg or not msg:
-            keepGoing, skip = self.progress_wnd.Pulse()
-        else:
-            if "Setting up the instrument" in lastmsg:
-                msg = lang.getstr("instrument.initializing")
-            elif "Created web server at" in msg:
-                webserver = re.search(r"(http\:\/\/[^']+)", msg)
-                if webserver:
-                    msg = lang.getstr("webserver.waiting") + " " + webserver.groups()[0]
-            keepGoing, skip = self.progress_wnd.Pulse(msg)
-        self.pause_continue()
-        if hasattr(self.progress_wnd, "pause_continue"):
-            if "read stopped at user request!" in lastmsg:
-                self.progress_wnd.pause_continue.Enable()
-            if self.progress_wnd.pause_continue.IsShown() != self.pauseable:
-                self.progress_wnd.pause_continue.Show(self.pauseable)
-                self.progress_wnd.Layout()
-        if not keepGoing and not getattr(self, "abort_requested", False):
-            # Only confirm abort if we are not currently doing interactive
-            # display adjustment
-            self.abort_subprocess(
-                not isinstance(self._progress_wnd, DisplayAdjustmentFrame)
-            )
-        if self.finished is True:
-            return
-        if (
-            self.progress_wnd.IsShownOnScreen()
-            and not self.progress_wnd.IsActive()
-            and (
-                not getattr(self.progress_wnd, "dlg", None)
-                or not self.progress_wnd.dlg.IsShownOnScreen()
-            )
-            and wx.GetApp().GetTopWindow()
-            and wx.GetApp().GetTopWindow().IsShownOnScreen()
-            and (
-                wx.GetApp().IsActive()
-                or (sys.platform == "darwin" and not self.activated)
-            )
-        ):
-            for window in list(wx.GetTopLevelWindows()):
-                if (
-                    window
-                    and window is not self.progress_wnd
-                    and isinstance(window, wx.Dialog)
-                    and window.IsShownOnScreen()
-                ):
-                    return
-            self.activated = True
-            self.progress_wnd.Raise()
-
-    def progress_dlg_start(
-        self, progress_title="", progress_msg="", parent=None, resume=False, fancy=True
-    ):
-        """Start a progress dialog, replacing existing one if present."""
-        if self._progress_wnd and self.progress_wnd is getattr(self, "terminal", None):
-            self.terminal.stop_timer()
-            self.terminal.Hide()
-        if self.finished is True:
-            return
-        fancy = fancy and getcfg("use_fancy_progress")
-        if (
-            resume
-            and self._progress_wnd
-            and self._progress_wnd in list(self._progress_dlgs.values())
-        ):
-            progress_wnd = self._progress_wnd
-        else:
-            key = (
-                self.show_remaining_time,
-                self.cancelable,
-                fancy,
-                parent,
-                parent and parent.IsShownOnScreen(),
-            )
-            progress_wnd = self._progress_dlgs.get(key)
-        if progress_wnd:
-            if self._progress_wnd is not progress_wnd:
-                self.progress_wnd = progress_wnd
-            # UGLY HACK: This 'print' call fixes a GTK assertion and
-            # segfault under Arch Linux when setting the window title
-            # This has a chance of throwing a IOError: [Errno 9] Bad file
-            # descriptor under Windows, so check for wxGTK
-            if "__WXGTK__" in wx.PlatformInfo:
-                print("")
-            self.progress_wnd.SetTitle(progress_title)
-            if not resume or not self.progress_wnd.IsShown():
-                self.progress_wnd.reset()
-            self.progress_wnd.Pulse(progress_msg)
-            if hasattr(self.progress_wnd, "pause_continue"):
-                self.progress_wnd.pause_continue.Show(self.pauseable)
-                self.progress_wnd.Layout()
-            self.progress_wnd.Resume()
-            if not self.progress_wnd.IsShownOnScreen():
-                self.progress_wnd.place()
-                self.progress_wnd.Show()
-        else:
-            style = wx.PD_SMOOTH | wx.PD_ELAPSED_TIME
-            if self.show_remaining_time:
-                style |= wx.PD_REMAINING_TIME
-            if self.cancelable:
-                style |= wx.PD_CAN_ABORT
-            # Set maximum to 101 to prevent the 'cancel' changing to 'close'
-            # when 100 is reached
-            self._progress_dlgs[key] = ProgressDialog(
-                progress_title,
-                progress_msg,
-                maximum=101,
-                parent=parent,
-                handler=self.progress_handler,
-                keyhandler=self.terminal_key_handler,
-                pauseable=self.pauseable,
-                style=style,
-                start_timer=False,
-                fancy=fancy,
-            )
-            self.progress_wnd = self._progress_dlgs[key]
-        self.set_progress_type()
-        if not self.progress_wnd.timer.IsRunning():
-            self.progress_wnd.start_timer()
-        self.progress_wnd.original_msg = progress_msg
-
-    def set_progress_type(self):
-        """Set progress type for fancy progress dialog."""
-        if hasattr(self.progress_wnd, "progress_type"):
-            if self.pauseable or getattr(self, "interactive_frame", "") in (
-                "ambient",
-                "luminance",
-            ):
-                # If pauseable, we assume it's a measurement
-                progress_type = 1  # Measuring
-            elif self.cmdname == get_argyll_utilname("targen"):
-                progress_type = 2  # Generating test patches
-            else:
-                progress_type = 0  # Processing
-            if self.progress_wnd.progress_type != progress_type:
-                if self.progress_wnd.timer.IsRunning():
-                    # Fade-out current progress type, fade-in new one
-                    self.progress_wnd.set_progress_type(progress_type)
-                else:
-                    # Not yet running, just set initial progress type
-                    self.progress_wnd.progress_type = progress_type
-
     def _get_abort_timeout(self, subprocess):
         """Return how long to wait for an aborted subprocess to exit by itself.
 
@@ -16381,17 +15607,13 @@ BEGIN_DATA
         # If running wexpect.spawn in a thread under Windows, writing to
         # sys.stdout from another thread can fail sporadically with IOError 9
         # 'Bad file descriptor', so don't use sys.stdout
-        # Careful: Python 2.5 Producer objects don't have a name attribute
         # self.thread may be present but None (e.g. the Qt UI clears it once
         # its producer thread finishes), so check for None, not just presence.
         thread = getattr(self, "thread", None)
         if (
             thread is not None
             and thread.is_alive()
-            and (
-                not hasattr(current_thread(), "name")
-                or current_thread().name != thread.name
-            )
+            and current_thread().name != thread.name
         ):
             logfn = LOG
         else:
@@ -16466,24 +15688,13 @@ BEGIN_DATA
             #    happen if we design our result consumer correctly to handle
             #    this particular case, but we need to make sure the user can
             #    close the progress window in case we mess up.
-            have_wx_app = wx.GetApp() is not None
             if thread is not None and not thread.is_alive():
-                if have_wx_app:
-                    wx.CallAfter(self.stop_progress)
-                else:
-                    # No wx.App (e.g. running under the Qt UI): nothing to
-                    # marshal onto a wx main loop, so call directly.
-                    self.stop_progress()
+                self.stop_progress()
             if subprocess_isalive and (thread is None or not thread.is_alive()):
                 # If the producer is still running, exec_cmd() stops waiting for
                 # the subprocess and returns this message as error instead.
                 message = self._get_unkillable_message()
-                if have_wx_app:
-                    wx.CallAfter(show_result_dialog, Warning(message), self.owner)
-                else:
-                    # No Qt equivalent of show_result_dialog yet; at least log
-                    # the warning instead of crashing on the wx-only dialog.
-                    self.log(f"{APPNAME}: {message}", fn=logfn)
+                self.log(f"{APPNAME}: {message}", fn=logfn)
         if self.patterngenerator:
             self.patterngenerator.listening = False
         return not subprocess_isalive
@@ -16857,18 +16068,14 @@ BEGIN_DATA
         *,
         interactive_frame="",
         pauseable=False,
-        cancelable=True,
-        show_remaining_time=True,
-        fancy=True,
         resume=False,
     ):
         """Reset the per-run state a worker operation needs before it starts.
 
-        Toolkit-neutral seam shared by the wx ``start()`` entry point and the
-        Qt ``WorkerRunController`` / ``AdjustmentController``
-        (``DisplayCAL.ui.worker_runner``). ``Worker.__init__`` does not set
-        most of this - it's only ever been initialized here - so a caller
-        that skips this method leaves attributes like
+        Called by the controllers in ``DisplayCAL.ui.worker_runner``.
+        ``Worker.__init__`` does not set most of this - it's only ever been
+        initialized here - so a caller that skips this method leaves
+        attributes like
         ``instrument_calibration_complete`` unset. ``parse()`` (called for
         every line of Argyll output) reads that attribute unconditionally on
         its first call, so a run started without this raises
@@ -16878,20 +16085,12 @@ BEGIN_DATA
         nothing ever sends.
 
         Args:
-            interactive_frame (str or wx.TopLevelWindow): Type of
-                interactive window, or a wx.TopLevelWindow instance for wx
-                callers. Qt callers pass "", "adjust", "untethered" or
-                "uniformity".
+            interactive_frame (str): Type of interactive window: "", "adjust",
+                "untethered", "uniformity", "ambient" or "luminance".
             pauseable (bool): Is the operation pauseable?
-            cancelable (bool): Is the operation cancelable?
-            show_remaining_time (bool): Show remaining time in the progress
-                dialog (wx only).
-            fancy (bool): Use fancy progress dialog with throbber & sound
-                (wx only).
             resume (bool): Resume previous progress (keeps
                 ``instrument_on_screen`` instead of resetting it).
         """
-        self.activated = False
         self.cmdname = None
         self.cmdrun = False
         self.finished = False
@@ -16902,278 +16101,22 @@ BEGIN_DATA
         self.instrument_place_on_screen_msg = False
         self.instrument_sensor_position_msg = False
         self.interactive_frame = interactive_frame
-        self.is_single_measurement = interactive_frame in {"ambient", "luminance"} or (
-            isinstance(interactive_frame, wx.TopLevelWindow)
-            and interactive_frame.Name == "VisualWhitepointEditor"
-        )
+        self.is_single_measurement = interactive_frame in {"ambient", "luminance"}
         self.is_ambient_measurement = interactive_frame == "ambient"
         self.lastcmdname = None
         self.pauseable = pauseable
         self.paused = False
-        self.cancelable = cancelable
-        self.show_remaining_time = show_remaining_time
-        self.fancy = fancy
         self.resume = resume
         self.subprocess_abort = False
         self.abort_requested = False
         self.starttime = time()
         self.thread_abort = False
 
-    def start(
-        self,
-        consumer,
-        producer,
-        cargs=(),
-        ckwargs=None,
-        wargs=(),
-        wkwargs=None,
-        progress_title=APPNAME,
-        progress_msg="",
-        parent=None,
-        progress_start=100,
-        resume=False,
-        continue_next=False,
-        stop_timers=True,
-        interactive_frame="",
-        pauseable=False,
-        cancelable=True,
-        show_remaining_time=True,
-        fancy=True,
-    ):
-        """Start a worker process with a progress dialog.
-
-        Args:
-            consumer (callable): Consumer function to handle results.
-            producer (callable): Producer function to run in a separate thread.
-            cargs (tuple): Arguments for the consumer function.
-            ckwargs (dict): Keyword arguments for the consumer function.
-            wargs (tuple): Arguments for the producer function.
-            wkwargs (dict): Keyword arguments for the producer function.
-            progress_title (str): Title for the progress dialog. Defaults to
-                '{APPNAME}'.
-            progress_msg (str): Message for the progress dialog. Defaults to ''.
-            parent (wx.Window): Parent window for the progress dialog.
-            progress_start (int): Delay before showing the progress dialog (ms).
-            resume (bool): Resume previous progress dialog (elapsed time etc).
-            continue_next (bool): Do not hide progress dialog after producer
-                finishes.
-            stop_timers (bool): Stop the timers on the owner window if True.
-            interactive_frame (str or wx.TopLevelWindow): Type of interactive
-                window or a wx.TopLevelWindow instance.
-            pauseable (bool): Is the operation pauseable? Show pause button on
-                the progress dialog.
-            cancelable (bool): Is the operation cancelable? Show cancel button
-                on the progress dialog.
-            show_remaining_time (bool): Show remaining time in the progress
-                dialog.
-            fancy (bool): Use fancy progress dialog with animated throbber &
-                sound effects.
-
-        Returns:
-            None: If the worker thread is already running.
-            bool: True if the worker thread was started successfully,
-        """
-        # The following statement is super hacky, I didn't want to use it but the
-        # original developer wanted to add the ``appname`` into the docstring
-        # programmatically. So, I think this is the best but hacky way to do it.
-        self.start.__func__.__doc__ = f"""Start a worker process.
-
-        Also show a progress dialog while the process is running.
-
-        consumer            consumer function.
-        producer            producer function.
-        cargs               consumer arguments.
-        ckwargs             consumer keyword arguments.
-        wargs               producer arguments.
-        wkwargs             producer keyword arguments.
-        progress_title      progress dialog title. Defaults to '{APPNAME}'.
-        progress_msg        progress dialog message. Defaults to ''.
-        progress_start      show progress dialog after delay (ms).
-        resume              resume previous progress dialog (elapsed time etc).
-        continue_next       do not hide progress dialog after producer finishes.
-        stop_timers         stop the timers on the owner window if True
-        interactive_frame   "" or "uniformity" (selects the type of
-                            interactive window)
-        pauseable           Is the operation pauseable? (show pause button on
-                            progress dialog)
-        cancelable          Is the operation cancelable? (show cancel button on
-                            progress dialog)
-        fancy               Use fancy progress dialog with animated throbber &
-                            sound fx
-        """
-        if ckwargs is None:
-            ckwargs = {}
-        if wkwargs is None:
-            wkwargs = {}
-        while self.is_working():
-            sleep(0.25)  # wait until previous worker thread finishes
-        if hasattr(self.owner, "stop_timers") and stop_timers:
-            self.owner.stop_timers()
-        if not parent:
-            parent = self.owner
-        progress_start = max(progress_start, 1)  # Can't be zero!
-        self._init_run_state(
-            interactive_frame=interactive_frame,
-            pauseable=pauseable,
-            cancelable=cancelable,
-            show_remaining_time=show_remaining_time,
-            fancy=fancy,
-            resume=resume,
-        )
-        if (
-            fancy
-            and (
-                not self.interactive
-                or interactive_frame not in ("uniformity", "untethered")
-            )
-            and not isinstance(interactive_frame, wx.TopLevelWindow)
-        ):
-            # Pre-init progress dialog bitmaps
-            ProgressDialog.get_bitmaps(0)
-            ProgressDialog.get_bitmaps(1)
-        if self.interactive:
-            self.progress_start_timer = wx.Timer()
-            if progress_msg and progress_title == APPNAME:
-                progress_title = progress_msg
-            if (
-                config.get_display_name() == "Untethered"
-                and interactive_frame != "uniformity"
-            ):
-                interactive_frame = "untethered"
-            if interactive_frame == "adjust":
-                windowclass = DisplayAdjustmentFrame
-            elif interactive_frame == "uniformity":
-                windowclass = DisplayUniformityFrame
-            elif interactive_frame == "untethered":
-                windowclass = UntetheredFrame
-            else:
-                windowclass = SimpleTerminal
-            if getattr(self, "terminal", None) and isinstance(
-                self.terminal, windowclass
-            ):
-                self.progress_wnd = self.terminal
-                if not resume:
-                    if isinstance(self.progress_wnd, SimpleTerminal):
-                        self.progress_wnd.console.SetValue("")
-                    elif isinstance(
-                        self.progress_wnd,
-                        (
-                            DisplayAdjustmentFrame,
-                            DisplayUniformityFrame,
-                            UntetheredFrame,
-                        ),
-                    ):
-                        self.progress_wnd.reset()
-                self.progress_wnd.stop_timer()
-                self.progress_wnd.Resume()
-                self.progress_wnd.start_timer()
-                # UGLY HACK: This 'print' call fixes a GTK assertion and
-                # segfault under Arch Linux when setting the window title
-                print("")
-                if isinstance(self.progress_wnd, SimpleTerminal):
-                    self.progress_wnd.SetTitle(progress_title)
-                self.progress_wnd.Show()
-                if resume and isinstance(self.progress_wnd, SimpleTerminal):
-                    self.progress_wnd.console.ScrollLines(
-                        self.progress_wnd.console.GetNumberOfLines()
-                    )
-            else:
-                if getattr(self, "terminal", None):
-                    # Destroy the wx object so the decref'd python object can
-                    # be garbage collected
-                    self.terminal.Destroy()
-                if interactive_frame == "adjust":
-                    self.terminal = DisplayAdjustmentFrame(
-                        parent,
-                        handler=self.progress_handler,
-                        keyhandler=self.terminal_key_handler,
-                    )
-                elif interactive_frame == "uniformity":
-                    self.terminal = DisplayUniformityFrame(
-                        parent,
-                        handler=self.progress_handler,
-                        keyhandler=self.terminal_key_handler,
-                    )
-                elif interactive_frame == "untethered":
-                    self.terminal = UntetheredFrame(
-                        parent,
-                        handler=self.progress_handler,
-                        keyhandler=self.terminal_key_handler,
-                    )
-                elif isinstance(interactive_frame, wx.TopLevelWindow):
-                    self.terminal = interactive_frame
-                else:
-                    self.terminal = SimpleTerminal(
-                        parent,
-                        title=progress_title,
-                        handler=self.progress_handler,
-                        keyhandler=self.terminal_key_handler,
-                    )
-                if getattr(self.terminal, "worker", self) is not self:
-                    print(
-                        "DEBUG: In worker.Worker.start: worker.Worker()."
-                        "terminal.worker is not self! This is probably a"
-                        "bug."
-                    )
-                self.terminal.worker = self
-                self.progress_wnd = self.terminal
-        else:
-            if not progress_msg:
-                progress_msg = lang.getstr("please_wait")
-            # Show the progress dialog after a delay
-            self.progress_start_timer = BetterCallLater(
-                progress_start,
-                self.progress_dlg_start,
-                progress_title,
-                progress_msg,
-                parent,
-                resume,
-                fancy,
-            )
-        if not hasattr(self, "_disabler"):
-            skip = self.progress_wnds
-            if self.owner and hasattr(self.owner, "measureframe"):
-                skip.append(self.owner.measureframe)
-            self._disabler = BetterWindowDisabler(skip)
-        # Can't use startWorker because we may need access to self.thread from
-        # within thread, and startWorker does not return before the actual
-        # thread starts running
-        jobID = None
-        sender = delayedresult.SenderCallAfter(
-            self._generic_consumer,
-            jobID,
-            args=[consumer, continue_next, *list(cargs)],
-            kwargs=ckwargs,
-        )
-        self.thread = delayedresult.Producer(
-            sender,
-            Producer(self, producer, continue_next),
-            args=wargs,
-            kwargs=wkwargs,
-            name=jobID,
-            group=None,
-            daemon=False,
-            senderArg=None,
-            sendReturn=True,
-        )
-
-        self.thread.start()
-        return True
-
     def stop_progress(self):
         """Stop the progress dialog and clean up."""
-        if hasattr(self, "_disabler"):
-            del self._disabler
         if getattr(self, "progress_wnd", False):
-            if getattr(self.progress_wnd, "dlg", None):
-                if self.progress_wnd.dlg.IsShownOnScreen():
-                    self.progress_wnd.dlg.EndModal(wx.ID_CANCEL)
-                self.progress_wnd.dlg = None
             self.progress_wnd.stop_timer()
-            if getattr(self.progress_wnd, "Name", None) == "VisualWhitepointEditor":
-                self.progress_wnd.Close()
-            else:
-                self.progress_wnd.Hide()
+            self.progress_wnd.Hide()
             self.subprocess_abort = False
             self.thread_abort = False
             self.interactive = False
@@ -17197,39 +16140,6 @@ BEGIN_DATA
                     else:
                         iface_dict["cookie"] = None
                         self.log(f"{APPNAME}: Uninhibited {bus_name}")
-
-    def swap_progress_wnds(self):
-        """Swap the current interactive window with a progress dialog."""
-        parent = self.terminal.GetParent()
-        if isinstance(self.terminal, DisplayAdjustmentFrame):
-            title = lang.getstr("calibration")
-        else:
-            title = self.terminal.GetTitle()
-        self.progress_dlg_start(title, "", parent, self.resume, self.fancy)
-
-    def terminal_key_handler(self, event):
-        """Key handler for the interactive window or progress dialog.
-
-        Args:
-            event (wx.Event): The key event to handle.
-        """
-        keycode = None
-        if event.GetEventType() in (wx.EVT_CHAR_HOOK.typeId, wx.EVT_KEY_DOWN.typeId):
-            keycode = event.GetKeyCode()
-        elif event.GetEventType() == wx.EVT_MENU.typeId:
-            keycode = self.progress_wnd.id_to_keycode.get(event.GetId())
-        if (
-            keycode is not None
-            and getattr(self, "subprocess", None)
-            and hasattr(self.subprocess, "send")
-        ):
-            keycode = keycodes.get(keycode, keycode)
-            if keycode in (ord("\x1b"), ord("8"), ord("Q"), ord("q")):
-                # exit
-                self.abort_subprocess(True)
-                return
-            with contextlib.suppress(Exception):
-                self.safe_send(chr(keycode))
 
     def calculate_gamut(
         self,
@@ -18093,9 +17003,9 @@ BEGIN_DATA
             if not isinstance(exception, (TypeError, ValueError)) or isinstance(
                 exception, UnicodeError
             ):
-                handle_error(exception, self.owner)
+                handle_error(exception)
             else:
-                show_result_dialog(exception, self.owner)
+                show_error_dialog(exception, str(exception))
         return ti1, ti3_ref, gray
 
     def ti1_lookup_to_ti3(
@@ -19603,15 +18513,7 @@ BEGIN_DATA
         if isinstance(txt, bytes):
             txt = txt.decode()
 
-        if wx.GetApp() is not None:
-            wx.CallAfter(self.audio_visual_feedback, txt)
-        else:
-            # No wx.App (e.g. running under the Qt UI): nothing to marshal
-            # onto a wx main loop, so call directly. audio_visual_feedback
-            # only touches progress_wnd via hasattr/getattr and plays sounds
-            # through the toolkit-independent Sound.safe_play(), both safe
-            # off the GUI thread.
-            self.audio_visual_feedback(txt)
+        self.audio_visual_feedback(txt)
         if getattr(self, "measure_cmd", None):
             # i1 Pro, Spyders: Instrument Type
             # i1D3: Product Name
@@ -19769,12 +18671,7 @@ BEGIN_DATA
                 else:
                     self.madtpg.set_progress_bar_pos(start, end)
         # Parse
-        if wx.GetApp() is not None:
-            wx.CallAfter(self.parse, txt)
-        else:
-            # No wx.App (e.g. running under the Qt UI): call directly, same
-            # as the audio_visual_feedback dispatch above.
-            self.parse(txt)
+        self.parse(txt)
 
     @property
     def _use_patternwindow(self):

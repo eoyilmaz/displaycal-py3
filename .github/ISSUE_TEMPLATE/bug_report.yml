@@ -40,12 +40,11 @@ body:
     attributes:
       label: User interface
       description: >
-        Which user interface were you using? The Qt user interface is turned on under
-        `Options` -> `Advanced` -> `Use Qt user interface (experimental)`.
-        If you're not sure, it's the default wxPython one.
+        Which user interface were you using? DisplayCAL 4.0 and newer only have the
+        Qt one, older versions also have a wxPython one.
       options:
-        - wxPython (default)
         - Qt
+        - wxPython (3.x only)
         - Both
     validations:
       required: true

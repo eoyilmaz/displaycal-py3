@@ -103,3 +103,23 @@ def test_message_handler_forgets_format_before_closing_connection():
     host.message_handler(conn, ("127.0.0.1", 1234))
 
     conn.close.assert_called_once()
+
+
+def test_restore_defaults_resets_every_given_prefix(conn):
+    """restore-defaults resets the options of every prefix, not just the first."""
+    responseformats[conn] = "plain"
+    host = _Host(conn)
+    host.get_app_state = lambda file_format: "idle"
+    defaults = {"gamap_a": 1, "measure_b": 2, "other_c": 3}
+
+    with (
+        mock.patch.object(scripting, "DEFAULTS", defaults),
+        mock.patch.object(scripting, "setcfg") as setcfg,
+    ):
+        host.finish_processing(["restore-defaults", "gamap_", "measure_"], conn, "now")
+
+    assert sorted(call.args for call in setcfg.call_args_list) == [
+        ("gamap_a", None),
+        ("measure_b", None),
+    ]
+    conn.sendall.assert_called_once_with(b"ok\x04")

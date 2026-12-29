@@ -21,7 +21,6 @@ VERSION_MAC = None
 VERSION_SRC = None
 VERSION_TUPLE = None
 VERSION_WIN = None
-WX_MINVERSION = None
 APPSTREAM_ID = None
 
 
@@ -31,7 +30,7 @@ def load() -> None:
     global DOMAIN, PY_MAXVERSION, PY_MINVERSION
     global VERSION_STRING, VERSION_LIN, VERSION_MAC
     global VERSION_SRC, VERSION_TUPLE, VERSION_WIN
-    global WX_MINVERSION, APPSTREAM_ID
+    global APPSTREAM_ID
 
     from textwrap import fill
 
@@ -54,7 +53,6 @@ def load() -> None:
         VERSION_STRING,
         VERSION_TUPLE,
         VERSION_WIN,
-        WX_MINVERSION,
     )
 
     LONG_DESCRIPTION = fill(LONG_DESCRIPTION)

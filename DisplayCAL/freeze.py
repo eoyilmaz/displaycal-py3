@@ -411,7 +411,7 @@ def _collect_data_files(
                 and dname in ("16x16", "32x32", "48x48", largest_iconbundle_icon_size)
             ):
                 # In addition to UI element icons, we also need all the app
-                # icons we use in get_icon_bundle under macOS/Windows,
+                # icons the windows use under macOS/Windows,
                 # otherwise they wouldn't be included (under Linux, these
                 # are included for installation to the system-wide icon
                 # theme location instead)
@@ -610,7 +610,7 @@ def _build_py2exe_options(dist_dir: str, debug: bool) -> dict:
             # guards against any submodule pulled in dynamically at runtime
             # rather than via a literal import.
             "packages": ["PySide6", "shiboken6", "qtpy", f"{NAME}.ui"],
-            "bundle_files": 3,  # if wx.VERSION >= (2, 8, 10, 1) else 1,
+            "bundle_files": 3,
             "compressed": 1,
             "optimize": 0,  # 0 = don't optimize (generate .pyc)
             # 1 = normal optimization (like python -O)

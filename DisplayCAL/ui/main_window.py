@@ -1265,6 +1265,10 @@ class MainWindow(BaseWindow):
     #: public so other layers (and tests) can observe committed runs.
     measurement_requested = Signal(object)
 
+    #: Emitted from the measurement thread with the RGB color that the measure
+    #: frame has to show, when it is used as pattern window (``Worker.show_pattern``).
+    _pattern_requested = Signal(object)
+
     #: Delay before a staged measurement driver runs, letting the display settle
     #: (the wx ``call_pending_function`` 100 ms ``CallLater``).
     _pending_delay_ms = 100
@@ -1286,6 +1290,7 @@ class MainWindow(BaseWindow):
         )
         adopted_worker = worker is not None
         self.worker = worker if worker is not None else Worker()
+        self.worker.log_interaction = True
         self.flow = MeasurementFlow()
         #: Guards config-writing handlers while controls are repopulated.
         self._updating = False
@@ -9785,6 +9790,11 @@ class MainWindow(BaseWindow):
             self.measureframe.measure_requested.connect(self.call_pending_function)
             self.measureframe.close_guard = self._measureframe_close_guard
             self.measureframe.frame_closed.connect(self._on_measureframe_closed)
+            self._pattern_requested.connect(
+                self.measureframe.show_rgb, Qt.QueuedConnection
+            )
+            self.measureframe.pattern_shown.connect(self.worker.pattern_shown)
+            self.worker.show_pattern = self._pattern_requested.emit
 
     def _measureframe_close_guard(self) -> bool:
         """Veto a user-initiated measure-frame close while the worker runs.
@@ -10804,11 +10814,6 @@ class MainWindow(BaseWindow):
             low_contrast=False,
             skip_scripts=True,
             silent=silent,
-            title=lang.getstr(
-                "calibration.load_from_display_profile"
-                if path is True
-                else "calibration.load_from_cal_or_profile"
-            ),
         )
 
     def _import_session_archive(self, path: str) -> None:

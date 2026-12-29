@@ -379,9 +379,11 @@ def restore_defaults(
 
 
 #: dispcal option letter -> ``main_settings`` setter taking just ``option``.
-#: The "d" (display number) and "X"/"E" options are intentionally excluded,
-#: see module docstring; "k", "V", "YA", "H", "F" need a constant or extra
-#: argument instead of ``option`` itself and are handled inline below.
+#: The "d" (display number) and "E" options are intentionally excluded, see
+#: module docstring; "X" also needs the path of the loaded file and is handled
+#: by ``_restore_colorimeter_correction``; "k", "V", "YA", "H", "F" need a
+#: constant or extra argument instead of ``option`` itself and are handled
+#: inline below.
 _DISPCAL_OPTION_SETTERS = {
     "m": main_settings.set_interactive_display_adjustment_config_with_option,
     "q": main_settings.set_calibration_quality_config_with_option,

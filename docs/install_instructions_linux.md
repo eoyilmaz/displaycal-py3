@@ -200,3 +200,29 @@ This should install DisplayCAL. To run the UI:
 ```shell
 displaycal
 ```
+
+Build Without Network Access (For Packagers)
+--------------------------------------------
+
+`python -m build` creates a temporary virtual environment and downloads the build
+requirements into it. That fails if the build can't access the network, for example on
+Flathub or in a distribution's build system. Use `--no-isolation` to build with the
+packages that are already installed:
+
+```shell
+python -m build --wheel --no-isolation
+pip install --no-build-isolation --no-deps dist/displaycal-*.whl
+```
+
+Install these before the build:
+
+* `build`
+* The build requirements listed under `[build-system]` in
+  [pyproject.toml](../pyproject.toml), currently `setuptools >= 77` and `numpy`
+
+`--no-deps` stops `pip` from looking for the runtime dependencies in
+[requirements.txt](../requirements.txt), so your package needs to provide them.
+
+> [!NOTE]
+> `make build` is a shortcut for development. It always needs network access, as it
+> installs the requirements into `.venv` first.

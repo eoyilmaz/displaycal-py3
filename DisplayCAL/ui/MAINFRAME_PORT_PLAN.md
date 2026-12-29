@@ -1678,16 +1678,13 @@ from the internal re-entry `_apply_testchart_patches_amount` already made
 both paths reach the same Qt signal-connected handler indistinguishably
 otherwise.
 
-**Real (if surprising) wx behavior found while porting, not a bug:** because
-every `TESTCHART_DEFAULTS` entry resolves to `"auto"` today (no profile type
-has a quality-specific override), `set_default_testchart` resets *any*
-non-bundled testchart selection back to `"auto"` on **every** profile-type
-handler call, regardless of `force`/category-change -- `force` only protects a
-testchart already named one of the bundled defaults, and `"auto"` itself
-short-circuits before `force` is ever consulted, so it has no currently
-observable effect. Ported faithfully rather than "fixed," and documented
-directly in the regression tests that exercise it
-(`test_profile_type_ctrl_resets_testchart_within_same_category_too`).
+**Corrected in #1261:** the port originally copied an inverted condition from
+wx's `set_default_testchart` that reset *any* custom testchart to `"auto"` on
+every profile-type change, and this section described that as intended. It was
+a regression from 3.9.18. Both UIs now keep an existing custom testchart unless
+`force` is set (a real category change, e.g. matrix to LUT). A testchart file
+that no longer exists still falls back to the default
+(`test_profile_type_ctrl_keeps_testchart_within_same_category`).
 
 Not reproduced: the missing-`.ti1` `InfoDialog` (only reachable if a future
 `TESTCHART_DEFAULTS` entry stops being `"auto"`; falls back to a `print()` for

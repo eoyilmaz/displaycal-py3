@@ -53,6 +53,14 @@ def test_set_profile_black_point_compensation_non_preset():
     assert getcfg("profile.type") == "X"
 
 
+@pytest.mark.parametrize(("letter", "saturation"), [("s", 0), ("S", 1)])
+def test_set_gamap_profile(letter, saturation):
+    main_settings.set_gamap_profile_config_with_option(f'{letter} "/a b/sRGB.icc"')
+    assert getcfg("gamap_profile", False) == "/a b/sRGB.icc"
+    assert getcfg("gamap_perceptual") == 1
+    assert getcfg("gamap_saturation") == saturation
+
+
 def test_set_gamap_src_viewcond():
     main_settings.set_gamap_src_viewcond_config_with_option("cmt")
     assert getcfg("gamap_src_viewcond") == "mt"
@@ -113,7 +121,7 @@ def test_set_whitepoint_temperature_locus_only():
 
 
 def test_set_whitepoint_xy():
-    main_settings.set_whitepoint_config_with_option("W0.3127,0.3290")
+    main_settings.set_whitepoint_config_with_option("w0.3127,0.3290")
     assert float(getcfg("whitepoint.x")) == 0.3127
     assert float(getcfg("whitepoint.y")) == 0.3290
     assert float(getcfg("3dlut.whitepoint.x")) == 0.3127

@@ -16477,9 +16477,15 @@ BEGIN_DATA
                     # No wx.App (e.g. running under the Qt UI): nothing to
                     # marshal onto a wx main loop, so call directly.
                     self.stop_progress()
-            if subprocess_isalive and (thread is None or not thread.is_alive()):
+            if (
+                subprocess_isalive
+                and (thread is None or not thread.is_alive())
+                and self.subprocess is subprocess
+            ):
                 # If the producer is still running, exec_cmd() stops waiting for
-                # the subprocess and returns this message as error instead.
+                # the subprocess and returns this message as error instead. It
+                # may have done so already, and forgets the subprocess then. Has
+                # to be checked last, a running producer may still get there.
                 message = self._get_unkillable_message()
                 if have_wx_app:
                     wx.CallAfter(show_result_dialog, Warning(message), self.owner)

@@ -142,6 +142,12 @@ class _CreateThread(QThread):
         super().__init__(parent)
         self._window = window
         self._args = args
+        #: ``Worker.quit_terminate_cmd`` reads the name of ``worker.thread``.
+        self.name = "lut3d-create"
+
+    def is_alive(self) -> bool:
+        """``threading.Thread``-style alias the worker uses via ``worker.thread``."""
+        return self.isRunning()
 
     def run(self) -> None:
         try:
@@ -2303,8 +2309,16 @@ class LUT3DWindow(BaseWindow):
             event (QCloseEvent): The Qt close event.
         """
         if self._thread is not None and self._thread.isRunning():
+            # Not set earlier: exec_cmd() would pass the output of collink to
+            # parse(), which is meant for measurements
+            self.worker.thread = self._thread
             self.worker.abort_subprocess(True)
             self._thread.wait()
+            self.worker.thread = None
+            # The window may be shown again and create another 3D LUT
+            self.worker.subprocess_abort = False
+            self.worker.thread_abort = False
+            self.worker.abort_requested = False
         self.save_size()
         super().closeEvent(event)
         self.write_tool_config(

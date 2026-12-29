@@ -3100,9 +3100,7 @@ class MainWindow(BaseWindow):
             f"&{lang.getstr('menu.help')}"
         )
 
-        readme_path = (
-            get_data_path("README-fr.html") if lang.getcode() == "fr" else None
-        ) or get_data_path("README.html")
+        readme_path = get_data_path("README.html")
         readme_action = help_menu.addAction(lang.getstr("readme"))
         readme_action.setEnabled(isinstance(readme_path, str))
         readme_action.triggered.connect(

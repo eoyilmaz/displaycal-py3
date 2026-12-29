@@ -54,7 +54,6 @@ config = {
         "CHANGELOG-legacy.html",
         "LICENSE.txt",
         "README.html",
-        "README-fr.html",
         "screenshots/*.png",
         "theme/*.png",
         "theme/*.css",

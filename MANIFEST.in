@@ -3,7 +3,6 @@ include LICENSE.txt
 include DisplayCAL/VERSION
 include MANIFEST.in
 include README.html
-include README-fr.html
 include CHANGELOG.md
 include CHANGELOG-legacy.html
 include DisplayCAL*.pyw
@@ -14,7 +13,6 @@ recursive-include _native_build *.py
 include CHANGELOG.md
 include CHANGELOG-legacy.html
 include README.html
-include README-fr.html
 include screenshots/DisplayCAL-screenshot-GNOME-adjust-1024x576.png
 include screenshots/DisplayCAL-screenshot-GNOME-view-curves.png
 include screenshots/DisplayCAL-screenshot-Win10-thumb.png

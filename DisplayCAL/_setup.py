@@ -56,7 +56,6 @@ config = {
         "CHANGELOG-legacy.html",
         "LICENSE.txt",
         "README.html",
-        "README-fr.html",
         "screenshots/*.png",
         "theme/*.png",
         "theme/*.css",
@@ -158,7 +157,6 @@ def create_app_symlinks(dist_dir: str, scripts: list[tuple[str, str]]) -> None:
         ("ref", "Reference"),
         ("CHANGELOG.md", "CHANGELOG.md"),
         ("README.html", "README.html"),
-        ("README-fr.html", "README-fr.html"),
         ("LICENSE.txt", "LICENSE.txt"),
     ]:
         tgt = os.path.join(dist_dir, tgt)
@@ -724,7 +722,6 @@ def _write_manifest_in(attrs: dict) -> None:
             "include DisplayCAL/VERSION",
             "include MANIFEST.in",
             "include README.html",
-            "include README-fr.html",
             "include CHANGELOG.md",
             "include CHANGELOG-legacy.html",
             f"include {NAME}*.pyw",

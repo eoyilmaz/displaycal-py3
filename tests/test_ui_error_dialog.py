@@ -352,6 +352,24 @@ def test_unkillable_subprocess_is_left_to_a_running_producer(boxes, stuck_worker
     assert boxes == []
 
 
+def test_unkillable_subprocess_is_not_shown_again(boxes, stuck_worker, monkeypatch):
+    """``exec_cmd()`` may have returned the message before the abort looks."""
+    terminate = stuck_worker._terminate_subprocess
+    returned = []
+
+    def terminate_and_return(*args):
+        terminate(*args)
+        try:
+            stuck_worker._raise_if_unkillable()
+        except worker_module.Error as error:
+            returned.append(str(error))
+
+    monkeypatch.setattr(stuck_worker, "_terminate_subprocess", terminate_and_return)
+    _abort(stuck_worker)
+    assert returned == [stuck_worker._get_unkillable_message()]
+    assert boxes == []
+
+
 def test_unexpected_error_while_aborting_is_shown(boxes, stuck_worker, monkeypatch):
     monkeypatch.setattr(stuck_worker, "quit_terminate_cmd", lambda: 1 / 0)
     _abort(stuck_worker)

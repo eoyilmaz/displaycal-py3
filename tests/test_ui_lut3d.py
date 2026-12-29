@@ -1,6 +1,9 @@
-"""Headless tests for the black point lookup of the Qt 3D LUT maker (issue #1250)."""
+"""Headless tests for the Qt 3D LUT maker (black point lookup: issue #1250)."""
 
 import os
+import threading
+from time import sleep
+from types import SimpleNamespace
 
 import pytest
 
@@ -12,6 +15,7 @@ pytest.importorskip("qtpy")
 
 from DisplayCAL import config  # noqa: E402
 from DisplayCAL import localization as lang  # noqa: E402
+from DisplayCAL.ui import message_box  # noqa: E402
 from DisplayCAL.ui.tools import lut3d  # noqa: E402
 from DisplayCAL.worker import Worker  # noqa: E402
 
@@ -92,3 +96,55 @@ def test_retry_applies_the_profiles(window, monkeypatch, errors):
     assert window.XYZbpout == [0.1, 0.2, 0.3]
     assert window.lut3d_create_btn.isEnabled()
     assert errors == []
+
+
+@pytest.mark.parametrize("unkillable", [False, True])
+def test_closing_aborts_a_running_creation(
+    qapp, window, errors, monkeypatch, tmp_path, unkillable
+):
+    """One message, and the window can create a 3D LUT again."""
+    boxes = []
+    monkeypatch.setattr(message_box, "exec_box", boxes.append)
+    monkeypatch.setattr(Worker, "_wait_for_exit", lambda *args: sleep(0.1))
+    worker = window.worker
+    running = threading.Event()
+    terminated = threading.Event()
+    worker_threads = []
+
+    def create_3dlut(*args):
+        """Wait for a subprocess until it is aborted, like ``exec_cmd()``."""
+        worker_threads.append(getattr(worker, "thread", None))
+        worker.cmd = "collink"
+        worker.measure_cmd = False
+        worker.subprocess = SimpleNamespace(
+            isalive=lambda: unkillable or not terminated.is_set(),
+            terminate=lambda force=False: terminated.set(),
+        )
+        running.set()
+        assert terminated.wait(10)
+        for thread in threading.enumerate():
+            if thread.name == "quit_terminate_cmd":
+                thread.join(10)
+        worker._raise_if_unkillable()
+        raise RuntimeError("aborted")
+
+    monkeypatch.setattr(window, "create_3dlut", create_3dlut)
+    # Get past the checks of the handler
+    monkeypatch.setattr("DisplayCAL.argyll.check_set_argyll_bin", lambda: True)
+    profiles = {"input": SimpleNamespace(profileClass="link")}
+    monkeypatch.setattr(window, "set_profile", profiles.get)
+    monkeypatch.setattr(config, "writecfg", lambda *args, **kwargs: True)
+    monkeypatch.setattr(window, "_prompt_lut_path", lambda: str(tmp_path / "3d.cube"))
+    window.lut3d_create_handler()
+    assert running.wait(10)
+    window.close()
+    qapp.sendPostedEvents()
+
+    assert errors == [worker._get_unkillable_message() if unkillable else "aborted"]
+    assert boxes == []
+    # exec_cmd() would parse the output of collink like that of a measurement
+    assert worker_threads == [None]
+    assert getattr(worker, "thread", None) is None
+    assert not worker.subprocess_abort
+    assert not worker.thread_abort
+    assert not worker.abort_requested

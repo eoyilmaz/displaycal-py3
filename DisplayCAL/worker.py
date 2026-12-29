@@ -15692,9 +15692,15 @@ BEGIN_DATA
             #    close the progress window in case we mess up.
             if thread is not None and not thread.is_alive():
                 self.stop_progress()
-            if subprocess_isalive and (thread is None or not thread.is_alive()):
+            if (
+                subprocess_isalive
+                and (thread is None or not thread.is_alive())
+                and self.subprocess is subprocess
+            ):
                 # If the producer is still running, exec_cmd() stops waiting for
-                # the subprocess and returns this message as error instead.
+                # the subprocess and returns this message as error instead. It
+                # may have done so already, and forgets the subprocess then. Has
+                # to be checked last, a running producer may still get there.
                 message = self._get_unkillable_message()
                 self.log(f"{APPNAME}: {message}", fn=logfn)
                 if running_qt_application() is not None:

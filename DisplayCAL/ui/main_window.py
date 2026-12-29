@@ -2168,9 +2168,9 @@ class MainWindow(BaseWindow):
             lang.getstr("calibration.do_not_use_video_lut")
         )
         self.do_not_use_video_lut_action.setCheckable(True)
-        self.do_not_use_video_lut_action.setChecked(
-            bool(getcfg("calibration.do_not_use_video_lut"))
-        )
+        self._update_do_not_use_video_lut_action()
+        # A measurement may have changed the option by detecting video levels
+        advanced_menu.aboutToShow.connect(self._update_do_not_use_video_lut_action)
         self.do_not_use_video_lut_action.toggled.connect(
             self._do_not_use_video_lut_toggled
         )
@@ -2246,15 +2246,50 @@ class MainWindow(BaseWindow):
         self.update_displays()
         self.update_display_lut_ctrl()
 
+    @staticmethod
+    def _should_not_use_video_lut() -> bool:
+        """Return True if the video LUT shouldn't be used for calibration.
+
+        This is the case for pattern generators, and on macOS for limited range
+        output levels, which only work right on some machines if the video LUT
+        isn't used to do the scaling.
+        """
+        return config.is_patterngenerator() or (
+            sys.platform == "darwin"
+            and bool(getcfg("patterngenerator.use_video_levels"))
+        )
+
+    def update_use_video_lut(self) -> None:
+        """Turn the video LUT off if the current display needs it.
+
+        Qt port of wx's method of the same name. The previous value is restored
+        when switching back to a display that can use the video LUT.
+        """
+        setcfg_cond(self._should_not_use_video_lut(), "calibration.use_video_lut", 0)
+        self._update_do_not_use_video_lut_action()
+
+    def _update_do_not_use_video_lut_action(self) -> None:
+        """Show the state that is in effect in the "Do not use..." menu item."""
+        supported = self.worker.argyll_version >= [1, 3, 3]
+        has_lut_access = self.worker.has_lut_access()
+        action = self.do_not_use_video_lut_action
+        blocked = action.blockSignals(True)
+        action.setChecked(
+            supported
+            and (not has_lut_access or not getcfg("calibration.use_video_lut"))
+        )
+        action.blockSignals(blocked)
+        action.setEnabled(supported and has_lut_access)
+
     def _do_not_use_video_lut_toggled(self, checked: bool) -> None:
         """Options > Advanced > "Do not use video card gamma table...".
 
         Qt port of ``do_not_use_video_lut_handler``: warns when the new state
-        disagrees with what the current display (a pattern generator or not)
-        would need, letting the user revert.
+        disagrees with what the current display would need, letting the user
+        revert.
         """
-        is_patterngenerator = config.is_patterngenerator()
-        if checked != is_patterngenerator:
+        recommended = self._should_not_use_video_lut()
+        if checked != recommended:
             answer = message_box.warning(
                 self,
                 APPNAME,
@@ -2263,11 +2298,14 @@ class MainWindow(BaseWindow):
                 QMessageBox.No,
             )
             if answer != QMessageBox.Yes:
-                self.do_not_use_video_lut_action.blockSignals(True)
-                self.do_not_use_video_lut_action.setChecked(is_patterngenerator)
-                self.do_not_use_video_lut_action.blockSignals(False)
+                self._update_do_not_use_video_lut_action()
                 return
-        setcfg("calibration.do_not_use_video_lut", int(checked))
+        setcfg("calibration.use_video_lut", int(not checked))
+        if not recommended:
+            # The user's own choice, there is nothing to go back to. Otherwise
+            # keep the backup, so that the choice stays until the display or the
+            # output levels are changed.
+            setcfg("calibration.use_video_lut.backup", None)
 
     def _enable_argyll_debug_toggled(self, checked: bool) -> None:
         """Options > Advanced > "Enable ArgyllCMS debugging output".
@@ -5218,6 +5256,7 @@ class MainWindow(BaseWindow):
     def update_display_instrument_controls(self) -> None:
         """Push stored display/instrument config into their Qt controls."""
         self._update_edid_menu_state()
+        self.update_use_video_lut()
         self._sync_check("drift_compensation.whitelevel")
         self._sync_check("drift_compensation.blacklevel")
 
@@ -6069,6 +6108,7 @@ class MainWindow(BaseWindow):
         if self.display_lut_link_ctrl.isVisibleTo(self):
             self.display_lut_link_ctrl_handler(self.display_lut_link_ctrl.isChecked())
         self._update_edid_menu_state()
+        self.update_use_video_lut()
         self.update_profile_name()
 
     def comport_ctrl_handler(self, index: int) -> None:
@@ -6704,6 +6744,7 @@ class MainWindow(BaseWindow):
             "patterngenerator.use_video_levels",
             int(self.output_levels_limited_range.isChecked()),
         )
+        self.update_use_video_lut()
 
     # -- generic binder handlers ------------------------------------------
 

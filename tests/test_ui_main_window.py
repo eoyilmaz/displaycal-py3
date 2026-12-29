@@ -119,6 +119,13 @@ def _init_config():
     # the stub worker's empty lut_access on Linux.
     for key in ("use_separate_lut_access", "display_lut.link", "display_lut.number"):
         setcfg(key, config.DEFAULTS[key])
+    # With the CCXX chart, "profile.name.expanded" reads another option
+    setcfg("testchart.file", None)
+    # Limited range output levels turn the video LUT off on macOS
+    setcfg("patterngenerator.detect_video_levels", None)
+    setcfg("patterngenerator.use_video_levels", None)
+    setcfg("calibration.use_video_lut", None)
+    setcfg("calibration.use_video_lut.backup", None)
 
 
 @pytest.fixture(autouse=True)
@@ -10643,3 +10650,124 @@ def test_themed_icon_updaters_reflect_current_theme(window, monkeypatch):
     window._refresh_themed_icons()
     assert seen_dark_values
     assert all(seen_dark_values)
+
+
+@pytest.fixture
+def video_lut_window(window, monkeypatch):
+    """A window with an ordinary display and a pattern generator selected by index."""
+    monkeypatch.setattr(mw.sys, "platform", "linux")
+    monkeypatch.setattr(
+        config, "is_patterngenerator", lambda *a: getcfg("display.number") == 2
+    )
+    display_number = getcfg("display.number")
+    setcfg("display.number", 1)
+    window.worker.argyll_version = [3, 3, 0]
+    window.worker.lut_access = [True, True]
+    # Also selects the display, another test may have left the other one selected
+    window.update_controls()
+    yield window
+    setcfg("display.number", display_number)
+
+
+def _answer_warning(monkeypatch, answer):
+    asked = []
+    monkeypatch.setattr(
+        mw.QMessageBox, "warning", lambda *a, **k: asked.append(a) or answer
+    )
+    return asked
+
+
+def test_do_not_use_video_lut_sets_option_the_worker_reads(
+    video_lut_window, monkeypatch
+):
+    asked = _answer_warning(monkeypatch, mw.QMessageBox.Yes)
+    action = video_lut_window.do_not_use_video_lut_action
+    assert action.isEnabled()
+    assert not action.isChecked()
+
+    action.trigger()
+    assert getcfg("calibration.use_video_lut") == 0
+    assert action.isChecked()
+    assert len(asked) == 1
+
+    # Unticking agrees with the recommended setting, nothing to confirm
+    action.trigger()
+    assert getcfg("calibration.use_video_lut") == 1
+    assert len(asked) == 1
+
+
+def test_do_not_use_video_lut_declined_keeps_option(video_lut_window, monkeypatch):
+    _answer_warning(monkeypatch, mw.QMessageBox.No)
+    video_lut_window.do_not_use_video_lut_action.trigger()
+    assert getcfg("calibration.use_video_lut") == 1
+    assert not video_lut_window.do_not_use_video_lut_action.isChecked()
+
+
+def test_do_not_use_video_lut_shows_stored_option(video_lut_window):
+    setcfg("calibration.use_video_lut", 0)
+    video_lut_window.update_controls()
+    assert video_lut_window.do_not_use_video_lut_action.isChecked()
+    assert getcfg("calibration.use_video_lut") == 0
+
+
+@pytest.mark.parametrize("previous", [0, 1])
+def test_video_lut_is_off_while_pattern_generator_is_selected(
+    video_lut_window, previous
+):
+    setcfg("calibration.use_video_lut", previous)
+    video_lut_window.display_ctrl.setCurrentIndex(1)
+    assert getcfg("calibration.use_video_lut") == 0
+    assert video_lut_window.do_not_use_video_lut_action.isChecked()
+
+    video_lut_window.display_ctrl.setCurrentIndex(0)
+    assert getcfg("calibration.use_video_lut") == previous
+    assert video_lut_window.do_not_use_video_lut_action.isChecked() is not bool(
+        previous
+    )
+
+
+def test_video_lut_backup_of_the_wx_ui_is_restored(video_lut_window):
+    setcfg("calibration.use_video_lut", 0)
+    setcfg("calibration.use_video_lut.backup", 1)
+    video_lut_window.update_controls()
+    assert getcfg("calibration.use_video_lut") == 1
+    assert getcfg("calibration.use_video_lut.backup", False) is None
+    assert not video_lut_window.do_not_use_video_lut_action.isChecked()
+
+
+def test_video_lut_choice_for_pattern_generator_is_kept(video_lut_window, monkeypatch):
+    asked = _answer_warning(monkeypatch, mw.QMessageBox.Yes)
+    video_lut_window.display_ctrl.setCurrentIndex(1)
+    video_lut_window.do_not_use_video_lut_action.trigger()
+    assert len(asked) == 1
+    video_lut_window.update_controls()
+    assert getcfg("calibration.use_video_lut") == 1
+    assert not video_lut_window.do_not_use_video_lut_action.isChecked()
+
+
+@pytest.mark.parametrize("platform,expected", [("darwin", 0), ("linux", 1)])
+def test_limited_range_output_levels_turn_video_lut_off_on_macos(
+    video_lut_window, monkeypatch, platform, expected
+):
+    monkeypatch.setattr(mw.sys, "platform", platform)
+    video_lut_window.output_levels_full_range.setChecked(True)
+    video_lut_window.output_levels_limited_range.setChecked(True)
+    assert getcfg("calibration.use_video_lut") == expected
+
+    video_lut_window.output_levels_full_range.setChecked(True)
+    assert getcfg("calibration.use_video_lut") == 1
+
+
+@pytest.mark.parametrize(
+    "argyll_version,lut_access,checked",
+    [([3, 3, 0], [False, False], True), ([1, 3, 2], [True, True], False)],
+)
+def test_do_not_use_video_lut_is_disabled_without_a_choice(
+    video_lut_window, argyll_version, lut_access, checked
+):
+    video_lut_window.worker.argyll_version = argyll_version
+    video_lut_window.worker.lut_access = lut_access
+    video_lut_window.update_use_video_lut()
+    action = video_lut_window.do_not_use_video_lut_action
+    assert not action.isEnabled()
+    assert action.isChecked() is checked

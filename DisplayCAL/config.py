@@ -1991,6 +1991,9 @@ def migrate_wx_options(cfg: configparser.ConfigParser = CFG) -> None:
     kept the values of the user in "<name>.backup". Nothing else restores them,
     so without this they would be lost with the first 4.0.0 launch.
 
+    `calibration.use_video_lut` has a backup too, but it's still in use, the main
+    window restores it in `update_use_video_lut()`.
+
     The options only the wx UI used need no handling here, `writecfg()` removes
     everything that isn't in `DEFAULTS`.
 
@@ -2012,17 +2015,6 @@ def migrate_wx_options(cfg: configparser.ConfigParser = CFG) -> None:
             if untouched:
                 setcfg(name, backup, cfg=cfg)
             setcfg(f"{name}.backup", None, cfg=cfg)
-
-    # wx turned this off for pattern generators. The worker does the same if macOS
-    # uses video levels, and takes care of restoring it.
-    name = "calibration.use_video_lut"
-    backup = get(f"{name}.backup")
-    if backup is not None and not (
-        sys.platform == "darwin"
-        and getcfg("patterngenerator.use_video_levels", cfg=cfg)
-    ):
-        setcfg(name, backup, cfg=cfg)
-        setcfg(f"{name}.backup", None, cfg=cfg)
 
 
 def initcfg(

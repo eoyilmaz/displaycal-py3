@@ -723,24 +723,19 @@ def test_auto_mode_backups_do_not_overwrite_newer_settings(monkeypatch, tmp_path
     assert not [name for name in options if name.endswith(".backup")]
 
 
-@pytest.mark.parametrize(
-    ("platform", "video_levels", "restored"),
-    [("linux", 0, True), ("linux", 1, True), ("darwin", 0, True), ("darwin", 1, False)],
-)
-def test_use_video_lut_backup(monkeypatch, tmp_path, platform, video_levels, restored):
-    """wx turned the video LUT off for pattern generators, macOS video levels need it."""
-    monkeypatch.setattr(config.sys, "platform", platform)
+@pytest.mark.parametrize("value", ["0", "1"])
+def test_use_video_lut_backup_is_left_to_the_main_window(monkeypatch, tmp_path, value):
+    """The backup is needed for as long as a pattern generator is selected."""
     cfg, _ini = _load_ini(
         monkeypatch,
         tmp_path,
-        "calibration.use_video_lut = 0",
+        f"calibration.use_video_lut = {value}",
         "calibration.use_video_lut.backup = 1",
-        f"patterngenerator.use_video_levels = {video_levels}",
     )
 
     options = _options(cfg)
-    assert options["calibration.use_video_lut"] == ("1" if restored else "0")
-    assert ("calibration.use_video_lut.backup" in options) is not restored
+    assert options["calibration.use_video_lut"] == value
+    assert options["calibration.use_video_lut.backup"] == "1"
 
 
 def test_video_lut_turned_off_by_the_user_is_kept(monkeypatch, tmp_path):

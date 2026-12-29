@@ -14,7 +14,9 @@ build's production usage).
 """
 
 import os
+import sys
 import threading
+import types
 from unittest import mock
 
 import pytest
@@ -28,9 +30,14 @@ pytest.importorskip("qtpy")
 
 from qtpy.QtWidgets import QDialog, QWidget  # noqa: E402
 
+from DisplayCAL.ui.tools import display_change_window  # noqa: E402
 from DisplayCAL.ui.tools.apply_profiles import (  # noqa: E402
     QtProfileLoader,
     _CallBridge,
+)
+from DisplayCAL.ui.tools.display_change_window import (  # noqa: E402
+    WM_DISPLAYCHANGE,
+    DisplayChangeWindow,
 )
 
 
@@ -67,6 +74,7 @@ class _FakeApp:
 def _stub_windows_setup(pl, monkeypatch):
     """Stub the win32-only calls ``_setup_ui()`` makes on Windows."""
     monkeypatch.setattr(pl, "_setup_madvr", mock.Mock())
+    monkeypatch.setattr(pl, "_listen_for_display_changes", mock.Mock())
     monkeypatch.setattr(pl, "_log_own_native_windows", mock.Mock())
     monkeypatch.setattr(pl, "_check_keep_running", mock.Mock(return_value=True))
 
@@ -146,9 +154,6 @@ def test_check_keep_running_stops_when_the_tray_window_is_closed(qapp, monkeypat
 def test_enumerate_own_windows_callback_counts_the_qt_tray_window(
     monkeypatch, cls, counted
 ):
-    import sys
-    import types
-
     win32gui = types.SimpleNamespace(GetClassName=lambda hwnd: cls)
     monkeypatch.setitem(sys.modules, "win32gui", win32gui)
     monkeypatch.setattr(
@@ -323,6 +328,7 @@ def test_setup_ui_starts_hotplug_thread_on_windows(qapp, monkeypatch):
     assert pl._pid == os.getpid()
     assert pl._tid == threading.current_thread().ident
     pl._setup_madvr.assert_called_once()
+    pl._listen_for_display_changes.assert_called_once_with()
     # The tray window count is taken before the monitoring thread starts
     pl._check_keep_running.assert_called_once_with()
     # Inherited apply_profiles()/_check_display_conf() need gdi32 for the
@@ -389,3 +395,134 @@ def test_setup_ui_does_not_start_hotplug_thread_off_windows(qapp, monkeypatch):
 
     assert threads == []
     assert not hasattr(pl, "_pid")
+
+
+class _FakeWin32gui:
+    """Stands in for the few ``win32gui`` calls ``DisplayChangeWindow`` makes."""
+
+    class error(Exception):  # noqa: N801
+        pass
+
+    WNDCLASS = types.SimpleNamespace
+
+    def __init__(self):
+        self.classes = {}
+        self.windows = {}
+
+    def RegisterClass(self, window_class):  # noqa: N802
+        self.classes[window_class.lpszClassName] = window_class.lpfnWndProc
+
+    def UnregisterClass(self, name, _hinstance):  # noqa: N802
+        del self.classes[name]
+
+    def CreateWindow(self, name, *args):  # noqa: N802
+        # Message-only windows (parent HWND_MESSAGE) don't get broadcasts
+        assert args[6] == 0
+        self.windows[42] = self.classes[name]
+        return 42
+
+    def DestroyWindow(self, hwnd):  # noqa: N802
+        if hwnd not in self.windows:
+            raise self.error("Invalid window handle.")
+        del self.windows[hwnd]
+
+    def SendMessage(self, hwnd, message, wparam, lparam):  # noqa: N802
+        return self.windows[hwnd][message](hwnd, message, wparam, lparam)
+
+
+@pytest.fixture
+def win32gui(monkeypatch):
+    """Provide ``win32gui``: the real one on Windows, a fake elsewhere."""
+    monkeypatch.setattr(display_change_window, "DEBOUNCE_MS", 50)
+    if sys.platform == "win32":
+        import win32gui
+
+        return win32gui
+    fake = _FakeWin32gui()
+    monkeypatch.setitem(sys.modules, "win32gui", fake)
+    monkeypatch.setitem(
+        sys.modules, "win32api", types.SimpleNamespace(GetModuleHandle=lambda _name: 1)
+    )
+    return fake
+
+
+def _process_events(msecs):
+    from qtpy.QtTest import QTest
+
+    QTest.qWait(msecs)
+
+
+def test_display_change_window_reports_a_burst_once(qapp, win32gui):
+    """Several ``WM_DISPLAYCHANGE`` for a single change are combined (#1271)."""
+    callback = mock.Mock()
+    window = DisplayChangeWindow(callback)
+    try:
+        for _ in range(3):
+            win32gui.SendMessage(window.hwnd, WM_DISPLAYCHANGE, 32, 0)
+        callback.assert_not_called()
+        _process_events(300)
+        assert callback.call_count == 1
+
+        win32gui.SendMessage(window.hwnd, WM_DISPLAYCHANGE, 32, 0)
+        _process_events(300)
+        assert callback.call_count == 2
+    finally:
+        window.destroy()
+
+
+def test_display_change_window_destroy_drops_a_pending_report(qapp, win32gui):
+    callback = mock.Mock()
+    window = DisplayChangeWindow(callback)
+    win32gui.SendMessage(window.hwnd, WM_DISPLAYCHANGE, 32, 0)
+    window.destroy()
+    _process_events(300)
+    callback.assert_not_called()
+
+    # The window class is unregistered, so a new window can be created
+    DisplayChangeWindow(callback).destroy()
+
+
+def test_display_change_window_destroy_after_an_external_close(qapp, win32gui):
+    """``taskkill`` may have destroyed the window already."""
+    window = DisplayChangeWindow(mock.Mock())
+    win32gui.DestroyWindow(window.hwnd)
+    window.destroy()
+
+
+def test_display_change_makes_the_monitoring_thread_check_again(
+    qapp, win32gui, monkeypatch
+):
+    """The message sets the flag ``_check_display_changed()`` waits for (#1271)."""
+    monkeypatch.setattr("DisplayCAL.profile_loader.time.sleep", lambda _secs: None)
+    pl = _make_pl(monkeypatch)
+    pl.tray = None
+    pl.lock = threading.Lock()
+    pl._display_changed_event = False
+    pl._unresolved_display_retries = 3
+
+    pl._listen_for_display_changes()
+    window = pl._display_change_window
+    try:
+        win32gui.SendMessage(window.hwnd, WM_DISPLAYCHANGE, 32, 0)
+        _process_events(300)
+        for thread in threading.enumerate():
+            if thread.name == "ProcessDisplayChangedEvent":
+                thread.join(5)
+        assert pl._display_changed_event is True
+        assert pl._unresolved_display_retries == 0
+        assert pl._next is True
+    finally:
+        pl._teardown_ui()
+    assert pl._display_change_window is None
+
+
+def test_listen_for_display_changes_failure_is_not_fatal(qapp, monkeypatch):
+    monkeypatch.setattr(
+        "DisplayCAL.ui.tools.apply_profiles.DisplayChangeWindow",
+        mock.Mock(side_effect=OSError("no window")),
+    )
+    pl = _make_pl(monkeypatch)
+
+    pl._listen_for_display_changes()
+
+    assert pl._display_change_window is None

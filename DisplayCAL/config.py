@@ -702,8 +702,6 @@ VALID_RANGES = {
     "profile_loader.quantize_bits": [8, 16],
     "synthprofile.trc_gamma": [0.01, 10],
     "synthprofile.trc_output_offset": [0.0, 1.0],
-    "tc_export_repeat_patch_max": [1, 1000],
-    "tc_export_repeat_patch_min": [1, 1000],
     "tc_vrml_black_offset": [0, 40],
     "webserver.portnumber": [1, 65535],
     "whitepoint.colortemp": [1000, 15000],
@@ -887,9 +885,7 @@ DEFAULTS = {
     "calibration.ambient_viewcond_adjust.lux": 32.0,
     "calibration.autoload": 0,
     "calibration.black_luminance": 0.000001,
-    "calibration.black_luminance.backup": 0.000001,
     "calibration.black_output_offset": 1.0,
-    "calibration.black_output_offset.backup": 1.0,
     "calibration.black_point_correction": 0.0,
     "calibration.black_point_correction.auto": 0,
     "calibration.black_point_correction_choice.show": 1,
@@ -900,9 +896,7 @@ DEFAULTS = {
     "calibration.file": "",
     "calibration.file.previous": None,
     "calibration.interactive_display_adjustment": 1,
-    "calibration.interactive_display_adjustment.backup": 1,
     "calibration.luminance": 120.0,
-    "calibration.luminance.backup": 120.0,
     "calibration.quality": "l",
     "calibration.update": 0,
     "calibration.use_video_lut": 1,
@@ -970,8 +964,6 @@ DEFAULTS = {
     "log.show": 0,
     "lang": "en",
     # The last_[...]_path defaults are set in localization.py
-    "lut_viewer.show": 0,
-    "lut_viewer.show_actual_lut": 0,
     "madtpg.host": "localhost",
     "madtpg.native": 1,
     "madtpg.port": 60562,
@@ -1186,7 +1178,6 @@ DEFAULTS = {
     "size.mainframe.w": 766,
     "size.mainframe.h": 836,
     "size.measureframe": 300,
-    "size.profile_info.w": 432,
     "size.profile_info.split.w": 960,
     "size.profile_info.h": 552,
     "size.lut_viewer.w": 432,
@@ -1202,7 +1193,6 @@ DEFAULTS = {
     "skip_legacy_serial_ports": 1,
     "skip_scripts": 1,
     "splash.zoom": 0,
-    "splash.simple": 0,
     "startup_sound.enable": 1,
     "sudo.preserve_environment": 1,
     "synthprofile.black_luminance": 0.0,
@@ -1215,8 +1205,6 @@ DEFAULTS = {
     "tc_algo": "",
     "tc_angle": 0.3333,
     "tc_black_patches": 4,
-    "tc_export_repeat_patch_max": 1,
-    "tc_export_repeat_patch_min": 1,
     "tc_filter": 0,
     "tc_filter_L": 50,
     "tc_filter_a": 0,
@@ -1244,7 +1232,6 @@ DEFAULTS = {
     "tc_vrml_device": 1,
     "tc_vrml_use_D50": 0,
     "tc_white_patches": 4,
-    "tc.show": 0,
     # Profile type forced to matrix due to OS X bugs with cLUT profiles.
     # Set smallest testchart.
     "testchart.auto_optimize": 4 if sys.platform != "darwin" else 1,
@@ -1254,10 +1241,7 @@ DEFAULTS = {
     "testchart.reference": "",
     "ti3.check_sanity.auto": 0,
     "trc": 2.2,
-    "trc.backup": 2.2,
-    "trc.should_use_viewcond_adjust.show_msg": 1,
     "trc.type": "g",
-    "trc.type.backup": "g",
     "uniformity.cols": 5,
     "uniformity.measure.continuous": 0,
     "uniformity.rows": 5,
@@ -1267,21 +1251,17 @@ DEFAULTS = {
     "untethered.min_delta": 1.5,
     "untethered.min_delta.lightness": 1.0,
     "update_check": 1,
-    "use_fancy_progress": 1,
     "use_separate_lut_access": 0,
     "vrml.compress": 1,
     "webserver.portnumber": 8080,
     "whitepoint.colortemp": 6500,
-    "whitepoint.colortemp.backup": 6500,
     "whitepoint.colortemp.locus": "t",
     "whitepoint.visual_editor.bg_v": 255,
     "whitepoint.visual_editor.b": 255,
     "whitepoint.visual_editor.g": 255,
     "whitepoint.visual_editor.r": 255,
     "whitepoint.x": 0.3127,
-    "whitepoint.x.backup": 0.3127,
     "whitepoint.y": 0.3290,
-    "whitepoint.y.backup": 0.3290,
     "x3dom.cache": 1,
     "x3dom.embed": 0,
 }
@@ -1993,6 +1973,58 @@ def is_first_run() -> bool:
     return _FIRST_RUN
 
 
+#: Options the wx UI cleared while the "Auto" measurement mode was selected, after
+#: backing them up as "<name>.backup". An option is only restored if its whole
+#: group is still as wx left it, so that newer choices aren't overwritten.
+_WX_AUTO_MODE_GROUPS = (
+    ("whitepoint.colortemp", "whitepoint.x", "whitepoint.y"),
+    ("calibration.luminance",),
+    ("calibration.black_luminance",),
+    ("calibration.interactive_display_adjustment",),
+)
+
+
+def migrate_wx_options(cfg: configparser.ConfigParser = CFG) -> None:
+    """Bring back the settings that the wx UI had put aside.
+
+    The wx UI, which was removed in 4.0.0, changed some options temporarily and
+    kept the values of the user in "<name>.backup". Nothing else restores them,
+    so without this they would be lost with the first 4.0.0 launch.
+
+    The options only the wx UI used need no handling here, `writecfg()` removes
+    everything that isn't in `DEFAULTS`.
+
+    Args:
+        cfg (configparser.ConfigParser): The configuration parser instance.
+    """
+    section = configparser.DEFAULTSECT
+
+    def get(name: str) -> None | str:
+        return cfg.get(section, name) if cfg.has_option(section, name) else None
+
+    for group in _WX_AUTO_MODE_GROUPS:
+        # wx removed the options, except the display adjustment, which it set to 0
+        untouched = all(get(name) in (None, "0") for name in group)
+        for name in group:
+            backup = get(f"{name}.backup")
+            if backup is None:
+                continue
+            if untouched:
+                setcfg(name, backup, cfg=cfg)
+            setcfg(f"{name}.backup", None, cfg=cfg)
+
+    # wx turned this off for pattern generators. The worker does the same if macOS
+    # uses video levels, and takes care of restoring it.
+    name = "calibration.use_video_lut"
+    backup = get(f"{name}.backup")
+    if backup is not None and not (
+        sys.platform == "darwin"
+        and getcfg("patterngenerator.use_video_levels", cfg=cfg)
+    ):
+        setcfg(name, backup, cfg=cfg)
+        setcfg(f"{name}.backup", None, cfg=cfg)
+
+
 def initcfg(
     module: None | str = None,
     cfg: configparser.ConfigParser = CFG,
@@ -2057,6 +2089,7 @@ def initcfg(
             )
         )
     finally:
+        migrate_wx_options(cfg)
         if not module:
             if getcfg("lang", fallback=False, cfg=cfg) is None:
                 setcfg("lang", DEFAULTS["lang"], cfg=cfg)
@@ -2377,7 +2410,7 @@ def writecfg(
     for name, _val in cfg.items(configparser.DEFAULTSECT):
         if name not in DEFAULTS:
             print("Removing unknown option:", name)
-            setcfg(name, None)
+            setcfg(name, None, cfg=cfg)
     if which == "user":
         # user config - stores everything and overrides system-wide config
         cfgfilename = os.path.join(CONFIG_HOME, f"{cfgbasename}.ini")

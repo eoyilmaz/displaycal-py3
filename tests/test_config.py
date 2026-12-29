@@ -636,3 +636,115 @@ def test_is_first_run_with_corrupted_config_file(monkeypatch, user_config_file):
     config.initcfg()
     assert not user_config_file.exists()
     assert not config.is_first_run()
+
+
+# Migrating the configuration files of the wx UI, which 4.0.0 removed (#1121)
+
+
+def _load_ini(monkeypatch, tmp_path, *lines):
+    """Load a DisplayCAL.ini with the given lines into a new configuration."""
+    ini = tmp_path / f"{config.APPBASENAME}.ini"
+    ini.write_text("\n".join(("[Default]", *lines)) + "\n")
+    monkeypatch.setattr(config, "CONFIG_HOME", str(tmp_path))
+    monkeypatch.setattr(config, "CONFIG_SYS", str(tmp_path))
+    cfg = config.CaseSensitiveConfigParser()
+    config.initcfg(cfg=cfg)
+    return cfg, ini
+
+
+def _options(cfg):
+    return dict(cfg.items(configparser.DEFAULTSECT))
+
+
+def test_wx_only_options_are_removed_from_the_file(monkeypatch, tmp_path):
+    """The options only the wx UI used are gone after writing the file."""
+    wx_only = (
+        "app.dpi = 96",
+        "lut_viewer.show = 1",
+        "size.profile_info.w = 432",
+        "splash.simple = 1",
+        "tc.show = 1",
+        "tc_export_repeat_patch_max = 2",
+        "trc.backup = 2.2",
+        "ui.offer_qt = 0",
+        "ui.toolkit = wx",
+        "use_fancy_progress = 0",
+    )
+    cfg, ini = _load_ini(
+        monkeypatch, tmp_path, "size.profile_info.split.w = 900", "trc = 2.4", *wx_only
+    )
+
+    assert config.writecfg(cfg=cfg) is True
+
+    names = {line.split(" = ")[0] for line in ini.read_text().splitlines()}
+    assert names.isdisjoint(line.split(" = ")[0] for line in wx_only)
+    assert {"size.profile_info.split.w", "trc"} <= names
+
+
+def test_auto_mode_backups_are_restored(monkeypatch, tmp_path):
+    """The settings wx cleared for the "Auto" measurement mode come back."""
+    cfg, _ini = _load_ini(
+        monkeypatch,
+        tmp_path,
+        "calibration.black_luminance.backup = 0.2",
+        "calibration.interactive_display_adjustment = 0",
+        "calibration.interactive_display_adjustment.backup = 1",
+        "calibration.luminance.backup = 140.0",
+        "whitepoint.x.backup = 0.31",
+        "whitepoint.y.backup = 0.33",
+    )
+
+    options = _options(cfg)
+    assert options["calibration.black_luminance"] == "0.2"
+    assert options["calibration.interactive_display_adjustment"] == "1"
+    assert options["calibration.luminance"] == "140.0"
+    assert options["whitepoint.x"] == "0.31"
+    assert options["whitepoint.y"] == "0.33"
+    assert "whitepoint.colortemp" not in options
+    assert not [name for name in options if name.endswith(".backup")]
+
+
+def test_auto_mode_backups_do_not_overwrite_newer_settings(monkeypatch, tmp_path):
+    """A whitepoint chosen in the Qt UI since then is kept as a whole."""
+    cfg, _ini = _load_ini(
+        monkeypatch,
+        tmp_path,
+        "calibration.luminance = 100.0",
+        "calibration.luminance.backup = 140.0",
+        "whitepoint.colortemp = 5000",
+        "whitepoint.x.backup = 0.31",
+        "whitepoint.y.backup = 0.33",
+    )
+
+    options = _options(cfg)
+    assert options["calibration.luminance"] == "100.0"
+    assert options["whitepoint.colortemp"] == "5000"
+    assert "whitepoint.x" not in options
+    assert not [name for name in options if name.endswith(".backup")]
+
+
+@pytest.mark.parametrize(
+    ("platform", "video_levels", "restored"),
+    [("linux", 0, True), ("linux", 1, True), ("darwin", 0, True), ("darwin", 1, False)],
+)
+def test_use_video_lut_backup(monkeypatch, tmp_path, platform, video_levels, restored):
+    """wx turned the video LUT off for pattern generators, macOS video levels need it."""
+    monkeypatch.setattr(config.sys, "platform", platform)
+    cfg, _ini = _load_ini(
+        monkeypatch,
+        tmp_path,
+        "calibration.use_video_lut = 0",
+        "calibration.use_video_lut.backup = 1",
+        f"patterngenerator.use_video_levels = {video_levels}",
+    )
+
+    options = _options(cfg)
+    assert options["calibration.use_video_lut"] == ("1" if restored else "0")
+    assert ("calibration.use_video_lut.backup" in options) is not restored
+
+
+def test_video_lut_turned_off_by_the_user_is_kept(monkeypatch, tmp_path):
+    """Without a backup, the option was turned off on purpose."""
+    cfg, _ini = _load_ini(monkeypatch, tmp_path, "calibration.use_video_lut = 0")
+
+    assert _options(cfg)["calibration.use_video_lut"] == "0"

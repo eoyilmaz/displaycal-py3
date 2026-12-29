@@ -14090,11 +14090,10 @@ BEGIN_DATA
                         # Write matrix profile
                         result.write(basename + PROFILE_EXT)
                         # Create optimized testchart
-                        if getcfg("use_fancy_progress"):
-                            # Fade out animation/sound
-                            self.cmdname = get_argyll_utilname("targen")
-                            # Allow time for fade out
-                            sleep(4)
+                        # Fade out animation/sound
+                        self.cmdname = get_argyll_utilname("targen")
+                        # Allow time for fade out
+                        sleep(4)
                         s = min(auto, 11) * 4 - 3
                         g = s * 3 - 2
                         f = get_total_patches(4, 4, s, g, auto, auto, 0)

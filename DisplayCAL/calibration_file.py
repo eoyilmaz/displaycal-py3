@@ -207,7 +207,7 @@ def parse_calibration_file(path: str) -> tuple[ICCProfile | None, list[bytes]]:
 
 
 #: Config keys never touched by :func:`restore_defaults`, mirroring
-#: ``restore_defaults_handler``'s ``skip`` list verbatim.
+#: ``restore_defaults_handler``'s ``skip`` list, minus the wx-only options.
 _RESTORE_SKIP = (
     "allow_skip_sensor_cal",
     "app.allow_network_clients",
@@ -250,8 +250,6 @@ _RESTORE_SKIP = (
     "last_ti3_path",
     "last_vrml_path",
     "log.show",
-    "lut_viewer.show",
-    "lut_viewer.show_actual_lut",
     "measurement_mode",
     "measurement_mode.projector",
     "measurement.name.expanded",
@@ -314,7 +312,6 @@ _RESTORE_SKIP = (
     "tc_vrml_cie_colorspace",
     "tc_vrml_device",
     "tc_vrml_device_colorspace",
-    "tc.show",
     "uniformity.measure.continuous",
     "untethered.measure.auto",
     "untethered.measure.manual.delay",
@@ -496,7 +493,6 @@ def apply_calibration_options(
             "patterngenerator.ffp_insertion.interval",
             "patterngenerator.ffp_insertion.duration",
             "patterngenerator.ffp_insertion.level",
-            "trc.should_use_viewcond_adjust.show_msg",
         ),
         override={"trc": ""} if not trc else None,
     )

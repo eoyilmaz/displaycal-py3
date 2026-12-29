@@ -10764,7 +10764,6 @@ class MainWindow(BaseWindow):
             exclude=(
                 "calibration.black_point_correction_choice.show",
                 "calibration.update",
-                "trc.should_use_viewcond_adjust.show_msg",
             ),
         )
         legacy = calibration_file.parse_legacy_cal(ti3_lines, self.worker)

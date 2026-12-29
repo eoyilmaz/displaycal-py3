@@ -188,7 +188,6 @@ config = {
             "x3d-viewer/*.css",
             "x3d-viewer/*.html",
             "x3d-viewer/*.js",
-            "xrc/*.xrc",
             "VERSION",
         ]
     },

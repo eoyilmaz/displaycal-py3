@@ -45,7 +45,6 @@ from DisplayCAL.config import (
     RES_FILES,
     RUNTYPE,
     get_data_path,
-    get_ui_toolkit,
     getcfg,
     initcfg,
     use_xwayland_for_ui,
@@ -133,7 +132,8 @@ def _main(
         print_system_version_information()
         initialize_fault_handler()
         use_xwayland_for_ui()
-        initialize_wx_module()
+        print(f"Encoding: {ENC}")
+        print(f"File system encoding: {FS_ENC}")
         set_high_dpi_awareness()
         initcfg(module)
         lock_to_pids_and_ports = {}
@@ -255,7 +255,6 @@ def _get_qt_import_error_message(error: ImportError) -> str:
                 "Try reinstalling it:\n"
                 "  pip install --force-reinstall PySide6-Essentials\n"
             )
-    msg += "To use the wxPython user interface instead, start with the --wx option.\n"
     return msg
 
 
@@ -271,38 +270,6 @@ def initialize_qt_module() -> None:
         sys.exit(_get_qt_import_error_message(e))
 
     print(f"Qt {qtpy.QtCore.__version__} via {qtpy.API_NAME}")
-
-
-def initialize_wx_module() -> None:
-    """Initialize wx module."""
-    try:
-        from DisplayCAL.wx_addons import wx
-    except ImportError as e:
-        missing = str(e)
-        msg = f"Failed to import wxPython: {missing}\n"
-        if "libwx_gtk" in missing or ".so" in missing:
-            msg += (
-                "A wxWidgets shared library could not be found. "
-                "This usually means wxPython was compiled from source against a "
-                "system wxWidgets that is missing optional components (e.g. the "
-                "HTML or XRC library).\n"
-                "Try installing the full wxWidgets development package for your "
-                "distribution, then reinstall wxPython:\n"
-                "  Debian/Ubuntu:  sudo apt install libwx-gtk3u-dev\n"
-                "  Fedora/RHEL:    sudo dnf install wxGTK-devel\n"
-                "  Arch:           sudo pacman -S wxwidgets-gtk3\n"
-                "  Slackware:      install the wxGTK3 package with HTML support\n"
-                "Alternatively, install a pre-built wxPython wheel if one is "
-                "available for your platform at https://wxpython.org/pages/downloads/"
-            )
-        sys.exit(msg)
-
-    if "phoenix" in wx.PlatformInfo:
-        # py2exe helper so wx.xml gets picked up
-        from wx import xml  # noqa: F401
-    print(f"wxPython {wx.version()}")
-    print(f"Encoding: {ENC}")
-    print(f"File system encoding: {FS_ENC}")
 
 
 def set_high_dpi_awareness() -> None:
@@ -768,10 +735,7 @@ def initialize_app(
         port = getattr(sys, "_appsocket_port", "")
         update_lock_file_content(module, opid, lock, port)
         atexit.register(lambda: print("Ran application exit handlers"))
-        from DisplayCAL.wx_windows import BaseApp
-
-        BaseApp.register_exitfunc(_exit, app_lock_file_name, port)
-        # The Qt UI runs its own app's exit handlers (see run_app)
+        # Registered with the Qt application in run_app()
         global _EXIT_ARGS
         _EXIT_ARGS = (app_lock_file_name, port)
         check_for_required_resource_files(module)
@@ -876,11 +840,11 @@ def check_for_required_resource_files(module: str) -> None:
     """
     # Check for required resource files
     mod2res = {
-        "3DLUT-maker": ["xrc/3dlut.xrc"],
+        "3DLUT-maker": [],
         "curve-viewer": [],
         "profile-info": [],
         "scripting-client": [],
-        "synthprofile": ["xrc/synthicc.xrc"],
+        "synthprofile": [],
         "testchart-editor": [],
         "VRML-to-X3D-converter": [],
     }
@@ -923,17 +887,17 @@ def create_main_data_dir() -> None:
             )
 
 
-def _get_qt_main(module: str) -> Callable[[], int] | None:
-    """Return the Qt ``main`` callable for ``module``, or ``None``.
-
-    Maps a module name to its Qt port under :mod:`DisplayCAL.ui`. Modules that
-    have not been ported yet return ``None`` so the caller falls back to wx.
+def _get_qt_main(module: str) -> Callable[[], int]:
+    """Return the ``main`` callable for ``module``.
 
     Args:
         module (str): Module name.
 
     Returns:
-        Callable | None: The Qt entry point, or ``None`` if not yet ported.
+        Callable: The entry point.
+
+    Raises:
+        ValueError: If there is no such module.
     """
     if not module:
         # The main application window: splash screen (Stage 6) + the Stage 3+
@@ -973,7 +937,7 @@ def _get_qt_main(module: str) -> Callable[[], int] | None:
         from DisplayCAL.ui.tools.apply_profiles import main
 
         return main
-    return None
+    raise ValueError(f"Unknown module: {module!r}")
 
 
 #: Lock file name and port for :func:`_exit`, set by :func:`initialize_app`
@@ -989,41 +953,14 @@ def run_app(module: str) -> None:
     Args:
         module (str): Module name.
     """
-    # Initialize & run.
-    # During the wx-to-Qt migration (DisplayCAL 4.0) the Qt path is opt-in via
-    # DISPLAYCAL_UI=qt / --qt and only used for modules already ported to Qt.
-    if get_ui_toolkit() == "qt":
-        initialize_qt_module()
-        qt_main = _get_qt_main(module)
-        if qt_main is not None:
-            if _EXIT_ARGS:
-                from DisplayCAL.ui.application import Application
+    initialize_qt_module()
+    qt_main = _get_qt_main(module)
+    if _EXIT_ARGS:
+        from DisplayCAL.ui.application import Application
 
-                Application.register_exitfunc(_exit, *_EXIT_ARGS)
-            qt_main()
-            return
-
-    if module == "3DLUT-maker":
-        from DisplayCAL.wx_lut_3d_frame import main
-    elif module == "curve-viewer":
-        from DisplayCAL.wx_lut_viewer import main
-    elif module == "profile-info":
-        from DisplayCAL.wx_profile_info import main
-    elif module == "scripting-client":
-        from DisplayCAL.wx_scripting_client import main
-    elif module == "synthprofile":
-        from DisplayCAL.wx_synth_icc_frame import main
-    elif module == "testchart-editor":
-        from DisplayCAL.wx_testchart_editor import main
-    elif module == "VRML-to-X3D-converter":
-        from DisplayCAL.wx_vrml_2_x3d import main
-    elif module == "apply-profiles":
-        from DisplayCAL.profile_loader import main
-    else:
-        from DisplayCAL.display_cal import main
-
+        Application.register_exitfunc(_exit, *_EXIT_ARGS)
     # Run main after releasing lock
-    main()
+    qt_main()
 
 
 INSTALLER_STEP_ARGS = (
@@ -1292,7 +1229,7 @@ def main_vrml_to_x3d_converter() -> None:
     Uses the GUI by default; falls back to console mode for --help/--no-gui.
     """
     if "--help" in sys.argv[1:] or "--no-gui" in sys.argv[1:]:
-        from DisplayCAL.wx_vrml_2_x3d import main as vrml_to_x3d_main
+        from DisplayCAL.vrml_to_x3d import main as vrml_to_x3d_main
 
         vrml_to_x3d_main()
     else:
@@ -1301,7 +1238,7 @@ def main_vrml_to_x3d_converter() -> None:
 
 def main_vrml_to_x3d_converter_console() -> None:
     """Launch the VRML to X3D converter in console-only mode (no GUI)."""
-    from DisplayCAL.wx_vrml_2_x3d import main as vrml_to_x3d_main
+    from DisplayCAL.vrml_to_x3d import main as vrml_to_x3d_main
 
     vrml_to_x3d_main()
 

@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import configparser
 import contextlib
-import importlib.util
 import locale
 import math
 import os
@@ -89,7 +88,7 @@ PYPATH = EXE if ISEXE else os.path.abspath(PYFILE)
 ISAPP = (
     sys.platform == "darwin"
     and EXE.split(os.path.sep)[-3:-1] == ["Contents", "MacOS"]
-    and os.path.exists(os.path.join(EXEDIR, "..", "Resources", "xrc"))
+    and os.path.exists(os.path.join(EXEDIR, "..", "Resources", "lang"))
 )
 if ISAPP:
     PYNAME, PYEXT = os.path.splitext(EXE.split(os.path.sep)[-4])
@@ -206,12 +205,6 @@ RES_FILES = [
     "ti1/d3-e4-s3-g52-m3-b0-f0.ti1",
     "ti1/d3-e4-s4-g52-m4-b0-f0.ti1",
     "ti1/d3-e4-s5-g52-m5-b0-f0.ti1",
-    "xrc/extra.xrc",
-    "xrc/gamap.xrc",
-    "xrc/main.xrc",
-    "xrc/mainmenu.xrc",
-    "xrc/report.xrc",
-    "xrc/synthicc.xrc",
 ]
 
 BITMAPS = {}
@@ -1588,7 +1581,6 @@ VALID_VALUES = {
     ],
     "trc": ["240", "709", "l", "s", ""],
     "trc.type": ["g", "G"],
-    "ui.toolkit": ["wx", "qt"],
     "uniformity.cols": [3, 5, 7, 9],
     "uniformity.rows": [3, 5, 7, 9],
     "whitepoint.colortemp.locus": ["t", "T"],
@@ -2034,8 +2026,6 @@ DEFAULTS = {
     "trc.should_use_viewcond_adjust.show_msg": 1,
     "trc.type": "g",
     "trc.type.backup": "g",
-    "ui.offer_qt": 1,
-    "ui.toolkit": "wx",
     "uniformity.cols": 5,
     "uniformity.measure.continuous": 0,
     "uniformity.rows": 5,
@@ -2582,41 +2572,6 @@ def get_verified_path(cfg_item_name: str, path: None | str = None) -> tuple[str,
     return default_dir, default_file
 
 
-def get_ui_toolkit() -> str:
-    """Return the UI toolkit to use: ``"qt"`` or ``"wx"``.
-
-    During the wx-to-Qt migration for DisplayCAL 4.0 both UI code paths coexist.
-    The ``DISPLAYCAL_UI=qt``/``DISPLAYCAL_UI=wx`` environment variable or the
-    ``--qt``/``--wx`` command line flags take precedence and force a toolkit
-    for this process; otherwise the persisted ``ui.toolkit`` preference (set via
-    the UI's own toolkit-switch menu action, default ``"wx"``) is used. Entry
-    points consult this and dispatch to the Qt implementation only where one
-    exists.
-
-    Returns:
-        str: ``"qt"`` if Qt was requested, ``"wx"`` otherwise.
-    """
-    return get_ui_toolkit_override() or getcfg("ui.toolkit") or "wx"
-
-
-def get_ui_toolkit_override() -> None | str:
-    """Return the UI toolkit forced for this process, if any.
-
-    Returns:
-        None | str: ``"qt"`` or ``"wx"`` if the ``--qt``/``--wx`` command line
-            flags or the ``DISPLAYCAL_UI`` environment variable force a
-            toolkit, None otherwise.
-    """
-    if "--qt" in sys.argv[1:]:
-        return "qt"
-    if "--wx" in sys.argv[1:]:
-        return "wx"
-    env = os.getenv("DISPLAYCAL_UI", "").lower()
-    if env in ("qt", "wx"):
-        return env
-    return None
-
-
 def use_xwayland_for_ui() -> None:
     """Run the UI under XWayland when the session is Wayland.
 
@@ -2671,35 +2626,13 @@ def is_ui_native_wayland() -> bool:
     return backend in ("", "*", "wayland")
 
 
-def should_offer_qt_ui() -> bool:
-    """Check whether the wx UI should offer to switch to the Qt UI on startup.
-
-    The offer is made while the user is on wx by preference (not forced to it
-    by ``--wx``/``DISPLAYCAL_UI=wx``), Qt is installed, and the user neither
-    switched to Qt nor chose "do not show again" before.
-
-    Returns:
-        bool: True if the offer should be shown.
-    """
-    return (
-        bool(getcfg("ui.offer_qt"))
-        and get_ui_toolkit_override() is None
-        and getcfg("ui.toolkit") == "wx"
-        and importlib.util.find_spec("PySide6") is not None
-        and importlib.util.find_spec("qtpy") is not None
-    )
-
-
 def restart_application() -> None:
     """Restart the application in a new process.
 
-    Used after switching the ``ui.toolkit`` preference, since wx and Qt can't
-    coexist in the same running process -- the new toolkit only takes effect
-    on the next launch. Any ``--qt``/``--wx`` override flag is stripped from
-    the relaunched argv so the just-persisted preference (not a stale flag)
-    determines which toolkit the new process picks up.
+    Used after changing a setting that only takes effect on the next launch,
+    e.g. the language.
     """
-    args = [arg for arg in sys.argv[1:] if arg not in ("--qt", "--wx")]
+    args = sys.argv[1:]
     if getattr(sys, "frozen", False):
         os.execv(sys.executable, [sys.executable, *args])  # noqa: S606, relaunch self
     else:

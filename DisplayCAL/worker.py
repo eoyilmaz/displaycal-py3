@@ -260,7 +260,6 @@ from DisplayCAL.util_os import (
     dlopen,
     getenvu,
     is_superuser,
-    launch_file,
     make_win32_compatible_long_path,
     mksfile,
     mkstemp_bypath,
@@ -19158,55 +19157,6 @@ BEGIN_DATA
             print(f"Verified hash SHA-256= {actualhash_hex}")
         return download_path
 
-    def process_argyll_download(self, result, exit_=False):
-        """Handle the result of an ArgyllCMS download operation.
-
-        This method processes the outcome of downloading an ArgyllCMS archive
-        (ZIP or TGZ). If the result is an Exception, it displays an error
-        dialog. If the result is a valid archive file, it starts extraction of
-        the archive and sets the Argyll bin directory upon success. If the
-        result is not a supported archive file, it displays an error dialog.
-
-        Side Effects:
-            - May display dialogs to the user.
-            - May start extraction of the downloaded archive.
-            - May update the Argyll bin directory configuration.
-
-        Args:
-            result (str or Exception): The result of the download operation.
-                This can be a file path to the downloaded archive or an
-                Exception if the download failed.
-            exit_ (bool, optional): If True, closes the owner window or exits
-                the application after processing. Defaults to False.
-        """
-        if isinstance(result, Exception):
-            if isinstance(result, DownloadError):
-                # DownloadError would otherwise force a "go to URL" prompt.
-                retry = show_result_dialog(
-                    Error(str(result)),
-                    self.owner,
-                    confirm=lang.getstr("retry"),
-                )
-                if retry:
-                    self._reopen_argyll_download_prompt()
-            else:
-                show_result_dialog(result, self.owner)
-        elif result:
-            if result.lower().endswith(".zip") or result.lower().endswith(".tgz"):
-                self.start(
-                    self.set_argyll_bin,
-                    self.extract_archive,
-                    cargs=(result,),
-                    wargs=(result,),
-                    progress_msg=lang.getstr("please_wait"),
-                    fancy=False,
-                )
-            else:
-                show_result_dialog(
-                    f"{lang.getstr('error.file_type_unsupported')}\n{result}",
-                    self.owner,
-                )
-
     def extract_archive(self, filename):
         """Extract the contents of a ZIP or TGZ archive file.
 
@@ -19284,72 +19234,6 @@ BEGIN_DATA
                 os.remove(filename)
             raise
         return extracted
-
-    def _reopen_argyll_download_prompt(self):
-        """Re-open the Argyll download prompt after a failed archive download."""
-        if not self.owner:
-            return
-        from DisplayCAL.display_cal import app_update_check
-
-        app_update_check(self.owner, argyll=True)
-
-    def set_argyll_bin(self, result, filename):
-        """Set Argyll bin directory.
-
-        Args:
-            result (str | Exception): Either a str showing the result message
-                or an Exception.
-            filename (str): The archive filename.
-        """
-        if isinstance(result, Exception):
-            if not os.path.isfile(filename):
-                retry = show_result_dialog(
-                    result,
-                    self.owner,
-                    confirm=lang.getstr("retry"),
-                )
-                if retry:
-                    self._reopen_argyll_download_prompt()
-            else:
-                show_result_dialog(result, self.owner)
-        elif result and os.path.isdir(result[0]):
-            setcfg("argyll.dir", os.path.join(result[0], "bin"))
-            # Always write cfg directly after setting Argyll directory so
-            # subprocesses that read the configuration will use the right
-            # executables
-            writecfg()
-            from DisplayCAL.display_cal import check_donation
-
-            snapshot = False
-            self.owner.set_argyll_bin_handler(
-                None,
-                True,
-                self.owner.check_instrument_setup,
-                (check_donation, (self.owner, snapshot)),
-            )
-        else:
-            show_result_dialog(
-                lang.getstr("error.no_files_extracted_from_archive", filename),
-                self.owner,
-            )
-
-    def process_download(self, result, exit_=False):
-        """Process download.
-
-        Args:
-            result (str, Exception): Either a str or an Exception to process.
-            exit_ (bool): If True close the owner window if any otherwise close
-                the main application. If False do not do anything.
-        """
-        if isinstance(result, Exception):
-            show_result_dialog(result, self.owner)
-        elif result:
-            if exit_:
-                if self.owner:
-                    self.owner.Close()
-                else:
-                    wx.GetApp().ExitMainLoop()
-            launch_file(result)
 
     def verify_calibration(self):
         """Verify the current calibration.

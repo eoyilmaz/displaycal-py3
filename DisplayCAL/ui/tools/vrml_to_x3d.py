@@ -1,11 +1,6 @@
-"""VRML-to-X3D converter — Qt port.
+"""VRML-to-X3D converter window.
 
-Reference vertical slice for the DisplayCAL 4.0 wx-to-Qt migration. It is the
-Qt equivalent of :mod:`DisplayCAL.wx_vrml_2_x3d`, built entirely on
-:mod:`DisplayCAL.ui` and the binding-agnostic backend in
-:mod:`DisplayCAL.x3dom`.
-
-Notable simplifications versus the wx version:
+Built on :mod:`DisplayCAL.ui` and the backend in :mod:`DisplayCAL.x3dom`.
 
 * The conversion runs on a small ``QThread`` (:class:`_ConversionThread`)
   instead of going through the heavyweight :class:`DisplayCAL.worker.Worker`
@@ -13,8 +8,7 @@ Notable simplifications versus the wx version:
   report success/failure.
 * File-type drag-and-drop is handled by the reusable
   :class:`DisplayCAL.ui.file_drop.FileDropTarget`.
-* The console / ``--no-gui`` path still delegates to the existing
-  :func:`DisplayCAL.wx_vrml_2_x3d.main`, so no behaviour is lost there.
+* The console / ``--no-gui`` path is :func:`DisplayCAL.vrml_to_x3d.main`.
 """
 
 from __future__ import annotations
@@ -285,9 +279,9 @@ def main() -> int:
         ``sys.exit`` so callers (e.g. the shared launcher in
         :mod:`DisplayCAL.main`) can still run their own cleanup.
     """
-    # Console / help mode is unchanged; defer to the existing implementation.
+    # Console / help mode is unchanged; it has no window.
     if "--help" in sys.argv[1:] or "--no-gui" in sys.argv[1:]:
-        from DisplayCAL.wx_vrml_2_x3d import main as console_main
+        from DisplayCAL.vrml_to_x3d import main as console_main
 
         console_main()
         return 0

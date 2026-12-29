@@ -8,43 +8,33 @@ import ctypes
 import math
 import os
 import re
-import subprocess as sp
 import sys
 import threading
 import time
 import traceback
 import warnings
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 # Local Imports
-from DisplayCAL import (
-    config,
-    madvr,
-)
-from DisplayCAL.colord import Device, device_id_from_edid
+from DisplayCAL import config, madvr
+from DisplayCAL import localization as lang
 from DisplayCAL.colormath import smooth_avg
 from DisplayCAL.config import (
     APPBASENAME,
     CONFIG_HOME,
     EXE,
     EXEDIR,
-    ICCPROFILES,
     PYDIR,
     get_data_path,
-    get_default_dpi,
-    get_icon,
-    get_icon_bundle,
     getcfg,
     setcfg,
 )
-from DisplayCAL.debughelpers import Error, UnloggedError, handle_error
+from DisplayCAL.debughelpers import handle_error
 from DisplayCAL.edid import get_edid
 from DisplayCAL.icc_profile import (
     ADict,
-    DictType,
     ICCProfile,
-    ICCProfileInvalidError,
     VideoCardGammaFormulaType,
     VideoCardGammaType,
     WcsProfilesTagType,
@@ -60,31 +50,14 @@ from DisplayCAL.meta import (
     NAME as APPNAME,
 )
 from DisplayCAL.options import DEBUG, VERBOSE
-from DisplayCAL.util_list import natsort_key_factory
 from DisplayCAL.util_mac import osascript
 from DisplayCAL.util_os import (
-    getenvu,
     is_superuser,
     islink,
     readlink,
-    safe_glob,
     which,
 )
 from DisplayCAL.util_str import safe_asciize
-from DisplayCAL.wx_addons import CustomGridCellEvent
-from DisplayCAL.wx_fixes import ThemedGenButton
-from DisplayCAL.wx_windows import (
-    BaseApp,
-    BaseFrame,
-    ConfirmDialog,
-    CustomCellBoolRenderer,
-    CustomGrid,
-    InfoDialog,
-    TaskBarNotification,
-    get_dialogs,
-    show_result_dialog,
-    wx,
-)
 
 if sys.platform == "win32":
     import errno
@@ -96,17 +69,13 @@ if sys.platform == "win32":
     import win32ts
     import winerror
 
-    from DisplayCAL.icc_profile import _winreg_get_display_profiles
     from DisplayCAL.icc_profile.display_profile.windows import (
-        get_display_profile_associations,
         get_last_display_profile_selection,
         uses_advanced_color_associations,
     )
-    from DisplayCAL.systrayicon import Menu, MenuItem, SysTrayIcon
     from DisplayCAL.util_win import (
         DISPLAY_DEVICE_ACTIVE,
         MONITORINFOF_PRIMARY,
-        USE_REGISTRY,
         calibration_management_isenabled,
         enable_per_user_profiles,
         get_active_display_device,
@@ -129,7 +98,6 @@ if sys.platform == "win32":
         else:
             EXEDIR = os.path.dirname(EXE)
 else:
-    SysTrayIcon = object  # type: ignore[misc]
 
     def calibration_management_isenabled() -> bool:
         """Stub for non-Windows platforms."""
@@ -139,6 +107,7 @@ else:
 if TYPE_CHECKING:
     from _win32typing import PyDISPLAY_DEVICE
 
+    from DisplayCAL.colord import Device
     from DisplayCAL.worker import Worker
 
 
@@ -148,1840 +117,13 @@ def debug_print(*args, **kwargs) -> None:
         print(*args, **kwargs)
 
 
-class DisplayIdentificationFrame(wx.Frame):
-    """Frame to show display identification.
-
-    Args:
-        display (str): The display identifier, typically in the format
-            "DISPLAY_NAME@EDID - [DESCRIPTION]".
-        pos (tuple): The position of the frame on the screen.
-        size (tuple): The size of the frame, typically in pixels.
-    """
-
-    def __init__(self, display: str, pos: tuple, size: tuple) -> None:
-        wx.Frame.__init__(
-            self,
-            None,
-            pos=pos,
-            size=size,
-            style=wx.CLIP_CHILDREN
-            | wx.STAY_ON_TOP
-            | wx.FRAME_NO_TASKBAR
-            | wx.NO_BORDER,
-            name="DisplayIdentification",
-        )
-        self.SetTransparent(240)
-        self.Sizer = wx.BoxSizer()
-        panel_outer = wx.Panel(self)
-        panel_outer.BackgroundColour = "#303030"
-        panel_outer.Sizer = wx.BoxSizer()
-        self.Sizer.Add(panel_outer, 1, flag=wx.EXPAND)
-        panel_inner = wx.Panel(panel_outer)
-        panel_inner.BackgroundColour = "#0078d7"
-        panel_inner.Sizer = wx.BoxSizer()
-        panel_outer.Sizer.Add(
-            panel_inner,
-            1,
-            flag=wx.ALL | wx.EXPAND,
-            border=math.ceil(size[0] / 12.0 / 40),
-        )
-        display_parts = display.split("@", 1)
-        if len(display_parts) > 1:
-            info = display_parts[1].split(" - ", 1)
-            display_parts[1] = "@" + " ".join(info[:1])
-            if info[1:]:
-                display_parts.append(" ".join(info[1:]))
-        label = "\n".join(display_parts)
-        text = wx.StaticText(panel_inner, -1, label, style=wx.ALIGN_CENTER)
-        text.ForegroundColour = "#FFFFFF"
-        font = wx.Font(
-            int(text.Font.PointSize * size[0] / 12.0 / 16),
-            wx.FONTFAMILY_DEFAULT,
-            wx.FONTSTYLE_NORMAL,
-            wx.FONTWEIGHT_LIGHT,
-        )
-        if not font.SetFaceName("Segoe UI Light"):
-            font = text.Font
-            font.PointSize *= size[0] / 12.0 / 16
-            font.weight = wx.FONTWEIGHT_LIGHT
-        text.Font = font
-        panel_inner.Sizer.Add(text, 1, flag=wx.ALIGN_CENTER_VERTICAL)
-        for element in (self, panel_outer, panel_inner, text):
-            element.Bind(wx.EVT_LEFT_UP, lambda e: self.Close())
-            element.Bind(wx.EVT_MIDDLE_UP, lambda e: self.Close())
-            element.Bind(wx.EVT_RIGHT_UP, lambda e: self.Close())
-        self.Bind(
-            wx.EVT_CHAR_HOOK, lambda e: e.KeyCode == wx.WXK_ESCAPE and self.Close()
-        )
-        self.Layout()
-        self.Show()
-        self.close_timer = wx.CallLater(3000, lambda: self and self.Close())
-
-
-class FixProfileAssociationsDialog(ConfirmDialog):
-    """Dialog to show profile associations for displays.
-
-    Args:
-        pl (ProfileLoader): The profile loader instance.
-        parent (None | wx.Window, optional): The parent window for the dialog.
-            Defaults to None.
-    """
-
-    def __init__(self, pl: ProfileLoader, parent: None | wx.Window = None) -> None:
-        self.pl = pl
-        ConfirmDialog.__init__(
-            self,
-            parent,
-            msg=lang.getstr("profile_loader.fix_profile_associations_warning"),
-            title=pl.get_title(),
-            ok=lang.getstr("profile_loader.fix_profile_associations"),
-            bitmap=get_icon(32, "dialog-warning"),
-            wrap=128,
-        )
-        dlg = self
-        dlg.SetIcons(get_icon_bundle([256, 48, 32, 16], APPNAME + "-apply-profiles"))
-        scale = getcfg("app.dpi") / get_default_dpi()
-        scale = max(scale, 1)
-        list_panel = wx.Panel(dlg, -1)
-        list_panel.BackgroundColour = wx.SystemSettings.GetColour(wx.SYS_COLOUR_3DLIGHT)
-        list_panel.Sizer = wx.BoxSizer(wx.HORIZONTAL)
-        list_ctrl = wx.ListCtrl(
-            list_panel,
-            -1,
-            style=wx.LC_REPORT | wx.LC_SINGLE_SEL | wx.BORDER_THEME,
-            name="displays2profiles",
-        )
-        list_panel.Sizer.Add(list_ctrl, 1, flag=wx.ALL, border=1)
-        list_ctrl.InsertColumn(0, lang.getstr("display"))
-        list_ctrl.InsertColumn(1, lang.getstr("profile"))
-        list_ctrl.SetColumnWidth(0, int(200 * scale))
-        list_ctrl.SetColumnWidth(1, int(420 * scale))
-        # Ignore item focus/selection
-        list_ctrl.Bind(
-            wx.EVT_LIST_ITEM_FOCUSED,
-            lambda e: list_ctrl.SetItemState(e.GetIndex(), 0, wx.LIST_STATE_FOCUSED),
-        )
-        list_ctrl.Bind(
-            wx.EVT_LIST_ITEM_SELECTED,
-            lambda e: list_ctrl.SetItemState(e.GetIndex(), 0, wx.LIST_STATE_SELECTED),
-        )
-        self.devices2profiles_ctrl = list_ctrl
-        dlg.sizer3.Insert(0, list_panel, 1, flag=wx.BOTTOM | wx.ALIGN_LEFT, border=12)
-        self.update()
-
-    def update(self, event: None | wx.Event = None) -> None:
-        """Update the list of displays and profiles.
-
-        Args:
-            event (wx.Event, optional): The event that triggered this update.
-                Defaults to None.
-        """
-        self.pl._set_display_profiles(dry_run=True)
-        numdisp = min(len(self.pl.devices2profiles), 5)
-        scale = getcfg("app.dpi") / get_default_dpi()
-        scale = max(scale, 1)
-        hscroll = wx.SystemSettings_GetMetric(wx.SYS_HSCROLL_Y)
-        size = (640 * scale, (20 * numdisp + 25 + hscroll) * scale)
-        list_ctrl = self.devices2profiles_ctrl
-        list_ctrl.MinSize = size
-        list_ctrl.DeleteAllItems()
-        for i, (display_edid, profile, desc) in enumerate(
-            self.pl.devices2profiles.values()
-        ):
-            index = list_ctrl.InsertStringItem(i, "")
-            display = display_edid[0].replace(
-                "[PRIMARY]", lang.getstr("display.primary")
-            )
-            list_ctrl.SetStringItem(index, 0, display)
-            list_ctrl.SetStringItem(index, 1, desc)
-            if not profile:
-                continue
-            try:
-                profile = ICCProfile(profile)
-            except (OSError, ICCProfileInvalidError):
-                pass
-            else:
-                if isinstance(profile.tags.get("meta"), DictType):
-                    # Check if profile mapping makes sense
-                    id1 = device_id_from_edid(display_edid[1], quirk=True)
-                    id2 = device_id_from_edid(display_edid[1], quirk=False)
-                    if profile.tags.meta.getvalue("MAPPING_device_id") not in (
-                        id1,
-                        id2,
-                    ):
-                        list_ctrl.SetItemTextColour(index, "#FF8000")
-        self.sizer0.SetSizeHints(self)
-        self.sizer0.Layout()
-        if event and not self.IsActive():
-            self.RequestUserAttention()
-
-
-class ProfileLoaderExceptionsDialog(ConfirmDialog):
-    """Dialog to manage exceptions for the profile loader.
-
-    Args:
-        exceptions (dict): A dictionary of exceptions to manage.
-        known_apps (None | set, optional): A set of known application names to
-            prevent from being added as exceptions. Defaults to None.
-    """
-
-    def __init__(self, exceptions: dict, known_apps: None | set = None) -> None:
-        if known_apps is None:
-            known_apps = set()
-        self._exceptions = {}
-        self.known_apps = known_apps
-        scale = getcfg("app.dpi") / config.get_default_dpi()
-        scale = max(scale, 1)
-        ConfirmDialog.__init__(
-            self,
-            None,
-            title=lang.getstr("exceptions"),
-            ok=lang.getstr("ok"),
-            cancel=lang.getstr("cancel"),
-            wrap=120,
-        )
-
-        dlg = self
-
-        dlg.SetIcons(
-            config.get_icon_bundle([256, 48, 32, 16], APPNAME + "-apply-profiles")
-        )
-
-        dlg.delete_btn = wx.Button(dlg.buttonpanel, -1, lang.getstr("delete"))
-        dlg.sizer2.Insert(0, (12, 12))
-        dlg.sizer2.Insert(0, dlg.delete_btn)
-        dlg.delete_btn.Bind(wx.EVT_BUTTON, dlg.delete_handler)
-
-        dlg.browse_btn = wx.Button(dlg.buttonpanel, -1, lang.getstr("browse"))
-        dlg.sizer2.Insert(0, (12, 12))
-        dlg.sizer2.Insert(0, dlg.browse_btn)
-        dlg.browse_btn.Bind(wx.EVT_BUTTON, dlg.browse_handler)
-
-        dlg.add_btn = wx.Button(dlg.buttonpanel, -1, lang.getstr("add"))
-        dlg.sizer2.Insert(0, (12, 12))
-        dlg.sizer2.Insert(0, dlg.add_btn)
-        dlg.add_btn.Bind(wx.EVT_BUTTON, dlg.browse_handler)
-
-        style = wx.BORDER_SIMPLE if "gtk3" in wx.PlatformInfo else wx.BORDER_THEME
-        dlg.grid = CustomGrid(
-            dlg, -1, size=wx.Size(int(648 * scale), int(200 * scale)), style=style
-        )
-        grid = dlg.grid
-        grid.DisableDragRowSize()
-        grid.SetCellHighlightPenWidth(0)
-        grid.SetCellHighlightROPenWidth(0)
-        grid.SetDefaultCellAlignment(wx.ALIGN_LEFT, wx.ALIGN_CENTER)
-        grid.SetMargins(0, 0)
-        grid.SetRowLabelAlignment(wx.ALIGN_RIGHT, wx.ALIGN_CENTER)
-        grid.SetScrollRate(5, 5)
-        grid.draw_horizontal_grid_lines = False
-        grid.draw_vertical_grid_lines = False
-        grid.CreateGrid(0, 4)
-        grid.SetSelectionMode(wx.grid.Grid.wxGridSelectRows)
-        font = grid.GetDefaultCellFont()
-        if font.PointSize > 11:
-            font.PointSize = 11
-            grid.SetDefaultCellFont(font)
-        grid.SetColLabelSize(round(self.grid.GetDefaultRowSize() * 1.4))
-        dc = wx.MemoryDC(wx.EmptyBitmap(1, 1))
-        dc.SetFont(grid.GetLabelFont())
-        grid.SetRowLabelSize(max(dc.GetTextExtent("99")[0], grid.GetDefaultRowSize()))
-        for i in range(grid.GetNumberCols()):
-            if i > 1:
-                attr = wx.grid.GridCellAttr()
-                attr.SetReadOnly(True)
-                grid.SetColAttr(i, attr)
-            if i == 0:
-                # On/off checkbox
-                size = 22 * scale
-            elif i == 1:
-                # Profile loader state icon
-                size = 22 * scale
-            elif i == 2:
-                # Executable basename
-                size = dc.GetTextExtent("W" * 12)[0]
-            else:
-                # Directory component
-                size = dc.GetTextExtent("W" * 34)[0]
-            grid.SetColSize(i, int(size))
-        for i, label in enumerate(["", "", "executable", "directory"]):
-            grid.SetColLabelValue(i, lang.getstr(label))
-
-        # On/off checkbox
-        attr = wx.grid.GridCellAttr()
-        renderer = CustomCellBoolRenderer()
-        renderer._bitmap_unchecked = config.get_icon(16, "empty")
-        attr.SetRenderer(renderer)
-        grid.SetColAttr(0, attr)
-
-        # Profile loader state icon
-        attr = wx.grid.GridCellAttr()
-        renderer = CustomCellBoolRenderer()
-        renderer._bitmap = config.get_icon(16, "apply-profiles-reset")
-        bitmap = renderer._bitmap
-        image = bitmap.ConvertToImage().ConvertToGreyscale(0.75, 0.125, 0.125)
-        renderer._bitmap_unchecked = image.ConvertToBitmap()
-        attr.SetRenderer(renderer)
-        grid.SetColAttr(1, attr)
-
-        attr = wx.grid.GridCellAttr()
-        attr.SetRenderer(wx.grid.GridCellStringRenderer())
-        grid.SetColAttr(2, attr)
-
-        attr = wx.grid.GridCellAttr()
-        attr.SetRenderer(wx.grid.GridCellStringRenderer())
-        grid.SetColAttr(3, attr)
-
-        grid.EnableGridLines(False)
-
-        grid.BeginBatch()
-        for i, (key, (enabled, reset, path)) in enumerate(sorted(exceptions.items())):
-            grid.AppendRows(1)
-            grid.SetRowLabelValue(i, f"{i + 1:d}")
-            grid.SetCellValue(i, 0, "1" if enabled else "")
-            grid.SetCellValue(i, 1, "1" if reset else "")
-            grid.SetCellValue(i, 2, os.path.basename(path))
-            grid.SetCellValue(i, 3, os.path.dirname(path))
-            self._exceptions[key] = enabled, reset, path
-        grid.EndBatch()
-
-        grid.Bind(wx.EVT_KEY_DOWN, dlg.key_handler)
-        grid.Bind(wx.grid.EVT_GRID_CELL_LEFT_CLICK, dlg.cell_click_handler)
-        grid.Bind(wx.grid.EVT_GRID_CELL_LEFT_DCLICK, dlg.cell_dclick_handler)
-        grid.Bind(wx.grid.EVT_GRID_SELECT_CELL, dlg.cell_select_handler)
-
-        dlg.sizer3.Add(grid, 1, flag=wx.LEFT | wx.ALIGN_LEFT, border=12)
-
-        # Legend
-        sizer = wx.FlexGridSizer(2, 2, 3, 1)
-        sizer.Add(wx.StaticBitmap(dlg, -1, renderer._bitmap_unchecked))
-        sizer.Add(wx.StaticText(dlg, -1, " = " + lang.getstr("profile_loader.disable")))
-        sizer.Add(wx.StaticBitmap(dlg, -1, renderer._bitmap))
-        sizer.Add(wx.StaticText(dlg, -1, " = " + lang.getstr("calibration.reset")))
-
-        dlg.sizer3.Add(sizer, 1, flag=wx.LEFT | wx.TOP | wx.ALIGN_LEFT, border=12)
-
-        dlg.buttonpanel.Layout()
-        dlg.sizer0.SetSizeHints(dlg)
-        dlg.sizer0.Layout()
-
-        # This workaround is needed to update cell colours
-        grid.SelectAll()
-        grid.ClearSelection()
-
-        self.check_select_status()
-        dlg.ok.Disable()
-
-        dlg.Center()
-
-    def _get_path(self, row: int) -> str:
-        """Get the full path of the exception at the specified row.
-
-        Args:
-            row (int): The row index of the exception.
-
-        Returns:
-            str: The full path of the exception.
-        """
-        return os.path.join(
-            self.grid.GetCellValue(row, 3), self.grid.GetCellValue(row, 2)
-        )
-
-    def _update_exception(self, row: int) -> None:
-        """Update the exception at the specified row.
-
-        Args:
-            row (int): The row index of the exception to update.
-        """
-        path = self._get_path(row)
-        enabled = int(self.grid.GetCellValue(row, 0) or 0)
-        reset = int(self.grid.GetCellValue(row, 1) or 0)
-        self._exceptions[path.lower()] = enabled, reset, path
-
-    def cell_click_handler(self, event: wx.Event) -> None:
-        """Handle click events on the grid cells.
-
-        Args:
-            event (wx.Event): The event that triggered this handler.
-        """
-        if event.Col < 2:
-            value = "" if self.grid.GetCellValue(event.Row, event.Col) else "1"
-            self.grid.SetCellValue(event.Row, event.Col, value)
-            self._update_exception(event.Row)
-            self.ok.Enable()
-        event.Skip()
-
-    def cell_dclick_handler(self, event: wx.Event) -> None:
-        """Handle double-click events on the grid cells.
-
-        Args:
-            event (wx.Event): The event that triggered this handler.
-        """
-        if event.Col > 1:
-            self.browse_handler(event)
-        else:
-            self.cell_click_handler(event)
-
-    def cell_select_handler(self, event: wx.Event) -> None:
-        """Handle cell selection events."""
-        event.Skip()
-        wx.CallAfter(self.check_select_status)
-
-    def check_select_status(self) -> None:
-        """Check the selection status of the grid and enable/disable buttons."""
-        rows = self.grid.GetSelectedRows()
-        self.browse_btn.Enable(len(rows) == 1)
-        self.delete_btn.Enable(bool(rows))
-
-    def key_handler(self, event: wx.Event) -> None:
-        """Handle key events for the grid.
-
-        Args:
-            event (wx.Event): The event that triggered this handler.
-        """
-        dlg = self
-        if event.KeyCode == wx.WXK_SPACE:
-            dlg.cell_click_handler(
-                CustomGridCellEvent(
-                    wx.grid.EVT_GRID_CELL_CHANGE.evtType[0],
-                    dlg.grid,
-                    dlg.grid.GridCursorRow,
-                    dlg.grid.GridCursorCol,
-                )
-            )
-        elif event.KeyCode in (wx.WXK_BACK, wx.WXK_DELETE):
-            self.delete_handler(None)
-        else:
-            event.Skip()
-
-    def browse_handler(self, event: wx.Event) -> None:
-        """Browse for an executable to add or edit an exception.
-
-        Args:
-            event (wx.Event): The event that triggered this handler.
-        """
-        if event.GetId() == self.add_btn.Id:
-            lstr = "add"
-            default_dir = getenvu("ProgramW6432") or getenvu("ProgramFiles")
-            default_file = ""
-        else:
-            lstr = "browse"
-            row = self.grid.GetSelectedRows()[0]
-            default_dir = self.grid.GetCellValue(row, 3)
-            default_file = self.grid.GetCellValue(row, 2)
-        dlg = wx.FileDialog(
-            self,
-            lang.getstr(lstr),
-            defaultDir=default_dir,
-            defaultFile=default_file,
-            wildcard="*.exe",
-            style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST,
-        )
-        dlg.Center(wx.BOTH)
-        result = dlg.ShowModal()
-        path = dlg.GetPath()
-        dlg.Destroy()
-        if result != wx.ID_OK:
-            return
-        if os.path.basename(path).lower() in self.known_apps:
-            show_result_dialog(
-                UnloggedError(
-                    lang.getstr(
-                        "profile_loader.exceptions.known_app.error",
-                        os.path.basename(path),
-                    )
-                )
-            )
-            return
-        if event.GetId() == self.add_btn.Id:
-            # If it already exists, select the respective row
-            if path.lower() in self._exceptions:
-                for row in range(self.grid.GetNumberRows()):
-                    exception = os.path.join(
-                        self.grid.GetCellValue(row, 3),
-                        self.grid.GetCellValue(row, 2),
-                    )
-                    if exception.lower() == path.lower():
-                        break
-            else:
-                # Add new row
-                self.grid.AppendRows(1)
-                row = self.grid.GetNumberRows() - 1
-                self.grid.SetCellValue(row, 0, "1")
-                self.grid.SetCellValue(row, 1, "")
-                self._exceptions[path.lower()] = 1, 0, path
-        self.grid.SetCellValue(row, 2, os.path.basename(path))
-        self.grid.SetCellValue(row, 3, os.path.dirname(path))
-        self._update_exception(row)
-        self.grid.SelectRow(row)
-        self.check_select_status()
-        self.grid.MakeCellVisible(row, 0)
-        self.ok.Enable()
-
-    def delete_handler(self, event: wx.Event) -> None:
-        """Delete selected exceptions.
-
-        Args:
-            event (wx.Event): The event that triggered this handler.
-        """
-        for row in sorted(self.grid.GetSelectedRows(), reverse=True):
-            del self._exceptions[self._get_path(row).lower()]
-            self.grid.DeleteRows(row)
-        self.check_select_status()
-        self.ok.Enable()
-
-
-class ProfileAssociationsDialog(InfoDialog):
-    """Dialog to manage profile associations with displays.
-
-    Args:
-        pl (ProfileLoader): The profile loader instance to manage associations
-            for.
-    """
-
-    def __init__(self, pl: ProfileLoader) -> None:
-        self.monitors = []
-        self.pl = pl
-        self.profile_info = {}
-        self.profiles = []
-        self.current_user = False
-        # True when Advanced Color is active but ICMProfileAC is empty, so
-        # the SDR list is shown read-only as the in-effect fallback (#1119).
-        self.fallback_mode = False
-        self.display_identification_frames = {}
-        InfoDialog.__init__(
-            self,
-            None,
-            msg="",
-            title=lang.getstr("profile_associations"),
-            ok=lang.getstr("close"),
-            bitmap=get_icon(32, "display"),
-            show=False,
-            log=False,
-            wrap=128,
-        )
-        dlg = self
-        dlg.SetIcons(get_icon_bundle([256, 48, 32, 16], APPNAME + "-apply-profiles"))
-        dlg.message.Hide()
-        dlg.set_as_default_btn = wx.Button(
-            dlg.buttonpanel, -1, lang.getstr("set_as_default")
-        )
-        dlg.sizer2.Insert(1, dlg.set_as_default_btn, flag=wx.RIGHT, border=12)
-        dlg.set_as_default_btn.Bind(wx.EVT_BUTTON, dlg.set_as_default)
-        dlg.set_as_default_btn.Disable()
-        dlg.profile_info_btn = wx.Button(
-            dlg.buttonpanel, -1, lang.getstr("profile.info")
-        )
-        dlg.sizer2.Insert(
-            0,
-            dlg.profile_info_btn,
-            flag=wx.RIGHT | wx.ALIGN_CENTER_VERTICAL,
-            border=12,
-        )
-        dlg.profile_info_btn.Bind(wx.EVT_BUTTON, dlg.show_profile_info)
-        dlg.profile_info_btn.Disable()
-        dlg.remove_btn = wx.Button(dlg.buttonpanel, -1, lang.getstr("remove"))
-        dlg.sizer2.Insert(0, dlg.remove_btn, flag=wx.RIGHT | wx.LEFT, border=12)
-        dlg.remove_btn.Bind(wx.EVT_BUTTON, dlg.remove_profile)
-        dlg.remove_btn.Disable()
-        dlg.add_btn = wx.Button(dlg.buttonpanel, -1, lang.getstr("add"))
-        dlg.sizer2.Insert(0, dlg.add_btn, flag=wx.LEFT, border=32 + 12)
-        dlg.add_btn.Bind(wx.EVT_BUTTON, dlg.add_profile)
-        dlg.add_btn.Disable()
-        scale = getcfg("app.dpi") / get_default_dpi()
-        scale = max(scale, 1)
-        dlg.display_ctrl = wx.Choice(dlg, -1)
-        dlg.display_ctrl.Bind(wx.EVT_CHOICE, dlg.update_profiles)
-        hsizer = wx.BoxSizer(wx.HORIZONTAL)
-        dlg.sizer3.Add(hsizer, 1, flag=wx.ALIGN_LEFT | wx.EXPAND | wx.TOP, border=5)
-        hsizer.Add(dlg.display_ctrl, 1, wx.ALIGN_CENTER_VERTICAL)
-        dlg.display_ctrl.Disable()
-        dlg.identify_btn = ThemedGenButton(dlg, -1, lang.getstr("displays.identify"))
-        dlg.identify_btn.MinSize = -1, dlg.display_ctrl.Size[1] + 2
-        dlg.identify_btn.Bind(wx.EVT_BUTTON, dlg.identify_displays)
-        hsizer.Add(dlg.identify_btn, flag=wx.ALIGN_CENTER_VERTICAL | wx.LEFT, border=8)
-        dlg.identify_btn.Disable()
-        if sys.getwindowsversion() >= (6,):
-            hsizer = wx.BoxSizer(wx.HORIZONTAL)
-            dlg.sizer3.Add(hsizer, flag=wx.ALIGN_LEFT | wx.EXPAND)
-            dlg.use_my_settings_cb = wx.CheckBox(
-                dlg, -1, lang.getstr("profile_associations.use_my_settings")
-            )
-            dlg.use_my_settings_cb.Bind(wx.EVT_CHECKBOX, self.use_my_settings)
-            hsizer.Add(
-                dlg.use_my_settings_cb,
-                flag=wx.TOP | wx.BOTTOM | wx.ALIGN_LEFT | wx.ALIGN_CENTER_VERTICAL,
-                border=12,
-            )
-            self.use_my_settings_cb.Disable()
-            dlg.warn_bmp = wx.StaticBitmap(dlg, -1, get_icon(16, "dialog-warning"))
-            dlg.warning = wx.StaticText(
-                dlg,
-                -1,
-                lang.getstr("profile_associations.changing_system_defaults.warning"),
-            )
-            warnsizer = wx.BoxSizer(wx.HORIZONTAL)
-            hsizer.Add(warnsizer, 0, wx.LEFT | wx.ALIGN_CENTER_VERTICAL, border=12)
-            warnsizer.Add(dlg.warn_bmp, 0, wx.ALIGN_CENTER_VERTICAL)
-            warnsizer.Add(dlg.warning, 0, wx.ALIGN_CENTER_VERTICAL | wx.LEFT, border=4)
-            self.warn_bmp.Hide()
-            self.warning.Hide()
-        else:
-            dlg.sizer3.Add((1, 12))
-        # Shown when the display is in Advanced Color mode but has no
-        # ICMProfileAC association, so the SDR list is in effect (#1119).
-        dlg.fallback_bmp = wx.StaticBitmap(dlg, -1, get_icon(16, "dialog-warning"))
-        dlg.fallback_text = wx.StaticText(
-            dlg, -1, lang.getstr("profile_associations.advanced_color_fallback")
-        )
-        dlg.fallback_text.ForegroundColour = "#F07F00"
-        dlg.fallback_text.SetFont(dlg.fallback_text.GetFont().Italic())
-        self._fallback_wrap = int(620 * scale)
-        dlg.fallback_text.Wrap(self._fallback_wrap)
-        fallback_sizer = wx.BoxSizer(wx.HORIZONTAL)
-        fallback_sizer.Add(dlg.fallback_bmp, 0, wx.TOP, border=2)
-        fallback_sizer.Add(dlg.fallback_text, 1, wx.LEFT, border=4)
-        dlg.sizer3.Add(fallback_sizer, flag=wx.BOTTOM | wx.EXPAND, border=8)
-        dlg.fallback_bmp.Hide()
-        dlg.fallback_text.Hide()
-        list_panel = wx.Panel(dlg, -1)
-        list_panel.BackgroundColour = wx.SystemSettings.GetColour(wx.SYS_COLOUR_3DLIGHT)
-        list_panel.Sizer = wx.BoxSizer(wx.HORIZONTAL)
-        hscroll = wx.SystemSettings_GetMetric(wx.SYS_HSCROLL_Y)
-        numrows = 10
-        list_ctrl = wx.ListCtrl(
-            list_panel,
-            -1,
-            size=(640 * scale, (20 * numrows + 25 + hscroll) * scale),
-            style=wx.LC_REPORT | wx.LC_SINGLE_SEL | wx.BORDER_THEME,
-            name="displays2profiles",
-        )
-        list_panel.Sizer.Add(list_ctrl, 1, flag=wx.ALL, border=1)
-        list_ctrl.InsertColumn(0, lang.getstr("description"))
-        list_ctrl.InsertColumn(1, lang.getstr("filename"))
-        list_ctrl.SetColumnWidth(0, int(430 * scale))
-        list_ctrl.SetColumnWidth(1, int(210 * scale))
-        list_ctrl.Bind(
-            wx.EVT_LIST_ITEM_SELECTED,
-            lambda e: (
-                dlg.remove_btn.Enable(not dlg.fallback_mode),
-                dlg.set_as_default_btn.Enable(
-                    not dlg.fallback_mode and e.GetIndex() > 0
-                ),
-                dlg.profile_info_btn.Enable(),
-            ),
-        )
-        list_ctrl.Bind(
-            wx.EVT_LIST_ITEM_DESELECTED,
-            lambda e: (
-                dlg.remove_btn.Disable(),
-                dlg.set_as_default_btn.Disable(),
-                dlg.profile_info_btn.Disable(),
-            ),
-        )
-        list_ctrl.Bind(wx.EVT_LIST_ITEM_ACTIVATED, dlg.set_as_default)
-        dlg.sizer3.Add(list_panel, flag=wx.BOTTOM | wx.ALIGN_LEFT, border=12)
-        dlg.profiles_ctrl = list_ctrl
-        dlg.fix_profile_associations_cb = wx.CheckBox(
-            dlg, -1, lang.getstr("profile_loader.fix_profile_associations")
-        )
-        dlg.fix_profile_associations_cb.Bind(
-            wx.EVT_CHECKBOX, self.toggle_fix_profile_associations
-        )
-        dlg.sizer3.Add(dlg.fix_profile_associations_cb, flag=wx.ALIGN_LEFT)
-        dlg.disable_btns()
-        dlg.update()
-        dlg.sizer0.SetSizeHints(dlg)
-        dlg.sizer0.Layout()
-        dlg.ok.SetDefault()
-        dlg.update_profiles_timer = wx.Timer(dlg)
-        dlg.Bind(wx.EVT_TIMER, dlg.update_profiles, dlg.update_profiles_timer)
-        dlg.update_profiles_timer.Start(1000)
-
-    def OnClose(self, event: wx.Event) -> None:  # noqa: N802
-        """Handle the close event for the dialog.
-
-        Args:
-            event (wx.Event): The event that triggered this method.
-        """
-        InfoDialog.OnClose(self, event)
-
-    def EndModal(self, retCode: int) -> None:  # noqa: N802, N803
-        """End the modal dialog and stop the update timer.
-
-        Args:
-            retCode (int): The return code for the dialog.
-        """
-        self.update_profiles_timer.Stop()
-        wx.Dialog.EndModal(self, retCode)
-
-    def add_profile(self, event: wx.Event) -> None:
-        """Add a profile to the selected display.
-
-        Args:
-            event (wx.Event): The event that triggered this method.
-        """
-        if self.add_btn.GetAuthNeeded():
-            if self.pl.elevate():
-                self.EndModal(wx.ID_CANCEL)
-            return
-        dlg = ConfirmDialog(
-            self,
-            msg=lang.getstr("profile.choose"),
-            title=lang.getstr("add"),
-            ok=lang.getstr("ok"),
-            cancel=lang.getstr("cancel"),
-            bitmap=get_icon(32, APPNAME + "-profile-info"),
-            wrap=128,
-        )
-        dlg.SetIcons(get_icon_bundle([256, 48, 32, 16], APPNAME + "-apply-profiles"))
-        scale = getcfg("app.dpi") / get_default_dpi()
-        scale = max(scale, 1)
-        list_panel = wx.Panel(dlg, -1)
-        list_panel.BackgroundColour = wx.SystemSettings.GetColour(wx.SYS_COLOUR_3DLIGHT)
-        list_panel.Sizer = wx.BoxSizer(wx.HORIZONTAL)
-        hscroll = wx.SystemSettings_GetMetric(wx.SYS_HSCROLL_Y)
-        numrows = 15
-        list_ctrl = wx.ListCtrl(
-            list_panel,
-            -1,
-            size=(640 * scale, (20 * numrows + 25 + hscroll) * scale),
-            style=wx.LC_REPORT | wx.LC_SINGLE_SEL | wx.BORDER_THEME,
-            name="displays2profiles",
-        )
-        list_panel.Sizer.Add(list_ctrl, 1, flag=wx.ALL, border=1)
-        list_ctrl.InsertColumn(0, lang.getstr("description"))
-        list_ctrl.InsertColumn(1, lang.getstr("filename"))
-        list_ctrl.SetColumnWidth(0, int(430 * scale))
-        list_ctrl.SetColumnWidth(1, int(210 * scale))
-        list_ctrl.Bind(wx.EVT_LIST_ITEM_SELECTED, lambda e: dlg.ok.Enable())
-        list_ctrl.Bind(wx.EVT_LIST_ITEM_DESELECTED, lambda e: dlg.ok.Disable())
-        list_ctrl.Bind(wx.EVT_LIST_ITEM_ACTIVATED, lambda e: dlg.EndModal(wx.ID_OK))
-        profiles = []
-        for pth in safe_glob(os.path.join(ICCPROFILES[0], "*.ic[cm]")) + safe_glob(
-            os.path.join(ICCPROFILES[0], "*.cdmp")
-        ):
-            try:
-                profile = ICCProfile(pth)
-            except ICCProfileInvalidError as exception:
-                print(f"{pth}:", exception)
-                traceback.print_exc()
-                continue
-            except OSError as exception:
-                print(exception)
-                continue
-            if profile.profileClass == b"mntr":
-                profiles.append((profile.getDescription(), os.path.basename(pth)))
-        natsort_key = natsort_key_factory()
-        profiles.sort(key=lambda item: natsort_key(item[0]))
-        for i, (desc, profile) in enumerate(profiles):
-            pindex = list_ctrl.InsertStringItem(i, "")
-            list_ctrl.SetStringItem(pindex, 0, desc)
-            list_ctrl.SetStringItem(pindex, 1, profile)
-        dlg.profiles_ctrl = list_ctrl
-        dlg.sizer3.Add(list_panel, 1, flag=wx.TOP | wx.ALIGN_LEFT, border=12)
-        dlg.sizer0.SetSizeHints(dlg)
-        dlg.sizer0.Layout()
-        dlg.ok.SetDefault()
-        dlg.ok.Disable()
-        dlg.Center()
-        result = dlg.ShowModal()
-        if result == wx.ID_OK:
-            pindex = list_ctrl.GetNextItem(-1, wx.LIST_NEXT_ALL, wx.LIST_STATE_SELECTED)
-            if pindex > -1:
-                self.set_profile(profiles[pindex][1])
-            else:
-                wx.Bell()
-        dlg.Destroy()
-
-    def identify_displays(self, event: wx.Event) -> None:
-        """Identify the displays by showing a frame with their description.
-
-        Args:
-            event (wx.Event): The event that triggered this method.
-        """
-        for display, frame in list(self.display_identification_frames.items()):
-            if not frame:
-                self.display_identification_frames.pop(display)
-        for display, _edid, moninfo, _device in self.monitors:
-            frame = self.display_identification_frames.get(display)
-            if frame:
-                frame.close_timer.Stop()
-                frame.close_timer.Start(3000)
-            else:
-                m_left, m_top, m_right, m_bottom = moninfo["Monitor"]
-                m_width = abs(m_right - m_left)
-                m_height = abs(m_bottom - m_top)
-                pos = wx.Point(int(m_left + m_width / 4), int(m_top + m_height / 4))
-                size = wx.Size(int(m_width / 2), int(m_height / 2))
-                display_desc = display.replace(
-                    "[PRIMARY]", lang.getstr("display.primary")
-                )
-                frame = DisplayIdentificationFrame(display_desc, pos, size)
-                self.display_identification_frames[display] = frame
-
-    def show_profile_info(self, event: wx.Event) -> None:
-        """Show the profile information for the selected profile.
-
-        Args:
-            event (wx.Event): The event that triggered this method.
-        """
-        pindex = self.profiles_ctrl.GetNextItem(
-            -1, wx.LIST_NEXT_ALL, wx.LIST_STATE_SELECTED
-        )
-        if pindex < 0:
-            wx.Bell()
-            return
-        try:
-            profile = ICCProfile(self.profiles[pindex])
-        except (OSError, ICCProfileInvalidError):
-            show_result_dialog(
-                Error(lang.getstr("profile.invalid") + "\n" + self.profiles[pindex]),
-                self,
-            )
-            return
-        id_ = profile.calculate_id(False) if profile.ID == "\0" * 16 else profile.ID
-        if id_ not in self.profile_info:
-            # Create profile info window and store in hash table
-            from DisplayCAL.wx_profile_info import ProfileInfoFrame
-
-            self.profile_info[id_] = ProfileInfoFrame(None, -1)
-            self.profile_info[id_].Unbind(wx.EVT_CLOSE)
-            self.profile_info[id_].Bind(wx.EVT_CLOSE, self.close_profile_info)
-        if (
-            not self.profile_info[id_].profile
-            or self.profile_info[id_].profile.calculate_id(False) != id_
-        ):
-            # Load profile if info window has no profile or ID is different
-            self.profile_info[id_].profileID = id_
-            self.profile_info[id_].LoadProfile(profile)
-        if self.profile_info[id_].IsIconized():
-            self.profile_info[id_].Restore()
-        else:
-            self.profile_info[id_].Show()
-            self.profile_info[id_].Raise()
-        argyll_dir = getcfg("argyll.dir")
-        if getcfg("argyll.dir") != argyll_dir:
-            if self.pl.frame:
-                result = self.pl.frame.send_command(
-                    None, 'set-argyll-dir "{}"'.format(getcfg("argyll.dir"))
-                )
-            else:
-                result = "ok"
-            if result == "ok":
-                self.pl.writecfg()
-
-    def close_profile_info(self, event: wx.Event) -> None:
-        """Close the profile info window and remove it from the hash table.
-
-        Args:
-            event (wx.Event): The event that triggered this method.
-        """
-        # Remove the frame from the hash table
-        if self:
-            self.profile_info.pop(event.GetEventObject().profileID)
-        # Closes the window
-        event.Skip()
-
-    def disable_btns(self) -> None:
-        """Disable buttons that are not applicable."""
-        self.remove_btn.Disable()
-        self.profile_info_btn.Disable()
-        self.set_as_default_btn.Disable()
-
-    def remove_profile(self, event: wx.Event) -> None:
-        """Remove the selected profile from the monitor.
-
-        Args:
-            event (wx.Event): The event that triggered this method.
-        """
-        if self.fallback_mode:
-            return
-        if self.remove_btn.GetAuthNeeded():
-            if self.pl.elevate():
-                self.EndModal(wx.ID_CANCEL)
-            return
-        pindex = self.profiles_ctrl.GetNextItem(
-            -1, wx.LIST_NEXT_ALL, wx.LIST_STATE_SELECTED
-        )
-        if pindex > -1:
-            self.set_profile(self.profiles[pindex], True)
-        else:
-            wx.Bell()
-
-    def set_as_default(self, event: wx.Event) -> None:
-        """Set the selected profile as the default for the monitor.
-
-        Args:
-            event (wx.Event): The event that triggered this method.
-        """
-        if self.fallback_mode:
-            return
-        if self.set_as_default_btn.GetAuthNeeded():
-            if self.pl.elevate():
-                self.EndModal(wx.ID_CANCEL)
-            return
-        pindex = self.profiles_ctrl.GetNextItem(
-            -1, wx.LIST_NEXT_ALL, wx.LIST_STATE_SELECTED
-        )
-        if pindex > -1:
-            self.set_profile(self.profiles[pindex])
-        else:
-            wx.Bell()
-
-    def set_profile(self, profile: str, unset: bool = False) -> None:
-        """Set the display profile for the selected monitor.
-
-        Args:
-            profile (str): The name of the profile to set.
-            unset (bool, optional): Whether to unset the profile instead of
-                setting it. Defaults to False.
-        """
-        fn = unset_display_profile if unset else set_display_profile
-        self._update_configuration(fn, profile)
-
-    def _update_configuration(self, fn: Callable, arg0: object) -> None:
-        """Update the display profile configuration.
-
-        Args:
-            fn (Callable): The function to call for updating the profile.
-            arg0 (object): The argument to pass to the function.
-        """
-        dindex = self.display_ctrl.GetSelection()
-        display, edid, moninfo, device = self.monitors[dindex]
-        gdi_device = moninfo.get("Device") if moninfo else None
-        advanced_color = uses_advanced_color_associations(gdi_device)
-        device0 = get_first_display_device(moninfo["Device"])
-        if device0 and device:
-            self._update_device(
-                fn,
-                arg0,
-                device.DeviceKey,
-                advanced_color=advanced_color,
-                gdi_device_name=gdi_device,
-            )
-            if (
-                not (
-                    advanced_color
-                    and fn in (set_display_profile, unset_display_profile)
-                )
-                and getcfg("profile_loader.fix_profile_associations")
-                and device.DeviceKey != device0.DeviceKey
-                and self.pl._can_fix_profile_associations()
-            ):
-                self._update_device(fn, arg0, device0.DeviceKey)
-            self.update_profiles(True, monitor=self.monitors[dindex], next_=True)
-        else:
-            wx.Bell()
-
-    def _update_device(
-        self,
-        fn: Callable,
-        arg0: Any,  # noqa: ANN401
-        devicekey: str,
-        show_error: bool = True,
-        advanced_color: bool = False,
-        gdi_device_name: None | str = None,
-    ) -> None:
-        """Update the display profile for a specific device.
-
-        Args:
-            fn (callable): The function to call for updating the profile.
-            arg0 (Any): The argument to pass to the function.
-            devicekey (str): The device key for the display.
-            show_error (bool): Whether to show an error dialog on failure.
-            advanced_color (bool): Whether to manage the Advanced Color
-                (``ICMProfileAC``) slot instead of SDR (``ICMProfile``).
-            gdi_device_name (None | str): GDI display name for Advanced Color
-                DisplayConfig lookup.
-        """
-        if (
-            not USE_REGISTRY
-            and fn is enable_per_user_profiles
-            and not per_user_profiles_isenabled(devicekey=devicekey)
-        ):
-            # We need to re-associate per-user profiles to the
-            # display, otherwise the associations will be lost
-            # after enabling per-user if a system default profile
-            # was set (but only if we call WcsSetUsePerUserProfiles
-            # instead of setting the underlying registry value directly).
-            # Only re-associate SDR (`ICMProfile`) entries so Advanced Color
-            # profiles are not copied into the SDR list (#1119). This is
-            # intentional: in Advanced Color mode the user scope then has no
-            # ICMProfileAC association, so the dialog shows the SDR list as
-            # the fallback in effect until one is added.
-            monkey = devicekey.split("\\")[-2:]
-            profiles = _winreg_get_display_profiles(
-                monkey, True, exclude_advanced_color=True
-            )
-        else:
-            profiles = []
-        try:
-            if advanced_color and fn in (set_display_profile, unset_display_profile):
-                fn(
-                    arg0,
-                    devicekey=devicekey,
-                    advanced_color=True,
-                    gdi_device_name=gdi_device_name,
-                )
-            else:
-                fn(arg0, devicekey=devicekey)
-        except Exception as exception:
-            print(
-                f"{fn.__name__}({arg0!r}, devicekey={devicekey!r}):",
-                exception,
-            )
-            if show_error:
-                wx.CallAfter(show_result_dialog, UnloggedError(str(exception)), self)
-        for profile_name in profiles:
-            set_display_profile(profile_name, devicekey=devicekey)
-
-    def toggle_fix_profile_associations(self, event: wx.Event) -> None:
-        """Toggle the fix profile associations checkbox.
-
-        Args:
-            event (wx.Event): The event that triggered this method.
-        """
-        self.fix_profile_associations_cb.Value = (
-            self.pl._toggle_fix_profile_associations(event, self)
-        )
-        if self.fix_profile_associations_cb.Value == event.IsChecked():
-            self.update_profiles(True)
-
-    def update(self, event: None | wx.Event = None) -> None:
-        """Update the list of monitors and their associated profiles.
-
-        Args:
-            event (None | wx.Event, optional): The event that triggered this
-                method.
-        """
-        self.monitors = list(self.pl.monitors)
-        self.display_ctrl.SetItems(
-            [
-                entry[0].replace("[PRIMARY]", lang.getstr("display.primary"))
-                for entry in self.monitors
-            ]
-        )
-        if self.monitors:
-            self.display_ctrl.SetSelection(0)
-        self.display_ctrl.Enable(bool(self.monitors))
-        self.identify_btn.Enable(bool(self.monitors))
-        self.add_btn.Enable(bool(self.monitors))
-        fix = self.pl._can_fix_profile_associations()
-        self.fix_profile_associations_cb.Enable(fix)
-        if fix:
-            self.fix_profile_associations_cb.SetValue(
-                bool(getcfg("profile_loader.fix_profile_associations"))
-            )
-        self.update_profiles(event)
-        if event and not self.IsActive():
-            self.RequestUserAttention()
-
-    def update_profiles(
-        self,
-        event: None | wx.Event = None,
-        monitor: None | tuple[int, dict, dict, Device] = None,
-        next_: bool = False,
-    ) -> None:
-        """Update the profile associations for the selected monitor.
-
-        Args:
-            event (None | wx.Event): The event that triggered this method.
-            monitor (None | tuple[int, dict, dict, Device], optional): A tuple
-                containing display (int), edid (dict), moninfo (dict), and
-                device (Device).
-            next_ (bool): Whether to proceed to the next step in the update.
-        """
-        if not monitor:
-            dindex = self.display_ctrl.GetSelection()
-            if -1 < dindex < len(self.monitors):
-                monitor = self.monitors[dindex]
-            else:
-                if event and not isinstance(event, wx.TimerEvent):
-                    wx.Bell()
-                return
-        _display, _edid, moninfo, device = monitor
-        if not device and moninfo and "Device" in moninfo:
-            device = get_active_display_device(moninfo["Device"])
-            if device:
-                dindex = self.display_ctrl.GetSelection()
-                if -1 < dindex < len(self.monitors):
-                    display, edid = get_display_name_edid(device, moninfo, dindex)
-                    self.monitors[dindex] = (display, edid, moninfo, device)
-                    self.display_ctrl.SetString(dindex, display)
-        if not device:
-            if event and not isinstance(event, wx.TimerEvent):
-                wx.Bell()
-            return
-        if sys.getwindowsversion() >= (6,):
-            current_user = per_user_profiles_isenabled(devicekey=device.DeviceKey)
-            scope_changed = current_user != self.current_user
-            if scope_changed:
-                self.current_user = current_user
-                self.use_my_settings_cb.SetValue(current_user)
-            self.use_my_settings_cb.Enable()
-            superuser = is_superuser()
-            warn = not current_user and superuser
-            update_layout = warn is not self.warning.IsShown()
-            if update_layout:
-                self.warn_bmp.Show(warn)
-                self.warning.Show(warn)
-                self.sizer3.Layout()
-            auth_needed = not (current_user or superuser)
-            update_layout = self.add_btn.GetAuthNeeded() is not auth_needed
-            if update_layout:
-                self.buttonpanel.Freeze()
-                self.add_btn.SetAuthNeeded(auth_needed)
-                self.remove_btn.SetAuthNeeded(auth_needed)
-                self.set_as_default_btn.SetAuthNeeded(auth_needed)
-                self.buttonpanel.Layout()
-                self.buttonpanel.Thaw()
-        else:
-            current_user = False
-            scope_changed = False
-        monkey = device.DeviceKey.split("\\")[-2:]
-        gdi_device = moninfo.get("Device") if moninfo else None
-        advanced_color = uses_advanced_color_associations(gdi_device)
-        slot, profiles = get_display_profile_associations(
-            monkey, current_user, advanced_color
-        )
-        show_fallback = advanced_color and slot == "ICMProfile"
-        mode_changed = show_fallback != self.fallback_mode
-        self.fallback_mode = show_fallback
-        fallback_changed = show_fallback != self.fallback_text.IsShown()
-        if show_fallback:
-            color_mode = get_advanced_color_state(gdi_device)[1] if gdi_device else None
-            key = {
-                "HDR": "profile_associations.advanced_color_fallback.hdr",
-                "WCG": "profile_associations.advanced_color_fallback.wcg",
-            }.get(color_mode, "profile_associations.advanced_color_fallback")
-            label = lang.getstr(key)
-            if label != self.fallback_text.GetLabel():
-                self.fallback_text.SetLabel(label)
-                self.fallback_text.Wrap(self._fallback_wrap)
-                fallback_changed = True
-        if fallback_changed:
-            self.fallback_bmp.Show(show_fallback)
-            self.fallback_text.Show(show_fallback)
-            tooltip = (
-                lang.getstr("profile_associations.advanced_color_fallback.tooltip")
-                if show_fallback
-                else None
-            )
-            self.remove_btn.SetToolTip(tooltip)
-            self.set_as_default_btn.SetToolTip(tooltip)
-            self.sizer0.SetSizeHints(self)
-            self.sizer0.Layout()
-        profiles_changed = profiles != self.profiles or mode_changed
-        if profiles_changed:
-            self.profiles_ctrl.Freeze()
-            self.profiles = profiles
-            self.disable_btns()
-            self.profiles_ctrl.DeleteAllItems()
-            for i, profile in enumerate(self.profiles):
-                pindex = self.profiles_ctrl.InsertStringItem(i, "")
-                description = get_profile_desc(profile, False)
-                if i == 0:
-                    # First profile is always default
-                    description += " ({})".format(lang.getstr("default"))
-                self.profiles_ctrl.SetStringItem(pindex, 0, description)
-                self.profiles_ctrl.SetStringItem(pindex, 1, profile)
-            self.profiles_ctrl.Thaw()
-        if scope_changed or (
-            profiles_changed and (next_ or isinstance(event, wx.TimerEvent))
-        ):
-            wx.CallAfter(self._next)
-
-    def _next(self) -> None:
-        locked = self.pl.lock.locked()
-        if locked:
-            print("ProfileAssociationsDialog: Waiting to acquire lock...")
-        with self.pl.lock:
-            if locked:
-                print("ProfileAssociationsDialog: Acquired lock")
-            self.pl._next = True
-            if locked:
-                print("ProfileAssociationsDialog: Releasing lock")
-
-    def use_my_settings(self, event: wx.Event) -> None:
-        """Enable or disable per-user profiles.
-
-        Args:
-            event (wx.Event): The event that triggered this method.
-        """
-        self._update_configuration(enable_per_user_profiles, event.IsChecked())
-
-
-class PLFrame(BaseFrame):
-    """Main frame class for the profile loader.
-
-    Args:
-        pl (ProfileLoader): The profile loader instance.
-    """
-
-    def __init__(self, pl: ProfileLoader) -> None:
-        BaseFrame.__init__(self, None)
-        self.pl = pl
-        self.Bind(wx.EVT_CLOSE, pl.exit)
-        self.Bind(wx.EVT_DISPLAY_CHANGED, self.pl._display_changed)
-
-    def get_commands(self) -> list[str]:
-        """Get the list of supported commands.
-
-        Returns:
-            list[str]: The list of supported commands.
-        """
-        return [
-            *self.get_common_commands(),
-            "apply-profiles [force | display-changed]",
-            "notify <message> [silent] [sticky]",
-            "reset-vcgt [force]",
-            "setlanguage <languagecode>",
-        ]
-
-    def process_data(self, data: list) -> str:
-        """Process incoming command data.
-
-        Args:
-            data (list): The command data to process.
-        """
-        if data[0] in ("apply-profiles", "reset-vcgt") and (
-            len(data) == 1
-            or (len(data) == 2 and data[1] in ("force", "display-changed"))
-        ):
-            if (
-                not ("--force" in sys.argv[1:] or len(data) == 2)
-                and calibration_management_isenabled()
-            ):
-                return lang.getstr("calibration.load.handled_by_os")
-            if (
-                len(data) == 1 and self.pl._is_displaycal_running()
-            ) or self.pl._is_other_running(False):
-                return "forbidden"
-            if data[-1] == "display-changed":
-                if self.pl.lock.locked():
-                    print("PLFrame.process_data: Waiting to acquire lock...")
-                with self.pl.lock:
-                    print("PLFrame.process_data: Acquired lock")
-                    if self.pl._has_display_changed:
-                        # Normally calibration loading is disabled while
-                        # DisplayCAL is running. Override this when the
-                        # display has changed
-                        self.pl._manual_restore = getcfg("profile.load_on_login") and 2
-                    print("PLFrame.process_data: Releasing lock")
-            elif data[0] == "reset-vcgt":
-                self.pl._set_reset_gamma_ramps(None, len(data))
-            else:
-                self.pl._set_manual_restore(None, len(data))
-            return "ok"
-        if data[0] == "notify" and (
-            len(data) == 2
-            or (len(data) == 3 and data[2] in ("silent", "sticky"))
-            or (len(data) == 4 and "silent" in data[2:] and "sticky" in data[2:])
-        ):
-            self.pl.notify(
-                [data[1]],
-                [],
-                sticky="sticky" in data[2:],
-                show_notification="silent" not in data[2:],
-            )
-            return "ok"
-        if data[0] == "setlanguage" and len(data) == 2:
-            config.setcfg("lang", data[1])
-            wx.CallAfter(self.pl.taskbar_icon.set_visual_state)
-            self.pl.writecfg()
-            return "ok"
-        return "invalid"
-
-
-class TaskBarIcon(SysTrayIcon):
-    """System tray icon class for the profile loader.
-
-    Args:
-        pl (ProfileLoader): The profile loader instance.
-    """
-
-    def __init__(self, pl: ProfileLoader) -> None:
-        super().__init__()
-        self.pl = pl
-        self.balloon_text = None
-        self.flags = 0
-        self.set_icons()
-        self._active_icon_reset = config.get_bitmap_as_icon(16, "apply-profiles-reset")
-        self._error_icon = config.get_bitmap_as_icon(16, "apply-profiles-error")
-        self._animate = False
-        self.set_visual_state(True)
-        self.Bind(wx.EVT_TASKBAR_LEFT_UP, self.on_left_up)
-        self.Bind(wx.EVT_TASKBAR_LEFT_DCLICK, self.on_left_dclick)
-        self._dclick = False
-        self._show_notification_later = None
-
-    @property
-    def _active_icon(self) -> wx.Icon:
-        """Get the active icon for the system tray.
-
-        Returns:
-            wx.Icon: The active icon.
-        """
-        debug_print(f"[DEBUG] _active_icon[{self._icon_index:d}]")
-        return self._active_icons[self._icon_index]
-
-    @_active_icon.setter
-    def _active_icon(self, icon: wx.Icon) -> None:
-        """Set the active icon for the system tray.
-
-        Args:
-            icon (wx.Icon): The icon to set as active.
-        """
-        self._active_icons.append(icon)
-
-    def CreatePopupMenu(self) -> wx.Menu:  # noqa: N802
-        """Create the popup menu for the system tray icon.
-
-        Returns:
-            wx.Menu: The created popup menu.
-        """
-        # Popup menu appears on right-click
-        menu = Menu()
-
-        if self.pl._is_displaycal_running() or self.pl._is_other_running(False):
-            restore_auto = restore_manual = reset = None
-        else:
-            restore_manual = self.pl._set_manual_restore
-            if "--force" in sys.argv[1:] or calibration_management_isenabled():
-                restore_auto = None
-            else:
-                restore_auto = self.set_auto_restore
-            reset = self.pl._set_reset_gamma_ramps
-        if "--force" not in sys.argv[1:] and calibration_management_isenabled():
-            restore_auto_kind = apply_kind = wx.ITEM_NORMAL
-        else:
-            if config.getcfg("profile.load_on_login"):
-                apply_kind = wx.ITEM_RADIO
-            else:
-                apply_kind = wx.ITEM_NORMAL
-            restore_auto_kind = wx.ITEM_CHECK
-
-        fix = self.pl._can_fix_profile_associations()
-        if fix:
-            fix = self.pl._toggle_fix_profile_associations
-
-        menu_items = [
-            (
-                "calibration.load_from_display_profiles",
-                restore_manual,
-                apply_kind,
-                "reset_gamma_ramps",
-                lambda v: not v,
-            ),
-            (
-                "calibration.reset",
-                reset,
-                apply_kind,
-                "reset_gamma_ramps",
-                None,
-            ),
-            ("-", None, False, None, None),
-            (
-                "calibration.preserve",
-                restore_auto,
-                restore_auto_kind,
-                "profile.load_on_login",
-                None,
-            ),
-            (
-                "profile_loader.fix_profile_associations",
-                fix,
-                wx.ITEM_CHECK,
-                "profile_loader.fix_profile_associations",
-                None,
-            ),
-            (
-                "show_notifications",
-                lambda event: setcfg(
-                    "profile_loader.show_notifications",
-                    int(event.IsChecked()),
-                ),
-                wx.ITEM_CHECK,
-                "profile_loader.show_notifications",
-                None,
-            ),
-            (
-                "tray_icon_animation",
-                self.set_animation,
-                wx.ITEM_CHECK,
-                "profile_loader.tray_icon_animation_quality",
-                None,
-            ),
-            ("-", None, False, None, None),
-            (
-                "bitdepth",
-                (
-                    ("8", lambda event: self.set_bitdepth(event, 8)),
-                    ("10", lambda event: self.set_bitdepth(event, 10)),
-                    ("12", lambda event: self.set_bitdepth(event, 12)),
-                    ("14", lambda event: self.set_bitdepth(event, 14)),
-                    ("16", lambda event: self.set_bitdepth(event, 16)),
-                ),
-                wx.ITEM_CHECK,
-                "profile_loader.quantize_bits",
-                lambda v: {8: 0, 10: 1, 12: 2, 14: 3, 16: 4}[v],
-            ),
-            ("-", None, False, None, None),
-            ("exceptions", self.set_exceptions, wx.ITEM_NORMAL, None, None),
-            ("-", None, False, None, None),
-        ]
-        menu_items.append(
-            (
-                "profile_associations",
-                self.pl._set_profile_associations,
-                wx.ITEM_NORMAL,
-                None,
-                None,
-            )
-        )
-        if sys.getwindowsversion() >= (6,):
-            menu_items.append(
-                (
-                    "mswin.open_display_settings",
-                    self.open_display_settings,
-                    wx.ITEM_NORMAL,
-                    None,
-                    None,
-                )
-            )
-        menu_items.append(("-", None, False, None, None))
-        menu_items.append(("menuitem.quit", self.pl.exit, wx.ITEM_NORMAL, None, None))
-        for label, method, kind, option, oxform in menu_items:
-            if label == "-":
-                menu.AppendSeparator()
-            else:
-                label = lang.getstr(label)
-                if option == "profile.load_on_login":
-                    lstr = lang.getstr("profile.load_on_login")
-                    if lang.getcode() != "de":
-                        label = label[0].lower() + label[1:]
-                    label = lstr + " && " + label
-                item = MenuItem(menu, -1, label, kind=kind)
-                if not oxform:
-                    oxform = bool
-                if not method:
-                    item.Enable(False)
-                elif isinstance(method, tuple):
-                    submenu = Menu()
-                    for i, (sublabel, submethod) in enumerate(method):
-                        subitem = MenuItem(
-                            submenu, -1, lang.getstr(sublabel), kind=kind
-                        )
-                        if oxform(getcfg(option)) == i:
-                            subitem.Check(True)
-                        submenu.AppendItem(subitem)
-                        submenu.Bind(wx.EVT_MENU, submethod, id=subitem.Id)
-                    menu.AppendSubMenu(submenu, label)
-                    continue
-                else:
-                    menu.Bind(wx.EVT_MENU, method, id=item.Id)
-                menu.AppendItem(item)
-                if kind != wx.ITEM_NORMAL:
-                    if option == "profile.load_on_login" and "--force" in sys.argv[1:]:
-                        item.Check(True)
-                    else:
-                        if option == "reset_gamma_ramps":
-                            value = self.pl._reset_gamma_ramps
-                        else:
-                            value = config.getcfg(option)
-                        item.Check(method and oxform(value))
-
-        return menu
-
-    def PopupMenu(self, menu: wx.Menu) -> None:  # noqa: N802
-        """Show the popup menu.
-
-        Args:
-            menu (wx.Menu): The menu to display.
-        """
-        if not self.check_user_attention():
-            if self.menu and self.menu is not menu:
-                self.menu.Destroy()
-            SysTrayIcon.PopupMenu(self, menu)
-
-    def animate(
-        self,
-        enumerate_windows_and_processes: bool = False,
-        idle: bool = False,
-    ) -> None:
-        """Animate the taskbar icon.
-
-        Args:
-            enumerate_windows_and_processes (bool): Whether to
-                enumerate windows and processes.
-            idle (bool): Whether the system is idle.
-        """
-        if not self.pl.monitoring:
-            return
-        debug_print(
-            "[DEBUG] animate(enumerate_windows_and_processes="
-            f"{enumerate_windows_and_processes}, idle={idle})"
-        )
-        if self._icon_index < len(self._active_icons) - 1:
-            self._animate = True
-            self._icon_index += 1
-        else:
-            self._animate = False
-            self._icon_index = 0
-        self.set_visual_state(enumerate_windows_and_processes, idle)
-        if self._icon_index > 0:
-            wx.CallLater(
-                int(200 / len(self._active_icons)),
-                lambda enumerate_windows_and_processes, idle: (
-                    self and self.animate(enumerate_windows_and_processes, idle)
-                ),
-                enumerate_windows_and_processes,
-                idle,
-            )
-        debug_print("[DEBUG] /animate")
-
-    def get_icon(
-        self,
-        enumerate_windows_and_processes: bool = False,
-        idle: bool = False,
-    ) -> wx.Icon:
-        """Get the appropriate icon based on the current state.
-
-        Args:
-            enumerate_windows_and_processes (bool): Whether to
-                enumerate windows and processes.
-            idle (bool): Whether the system is idle.
-
-        Returns:
-            wx.Icon: The appropriate icon.
-        """
-        debug_print(
-            "[DEBUG] "
-            "get_icon(enumerate_windows_and_processes="
-            f"{enumerate_windows_and_processes}, idle={idle})"
-        )
-        if (
-            self.pl._should_apply_profiles(
-                enumerate_windows_and_processes, manual_override=None
-            )
-            or self._animate
-        ):
-            count = len(self.pl.monitors)
-            if (
-                len(
-                    [
-                        i_success
-                        for i_success in sorted(self.pl.setgammaramp_success.items())[
-                            : count or 1
-                        ]
-                        if not i_success[1]
-                    ]
-                )
-                != 0
-            ):
-                icon = self._error_icon
-            elif self.pl._reset_gamma_ramps:
-                icon = self._active_icon_reset
-            else:
-                icon = self._idle_icon if idle else self._active_icon
-        else:
-            icon = self._inactive_icon
-        debug_print("[DEBUG] /get_icon")
-        return icon
-
-    def on_left_up(self, event: wx.Event) -> None:
-        """Handle left click event on the taskbar icon.
-
-        Args:
-            event (wx.Event): The event that triggered this method.
-        """
-        if self._dclick:
-            self._dclick = False
-            return
-        if not getattr(self, "_notification", None):
-            # Make sure the displayed info is up-to-date
-            locked = self.pl.lock.locked()
-            if locked:
-                print("TaskBarIcon.on_left_down: Waiting to acquire lock...")
-            with self.pl.lock:
-                if locked:
-                    print("TaskBarIcon.on_left_down: Acquired lock")
-                self.pl._next = True
-                if locked:
-                    print("TaskBarIcon.on_left_down: Releasing lock")
-            time.sleep(0.11)
-            locked = self.pl.lock.locked()
-            if locked:
-                print("TaskBarIcon.on_left_down: Waiting to acquire lock...")
-            with self.pl.lock:
-                if locked:
-                    print("TaskBarIcon.on_left_down: Acquired lock")
-                if locked:
-                    print("TaskBarIcon.on_left_down: Releasing lock")
-            self._show_notification_later = wx.CallLater(40, self.show_notification)
-        else:
-            self.show_notification(toggle=True)
-
-    def on_left_dclick(self, event: wx.Event) -> None:
-        """Handle left double-click event on the taskbar icon.
-
-        Args:
-            event (wx.Event): The event that triggered this method.
-        """
-        self._dclick = True
-        if self.pl._is_other_running(False):
-            return
-        if self._show_notification_later and self._show_notification_later.IsRunning():
-            self._show_notification_later.Stop()
-        locked = self.pl.lock.locked()
-        if locked:
-            print("TaskBarIcon.on_left_dclick: Waiting to acquire lock...")
-        with self.pl.lock:
-            if locked:
-                print("TaskBarIcon.on_left_dclick: Acquired lock")
-            self.pl._manual_restore = True
-            self.pl._next = True
-            if locked:
-                print("TaskBarIcon.on_left_dclick: Releasing lock")
-
-    def check_user_attention(self) -> None | wx.Dialog:
-        """Check if any dialog needs user attention.
-
-        Returns:
-            None | wx.Dialog: The dialog that needs attention, or
-                None if none do.
-        """
-        dlgs = get_dialogs()
-        if not dlgs:
-            return None
-        wx.Bell()
-        for dlg in dlgs:
-            # Need to request user attention for all open
-            # dialogs because calling it only on the topmost
-            # one does not guarantee taskbar flash
-            dlg.RequestUserAttention()
-        dlg.Raise()
-        return dlg
-
-    def open_display_settings(self, event: wx.Event) -> None:
-        """Open the Windows display settings.
-
-        Args:
-            event (wx.Event): The event that triggered this method.
-        """
-        print("Menu command: Open display settings")
-        try:
-            sp.call(
-                [  # noqa: S607
-                    "control",
-                    "/name",
-                    "Microsoft.Display",
-                    "/page",
-                    "Settings",
-                ],
-                close_fds=True,
-            )
-        except Exception as exception:
-            wx.Bell()
-            print(exception)
-
-    def set_animation(self, event: None | wx.Event = None) -> None:
-        """Set the tray icon animation quality.
-
-        Args:
-            event (wx.Event, optional): The event that triggered
-                this method. Defaults to None.
-        """
-        q = getcfg("profile_loader.tray_icon_animation_quality")
-        q = 0 if q else 2
-        print("Menu command: Set tray icon animation", q)
-        setcfg("profile_loader.tray_icon_animation_quality", q)
-        self.set_icons()
-
-    def set_auto_restore(self, event: wx.Event) -> None:
-        """Set the automatic profile loading on login.
-
-        Args:
-            event (wx.Event): The event that triggered this method.
-        """
-        print("Menu command: Preserve calibration state", event.IsChecked())
-        config.setcfg("profile.load_on_login", int(event.IsChecked()))
-        self.pl.writecfg()
-        if event.IsChecked():
-            if self.pl.lock.locked():
-                print("TaskBarIcon: Waiting to acquire lock...")
-            with self.pl.lock:
-                print("TaskBarIcon: Acquired lock")
-                self.pl._manual_restore = True
-                self.pl._next = True
-                print("TaskBarIcon: Releasing lock")
-        else:
-            self.set_visual_state()
-
-    def set_bitdepth(
-        self,
-        event: None | wx.Event = None,
-        bits: int = 16,
-    ) -> None:
-        """Set the quantization bit depth.
-
-        Args:
-            event (wx.Event, optional): The event that triggered
-                this method. Defaults to None.
-            bits (int, optional): The bit depth to set. Defaults to
-                16.
-        """
-        print("Menu command: Set quantization bitdepth", bits)
-        setcfg("profile_loader.quantize_bits", bits)
-        with self.pl.lock:
-            self.pl._quantize = 2**bits - 1.0
-            self.pl.ramps = {}
-            self.pl._manual_restore = True
-
-    def set_exceptions(self, event: wx.Event) -> None:
-        """Set application exceptions for profile loading.
-
-        Args:
-            event (wx.Event): The event that triggered this method.
-        """
-        print("Menu command: Set exceptions")
-        dlg = ProfileLoaderExceptionsDialog(self.pl._exceptions, self.pl._known_apps)
-        result = dlg.ShowModal()
-        if result == wx.ID_OK:
-            exceptions = []
-            for key in dlg._exceptions:
-                enabled, reset, path = dlg._exceptions[key]
-                exceptions.append(f"{enabled:d}:{reset:d}:{path}")
-                print(
-                    f"Enabled={bool(enabled)}",
-                    "Action={}".format((reset and "Reset") or "Disable"),
-                    path,
-                )
-            if not exceptions:
-                print("Clearing exceptions")
-            config.setcfg("profile_loader.exceptions", ";".join(exceptions))
-            self.pl._exceptions = dlg._exceptions
-            self.pl._exception_names = {
-                os.path.basename(key) for key in dlg._exceptions
-            }
-            self.pl.writecfg()
-        else:
-            print("Cancelled setting exceptions")
-        dlg.Destroy()
-
-    def set_icons(self) -> None:
-        """Set up the tray icons."""
-        bitmap = config.get_icon(16, "apply-profiles-tray")
-        image = bitmap.ConvertToImage()
-        # Use Rec. 709 luma coefficients to convert to grayscale
-        bitmap = image.ConvertToGreyscale(0.2126, 0.7152, 0.0722).ConvertToBitmap()
-        icon = wx.IconFromBitmap(bitmap)
-        self._active_icons = []
-        self._icon_index = 0
-        anim_quality = getcfg("profile_loader.tray_icon_animation_quality")
-        if anim_quality == 2:
-            numframes = 8
-        elif anim_quality == 1:
-            numframes = 4
-        else:
-            numframes = 1
-        for i in range(numframes):
-            if i:
-                rad = i / float(numframes)
-                bitmap = config.get_icon(16, f"apply-profiles-tray-{360 * rad:0.0f}")
-                image = bitmap.ConvertToImage()
-                image.RotateHue(-rad)
-            self._active_icon = wx.IconFromBitmap(image.ConvertToBitmap())
-        self._idle_icon = self._active_icon
-        self._inactive_icon = icon
-
-    def set_visual_state(
-        self,
-        enumerate_windows_and_processes: bool = False,
-        idle: bool = False,
-    ) -> None:
-        """Set the visual state of the taskbar icon.
-
-        Args:
-            enumerate_windows_and_processes (bool): Whether to
-                enumerate windows and processes.
-            idle (bool): Whether the system is idle.
-        """
-        if not self.pl.monitoring:
-            return
-        debug_print(
-            "[DEBUG] set_visual_state(enumerate_windows_and_processes="
-            f"{enumerate_windows_and_processes}, idle={idle})"
-        )
-        self.SetIcon(
-            self.get_icon(enumerate_windows_and_processes, idle),
-            self.pl.get_title(),
-        )
-        debug_print("[DEBUG] /set_visual_state")
-
-    def show_notification(
-        self,
-        text: None | str = None,
-        sticky: bool = False,
-        show_notification: bool = True,
-        flags: int = wx.ICON_INFORMATION,
-        toggle: bool = False,
-    ) -> None:
-        """Show a notification balloon.
-
-        Args:
-            text (str, optional): The text to display in the
-                notification. If None, displays the last
-                notification text. Defaults to None.
-            sticky (bool, optional): Whether the notification
-                should be sticky (i.e., remain until dismissed).
-                Defaults to False.
-            show_notification (bool, optional): Whether to actually
-                show the notification. Defaults to True.
-            flags (int, optional): The icon type for the
-                notification. Defaults to wx.ICON_INFORMATION.
-            toggle (bool, optional): Whether to toggle the
-                notification (i.e., hide it if it's already shown).
-                Defaults to False.
-        """
-        if wx.VERSION < (3,) or not self.pl._check_keep_running():
-            wx.Bell()
-            return
-        debug_print(
-            f"[DEBUG] show_notification(text={text!r}, "
-            f"sticky={sticky}, show_notification={show_notification}, "
-            f"flags={flags!r}, toggle={toggle})"
-        )
-        if (sticky or text) and show_notification:
-            # Do not show notification unless enabled
-            show_notification = getcfg("profile_loader.show_notifications")
-        if sticky:
-            self.balloon_text = text
-            self.flags = flags
-        elif text:
-            self.balloon_text = None
-            self.flags = 0
-        else:
-            text = self.balloon_text
-            flags = self.flags or flags
-        if not text:
-            text = self.pl.get_notification_text()
-        if not show_notification:
-            debug_print("[DEBUG] /show_notification")
-            return
-        if getattr(self, "_notification", None):
-            self._notification.fade("out")
-            if toggle:
-                debug_print("[DEBUG] /show_notification")
-                return
-        bitmap = wx.BitmapFromIcon(self.get_icon())
-        self._notification = TaskBarNotification(bitmap, self.pl.get_title(), text)
-        debug_print("[DEBUG] /show_notification")
-
-
 class ProfileLoader:
-    """Profile loader class for Windows."""
+    """The UI independent part of the profile loader.
+
+    The UI is added by
+    :class:`DisplayCAL.ui.tools.apply_profiles.QtProfileLoader`, which implements
+    the methods that raise ``NotImplementedError`` here.
+    """
 
     # Consecutive failed reads of a display profile before its linear
     # fallback is cached instead of retried on every poll
@@ -1989,15 +131,11 @@ class ProfileLoader:
     UNRESOLVED_DISPLAY_RETRIES = 4
 
     def __init__(self) -> None:
-        self._bootstrap_app()
         self.reload_count = 0
         self.lock = threading.Lock()
         self._is_other_running_lock = threading.Lock()
         self.monitoring = True
-        # Whether a persistent tray icon is active on this platform/toolkit.
-        # Set True by setup_taskbar_icon() (wx, win32-only) or overridden by
-        # toolkit subclasses (e.g. the Qt port, which has a tray on every
-        # platform).
+        # Whether a persistent tray icon is active, set by _setup_ui()
         self._tray_active = False
         self._active_displays = []
         self._display_changed_event = False
@@ -2084,49 +222,14 @@ class ProfileLoader:
 
         self._setup_ui()
 
-    def _bootstrap_app(self) -> None:
-        """Ensure a running application object exists, and remember it.
-
-        Toolkit-specific hook: this default (wx) implementation creates a
-        ``BaseApp`` if one doesn't already exist. Overridden by toolkit
-        subclasses (e.g. the Qt port) where the application object is already
-        constructed by the caller before this class is instantiated.
-        """
-        from DisplayCAL.wx_windows import BaseApp, wx
-
-        if not wx.GetApp():
-            self._app = BaseApp(0, clearSigInt=sys.platform != "win32")
-            BaseApp.register_exitfunc(self.shutdown)
-        else:
-            self._app = None
-
     def _setup_ui(self) -> None:
-        """Set up this platform/toolkit's persistent UI, if any.
-
-        Toolkit-specific hook, called once at the end of ``__init__``. This
-        default (wx) implementation reproduces the original Windows
-        taskbar-icon / macOS watch-loop dispatch. Overridden by toolkit
-        subclasses (e.g. the Qt port) to set up their own tray icon.
-        """
-        if sys.platform == "win32":
-            self.setup_taskbar_icon(self._app)
-        elif (
-            sys.platform == "darwin"
-            and config.getcfg("profile.load_on_login")
-            and "--force" not in sys.argv[1:]
-            and not self._skip
-            and config.getcfg("profile_loader.macos_reapply_watch")
-        ):
-            # macOS has no persistent calibration loader. Keep this process
-            # running and re-load calibration if the OS clobbers the VideoLUT
-            # (black screen bug, issue #694). A manual one-shot apply (--force)
-            # is left as a one-shot and does not enter the watch loop.
-            self._macos_watch()
+        """Set up the persistent UI, called once at the end of ``__init__``."""
+        raise NotImplementedError
 
     def _setup_madvr(self, show_error: Callable[[str], object]) -> None:
         """Listen for madVR/madTPG instances (Windows only).
 
-        Shared by the wx and the Qt tray. madVR resets the video card gamma
+        madVR resets the video card gamma
         ramps itself, so calibration loading pauses while it is connected
         (see :meth:`_madvr_connection_callback`).
 
@@ -2156,8 +259,8 @@ class ProfileLoader:
         """Load gdi32 for direct video card gamma ramp access (Windows only).
 
         Sets ``self.gdi32`` to the loaded library, or to None on failure.
-        Shared by every toolkit's UI setup, as the calibration-loading logic
-        (``apply_profiles``, ``_check_display_conf``) relies on it.
+        The calibration-loading logic (``apply_profiles``,
+        ``_check_display_conf``) relies on it.
 
         Returns:
             None | Exception: The exception if gdi32 couldn't be loaded.
@@ -2172,48 +275,13 @@ class ProfileLoader:
             return exception
         return None
 
-    def setup_taskbar_icon(self, app: None | BaseApp) -> None:
-        """Set up the taskbar icon.
-
-        Args:
-            app (None | BaseApp): The wx application instance.
-        """
-        # We create a TSR tray program only under Windows.
-        # Linux has colord/Oyranos and respective session daemons should
-        # take care of calibration loading
-        self._pid = os.getpid()
-        self._tid = threading.current_thread().ident
-
-        self.taskbar_icon = TaskBarIcon(self)
-        self._tray_active = True
-
-        if exception := self._init_gdi32():
-            self.taskbar_icon.show_notification(str(exception))
-
-        self._setup_madvr(self.taskbar_icon.show_notification)
-
-        self.frame = PLFrame(self)
-        self.frame.listen()
-
-        self._check_keep_running()
-
-        self._check_display_conf_thread = threading.Thread(
-            target=self._check_display_conf_wrapper,
-            name="DisplayConfigurationMonitoring",
-        )
-        self._check_display_conf_thread.start()
-
-        if app:
-            app.TopWindow = self.frame
-            app.MainLoop()
-
     def apply_profiles(
-        self, event: None | wx.Event = None, index: None | int = None
+        self, event: object = None, index: None | int = None
     ) -> None | list[str]:
         """Apply profiles to the displays.
 
         Args:
-            event (None | wx.Event, optional): The event that triggered the
+            event (object): The event that triggered the
                 profile application.
             index (None | int, optional): The index of the display to apply the
                 profile to. If None, applies to all displays.
@@ -2620,26 +688,7 @@ class ProfileLoader:
     ) -> None:
         """Notify the user about the results of profile application.
 
-        Args:
-            results (list): List of successful profile applications.
-            errors (list): List of errors encountered during profile application.
-            sticky (bool, optional): Whether the notification should be sticky.
-                Defaults to False.
-            show_notification (bool, optional): Whether to show the notification.
-                Defaults to False.
-        """
-        wx.CallAfter(
-            lambda: self and self._notify(results, errors, sticky, show_notification)
-        )
-
-    def _notify(
-        self,
-        results: list,
-        errors: list,
-        sticky: bool = False,
-        show_notification: bool = False,
-    ) -> None:
-        """Handle the notification logic.
+        May be called from any thread.
 
         Args:
             results (list): List of successful profile applications.
@@ -2649,82 +698,22 @@ class ProfileLoader:
             show_notification (bool, optional): Whether to show the notification.
                 Defaults to False.
         """
-        debug_print(
-            f"[DEBUG] notify(results={results!r}, errors={errors!r}, "
-            f"sticky={sticky}, show_notification={show_notification})"
-        )
-        self.taskbar_icon.set_visual_state()
-        results.extend(errors)
-        flags = wx.ICON_ERROR if errors else wx.ICON_INFORMATION
-        self.taskbar_icon.show_notification(
-            "\n".join(results), sticky, show_notification, flags
-        )
-        debug_print("[DEBUG] /notify")
+        raise NotImplementedError
 
     def apply_profiles_and_warn_on_error(
-        self, event: None | wx.Event = None, index: None | int = None
-    ) -> None:
+        self, event: object = None, index: None | int = None
+    ) -> None | list:
         """Apply profiles and show a warning dialog if there are errors.
 
         Args:
-            event (None | wx.Event, optional): The event that triggered the
-                application of profiles. Defaults to None.
-            index (None | int, optional): The index of the monitor to apply profiles
-                to. If None, applies to all monitors. Defaults to None.
+            event (object, optional): Truthy if triggered by the user.
+            index (None | int, optional): The index of the monitor to apply
+                profiles to. If None, applies to all monitors.
+
+        Returns:
+            None | list: The errors returned by :meth:`apply_profiles`.
         """
-        # wx.App must already be initialized at this point!
-        errors = self.apply_profiles(event, index)
-        if (
-            errors
-            and (
-                config.getcfg("profile_loader.error.show_msg")
-                or "--error-dialog" in sys.argv[1:]
-            )
-            and "--silent" not in sys.argv[1:]
-        ):
-            from DisplayCAL.wx_windows import InfoDialog, wx
-
-            dlg = InfoDialog(
-                None,
-                msg="\n".join(errors),
-                title=self.get_title(),
-                ok=lang.getstr("ok"),
-                bitmap=config.get_icon(32, "dialog-error"),
-                show=False,
-            )
-            dlg.SetIcons(
-                config.get_icon_bundle([256, 48, 32, 16], APPNAME + "-apply-profiles")
-            )
-            dlg.do_not_show_again_cb = wx.CheckBox(
-                dlg, -1, lang.getstr("dialog.do_not_show_again")
-            )
-            dlg.do_not_show_again_cb.SetValue(
-                not bool(config.getcfg("profile_loader.error.show_msg"))
-            )
-
-            def do_not_show_again_handler(event: None | wx.Event = None) -> None:
-                """Handle the 'do not show again' checkbox event.
-
-                Args:
-                    event (None | wx.Event, optional): The event that triggered
-                        the handler. Defaults to None.
-                """
-                config.setcfg(
-                    "profile_loader.error.show_msg",
-                    int(not dlg.do_not_show_again_cb.GetValue()),
-                )
-                config.writecfg(
-                    module="apply-profiles",
-                    options=("argyll.dir", "profile.load_on_login", "profile_loader"),
-                )
-
-            dlg.do_not_show_again_cb.Bind(wx.EVT_CHECKBOX, do_not_show_again_handler)
-            dlg.sizer3.Add(dlg.do_not_show_again_cb, flag=wx.TOP, border=12)
-            dlg.sizer0.SetSizeHints(dlg)
-            dlg.sizer0.Layout()
-            dlg.Center(wx.BOTH)
-            dlg.ok.SetDefault()
-            dlg.ShowModalThenDestroy()
+        raise NotImplementedError
 
     def elevate(self) -> bool:
         """Elevate the process to run as administrator.
@@ -2787,75 +776,21 @@ class ProfileLoader:
         return False
 
     def _show_error_dialog(self, exception: Exception) -> None:
-        """Toolkit-specific hook: show an error to the user in a dialog.
-
-        This default (wx) implementation uses ``show_result_dialog``.
-        Overridden by toolkit subclasses (e.g. the Qt port).
+        """Show an error to the user in a dialog.
 
         Args:
             exception (Exception): The error to show.
         """
-        show_result_dialog(exception)
+        raise NotImplementedError
 
-    def exit(self, event: None | wx.Event = None) -> None:
+    def exit(self, event: object = None) -> None:
         """Exit the application.
 
         Args:
-            event (None | wx.Event, optional): The event that triggered the
-                exit. Defaults to None.
+            event (object, optional): Not None if triggered by the user, who may
+                then be asked to confirm. Defaults to None.
         """
-        print(f"Executing ProfileLoader.exit({event})")
-        dlg = None
-        for dlg in get_dialogs():
-            if not isinstance(dlg, ProfileLoaderExceptionsDialog) or (
-                event and hasattr(event, "CanVeto") and not event.CanVeto()
-            ):
-                try:
-                    dlg.EndModal(wx.ID_CANCEL)
-                except Exception:
-                    pass
-                else:
-                    dlg = None
-            if dlg and event and hasattr(event, "CanVeto") and event.CanVeto():
-                # Need to request user attention for all open
-                # dialogs because calling it only on the topmost
-                # one does not guarantee taskbar flash
-                dlg.RequestUserAttention()
-        else:
-            if dlg and event and hasattr(event, "CanVeto") and event.CanVeto():
-                event.Veto()
-                print("Vetoed", event)
-                return
-        if (
-            event
-            and self.frame
-            and event.GetEventType() == wx.EVT_MENU.typeId
-            and (
-                not calibration_management_isenabled()
-                or config.getcfg("profile_loader.fix_profile_associations")
-            )
-        ):
-            dlg = ConfirmDialog(
-                None,
-                msg=lang.getstr("profile_loader.exit_warning"),
-                title=self.get_title(),
-                ok=lang.getstr("menuitem.quit"),
-                bitmap=config.get_icon(32, "dialog-warning"),
-            )
-            dlg.SetIcons(
-                config.get_icon_bundle([256, 48, 32, 16], APPNAME + "-apply-profiles")
-            )
-            result = dlg.ShowModal()
-            dlg.Destroy()
-            if result != wx.ID_OK:
-                print(f"Cancelled ProfileLoader.exit({event})")
-                return
-        if isinstance(event, wx.CloseEvent):
-            # Other event source
-            event.Skip()
-        else:
-            # Called from menu
-            wx.GetApp().ExitMainLoop()
+        raise NotImplementedError
 
     def get_title(self) -> str:
         """Get the title of the application.
@@ -2876,8 +811,6 @@ class ProfileLoader:
         """Build the default status notification text.
 
         Reload count plus one "``display: profile desc``" line per monitor.
-        Toolkit-agnostic (used by wx's ``TaskBarIcon.show_notification`` and by
-        the Qt tray icon alike).
 
         Returns:
             str: The notification body text.
@@ -2951,29 +884,16 @@ class ProfileLoader:
         return True
 
     def _enumerate_own_top_level_windows(self) -> list:
-        """Toolkit-specific hook: list this process's own top-level UI windows.
+        """List this process's own top-level UI windows.
 
         Used by :meth:`_check_keep_running` to notice when something external
         (e.g. a Windows session shutdown/logoff sending ``WM_CLOSE``) has
         closed one of our windows, as a hint that we should comply and exit.
-        This default (wx) implementation enumerates the current thread's
-        native windows plus wx's own top-level window list. Overridden by
-        toolkit subclasses (e.g. the Qt port).
 
         Returns:
             list: The window handles/objects currently considered "ours".
         """
-        windows = self._enumerate_own_native_windows()
-        windows.extend(
-            [
-                window
-                for window in list(wx.GetTopLevelWindows())
-                if not isinstance(window, wx.Dialog)
-                and window.Name
-                not in {"TaskBarNotification", "DisplayIdentification", "profile_info"}
-            ]
-        )
-        return windows
+        return self._enumerate_own_native_windows()
 
     def _enumerate_own_native_windows(self) -> list[str]:
         """List the window classes of the GUI thread's own native windows.
@@ -2993,13 +913,7 @@ class ProfileLoader:
         return windows
 
     #: Window classes counted by :meth:`_enumerate_own_native_windows`
-    _OWN_WINDOW_CLASSES: tuple[str, ...] = (
-        "madHcNetQueueWindow",
-        "wxTLWHiddenParent",
-        "wxTimerHiddenWindow",
-        "wxDisplayHiddenWindow",
-        "SysTrayIcon",
-    )
+    _OWN_WINDOW_CLASSES: tuple[str, ...] = ("madHcNetQueueWindow",)
 
     def _enumerate_own_windows_callback(self, hwnd: int, windowlist: list) -> None:
         """Callback for enumerating own windows.
@@ -3014,11 +928,11 @@ class ProfileLoader:
         ):
             windowlist.append(cls)
 
-    def _display_changed(self, event: wx.Event) -> None:
+    def _display_changed(self, event: object = None) -> None:
         """Handle a display changed event.
 
         Args:
-            event (wx.Event): The event that triggered the display change.
+            event (object): The event that triggered the display change.
         """
         threading.Thread(
             target=self._process_display_changed, name="ProcessDisplayChangedEvent"
@@ -4339,18 +2253,8 @@ class ProfileLoader:
         self._teardown_ui()
 
     def _teardown_ui(self) -> None:
-        """Tear down this platform/toolkit's persistent UI, if any.
-
-        Toolkit-specific hook, called from :meth:`shutdown`. This default (wx)
-        implementation reproduces the original taskbar-icon/frame teardown.
-        Overridden by toolkit subclasses (e.g. the Qt port).
-        """
-        if getattr(self, "taskbar_icon", None):
-            if self.taskbar_icon.menu:
-                self.taskbar_icon.menu.Destroy()
-            self.taskbar_icon.RemoveIcon()
-        if getattr(self, "frame", None):
-            self.frame.listening = False
+        """Tear down the persistent UI, called from :meth:`shutdown`."""
+        raise NotImplementedError
 
     def _enumerate_monitors(self) -> None:
         """Enumerate display adapters and devices."""
@@ -5106,11 +3010,13 @@ class ProfileLoader:
                     (self.devices2profiles[device.DeviceKey][0][0], current_profile),
                 )
 
-    def _set_manual_restore(self, event: wx.Event, manual_restore: bool = True) -> None:
+    def _set_manual_restore(
+        self, event: object = None, manual_restore: bool = True
+    ) -> None:
         """Set the manual restore state for profile loading.
 
         Args:
-            event (wx.Event): The event that triggered this method.
+            event (object): The event that triggered this method.
             manual_restore (bool): Whether to set the manual restore state.
         """
         if event:
@@ -5128,12 +3034,12 @@ class ProfileLoader:
         self.writecfg()
 
     def _set_reset_gamma_ramps(
-        self, event: wx.Event, manual_restore: bool = True
+        self, event: object = None, manual_restore: bool = True
     ) -> None:
         """Set the calibration state to reset video card gamma ramps.
 
         Args:
-            event (wx.Event): The event that triggered this method.
+            event (object): The event that triggered this method.
             manual_restore (bool): Whether to set the manual restore state.
         """
         if event:
@@ -5151,66 +3057,46 @@ class ProfileLoader:
         self.writecfg()
 
     def _refresh_visual_state(self) -> None:
-        """Refresh the persistent UI's visual state (icon/tooltip), if any.
-
-        Toolkit-specific hook. This default (wx) implementation refreshes the
-        taskbar icon. Overridden by toolkit subclasses (e.g. the Qt port).
-        """
-        self.taskbar_icon.set_visual_state()
+        """Refresh the persistent UI's visual state (icon/tooltip), if any."""
+        raise NotImplementedError
 
     def _post_to_gui_thread(self, func: Callable, *args: object) -> None:
-        """Toolkit-specific hook: run ``func(*args)`` on the GUI thread, ASAP.
+        """Run ``func(*args)`` on the GUI thread, ASAP.
 
         Used by the display-configuration monitoring thread
         (:meth:`_check_display_conf` and friends) to safely touch UI state
-        from a background thread. This default (wx) implementation forwards
-        to ``wx.CallAfter``. Overridden by toolkit subclasses (e.g. the Qt
-        port).
+        from a background thread.
 
         Args:
             func (Callable): The callable to run on the GUI thread.
             *args (object): Positional arguments to pass to ``func``.
         """
-        wx.CallAfter(func, *args)
+        raise NotImplementedError
 
     def _post_to_gui_thread_delayed(
         self, delay_ms: int, func: Callable, *args: object
     ) -> None:
-        """Toolkit-specific hook: run ``func(*args)`` on the GUI thread after a delay.
-
-        This default (wx) implementation forwards to ``wx.CallLater``, itself
-        scheduled via ``wx.CallAfter`` since ``wx.CallLater`` must be
-        constructed on the GUI thread. Overridden by toolkit subclasses (e.g.
-        the Qt port).
+        """Run ``func(*args)`` on the GUI thread after a delay.
 
         Args:
             delay_ms (int): The delay in milliseconds before ``func`` runs.
             func (Callable): The callable to run on the GUI thread.
             *args (object): Positional arguments to pass to ``func``.
         """
-        wx.CallAfter(wx.CallLater, delay_ms, func, *args)
+        raise NotImplementedError
 
     def _animate_busy_icon(self) -> None:
-        """Toolkit-specific hook: show a "processing" indicator while applying.
-
-        This default (wx) implementation triggers the taskbar icon's
-        frame-by-frame animation. Overridden by toolkit subclasses with their
-        own equivalent (e.g. the Qt port's
-        ``ApplyProfilesTrayIcon.animate()``).
-        """
-        self.taskbar_icon.animate()
+        """Show a "processing" indicator while applying."""
+        raise NotImplementedError
 
     def _request_forced_shutdown(self) -> None:
-        """Toolkit-specific hook: force-close on the GUI thread, no confirmation.
+        """Quit on the GUI thread, without confirmation.
 
         Used by :meth:`_check_display_conf` when
         :meth:`_check_keep_running` notices something external (e.g. a
-        Windows session shutdown/logoff) asked us to exit. This default (wx)
-        implementation force-closes the persistent frame. Overridden by
-        toolkit subclasses (e.g. the Qt port).
+        Windows session shutdown/logoff) asked us to exit.
         """
-        if self.frame:
-            self.frame.Close(force=True)
+        raise NotImplementedError
 
     def _should_apply_profiles(
         self,
@@ -5256,42 +3142,19 @@ class ProfileLoader:
         )
 
     def _toggle_fix_profile_associations(
-        self, event: wx.Event, parent: wx.Window = None
+        self, event: object, parent: object = None
     ) -> bool:
         """Toggle the fix profile associations setting.
 
         Args:
-            event (wx.Event): The event that triggered this method.
-            parent (wx.Window): The parent window for the dialog (optional).
+            event (object): An object with an ``IsChecked()`` method.
+            parent (object): The parent window for the dialog (optional).
 
         Returns:
             bool: True if the fix profile associations setting is enabled,
                   False otherwise.
         """
-        if event:
-            print("Menu command:", end=" ")
-        print("Toggle fix profile associations", event.IsChecked())
-        if event.IsChecked():
-            dlg = FixProfileAssociationsDialog(self, parent)
-            self.fix_profile_associations_dlg = dlg
-            result = dlg.ShowModal()
-            dlg.Destroy()
-            if result == wx.ID_CANCEL:
-                print("Cancelled toggling fix profile associations")
-                return False
-        if self.lock.locked():
-            print("Waiting to acquire lock...")
-        with self.lock:
-            print("Acquired lock")
-            setcfg("profile_loader.fix_profile_associations", int(event.IsChecked()))
-            if event.IsChecked():
-                self._set_display_profiles()
-            else:
-                self._reset_display_profile_associations()
-            self._manual_restore = True
-            self.writecfg()
-            print("Releasing lock")
-        return event.IsChecked()
+        raise NotImplementedError
 
     def _set_exceptions(self) -> None:
         """Set exceptions for profile loading."""
@@ -5320,19 +3183,13 @@ class ProfileLoader:
                 path,
             )
 
-    def _set_profile_associations(self, event: wx.Event) -> None:
+    def _set_profile_associations(self, event: object = None) -> None:
         """Open the profile associations dialog.
 
         Args:
-            event (wx.Event): The event that triggered this method.
+            event (object): The event that triggered this method.
         """
-        if event:
-            print("Menu command:", end=" ")
-        print("Set profile associations")
-        dlg = ProfileAssociationsDialog(self)
-        self.profile_associations_dlg = dlg
-        dlg.Center()
-        dlg.ShowModalThenDestroy()
+        raise NotImplementedError
 
     def writecfg(self) -> None:
         """Write configuration to the config file."""
@@ -5416,52 +3273,6 @@ def get_profile_desc(
             return f"{profile_desc} ({basename})"
         return profile_desc
     return profile_path
-
-
-def main() -> None:
-    """Main function for the profile loader application."""
-    unknown_option = filter_unknown_args()
-
-    if "--help" in sys.argv[1:] or unknown_option:
-        if unknown_option:
-            print(
-                f"{os.path.basename(sys.argv[0])}: "
-                f"unrecognized option `{unknown_option}'"
-            )
-            if sys.platform == "win32":
-                BaseApp._run_exitfuncs()
-        display_help_message()
-    elif "-V" in sys.argv[1:] or "--version" in sys.argv[1:]:
-        print(f"{os.path.basename(sys.argv[0])} {VERSION_STRING}")
-    else:
-        if sys.platform == "win32":
-            from DisplayCAL.taskscheduler import setup_profile_loader_task
-
-            setup_profile_loader_task(EXE, EXEDIR, PYDIR)
-
-        config.initcfg("apply-profiles")
-
-        if (
-            "--force" not in sys.argv[1:]
-            and not config.getcfg("profile.load_on_login")
-            and sys.platform != "win32"
-        ):
-            # Early exit incase profile loading has been disabled and isn't forced
-            sys.exit()
-
-        if "--error-dialog" in sys.argv[1:]:
-            config.setcfg("profile_loader.error.show_msg", 1)
-            config.writecfg(
-                module="apply-profiles",
-                options=("argyll.dir", "profile.load_on_login", "profile_loader"),
-            )
-
-        global lang
-        from DisplayCAL import localization as lang
-
-        lang.init()
-
-        ProfileLoader()
 
 
 def filter_unknown_args() -> None | str:
@@ -5603,7 +3414,3 @@ def display_help_message() -> None:
         print("  --silent         Do not show dialog box on error")
         print("  --error-dialog   Force dialog box on error")
         print("  -V, --version    Output version information and exit")
-
-
-if __name__ == "__main__":
-    main()

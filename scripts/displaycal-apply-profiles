@@ -10,6 +10,6 @@ if sys.platform == "win32" and not (
     main("apply-profiles")
 else:
     # Linux
-    from DisplayCAL.profile_loader import main
+    from DisplayCAL.ui.tools.apply_profiles import main
 
-    main()
+    sys.exit(main())

@@ -460,61 +460,6 @@ def test_fetch_config_files_loads_normal_sized_file(monkeypatch, tmp_path):
     assert cfgfile.exists()
 
 
-def test_get_ui_toolkit_reads_persisted_preference(monkeypatch):
-    """Without an override flag/env var, the persisted ui.toolkit config wins."""
-    monkeypatch.setattr(sys, "argv", ["DisplayCAL"])
-    monkeypatch.delenv("DISPLAYCAL_UI", raising=False)
-    monkeypatch.setattr(
-        config, "getcfg", lambda name: "qt" if name == "ui.toolkit" else None
-    )
-
-    assert config.get_ui_toolkit() == "qt"
-
-
-def test_get_ui_toolkit_defaults_to_wx(monkeypatch):
-    """With no flag, env var, or persisted preference, wx is the default."""
-    monkeypatch.setattr(sys, "argv", ["DisplayCAL"])
-    monkeypatch.delenv("DISPLAYCAL_UI", raising=False)
-    monkeypatch.setattr(
-        config, "getcfg", lambda name: "wx" if name == "ui.toolkit" else None
-    )
-
-    assert config.get_ui_toolkit() == "wx"
-
-
-def test_get_ui_toolkit_qt_flag_overrides_persisted_wx(monkeypatch):
-    """The --qt flag forces Qt for this process regardless of the saved pref."""
-    monkeypatch.setattr(sys, "argv", ["DisplayCAL", "--qt"])
-    monkeypatch.delenv("DISPLAYCAL_UI", raising=False)
-    monkeypatch.setattr(
-        config, "getcfg", lambda name: "wx" if name == "ui.toolkit" else None
-    )
-
-    assert config.get_ui_toolkit() == "qt"
-
-
-def test_get_ui_toolkit_wx_flag_overrides_persisted_qt(monkeypatch):
-    """The --wx flag forces wx for this process regardless of the saved pref."""
-    monkeypatch.setattr(sys, "argv", ["DisplayCAL", "--wx"])
-    monkeypatch.delenv("DISPLAYCAL_UI", raising=False)
-    monkeypatch.setattr(
-        config, "getcfg", lambda name: "qt" if name == "ui.toolkit" else None
-    )
-
-    assert config.get_ui_toolkit() == "wx"
-
-
-def test_get_ui_toolkit_env_var_overrides_persisted_preference(monkeypatch):
-    """DISPLAYCAL_UI takes precedence over the persisted ui.toolkit config."""
-    monkeypatch.setattr(sys, "argv", ["DisplayCAL"])
-    monkeypatch.setenv("DISPLAYCAL_UI", "qt")
-    monkeypatch.setattr(
-        config, "getcfg", lambda name: "wx" if name == "ui.toolkit" else None
-    )
-
-    assert config.get_ui_toolkit() == "qt"
-
-
 @pytest.mark.parametrize(
     "session, display, gdk_backend, qpa_platform, expected",
     [
@@ -594,79 +539,9 @@ def test_is_ui_native_wayland_qt(monkeypatch, session, platform_name, expected):
     assert config.is_ui_native_wayland() is expected
 
 
-def _offer_qt_cfg(monkeypatch, offer_qt=1, toolkit="wx"):
-    """Patch getcfg for should_offer_qt_ui() and clear any toolkit override."""
-    monkeypatch.setattr(sys, "argv", ["DisplayCAL"])
-    monkeypatch.delenv("DISPLAYCAL_UI", raising=False)
-    values = {"ui.offer_qt": offer_qt, "ui.toolkit": toolkit}
-    monkeypatch.setattr(config, "getcfg", lambda name: values.get(name))
-
-
-@pytest.mark.parametrize(
-    "argv, env, expected",
-    [
-        (["DisplayCAL"], None, None),
-        (["DisplayCAL", "--qt"], None, "qt"),
-        (["DisplayCAL", "--wx"], "qt", "wx"),
-        (["DisplayCAL"], "WX", "wx"),
-        (["DisplayCAL"], "gtk", None),
-    ],
-)
-def test_get_ui_toolkit_override(monkeypatch, argv, env, expected):
-    """Only the --qt/--wx flags and DISPLAYCAL_UI force a toolkit."""
-    monkeypatch.setattr(sys, "argv", argv)
-    if env is None:
-        monkeypatch.delenv("DISPLAYCAL_UI", raising=False)
-    else:
-        monkeypatch.setenv("DISPLAYCAL_UI", env)
-
-    assert config.get_ui_toolkit_override() == expected
-
-
-def test_should_offer_qt_ui_on_wx_by_preference(monkeypatch):
-    """A wx user who hasn't opted out gets the Qt offer."""
-    _offer_qt_cfg(monkeypatch)
-    monkeypatch.setattr(config.importlib.util, "find_spec", lambda name: object())
-
-    assert config.should_offer_qt_ui() is True
-
-
-@pytest.mark.parametrize(
-    "offer_qt, toolkit, argv, env",
-    [
-        (0, "wx", ["DisplayCAL"], None),
-        (1, "qt", ["DisplayCAL"], None),
-        (1, "wx", ["DisplayCAL", "--wx"], None),
-        (1, "wx", ["DisplayCAL"], "wx"),
-    ],
-    ids=("opted out", "already on Qt", "--wx flag", "DISPLAYCAL_UI=wx"),
-)
-def test_should_offer_qt_ui_skipped(monkeypatch, offer_qt, toolkit, argv, env):
-    """No offer after opting out, on Qt, or when wx is forced for the process."""
-    _offer_qt_cfg(monkeypatch, offer_qt, toolkit)
-    monkeypatch.setattr(sys, "argv", argv)
-    if env:
-        monkeypatch.setenv("DISPLAYCAL_UI", env)
-    monkeypatch.setattr(config.importlib.util, "find_spec", lambda name: object())
-
-    assert config.should_offer_qt_ui() is False
-
-
-def test_should_offer_qt_ui_skipped_without_qt(monkeypatch):
-    """No offer when PySide6 isn't installed."""
-    _offer_qt_cfg(monkeypatch)
-    monkeypatch.setattr(
-        config.importlib.util,
-        "find_spec",
-        lambda name: None if name == "PySide6" else object(),
-    )
-
-    assert config.should_offer_qt_ui() is False
-
-
 def test_restart_application_reexecs_process(monkeypatch):
-    """restart_application() re-execs via os.execv, stripping --qt/--wx flags."""
-    monkeypatch.setattr(sys, "argv", ["DisplayCAL", "--qt", "--verbose"])
+    """restart_application() re-execs via os.execv, with the same arguments."""
+    monkeypatch.setattr(sys, "argv", ["DisplayCAL", "--verbose"])
     monkeypatch.setattr(sys, "executable", "/usr/bin/python3")
     monkeypatch.delattr(sys, "frozen", raising=False)
     calls = []
@@ -681,7 +556,7 @@ def test_restart_application_reexecs_process(monkeypatch):
 
 def test_restart_application_frozen_omits_script_arg(monkeypatch):
     """A frozen (py2exe/PyInstaller) build re-execs its own exe, not a script."""
-    monkeypatch.setattr(sys, "argv", ["/Applications/DisplayCAL.app", "--wx"])
+    monkeypatch.setattr(sys, "argv", ["/Applications/DisplayCAL.app"])
     monkeypatch.setattr(sys, "executable", "/Applications/DisplayCAL.app")
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     calls = []

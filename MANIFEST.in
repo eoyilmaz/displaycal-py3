@@ -104,7 +104,6 @@ include DisplayCAL/ti1/*.ti1
 include DisplayCAL/x3d-viewer/*.css
 include DisplayCAL/x3d-viewer/*.html
 include DisplayCAL/x3d-viewer/*.js
-include DisplayCAL/xrc/*.xrc
 include DisplayCAL/VERSION
 include DisplayCAL/lib/*.py
 include DisplayCAL/lib/agw/*.py

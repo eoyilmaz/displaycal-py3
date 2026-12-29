@@ -12,7 +12,6 @@ import threading
 import traceback
 from typing import TYPE_CHECKING
 
-from DisplayCAL.meta import WX_RECVERSION
 from DisplayCAL.options import DEBUG
 from DisplayCAL.util_qt import running_qt_application
 from DisplayCAL.util_str import box
@@ -148,100 +147,39 @@ def handle_error(
 
 
 def _start_qt_application() -> bool:
-    """Create the ``QApplication`` early, for an error during the Qt UI startup.
+    """Create the Qt application if needed, for an error during the startup.
 
-    A ``wx.App`` must not be created in that process even before Qt runs
-    (#1144). The Qt ``main()`` functions reuse the application created here.
+    The Qt ``main()`` functions reuse the application created here.
 
     Returns:
-        bool: True if the application was created, False if this process uses
-            wx, Qt can't be imported, or this isn't the main thread.
+        bool: True if the application was created, False if Qt can't be
+            imported, or this isn't the main thread.
     """
-    # Not at the top, config is a heavy import
-    from DisplayCAL.config import get_ui_toolkit
-
-    if get_ui_toolkit() != "qt":
-        return False
-    wx = sys.modules.get("wx")
-    if wx is not None and wx.GetApp() is not None:
-        # The wx UI is running, the setting is for the next start
-        return False
     if threading.current_thread() is not threading.main_thread():
         # The thread that creates the application becomes the GUI thread
         return False
     try:
         from DisplayCAL.ui.application import Application
     except ImportError as exception:
-        print("Warning - could not import Qt, using the wx error dialog:", exception)
+        print("Warning - could not import Qt, no error dialog:", exception)
         return False
     Application.get_or_create()
     return True
 
 
-def show_error_dialog(
-    error: Exception,
-    msg: str,
-    parent: None | wx.Window = None,
-) -> None:
-    """Show an error dialog.
+def show_error_dialog(error: Exception, msg: str, parent: object = None) -> None:
+    """Show an error dialog, if there is a Qt application or one can be created.
 
     Args:
         error (Exception): The error to display.
         msg (str): The message to display in the dialog.
-        parent (None | wx.Window): The parent window for the dialog.
+        parent (object): The parent window for the dialog.
     """
-    if running_qt_application() is not None or _start_qt_application():
-        # Never a wx.App inside a Qt application, it can crash on Windows
-        from DisplayCAL.ui.error_dialog import show_error_dialog as show_qt_dialog
-
-        show_qt_dialog(error, msg, parent)
+    if running_qt_application() is None and not _start_qt_application():
         return
+    from DisplayCAL.ui.error_dialog import show_error_dialog as show_qt_dialog
 
-    from DisplayCAL.wx_addons import wx
-
-    if wx.VERSION < WX_RECVERSION:  # noqa: SIM300
-        msg += (
-            "\n\nWARNING: Your version of wxPython ({}) is outdated "
-            "and no longer supported. You should consider updating "
-            "to wxPython {} or newer.".format(
-                wx.__version__, ".".join(str(n) for n in WX_RECVERSION)
-            )
-        )
-    app = wx.GetApp()
-    if app is None and parent is None:
-        app = wx.App(redirect=False)
-        # wxPython 3 bugfix: We also need a toplevel window
-        frame = wx.Frame(None)
-        parent = False
-    else:
-        frame = None
-    parent = wx.GetActiveWindow() if parent is None else parent
-    if parent:
-        try:
-            parent.IsShownOnScreen()
-        except Exception:
-            # If the parent is still being constructed, we can't use it
-            parent = None
-    icon = wx.ICON_INFORMATION
-    if not isinstance(error, Info):
-        if isinstance(error, Warning):
-            icon = wx.ICON_WARNING
-        elif isinstance(error, Exception):
-            icon = wx.ICON_ERROR
-    dlg = wx.MessageDialog(
-        (parent if parent not in (False, None) and parent.IsShownOnScreen() else None),
-        msg,
-        app.AppName,
-        wx.OK | icon,
-    )
-    if frame:
-        # wxPython 3 bugfix: We need to use CallLater and MainLoop
-        wx.CallLater(1, dlg.ShowModal)
-        wx.CallLater(1, frame.Close)
-        app.MainLoop()
-    else:
-        dlg.ShowModal()
-        dlg.Destroy()
+    show_qt_dialog(error, msg, parent)
 
 
 def print_callstack() -> None:

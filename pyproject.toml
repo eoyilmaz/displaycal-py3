@@ -110,7 +110,6 @@ DisplayCAL = [
     "DisplayCAL/VERSION",
     "VERSION",
     "x3d-viewer/**",
-    "xrc/**",
 ]
 
 [tool.setuptools.exclude-package-data]

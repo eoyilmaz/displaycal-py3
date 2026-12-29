@@ -108,9 +108,6 @@ instrument-setup check afterward when
 ``InstrumentSetupNeeds.recheck_after_spyder2`` says other imports are still
 pending, mirroring wx's ``enable_spyder2_consumer`` recursion into
 ``check_instrument_setup``.
-
-The window is opt-in behind ``DISPLAYCAL_UI=qt`` / ``--qt`` (wired in
-:mod:`DisplayCAL.main`), so it never displaces the still-shipping wx main window.
 """
 
 from __future__ import annotations
@@ -190,7 +187,6 @@ from DisplayCAL.config import (
     DEFAULTS,
     PROFILE_EXT,
     get_data_path,
-    get_ui_toolkit,
     get_verified_path,
     getcfg,
     restart_application,
@@ -2220,13 +2216,6 @@ class MainWindow(BaseWindow):
 
         advanced_menu.addSeparator()
 
-        self.use_qt_ui_action = advanced_menu.addAction(lang.getstr("ui.use_qt"))
-        self.use_qt_ui_action.setCheckable(True)
-        self.use_qt_ui_action.setChecked(get_ui_toolkit() == "qt")
-        self.use_qt_ui_action.toggled.connect(self._use_qt_ui_toggled)
-
-        advanced_menu.addSeparator()
-
         extra_args_action = advanced_menu.addAction(lang.getstr("extra_args"))
         extra_args_action.triggered.connect(self._extra_args_action_handler)
 
@@ -2298,27 +2287,6 @@ class MainWindow(BaseWindow):
         """
         setcfg("dry_run", int(checked))
         self.enable_argyll_debug_action.setEnabled(not checked)
-
-    def _use_qt_ui_toggled(self, checked: bool) -> None:
-        """Options > Advanced > "Use Qt user interface".
-
-        Persists the chosen UI toolkit (wx and Qt can't coexist in the same
-        running process) and offers to restart the app now so it takes
-        effect immediately.
-        """
-        setcfg("ui.toolkit", "qt" if checked else "wx")
-        # Switching back to wx from here shouldn't bring the wx startup offer back
-        setcfg("ui.offer_qt", 0)
-        writecfg()
-        answer = message_box.question(
-            self,
-            APPNAME,
-            lang.getstr("ui.use_qt.confirm_restart"),
-            QMessageBox.Yes | QMessageBox.No,
-            QMessageBox.No,
-        )
-        if answer == QMessageBox.Yes:
-            restart_application()
 
     def _extra_args_action_handler(self) -> None:
         """Options > Advanced > "Set additional commandline arguments...".
@@ -3025,11 +2993,9 @@ class MainWindow(BaseWindow):
         exclusivity (Qt's analogue of wx's ``wx.ITEM_RADIO`` menu items),
         checked to match :func:`~DisplayCAL.localization.getcode`. Unlike wx
         (which retranslates the running window live via ``set_language
-        _handler``), switching here is restart-to-apply, reusing the same
-        confirm+restart flow as the "Use Qt user interface" toggle
-        (:meth:`_use_qt_ui_toggled`) -- ``MainWindow.setup_language`` is a
-        no-op (see its docstring), so there is no live-retranslation path to
-        hook into yet.
+        _handler``), switching here is restart-to-apply --
+        ``MainWindow.setup_language`` is a no-op (see its docstring), so there is no
+        live-retranslation path to hook into yet.
 
         wx additionally shows a per-language country-flag icon (a hardcoded
         language-code -> ISO-3166 map plus bitmaps); reproduced here via
@@ -3060,11 +3026,7 @@ class MainWindow(BaseWindow):
             )
 
     def _set_language_action_handler(self, lcode: str) -> None:
-        """Persist the chosen language and offer to restart (Language menu).
-
-        Reuses the exact confirm+restart flow :meth:`_use_qt_ui_toggled`
-        already uses for the wx/Qt toolkit switch.
-        """
+        """Persist the chosen language and offer to restart (Language menu)."""
         setcfg("lang", lcode)
         writecfg()
         answer = message_box.question(

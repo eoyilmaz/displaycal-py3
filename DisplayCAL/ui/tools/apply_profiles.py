@@ -1,36 +1,28 @@
-"""Apply-profiles tray daemon -- Qt port.
+"""Apply-profiles tray daemon.
 
-Qt counterpart of :class:`DisplayCAL.profile_loader.ProfileLoader` /
-:class:`DisplayCAL.profile_loader.TaskBarIcon`: the background daemon that
-loads calibration/profiles on login, normally registered as a startup task
-(``displaycal-apply-profiles``).
+The background daemon that loads calibration/profiles on login, normally
+registered as a startup task (``displaycal-apply-profiles``).
 
-:class:`QtProfileLoader` subclasses the wx ``ProfileLoader`` and overrides only
-its small set of wx-specific hook methods (``_bootstrap_app``, ``_setup_ui``,
-``_teardown_ui``, ``_refresh_visual_state``, ``notify``,
-``apply_profiles_and_warn_on_error``, ``_toggle_fix_profile_associations``,
-``exit``); everything else (state setup, ``apply_profiles()``'s
-dispwin/colord/macOS-verify-retry loop, ``_should_apply_profiles``,
-``writecfg``, ``_macos_watch``, ``_is_displaycal_running``, ...) is inherited
-unchanged, so the actual calibration-loading logic can never drift between
-the two UI toolkits.
+:class:`QtProfileLoader` adds the UI to
+:class:`DisplayCAL.profile_loader.ProfileLoader` by implementing its small set of
+hook methods (``_setup_ui``, ``_teardown_ui``, ``_refresh_visual_state``,
+``notify``, ``apply_profiles_and_warn_on_error``,
+``_toggle_fix_profile_associations``, ``exit``, ...); everything else (state
+setup, ``apply_profiles()``'s dispwin/colord/macOS-verify-retry loop,
+``_should_apply_profiles``, ``writecfg``, ``_macos_watch``,
+``_is_displaycal_running``, ...) is inherited.
 
-Unlike the wx tray (Windows-only), the Qt tray icon is enabled on every
-platform: ``QSystemTrayIcon`` makes this essentially free, and it is the only
-way to see/exercise this daemon's UI outside of a Windows box.
+The tray icon is enabled on every platform: ``QSystemTrayIcon`` makes this
+essentially free, and it is the only way to see/exercise this daemon's UI
+outside of a Windows box.
 
 The Windows device/process hot-plug monitoring thread
 (``ProfileLoader._check_display_conf``, started here as
-``_check_display_conf_thread``) *is* started on Windows, giving this build
-the same "reapply when displays change or other calibration software
-launches/exits" behavior as the wx build; only its handful of direct wx
-GUI-thread touchpoints (``wx.CallAfter``, wx window enumeration, the taskbar
-icon's busy animation) are overridden below via the toolkit hooks
-``ProfileLoader`` exposes for them
+``_check_display_conf_thread``) is started on Windows only. It reaches the UI
+through the hooks ``ProfileLoader`` has for that
 (``_post_to_gui_thread``/``_post_to_gui_thread_delayed``,
 ``_enumerate_own_top_level_windows``, ``_animate_busy_icon``,
-``_request_forced_shutdown``) -- the polling/decision logic itself is
-inherited unchanged, same as everything else. The
+``_request_forced_shutdown``). The
 ``apply-profiles``/``reset-vcgt`` IPC commands and a tray double-click still
 also call ``QtProfileLoader.trigger_reapply()`` for an immediate
 (backgrounded) re-apply rather than waiting on the poller's ~3 second cycle;
@@ -597,11 +589,9 @@ class ApplyProfilesTrayIcon(QSystemTrayIcon):
 
 
 class QtProfileLoader(profile_loader.ProfileLoader):
-    """Qt subclass of :class:`~DisplayCAL.profile_loader.ProfileLoader`.
+    """:class:`~DisplayCAL.profile_loader.ProfileLoader` with a Qt UI.
 
-    Overrides only the wx-specific UI touchpoints; every other method (the
-    actual calibration-loading logic) is inherited unchanged. See the module
-    docstring for the list of deferred follow-ups.
+    Implements the UI hooks, the actual calibration-loading logic is inherited.
     """
 
     tray: ApplyProfilesTrayIcon | None
@@ -610,10 +600,6 @@ class QtProfileLoader(profile_loader.ProfileLoader):
     profile_associations_dlg: ProfileAssociationsDialog | None = None
     #: The profile information window opened from that dialog
     profile_info_window: ProfileInfoWindow | None = None
-
-    def _bootstrap_app(self) -> None:
-        """No-op: the Qt ``Application`` is already constructed by :func:`main`."""
-        self._app = None
 
     def _setup_ui(self) -> None:
         """Set up the cross-platform Qt tray icon and IPC host."""
@@ -1118,11 +1104,6 @@ def main() -> int:
     # otherwise close the last window and quit it (#1016)
     app.setQuitOnLastWindowClosed(False)
     lang.init()
-    # profile_loader.py defers binding its own module-level ``lang`` name until
-    # its wx ``main()`` runs (avoids a circular import at module load time);
-    # since we bypass that ``main()``, bind it here instead -- every inherited
-    # method (``get_title``, ``apply_profiles``, ...) references bare ``lang``.
-    profile_loader.lang = lang
 
     pl = QtProfileLoader()
     Application.register_exitfunc(pl.shutdown)

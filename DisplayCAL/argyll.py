@@ -19,31 +19,22 @@ import urllib.request
 import weakref
 from collections.abc import Callable
 from functools import cache
-from typing import TYPE_CHECKING, overload
+from typing import overload
 
 # Local Imports
 from DisplayCAL import config, options
-from DisplayCAL import localization as lang
 from DisplayCAL.argyll_names import ALTNAMES as ARGYLL_ALTNAMES
 from DisplayCAL.argyll_names import NAMES as ARGYLL_NAMES
 from DisplayCAL.argyll_names import OPTIONAL as ARGYLL_OPTIONAL
 from DisplayCAL.config import (
-    APPNAME,
     EXE_EXT,
     FS_ENC,
     get_data_path,
-    get_icon,
-    get_verified_path,
     getcfg,
-    setcfg,
-    writecfg,
 )
 from DisplayCAL.util_os import getenvu, safe_glob, which
 from DisplayCAL.util_qt import is_gui_thread, running_qt_application
-from DisplayCAL.util_str import make_filename_safe, wrap
-
-if TYPE_CHECKING:
-    import wx  # noqa: TC004
+from DisplayCAL.util_str import make_filename_safe
 
 ARGYLL_UTILS = {}
 
@@ -131,74 +122,6 @@ def check_argyll_bin(paths: None | list[str] = None) -> bool:
     return True
 
 
-def prompt_argyll_dir(
-    parent: wx.Window = None,
-    callafter: None | Callable = None,
-    callafter_args: None | tuple = None,
-) -> str:
-    """Prompt the user for the Argyll CMS directory.
-
-    Args:
-        parent (wx.Window): The parent window for dialogs.
-        callafter (callable): A function to call after setting the Argyll bin.
-        callafter_args (None | tuple): Arguments to pass to the callafter
-            function.
-
-    Returns:
-        str: The path to the Argyll CMS directory.
-    """
-    # Check if Argyll version on PATH is newer than configured Argyll version
-    paths = get_path_from_env()
-    argyll_version_string = get_argyll_version_string("dispwin", True, paths)
-    argyll_version = parse_argyll_version_string(argyll_version_string)
-    argyll_version_string_cfg = get_argyll_version_string("dispwin", True)
-    argyll_version_cfg = parse_argyll_version_string(argyll_version_string_cfg)
-    # Don't prompt for 1.2.3_foo if current version is 1.2.3
-    # but prompt for 1.2.3 if current version is 1.2.3_foo
-    # Also prompt for 1.2.3_beta2 if current version is 1.2.3_beta
-    argyll_dir = None
-    if (
-        argyll_version > argyll_version_cfg
-        and (
-            argyll_version[:4] == argyll_version_cfg[:4]
-            or not argyll_version_string.startswith(argyll_version_string_cfg)
-        )
-    ) or (
-        argyll_version < argyll_version_cfg
-        and argyll_version_string_cfg.startswith(argyll_version_string)
-        and "beta" in argyll_version_string_cfg.lower()
-    ):
-        from DisplayCAL.wx_windows import ConfirmDialog
-
-        argyll_dir = os.path.dirname(get_argyll_util("dispwin", paths) or "")
-        dlg = ConfirmDialog(
-            parent,
-            msg=lang.getstr(
-                "dialog.select_argyll_version",
-                (argyll_version_string, argyll_version_string_cfg),
-            ),
-            ok=lang.getstr("ok"),
-            cancel=lang.getstr("cancel"),
-            alt=lang.getstr("browse"),
-            bitmap=get_icon(size=32, name="dialog-question"),
-        )
-        dlg_result = dlg.ShowModal()
-        dlg.Destroy()
-        if dlg_result == wx.ID_OK:
-            setcfg("argyll.dir", None)
-            # Always write cfg directly after setting Argyll directory so
-            # subprocesses that read the configuration will use the right
-            # executables
-            writecfg()
-            return True
-        if dlg_result == wx.ID_CANCEL:
-            if callafter:
-                callafter(*callafter_args)
-            return False
-
-    return argyll_dir
-
-
 def get_homebrew_argyll_bin() -> None | str:
     """Return Homebrew ArgyllCMS bin directory on macOS if available."""
     if sys.platform != "darwin":
@@ -247,183 +170,6 @@ def get_macports_argyll_bin() -> None | str:
     return bin_dir if check_argyll_bin([bin_dir]) else None
 
 
-def get_argyll_notfound_choice_message(width: int = 70) -> str:
-    """Return the message of the "ArgyllCMS not found" choice dialog.
-
-    wx.SingleChoiceDialog doesn't wrap its message, one long line makes a
-    very wide and flat dialog, so the message is wrapped here.
-
-    Args:
-        width (int): The maximum line length.
-
-    Returns:
-        str: The wrapped message.
-    """
-    return wrap(lang.getstr("dialog.argyll.notfound.choice"), width)
-
-
-def set_argyll_bin(
-    parent: wx.Window = None,
-    silent: bool = False,
-    callafter: None | Callable = None,
-    callafter_args: None | tuple = None,
-) -> bool:
-    """Set the directory containing the Argyll CMS binary executables.
-
-    Args:
-        parent (wx.Window): The parent window for dialogs.
-        silent (bool): If True, do not show any dialogs.
-        callafter (callable): A function to call after setting the Argyll bin.
-        callafter_args (None | tuple): Arguments to pass to the callafter
-            function.
-
-    Returns:
-        bool: True if the Argyll bin was set successfully, False otherwise.
-    """
-    # TODO: This function contains UI stuff, please refactor it so that it is
-    #       split into a separate function that can be called from the UI.
-    from DisplayCAL.wx_addons import wx
-    from DisplayCAL.wx_windows import InfoDialog
-
-    # Tests fails if wx.App is not initialized...
-    _ = wx.GetApp() or wx.App()
-
-    callafter_args = () if callafter_args is None else callafter_args
-
-    # do not center on parent if not visible
-    parent = None if parent and not parent.IsShownOnScreen() else parent
-    argyll_dir = prompt_argyll_dir(parent, callafter, callafter_args)
-    if parent and not check_argyll_bin():
-        choices = [
-            ("download", lang.getstr("download")),
-            ("browse", lang.getstr("browse")),
-        ]
-        brew_argyll_bin = get_homebrew_argyll_bin()
-        if brew_argyll_bin:
-            choices.append(
-                (
-                    "homebrew",
-                    lang.getstr(
-                        "argyll.use_homebrew",
-                        brew_argyll_bin,
-                    ),
-                )
-            )
-        macports_argyll_bin = get_macports_argyll_bin()
-        if macports_argyll_bin:
-            choices.append(
-                (
-                    "macports",
-                    lang.getstr(
-                        "argyll.use_macports",
-                        macports_argyll_bin,
-                    ),
-                )
-            )
-        dlg = wx.SingleChoiceDialog(
-            parent,
-            get_argyll_notfound_choice_message(),
-            APPNAME,
-            [label for _, label in choices],
-            style=wx.CHOICEDLG_STYLE,
-        )
-        dlg.SetSelection(0)
-        dlg_result = dlg.ShowModal()
-        selected = dlg.GetSelection()
-        dlg.Destroy()
-        if dlg_result != wx.ID_OK:
-            if callafter:
-                callafter(*callafter_args)
-            return False
-        action = choices[selected][0] if selected >= 0 else "browse"
-        if action == "download":
-            # Download Argyll CMS
-            from DisplayCAL.display_cal import app_update_check
-
-            try:
-                app_update_check(parent, silent, argyll=True)
-            except Exception as exception:
-                InfoDialog(
-                    parent,
-                    msg=f"{lang.getstr('download.fail')}\n{exception}",
-                    ok=lang.getstr("ok"),
-                    bitmap=get_icon(size=32, name="dialog-error"),
-                )
-            return False
-        if action == "homebrew" and brew_argyll_bin:
-            verbose_print(
-                "Using Homebrew Argyll binary directory:",
-                brew_argyll_bin,
-                verbose_level=3,
-            )
-            setcfg("argyll.dir", brew_argyll_bin)
-            # Always write cfg directly after setting Argyll directory so
-            # subprocesses that read the configuration will use the right
-            # executables
-            writecfg()
-            return True
-        if action == "macports" and macports_argyll_bin:
-            verbose_print(
-                "Using MacPorts Argyll binary directory:",
-                macports_argyll_bin,
-                verbose_level=3,
-            )
-            setcfg("argyll.dir", macports_argyll_bin)
-            # Written right away for the same reason as above
-            writecfg()
-            return True
-    dlg = wx.DirDialog(
-        parent,
-        lang.getstr("dialog.set_argyll_bin"),
-        defaultPath=os.path.join(*get_verified_path("argyll.dir", path=argyll_dir)),
-        style=wx.DD_DIR_MUST_EXIST,
-    )
-    dlg.Center(wx.BOTH)
-    result = False
-    while not result:
-        result = dlg.ShowModal() == wx.ID_OK
-        if result:
-            path = dlg.GetPath().rstrip(os.path.sep)
-            if os.path.basename(path) != "bin":
-                path = os.path.join(path, "bin")
-            result = check_argyll_bin([path])
-            if result:
-                verbose_print("Setting Argyll binary directory:", path, verbose_level=3)
-                setcfg("argyll.dir", path)
-                # Always write cfg directly after setting Argyll directory so
-                # subprocesses that read the configuration will use the right
-                # executables
-                writecfg()
-                break
-            not_found = [
-                f" {lang.getstr('or')} ".join(
-                    [
-                        altname
-                        for altname in [
-                            altname + EXE_EXT for altname in ARGYLL_ALTNAMES[name]
-                        ]
-                        if "argyll" not in altname
-                    ]
-                )
-                for name in ARGYLL_NAMES
-                if not get_argyll_util(name, [path]) and name not in ARGYLL_OPTIONAL
-            ]
-            InfoDialog(
-                parent,
-                msg="{}\n\n{}".format(
-                    path, lang.getstr("argyll.dir.invalid", ", ".join(not_found))
-                ),
-                ok=lang.getstr("ok"),
-                bitmap=get_icon(size=32, name="dialog-error"),
-            )
-        else:
-            break
-    dlg.Destroy()
-    if not result and callafter:
-        callafter(*callafter_args)
-    return result
-
-
 def _no_missing_argyll_prompt() -> None:
     """Stand for "no prompt registered" in :data:`_missing_argyll_prompt`."""
 
@@ -439,9 +185,7 @@ _missing_argyll_prompt: Callable[[], None | Callable[[], None]] = (
 def set_missing_argyll_prompt(prompt: None | Callable[[], None]) -> None:
     """Register the Qt main window's "ArgyllCMS not found" prompt.
 
-    :func:`check_set_argyll_bin` shows it instead of the wx dialogs of
-    :func:`set_argyll_bin` while a Qt application runs: wx and Qt in one
-    process crash with an access violation on Windows.
+    :func:`check_set_argyll_bin` shows it if ArgyllCMS isn't found.
 
     The prompt runs on the GUI thread. It may return before ArgyllCMS is
     installed (the main window's "Download" runs in the background), in which
@@ -475,8 +219,8 @@ def check_set_argyll_bin(paths: None | list[str] = None) -> bool:
         return True
     app = running_qt_application()
     if app is None:
-        return set_argyll_bin()
-    # Never the wx dialogs inside a Qt application
+        # Nothing to show a prompt with, e.g. in a script
+        return False
     if not is_gui_thread(app):
         # Qt widgets can't be shown from another thread
         print("Warning: ArgyllCMS not found, can't prompt outside the GUI thread.")

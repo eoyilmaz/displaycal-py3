@@ -10,9 +10,11 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     branches:
       - develop
+      - develop-4.0
   push:
     branches:
       - develop
+      - develop-4.0
 
 permissions:
   contents: read

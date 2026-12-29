@@ -9041,11 +9041,8 @@ def test_detecting_devices_looks_up_the_profiles_again(window, monkeypatch):
 
 
 def test_main_window_registers_its_missing_argyll_prompt(window, monkeypatch):
-    """check_set_argyll_bin() shows this window's prompt, not the wx dialogs."""
+    """check_set_argyll_bin() shows this window's prompt."""
     monkeypatch.setattr(argyll, "check_argyll_bin", lambda paths=None: False)
-    monkeypatch.setattr(
-        argyll, "set_argyll_bin", lambda: pytest.fail("wx dialogs opened")
-    )
     parents = []
 
     def ask(parent):
@@ -9510,34 +9507,6 @@ class TestDonationDialog:
         dialog = mw._DonationDialog(window)
         dialog.reject()
         assert getcfg("show_donation_message") == 1
-
-
-def test_use_qt_ui_toggled_persists_config(window, monkeypatch):
-    monkeypatch.setattr(mw.QMessageBox, "question", lambda *a, **k: mw.QMessageBox.No)
-    window.use_qt_ui_action.setChecked(False)
-    window.use_qt_ui_action.setChecked(True)
-    assert getcfg("ui.toolkit") == "qt"
-    window.use_qt_ui_action.setChecked(False)
-    assert getcfg("ui.toolkit") == "wx"
-    assert getcfg("ui.offer_qt") == 0
-
-
-def test_use_qt_ui_toggled_restarts_when_confirmed(window, monkeypatch):
-    monkeypatch.setattr(mw.QMessageBox, "question", lambda *a, **k: mw.QMessageBox.Yes)
-    restarted = []
-    monkeypatch.setattr(mw, "restart_application", lambda: restarted.append(True))
-    window.use_qt_ui_action.setChecked(False)
-    window.use_qt_ui_action.setChecked(True)
-    assert restarted == [True]
-
-
-def test_use_qt_ui_toggled_skips_restart_when_declined(window, monkeypatch):
-    monkeypatch.setattr(mw.QMessageBox, "question", lambda *a, **k: mw.QMessageBox.No)
-    restarted = []
-    monkeypatch.setattr(mw, "restart_application", lambda: restarted.append(True))
-    window.use_qt_ui_action.setChecked(False)
-    window.use_qt_ui_action.setChecked(True)
-    assert restarted == []
 
 
 def test_build_tools_menu_matches_wx_xrc_order(window):

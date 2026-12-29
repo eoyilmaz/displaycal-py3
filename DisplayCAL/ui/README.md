@@ -1,23 +1,7 @@
 # DisplayCAL Qt UI (`DisplayCAL.ui`)
 
-This package is the **Qt** user interface for DisplayCAL. It is the
-successor to the legacy `wx_*` modules, which are being phased out gradually.
-
-## Coexistence strategy
-
-The migration is **additive**: the wxPython code path is left untouched and
-keeps working, while a parallel Qt path is built up here, module by module.
-Nothing is deleted until its Qt replacement is in place and verified. This lets
-the app ship and run throughout the multi-month migration.
-
-Selecting the UI toolkit is controlled by an environment variable / CLI flag
-(see `DisplayCAL.config.get_ui_toolkit`):
-
-- default → **wx** (unchanged behaviour)
-- `DISPLAYCAL_UI=qt` or `--qt` → **Qt**, where a Qt port exists
-
-Entry points consult this flag and dispatch to the Qt implementation only for
-modules that have been ported; everything else still falls through to wx.
+This package is the user interface of DisplayCAL, built with Qt. The classic
+wxPython one is being removed for 4.0.0 (#1121).
 
 ## Binding policy
 

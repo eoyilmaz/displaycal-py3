@@ -121,7 +121,6 @@ config = {
             "x3d-viewer/*.css",
             "x3d-viewer/*.html",
             "x3d-viewer/*.js",
-            "xrc/*.xrc",
             "VERSION",
         ]
     },
@@ -607,11 +606,9 @@ def _build_py2exe_options(dist_dir: str, debug: bool) -> dict:
                 "mfc90.dll",
             ],
             "excludes": config["excludes"]["all"] + config["excludes"]["win32"],
-            # Force whole-package inclusion for the Qt UI stack: it's only
-            # reached via a runtime `if get_ui_toolkit() == "qt":` branch, and
-            # while py2exe's static import analysis does still discover it
-            # through that branch, this guards against any submodule pulled
-            # in dynamically at runtime rather than via a literal import.
+            # Force whole-package inclusion for the Qt UI stack: it
+            # guards against any submodule pulled in dynamically at runtime
+            # rather than via a literal import.
             "packages": ["PySide6", "shiboken6", "qtpy", f"{NAME}.ui"],
             "bundle_files": 3,  # if wx.VERSION >= (2, 8, 10, 1) else 1,
             "compressed": 1,

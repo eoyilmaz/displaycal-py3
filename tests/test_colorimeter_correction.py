@@ -10,7 +10,10 @@ slice). No display or QApplication is needed.
 
 import os
 from hashlib import md5
+from pathlib import Path
 from unittest.mock import MagicMock
+
+import pytest
 
 from DisplayCAL import colorimeter_correction as cc
 from DisplayCAL import config
@@ -616,3 +619,31 @@ class TestGetTi3Observer:
         """Argyll never writes OBSERVER, only DisplayCAL's own .ti3 files have it."""
         ti3 = _ti3(b'TARGET_INSTRUMENT "X-Rite i1 Pro 2"')
         assert cc.get_ti3_observer(ti3) == config.DEFAULTS["observer"]
+
+
+@pytest.mark.parametrize(
+    "file, index",
+    (("0_16.ti3", 0), ("0_16_with_refresh.ti3", 1), ("default.ti3", 2)),
+)
+@pytest.mark.parametrize(
+    "instrument,modes",
+    (
+        ("ColorHug", ("F", "c", None)),
+        ("ColorHug2", ("F", "c", None)),
+        ("ColorMunki Smile", ("f", "c", None)),
+        ("Colorimtre HCFR", ("R", "c", None)),
+        ("K-10", ("F", "c", None)),
+        ("fake_instrument", ("l", "c", None)),
+    ),
+)
+def test_get_cgats_measurement_mode(data_files, instrument, file, index, modes):
+    cgats = CGATS(cgats=data_files[file].absolute())
+    assert cc.get_cgats_measurement_mode(cgats, instrument) == modes[index]
+
+
+def test_get_cgats_path(data_files):
+    cgats = data_files["default.ti3"].read_bytes().replace(b"\r\n", b"\n")
+    assert Path(cc.get_cgats_path(cgats)) == Path(
+        config.get_argyll_data_dir(),
+        "Argyll Calibration Target chart information 3.cti3",
+    )

@@ -104,7 +104,6 @@ def patched_main(monkeypatch):
     monkeypatch.setattr(sys, "platform", "linux")
     monkeypatch.setattr(apply_profiles.config, "initcfg", lambda *a, **k: None)
     monkeypatch.setattr(apply_profiles.lang, "init", lambda *a, **k: None)
-    monkeypatch.setattr(profile_loader, "lang", None, raising=False)
     app = mock.MagicMock()
     app.get_or_create.return_value.exec.return_value = 0
     monkeypatch.setattr(apply_profiles, "Application", app)
@@ -364,13 +363,12 @@ def test_displaycal_detection_is_reported_once(monkeypatch, fake_lang):
     ]
 
 
-# -- wx calls left in shared code ------------------------------------------------
+# -- UI hooks of the shared code ------------------------------------------------
 
 
 def test_madvr_connection_schedules_the_reset_check_through_the_hook(
     monkeypatch, fake_lang
 ):
-    """Must not call ``wx.CallAfter``, the Qt daemon has no ``wx.App``."""
     import threading
 
     pl = ProfileLoader.__new__(ProfileLoader)
@@ -382,9 +380,6 @@ def test_madvr_connection_schedules_the_reset_check_through_the_hook(
     pl.notify = mock.Mock()
     monkeypatch.setattr(
         profile_loader, "get_process_filename", lambda pid: "madHcCtrl.exe", raising=False
-    )
-    monkeypatch.setattr(
-        profile_loader.wx, "CallAfter", mock.Mock(side_effect=AssertionError("wx"))
     )
     args = (None, "connection", "127.0.0.1", 1234, "madVR", "madVR", 0)
 

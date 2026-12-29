@@ -4,9 +4,11 @@ on:
     types: [opened, synchronize, reopened, ready_for_review, unlabeled]
     branches:
       - develop
+      - develop-4.0
   push:
     branches:
       - develop
+      - develop-4.0
 
 # A new push to a pull request cancels its outdated run, so the two don't
 # compete for the scarce macOS arm64 runners (#1024). Push runs on develop

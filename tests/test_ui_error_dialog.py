@@ -4,7 +4,6 @@ import os
 import subprocess
 import sys
 import threading
-from types import SimpleNamespace
 
 import pytest
 
@@ -166,48 +165,31 @@ def test_uncaught_errors_show_a_qt_box_and_keep_the_app_running():
     assert result.returncode == 0, result.stderr
 
 
-@pytest.mark.parametrize("error, toolkit", [("data_dir", "qt"), ("lang", "wx")])
-def test_startup_errors_show_a_qt_box_and_startup_continues(error, toolkit):
-    # A Qt window can also be started directly, with the setting still on wx
+@pytest.mark.parametrize("error", ["data_dir", "lang"])
+def test_startup_errors_show_a_qt_box_and_startup_continues(error):
     result = subprocess.run(
         [sys.executable, "-c", _STARTUP_SCRIPT, error],
         capture_output=True,
         text=True,
         timeout=90,
         check=False,
-        env={**os.environ, "DISPLAYCAL_UI": toolkit},
     )
     assert result.returncode == 0, result.stderr
 
 
 @pytest.fixture
 def no_app(monkeypatch):
-    """Neither a Qt nor a wx application, with the Qt UI selected."""
+    """No Qt application yet."""
     created = []
-    monkeypatch.setenv("DISPLAYCAL_UI", "qt")
-    monkeypatch.setattr(sys, "argv", ["displaycal"])
-    monkeypatch.setitem(sys.modules, "wx", SimpleNamespace(GetApp=lambda: None))
     monkeypatch.setattr(
         Application, "get_or_create", lambda: created.append("qt")
     )
     return created
 
 
-def test_qt_application_is_created_for_the_qt_ui(no_app):
+def test_qt_application_is_created(no_app):
     assert debughelpers._start_qt_application()
     assert no_app == ["qt"]
-
-
-def test_no_qt_application_for_the_wx_ui(no_app, monkeypatch):
-    monkeypatch.setenv("DISPLAYCAL_UI", "wx")
-    assert not debughelpers._start_qt_application()
-    assert no_app == []
-
-
-def test_no_qt_application_while_wx_is_running(no_app, monkeypatch):
-    monkeypatch.setitem(sys.modules, "wx", SimpleNamespace(GetApp=object))
-    assert not debughelpers._start_qt_application()
-    assert no_app == []
 
 
 def test_no_qt_application_if_qt_cannot_be_imported(no_app, monkeypatch):

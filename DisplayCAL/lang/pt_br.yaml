@@ -2503,18 +2503,6 @@
   Tipo
 "udev_hotplug.unavailable": |-
   Nem udev nem hotplug foram detectados.
-"ui.use_qt": |-
-  Usar interface do usuário Qt (experimental)
-"ui.use_qt.confirm_restart": |-
-  O kit de interface do usuário será alterado na próxima vez que o DisplayCAL for iniciado. Deseja reiniciar o DisplayCAL agora?
-"ui.use_qt.offer": |-
-  Agora o DisplayCAL conta com uma nova interface do usuário criada com Qt. Ela se tornará o padrão no DisplayCAL 3.11 e substituirá a atual no DisplayCAL 4.0, portanto experimente e relate quaisquer problemas encontrados no GitHub.
-
-  Você pode voltar atrás a qualquer momento em “%s” → “%s” → “%s”.
-"ui.use_qt.offer.header": |-
-  Experimente a nova interface do usuário
-"ui.use_qt.offer.switch": |-
-  Alternar e reiniciar
 "unassigned": |-
   Não atribuído
 "uninstall": |-

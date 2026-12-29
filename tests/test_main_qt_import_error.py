@@ -40,7 +40,6 @@ initialize_qt_module()
     assert OLD_MACOS_ERROR in result.stderr
     assert "No Qt bindings could be found" not in result.stderr
     assert "pip install" not in result.stderr
-    assert "--wx" in result.stderr
 
 
 @pytest.mark.parametrize(
@@ -69,4 +68,3 @@ def test_pip_hints_are_for_source_installs_only(error, hint, monkeypatch):
     msg = main._get_qt_import_error_message(error)
     assert "pip install" not in msg
     assert str(error) in msg
-    assert "--wx" in msg

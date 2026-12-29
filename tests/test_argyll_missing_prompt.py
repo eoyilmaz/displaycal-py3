@@ -1,11 +1,4 @@
-"""check_set_argyll_bin() never opens the wx dialogs inside a Qt application.
-
-The Qt UI calls argyll.check_set_argyll_bin() from 22 places (calibrate,
-profile, 3D LUT, testchart editor, ...). When Argyll was missing it opened
-the wx dialogs of argyll.set_argyll_bin(), creating a wx.App inside the Qt
-application; wx and Qt in one process crash with an access violation on
-Windows (seen in the test suite on 2026-11-11).
-"""
+"""check_set_argyll_bin() prompts for ArgyllCMS in the Qt application."""
 
 import gc
 import os
@@ -41,17 +34,12 @@ class FakeApp:
 @pytest.fixture
 def argyll_missing(monkeypatch):
     """Argyll is not found until a prompt "installs" it, Qt is running."""
-    state = {"found": False, "wx_dialog": 0, "fallback": 0}
+    state = {"found": False, "fallback": 0}
     monkeypatch.setattr(argyll, "check_argyll_bin", lambda paths=None: state["found"])
-
-    def wx_set_argyll_bin(*args, **kwargs):
-        state["wx_dialog"] += 1
-        return False
 
     def fallback_prompt():
         state["fallback"] += 1
 
-    monkeypatch.setattr(argyll, "set_argyll_bin", wx_set_argyll_bin)
     monkeypatch.setattr(argyll_prompt, "prompt_missing_argyll", fallback_prompt)
     monkeypatch.setattr(argyll, "running_qt_application", FakeApp)
     monkeypatch.setattr(argyll, "is_gui_thread", lambda app: True)
@@ -75,7 +63,6 @@ def test_registered_prompt_is_used_when_running_qt(argyll_missing):
 
     assert argyll.check_set_argyll_bin() is True
     assert window.prompts == 1
-    assert argyll_missing["wx_dialog"] == 0
     assert argyll_missing["fallback"] == 0
 
 
@@ -85,28 +72,16 @@ def test_result_is_false_when_the_prompt_was_cancelled(argyll_missing):
 
     assert argyll.check_set_argyll_bin() is False
     assert cancelled == [True]
-    assert argyll_missing["wx_dialog"] == 0
 
 
-def test_wx_dialog_is_kept_without_a_qt_application(argyll_missing, monkeypatch):
+def test_no_prompt_without_a_qt_application(argyll_missing, monkeypatch):
     monkeypatch.setattr(argyll, "running_qt_application", lambda: None)
     window = Window(argyll_missing)
     argyll.set_missing_argyll_prompt(window.prompt)
 
     assert argyll.check_set_argyll_bin() is False
     assert window.prompts == 0
-    assert argyll_missing["wx_dialog"] == 1
-
-
-def test_ui_toolkit_setting_switched_to_wx_still_uses_qt(argyll_missing, monkeypatch):
-    """Unticking "Use Qt user interface" without restarting keeps Qt running."""
-    monkeypatch.setattr(config, "get_ui_toolkit", lambda: "wx")
-    window = Window(argyll_missing)
-    argyll.set_missing_argyll_prompt(window.prompt)
-
-    assert argyll.check_set_argyll_bin() is True
-    assert window.prompts == 1
-    assert argyll_missing["wx_dialog"] == 0
+    assert argyll_missing["fallback"] == 0
 
 
 def test_closed_window_falls_back_to_the_standalone_qt_prompt(argyll_missing):
@@ -117,13 +92,11 @@ def test_closed_window_falls_back_to_the_standalone_qt_prompt(argyll_missing):
 
     assert argyll.check_set_argyll_bin() is False
     assert argyll_missing["fallback"] == 1
-    assert argyll_missing["wx_dialog"] == 0
 
 
 def test_without_main_window_the_standalone_qt_prompt_is_used(argyll_missing):
     assert argyll.check_set_argyll_bin() is False
     assert argyll_missing["fallback"] == 1
-    assert argyll_missing["wx_dialog"] == 0
 
 
 def test_no_prompt_outside_the_gui_thread(argyll_missing, monkeypatch):
@@ -134,7 +107,6 @@ def test_no_prompt_outside_the_gui_thread(argyll_missing, monkeypatch):
     assert argyll.check_set_argyll_bin() is False
     assert window.prompts == 0
     assert argyll_missing["fallback"] == 0
-    assert argyll_missing["wx_dialog"] == 0
 
 
 def test_found_argyll_needs_no_prompt(argyll_missing):

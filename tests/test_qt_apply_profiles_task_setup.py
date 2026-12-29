@@ -39,8 +39,6 @@ def patched_main(monkeypatch):
         lambda *args, **kwargs: calls.append(("initcfg", args)),
     )
     monkeypatch.setattr(apply_profiles.lang, "init", lambda *args, **kwargs: None)
-    # main() binds profile_loader.lang, restore it afterwards.
-    monkeypatch.setattr(profile_loader, "lang", None, raising=False)
     app = mock.MagicMock()
     app.get_or_create.return_value.exec.return_value = 0
     monkeypatch.setattr(apply_profiles, "Application", app)

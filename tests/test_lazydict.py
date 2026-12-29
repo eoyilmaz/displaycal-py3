@@ -89,13 +89,6 @@ def test_yaml_ultra_lite_preserves_blank_lines_in_block_scalar():
 # """
 #     )
 
-#     d = JSONDict()
-#     ts = time()
-#     for i in range(10000):
-#         d.parse(io)
-#         io.seek(0)
-#     jt = time() - ts
-
 #     d = LazyDict_JSON()
 #     ts = time()
 #     for i in range(10000):
@@ -142,17 +135,14 @@ def test_yaml_ultra_lite_preserves_blank_lines_in_block_scalar():
 #         io.seek(0)
 #     yct = time() - ts
 
-#     print("JSONDict(demjson): %.3fs" % jt)
 #     print("LazyDict_JSON: %.3fs" % ljt)
 #     print(
 #         "LazyDict_YAML_UltraLite: %.3fs," % yult,
-#         "vs JSONDict: %.1fx speed," % round(jt / yult, 1),
 #         "vs YAML_Lite: %.1fx speed," % round(ylt / yult, 1),
 #         "vs PyYAML: %.1fx speed," % round(yt / yult, 1),
 #     )
 #     print(
 #         "LazyDict_YAML_Lite: %.3fs," % ylt,
-#         "vs JSONDict: %.1fx speed," % round(jt / ylt, 1),
 #         "vs PyYAML: %.1fx speed," % round(yt / ylt, 1),
 #     )
 #     print("yaml.safe_load: %.3fs" % yt)

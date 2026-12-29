@@ -20,7 +20,6 @@ from DisplayCAL import colormath
 from DisplayCAL import localization as lang
 from DisplayCAL.config import get_data_path
 from DisplayCAL.defaultpaths import CACHE as CACHEPATH
-from DisplayCAL.log import safe_print as _safe_print
 from DisplayCAL.meta import DOMAIN
 from DisplayCAL.options import DEBUG
 from DisplayCAL.util_io import GzipFileProper
@@ -126,7 +125,7 @@ class Tag:
             cache_dir (str): The path to the cache directory.
         """
         if not os.path.isdir(cache_dir):
-            _safe_print("Creating cache directory:", cache_dir)
+            print("Creating cache directory:", cache_dir)
             os.makedirs(cache_dir)
 
     @classmethod
@@ -143,7 +142,7 @@ class Tag:
         """
         body = ""
         if not force and os.path.isfile(cachefilename):
-            _safe_print("Using cached file:", cachefilename)
+            print("Using cached file:", cachefilename)
             with open(cachefilename, "rb") as cachefile:
                 body = cachefile.read()
         return body
@@ -161,7 +160,7 @@ class Tag:
         """
         body = b""
         for url_ in [url, url.replace("https://", "http://")]:
-            _safe_print("Requesting:", url_)
+            print("Requesting:", url_)
             try:
                 response = urllib.request.urlopen(url_)  # noqa: S310
             except (
@@ -169,7 +168,7 @@ class Tag:
                 urllib.error.URLError,
                 http.client.HTTPException,
             ) as exception:
-                _safe_print(exception)
+                print(exception)
             else:
                 body = response.read()
                 response.close()
@@ -189,7 +188,7 @@ class Tag:
         """
         url = get_data_path(f"x3d-viewer/{basename}")
         if not url:
-            _safe_print("Error: Resource not found:", basename)
+            print("Error: Resource not found:", basename)
             return None
         with open(url, "rb") as resource_file:
             return resource_file.read()
@@ -243,9 +242,9 @@ class Tag:
                     return f"<script>{body}"
                 return body
             return "file:///" + str(cachefilename).lstrip("/").replace(os.path.sep, "/")
-        _safe_print("Error: Empty document:", url)
+        print("Error: Empty document:", url)
         if os.path.isfile(cachefilename):
-            _safe_print("Removing", cachefilename)
+            print("Removing", cachefilename)
             os.remove(cachefilename)
         return None
 
@@ -374,7 +373,7 @@ def _attrchk(attribute: bool, token: str, tag: Tag, indent: str) -> bool:
     """
     if attribute:
         if DEBUG and tag.attributes.get(token):
-            safe_print(indent, f"attribute {token!r} {tag.attributes[token]!r}")
+            debug_print(indent, f"attribute {token!r} {tag.attributes[token]!r}")
         attribute = False
     return attribute
 
@@ -530,10 +529,10 @@ def get_vrml_axes(
     )
 
 
-def safe_print(*args, **kwargs) -> None:
+def debug_print(*args, **kwargs) -> None:
     """Print to stdout if DEBUG is enabled."""
     if DEBUG:
-        _safe_print(*args, **kwargs)
+        print(*args, **kwargs)
 
 
 def update_xyz(
@@ -1016,8 +1015,8 @@ def vrml2x3dom(vrml: str, worker: None | Worker = None) -> Tag:
                 return False
         if curprogress > lastprogress:
             lastprogress = curprogress
-            end = None if curprogress < 100 else "\n"
-            _safe_print.write(f"\r{curprogress}%", end=end)
+            end = "" if curprogress < 100 else "\n"
+            print(f"\r{curprogress}%", end=end, flush=True)
         validate_character(c)
         tag, token, attribute, quote, listing, indent = parse_vrml_character(
             c, tag, token, attribute, quote, listing, indent
@@ -1102,7 +1101,7 @@ def start_new_tag(tag: Tag, token: str, indent: str) -> tuple[Tag, str, bool, st
         tuple[Tag, str, bool, str]: Updated tag, token, attribute status,
             and indentation.
     """
-    safe_print(indent, f"start tag {token!r}")
+    debug_print(indent, f"start tag {token!r}")
     indent += "  "
     attribute = False
     validate_token(token)
@@ -1130,7 +1129,7 @@ def end_new_tag(
     """
     attribute = _attrchk(attribute, token, tag, indent)
     indent = indent[:-2]
-    safe_print(indent, f"end tag {tag.tagname!r}")
+    debug_print(indent, f"end tag {tag.tagname!r}")
     if tag.parent:
         tag = tag.parent
     else:
@@ -1150,7 +1149,7 @@ def log_listing_token(token: str, indent: str) -> bool:
         bool: True if the token is not empty, False otherwise.
     """
     if token:
-        safe_print(indent, f"listing {token!r}")
+        debug_print(indent, f"listing {token!r}")
         return True
     return False
 
@@ -1318,22 +1317,22 @@ def vrmlfile2x3dfile(
         worker.recent.write(
             "{} {}\n".format(lang.getstr("converting"), os.path.basename(vrmlpath))
         )
-    _safe_print(lang.getstr("converting"), vrmlpath)
+    print(lang.getstr("converting"), vrmlpath)
     filename, ext = os.path.splitext(x3dpath)
     try:
         x3d = vrml2x3dom(vrml, worker)
         if not x3d:
-            _safe_print(lang.getstr("aborted"))
+            print(lang.getstr("aborted"))
             return False
         if not html:
-            _safe_print("Writing", x3dpath)
+            print("Writing", x3dpath)
             with open(x3dpath, "w") as x3dfile:
                 x3dfile.write(x3d.x3d())
         else:
             html = x3d.html(
                 title=os.path.basename(filename), embed=embed, force=force, cache=cache
             )
-            _safe_print("Writing", f"{x3dpath}.html")
+            print("Writing", f"{x3dpath}.html")
             with open(f"{x3dpath}.html", "w") as htmlfile:
                 htmlfile.write(html)
     except KeyboardInterrupt:
@@ -1345,6 +1344,6 @@ def vrmlfile2x3dfile(
     except Exception as exception:
         import traceback
 
-        _safe_print(traceback.format_exc())
+        print(traceback.format_exc())
         return exception
     return True

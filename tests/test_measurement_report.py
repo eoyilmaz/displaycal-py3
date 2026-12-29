@@ -497,7 +497,7 @@ class TestFinalizeMeasurementReport:
 
         captured = {}
 
-        def fake_create(save_path, placeholders2data, pack_js):
+        def fake_create(save_path, placeholders2data):
             captured.update(placeholders2data)
             open(save_path, "w").close()
 

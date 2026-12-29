@@ -2854,7 +2854,7 @@ class MainWindow(BaseWindow):
             return
         setcfg("last_filedialog_path", path)
         try:
-            report.update(path, pack=getcfg("report.pack_js"))
+            report.update(path)
         except OSError as exception:
             message_box.critical(self, APPNAME, str(exception))
             return
@@ -8564,7 +8564,6 @@ class MainWindow(BaseWindow):
                 display_name=self._report_display_name(),
                 observers=self._observers,
                 version_string=VERSION_STRING,
-                pack_js=bool(getcfg("report.pack_js")),
                 self_check_report=self._pending_report_self_check,
                 removed_items=removed_items,
             )

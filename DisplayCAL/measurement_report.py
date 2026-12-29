@@ -1072,7 +1072,6 @@ def finalize_measurement_report(
     display_name: str,
     observers: dict,
     version_string: str,
-    pack_js: bool = True,
     self_check_report: bool = False,
     removed_items: list | None = None,
 ) -> None:
@@ -1113,7 +1112,6 @@ def finalize_measurement_report(
         observers: Observer code -> localized label map (``self.observers_ab``
             / ``self._observers``).
         version_string: ``VERSION_STRING``, embedded in the report.
-        pack_js: ``report.pack_js``.
         self_check_report: Whether this is a self-check report (see
             :func:`perform_self_check_lookup`) -- swaps in the profile's own
             device/description for the display/instrument/CCMX placeholders
@@ -1428,5 +1426,5 @@ def finalize_measurement_report(
         "${REPORT_TYPE}": report_type,
     }
 
-    report.create(save_path, placeholders2data, pack_js)
+    report.create(save_path, placeholders2data)
     launch_file(save_path)

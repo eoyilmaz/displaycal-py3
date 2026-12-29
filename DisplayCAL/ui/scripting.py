@@ -29,18 +29,19 @@ from __future__ import annotations
 
 import contextlib
 import errno
+import json
 import os
 import socket
 import sys
 import threading
 from datetime import datetime
 from time import sleep
+from typing import Any
 
 from qtpy.QtCore import QObject, Qt, Signal
 from qtpy.QtWidgets import QApplication, QWidget
 
 from DisplayCAL import config
-from DisplayCAL import demjson_compat as demjson
 from DisplayCAL import localization as lang
 from DisplayCAL.config import (
     APPBASENAME,
@@ -83,6 +84,24 @@ class _FinishBridge(QObject):
 
     #: Emitted with ``(data, conn, command_timestamp, fmt)``.
     requested = Signal(object, object, str, str)
+
+
+def encode_json(obj: Any, pretty: bool = False) -> str:  # noqa: ANN401
+    """Encode an object for the JSON responses of the scripting host.
+
+    Args:
+        obj (Any): The object to encode.
+        pretty (bool): Whether to indent the output, it's compact otherwise.
+
+    Returns:
+        str: The JSON-encoded string.
+    """
+    return json.dumps(
+        obj,
+        ensure_ascii=False,
+        indent=2 if pretty else None,
+        separators=(",", ": ") if pretty else (",", ":"),
+    )
 
 
 def format_ui_element(  # noqa: C901
@@ -146,7 +165,7 @@ def format_ui_element(  # noqa: C901
     if checked is not None:
         parts.append("checked" if checked else "unchecked")
     elif value is not None:
-        parts.append("value " + demjson.encode(value))
+        parts.append("value " + encode_json(value))
     return " ".join(parts)
 
 
@@ -411,7 +430,7 @@ class ScriptingHostMixin:
         ):
             lines.append(f"[{section}]")
             for name, values in options.items():
-                joined = " ".join(demjson.encode(value) for value in values)
+                joined = " ".join(encode_json(value) for value in values)
                 lines.append(f"{name} = {joined}")
         return lines
 
@@ -577,7 +596,7 @@ class ScriptingHostMixin:
             if win:
                 response["object"] = format_ui_element(win, fmt)
         if fmt.startswith("json"):
-            response = demjson.encode(response, compactly=fmt == "json")
+            response = encode_json(response, pretty=fmt == "json.pretty")
         elif fmt.startswith("xml"):
             response = (
                 '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -848,7 +867,7 @@ class ScriptingHostMixin:
                     "class": exception.__class__.__name__,
                     "error": str(exception),
                 }
-            return "error " + demjson.encode(str(exception))
+            return "error " + encode_json(str(exception))
         if response != "invalid":
             return response
         if data[0] == "refresh" and len(data) == 1 and hasattr(self, "update_controls"):

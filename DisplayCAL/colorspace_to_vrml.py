@@ -8,7 +8,6 @@ from enum import Enum
 from typing import TYPE_CHECKING
 
 from DisplayCAL import colormath, x3dom
-from DisplayCAL.log import safe_print
 from DisplayCAL.util_io import GzipFileProper
 
 if TYPE_CHECKING:
@@ -572,7 +571,7 @@ Transform {{
         else:
             out = self.vrml
         writer = GzipFileProper if compress else open
-        safe_print("Writing", filename)
+        print("Writing", filename)
         with writer(filename, "wb") as outfile:
             outfile.write(out.encode("utf-8"))
 

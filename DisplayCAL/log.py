@@ -22,8 +22,6 @@ from DisplayCAL.meta import NAME as APPNAME
 from DisplayCAL.meta import script2pywname
 from DisplayCAL.multiprocess import mp
 from DisplayCAL.options import DEBUG
-from DisplayCAL.safe_print import SafePrinter
-from DisplayCAL.safe_print import safe_print as _safe_print
 from DisplayCAL.util_os import safe_glob
 
 logging.raiseExceptions = 0
@@ -248,46 +246,14 @@ class LogFile:
             self._logger.info(line)
 
 
-class SafeLogger(SafePrinter):
-    """Safely print and log, avoiding Unicode errors.
-
-    Args:
-        log (bool, optional): Whether to log the messages. Defaults to True.
-        print_ (None | bool, optional): Whether to print the messages. If None,
-            it will check if sys.stdout is a TTY.
-    """
-
-    def __init__(self, log: bool = True, print_: None | bool = None) -> None:
-        SafePrinter.__init__(self)
-        self.log = log
-        if print_ is None:
-            print_ = (
-                sys.stdout and hasattr(sys.stdout, "isatty") and sys.stdout.isatty()
-            )
-        self.print_ = print_
-
-    def write(self, *args, **kwargs) -> None:
-        """Write the given arguments to the stream, formatted and encoded."""
-        if kwargs.get("print_", self.print_):
-            _safe_print(*args, **kwargs)
-        if kwargs.get("log", self.log):
-            kwargs.update(fn=LOG, encoding=None)
-            _safe_print(*args, **kwargs)
-
-
-safe_log = SafeLogger(print_=False)
-safe_print = SafeLogger()
-
-
 class StdoutLogger:
     """Pass-through ``sys.stdout`` replacement that also logs what is printed.
 
-    The codebase uses plain ``print()`` where the Python 2 version used
-    ``safe_print``, which always logged. ``print()`` only reaches
-    ``sys.stdout``, which a frozen windowed executable discards (and which may
-    be None), so none of it ended up in the log file (issue #986). Every
-    complete line is logged, and everything is still written to the wrapped
-    stream if there is one.
+    ``print()`` only reaches ``sys.stdout``, which a frozen windowed executable
+    discards (and which may be None), so none of it would end up in the log
+    file (issue #986). Every complete line is logged, and everything is still
+    written to the wrapped stream if there is one. Of a line that is updated in
+    place with carriage returns, like a progress, only the last state is logged.
 
     Truthiness and attributes other than ``write``/``flush`` are those of the
     wrapped stream, so existing ``sys.stdout and sys.stdout.isatty()`` checks
@@ -333,7 +299,7 @@ class StdoutLogger:
                 local.logging = True
                 try:
                     for line in lines:
-                        LOG(line)
+                        LOG(line.rstrip("\r").rsplit("\r", 1)[-1])
                 finally:
                     local.logging = False
         if self.stream is not None:
@@ -717,6 +683,5 @@ def setup_logging(
             streamformatter = logging.Formatter("%(asctime)s %(message)s")
             streamhandler.setFormatter(streamformatter)
             LOGGER.addHandler(streamhandler)
-        # Make print() output end up in the log file like it used to with
-        # Python 2 era safe_print
+        # Make print() output end up in the log file
         install_stdout_logger()

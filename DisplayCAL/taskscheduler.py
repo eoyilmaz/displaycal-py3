@@ -53,10 +53,9 @@ import pywintypes
 import winerror
 
 # Local Imports
-from DisplayCAL.config import AUTOSTART, AUTOSTART_HOME, get_data_path
+from DisplayCAL.config import AUTOSTART, AUTOSTART_HOME, ENC, get_data_path
 from DisplayCAL.meta import NAME as APPNAME
 from DisplayCAL.options import DEBUG
-from DisplayCAL.safe_print import ENC
 from DisplayCAL.util_os import is_superuser
 from DisplayCAL.util_str import indent, universal_newlines
 from DisplayCAL.util_win import run_as_admin, win_ver

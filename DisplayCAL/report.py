@@ -11,7 +11,6 @@ import shutil
 import sys
 from time import strftime
 
-from DisplayCAL import jspacker
 from DisplayCAL import localization as lang
 from DisplayCAL.config import get_data_path, initcfg
 from DisplayCAL.meta import VERSION_STRING
@@ -20,7 +19,6 @@ from DisplayCAL.meta import VERSION_STRING
 def create(
     report_path: str,
     placeholders_to_data: dict,
-    pack: bool = True,
     template_name: str = "report",
 ) -> None:
     """Create a report with all placeholders substituted by data.
@@ -28,7 +26,6 @@ def create(
     Args:
         report_path (str): Path to the report file to create.
         placeholders_to_data (dict): Dictionary mapping placeholders to their data.
-        pack (bool): Whether to pack JavaScript code.
         template_name (str): Name of the report template to use.
     """
     # read report template
@@ -67,10 +64,7 @@ def create(
         try:
             with open(path, encoding="utf-8") as f:
                 if include.endswith(".js"):
-                    js = f.read()
-                    if pack:
-                        packer = jspacker.JavaScriptPacker()
-                        js = packer.pack(js, 62, True).strip()
+                    js = f.read().strip()
                     report_html = report_html.replace(
                         f'src="{include}">', f">/*<![CDATA[*/\n{js}\n/*]]>*/"
                     )
@@ -93,14 +87,13 @@ def create(
         ) from exception
 
 
-def update(report_path: str, pack: bool = True) -> None:
+def update(report_path: str) -> None:
     """Update existing report with current template files.
 
     Also creates a backup copy of the old report.
 
     Args:
         report_path (str): Path to the existing report file.
-        pack (bool): Whether to pack JavaScript code.
     """
     # read original report
     try:
@@ -198,7 +191,7 @@ def update(report_path: str, pack: bool = True) -> None:
         report_path, "{}.{}".format(report_path, strftime("%Y-%m-%d_%H-%M-%S"))
     )
 
-    create(report_path, placeholders2data, pack, template_name)
+    create(report_path, placeholders2data, template_name)
 
 
 if __name__ == "__main__":

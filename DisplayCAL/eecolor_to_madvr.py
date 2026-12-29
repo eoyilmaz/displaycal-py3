@@ -19,7 +19,6 @@ from DisplayCAL.icc_profile import (
     TextType,
 )
 from DisplayCAL.madvr import icc_device_link_to_madvr
-from DisplayCAL.safe_print import safe_print
 
 
 def _sigbreak_handler(sig, frame) -> None:
@@ -42,7 +41,7 @@ def eecolor_to_icc_devicelink(eecolor_3dlut_filename: str, unity: bool = False) 
 
     if not unity:
         # Read in eeColor 3D LUT data
-        safe_print("Reading in eeColor 3D LUT", f'"{eecolor_3dlut_filename}"')
+        print("Reading in eeColor 3D LUT", f'"{eecolor_3dlut_filename}"')
         eecolor_3dlut_data = []
         with open(eecolor_3dlut_filename, "rb") as eecolor_3dlut:
             for line in eecolor_3dlut:
@@ -68,7 +67,7 @@ def eecolor_to_icc_devicelink(eecolor_3dlut_filename: str, unity: bool = False) 
         eecolor_3dlut_data.sort()
 
         # Create ICC device link profile from eeColor 3D LUT data
-        safe_print("Creating device link from eeColor 3D LUT data...")
+        print("Creating device link from eeColor 3D LUT data...")
         link = ICCProfile()
         link.connectionColorSpace = b"RGB"
         link.profileClass = b"link"
@@ -148,12 +147,12 @@ def main() -> None:
             if not os.path.isabs(arg):
                 arg = os.path.abspath(arg)
             if not os.path.isfile(arg) and "--unity" not in sys.argv[1:]:
-                safe_print("Error: File not found:", arg)
+                print("Error: File not found:", arg)
                 result = False
                 break
             if result is not None:
                 # Already processed some input file(s)
-                safe_print("")
+                print("")
             try:
                 result = fn(
                     arg,
@@ -165,38 +164,36 @@ def main() -> None:
                     append_linear_cal="--append-linear-cal" in sys.argv[1:],
                 )
             except Exception as exception:
-                safe_print(exception)
+                print(exception)
                 result = exception
         if result is None:
-            safe_print("No filename given.")
+            print("No filename given.")
     else:
-        safe_print(
+        print(
             "Convert eeColor 65^3 to madVR 256^3 3D LUT "
             "(video levels in, video levels out)"
         )
-        safe_print("Author: Florian Hoech, licensed under the GPL version 3")
-        safe_print(
+        print("Author: Florian Hoech, licensed under the GPL version 3")
+        print(
             f"Usage: {os.path.basename(sys.argv[0])} [--unity] [--batch] "
             "<name>.<target color space>.txt"
         )
-        safe_print(
-            "Possible target color spaces: BT709, SMPTE_C, EBU_PAL, BT2020, DCI_P3"
-        )
-        safe_print("Write output to <name>.<target color space>.3dlut")
-        safe_print("")
-        safe_print("  --unity                  Create unity (in = out) 3D LUT")
-        safe_print("  --append-linear-cal      Append linear calibration")
-        safe_print("  --batch                  Don't pause after processing")
-        safe_print("")
-        safe_print("Examples:")
-        safe_print("  Convert SDR BT709 eeColor 3D LUT")
-        safe_print(f"  {os.path.basename(sys.argv[0])} eeColor.BT709.txt")
-        safe_print("")
-        safe_print("  Convert HDR BT2020 eeColor 3D LUT")
-        safe_print(f"  {os.path.basename(sys.argv[0])} eeColor.BT2020.HDR.txt")
-        safe_print("")
-        safe_print("  Convert HDR to SDR BT2020 eeColor 3D LUT")
-        safe_print(f"  {os.path.basename(sys.argv[0])} eeColor.BT2020.HDR2SDR.txt")
+        print("Possible target color spaces: BT709, SMPTE_C, EBU_PAL, BT2020, DCI_P3")
+        print("Write output to <name>.<target color space>.3dlut")
+        print("")
+        print("  --unity                  Create unity (in = out) 3D LUT")
+        print("  --append-linear-cal      Append linear calibration")
+        print("  --batch                  Don't pause after processing")
+        print("")
+        print("Examples:")
+        print("  Convert SDR BT709 eeColor 3D LUT")
+        print(f"  {os.path.basename(sys.argv[0])} eeColor.BT709.txt")
+        print("")
+        print("  Convert HDR BT2020 eeColor 3D LUT")
+        print(f"  {os.path.basename(sys.argv[0])} eeColor.BT2020.HDR.txt")
+        print("")
+        print("  Convert HDR to SDR BT2020 eeColor 3D LUT")
+        print(f"  {os.path.basename(sys.argv[0])} eeColor.BT2020.HDR2SDR.txt")
     if sys.stdout.isatty() and "--batch" not in sys.argv[1:]:
         input("Press RETURN to exit")
     sys.exit(int(not result))

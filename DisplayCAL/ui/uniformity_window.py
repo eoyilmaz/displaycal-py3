@@ -389,7 +389,6 @@ class UniformityWindow(BaseWindow):
                     "${RESULTS}": str(self.results),
                     "${LOCUS}": locus,
                 },
-                getcfg("report.pack_js"),
                 "uniformity",
             )
         except OSError as exception:

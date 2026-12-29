@@ -42,14 +42,11 @@ from DisplayCAL.defaultpaths import (  # noqa: F401
     ICCPROFILES,
     ICCPROFILES_HOME,
 )
+from DisplayCAL.encoding import get_encodings
 from DisplayCAL.meta import NAME as APPNAME
 from DisplayCAL.meta import VERSION_STRING
 from DisplayCAL.options import DEBUG
 from DisplayCAL.rect import Rect
-from DisplayCAL.safe_print import (  # noqa: F401
-    ENC,  # don't remove this, imported by other modules
-    FS_ENC,
-)
 from DisplayCAL.util_io import StringIOu as StringIO
 from DisplayCAL.util_os import (
     FileLock,
@@ -66,6 +63,9 @@ if TYPE_CHECKING:
     from DisplayCAL.worker import Worker
 
 configparser.DEFAULTSECT = "Default"  # Sadly, this line needs to be here.
+
+# Imported by other modules
+ENC, FS_ENC = get_encodings()
 
 EXE = sys.executable
 EXEDIR = os.path.dirname(EXE)
@@ -575,7 +575,6 @@ def runtimeconfig(pyfile: str) -> str:
     Returns:
         str: The runtime type.
     """
-    # global safe_log
     from DisplayCAL.log import setup_logging
 
     setup_logging(LOGDIR, PYNAME, PYEXT, confighome=CONFIG_HOME)
@@ -1167,7 +1166,6 @@ DEFAULTS = {
     "profile_loader.use_madhcnet": 0,
     "profile_loader.verify_calibration": 0,
     "recent_cals": "",
-    "report.pack_js": 1,
     "settings.changed": 0,
     "show_advanced_options": 0,
     "show_donation_message": 1,

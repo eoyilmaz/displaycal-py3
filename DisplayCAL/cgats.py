@@ -12,12 +12,11 @@ import os
 import re
 from collections.abc import Callable, Mapping, MutableMapping
 from pathlib import Path
-from typing import Any, BinaryIO
+from typing import Any, BinaryIO, TextIO
 
 from DisplayCAL import colormath
 from DisplayCAL.colorspace_to_vrml import COLORSPACE_NAME_TO_VRML_MAP, ColorSpaceToVRML
 from DisplayCAL.icc_profile import ICCProfileTag
-from DisplayCAL.log import safe_print
 from DisplayCAL.options import DEBUG
 
 
@@ -2281,7 +2280,7 @@ class CGATS(MutableMapping):
         return white
 
     def fix_zero_measurements(
-        self, warn_only: bool = False, logfile: Callable = safe_print
+        self, warn_only: bool = False, logfile: None | TextIO = None
     ) -> None:
         """Fix (or warn about) <= zero measurements.
 
@@ -2292,8 +2291,8 @@ class CGATS(MutableMapping):
 
         Args:
             warn_only (bool): If True, only warn about the issue, do not fix it.
-            logfile (callable): A function to log messages to, defaults to
-                safe_print.
+            logfile (None | TextIO): A file-like object to log messages to,
+                nothing is logged if it's None.
         """
         color_rep = (self.queryv1("COLOR_REP") or b"").split(b"_")
         data = self.queryv1("DATA")
@@ -2380,7 +2379,7 @@ class CGATS(MutableMapping):
 
     def _warn_sample_below_threshold(
         self,
-        logfile: Callable,
+        logfile: None | TextIO,
         color_rep: tuple,
         sample: CGATS,
         device_label_values: bytes,
@@ -2389,8 +2388,8 @@ class CGATS(MutableMapping):
         """Log a warning for a sample with a measurement below or equal to zero.
 
         Args:
-            logfile (callable): A function to log messages to, if None is given
-                this function does nothing.
+            logfile (None | TextIO): A file-like object to log messages to, if
+                None is given this function does nothing.
             color_rep (tuple): The color representation of the sample.
             sample (CGATS): The sample that is being removed.
             device_label_values (bytes): The device label values of the sample.
@@ -2414,7 +2413,7 @@ class CGATS(MutableMapping):
 
     def _log_fudged_sample(
         self,
-        logfile: Callable,
+        logfile: None | TextIO,
         color_rep: tuple,
         sample: CGATS,
         device_label_values: bytes,
@@ -2423,8 +2422,8 @@ class CGATS(MutableMapping):
         """Log a message for a sample that was fudged to be non-zero.
 
         Args:
-            logfile (callable): A function to log messages to, if None is given
-                this function does nothing.
+            logfile (None | TextIO): A file-like object to log messages to, if
+                None is given this function does nothing.
             color_rep (tuple): The color representation of the sample.
             sample (CGATS): The sample that is being removed.
             device_label_values (bytes): The device label values of the sample.
@@ -2448,7 +2447,7 @@ class CGATS(MutableMapping):
 
     def _warn_zero_measurement(
         self,
-        logfile: Callable,
+        logfile: None | TextIO,
         color_rep: tuple,
         sample: CGATS,
         device_label_values: bytes,
@@ -2456,8 +2455,8 @@ class CGATS(MutableMapping):
         """Log a warning for a sample with zero measurements.
 
         Args:
-            logfile (callable): A function to log messages to, if None is given
-                this function does nothing.
+            logfile (None | TextIO): A file-like object to log messages to, if
+                None is given this function does nothing.
             color_rep (tuple): The color representation of the sample.
             sample (CGATS): The sample that is being removed.
             device_label_values (bytes): The device label values of the sample.
@@ -2480,7 +2479,7 @@ class CGATS(MutableMapping):
 
     def _log_sample_removal(
         self,
-        logfile: Callable,
+        logfile: None | TextIO,
         color_rep: tuple,
         sample: CGATS,
         device_label_values: bytes,
@@ -2488,8 +2487,8 @@ class CGATS(MutableMapping):
         """Log the removal of a sample with zero measurements.
 
         Args:
-            logfile (callable): A function to log messages to, if None is given
-                this function does nothing.
+            logfile (None | TextIO): A file-like object to log messages to, if
+                None is given this function does nothing.
             color_rep (tuple): The color representation of the sample.
             sample (CGATS): The sample that is being removed.
             device_label_values (bytes): The device label values of the sample.

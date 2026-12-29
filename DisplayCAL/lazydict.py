@@ -461,7 +461,6 @@ class LazyDictYAMLUltraLite(LazyDict):
 
     Syntax checking is limited for speed.
     Parsing is around a factor of 20 to 30 faster than PyYAML,
-    around 8 times faster than JSONDict (based on demjson),
     and about 2 times faster than YAML_Lite.
 
     Args:
@@ -680,8 +679,7 @@ class LazyDictYAMLLite(LazyDictYAMLUltraLite):
     All values are treated as strings.
 
     Syntax checking is limited for speed.
-    Parsing is around a factor of 12 to 16 faster than PyYAML,
-    and around 4 times faster than JSONDict (based on demjson).
+    Parsing is around a factor of 12 to 16 faster than PyYAML.
 
     """
 

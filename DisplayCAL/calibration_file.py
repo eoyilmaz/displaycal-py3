@@ -298,7 +298,6 @@ _RESTORE_SKIP = (
     "position.tcgen.x",
     "position.tcgen.y",
     "recent_cals",
-    "report.pack_js",
     "settings.changed",
     "show_advanced_options",
     "show_donation_message",

@@ -123,3 +123,12 @@ def test_restore_defaults_resets_every_given_prefix(conn):
         ("measure_b", None),
     ]
     conn.sendall.assert_called_once_with(b"ok\x04")
+
+
+def test_encode_json_is_compact_and_keeps_unicode():
+    """The JSON responses are compact, unless the pretty format is chosen."""
+    obj = {"a": "ü", "b": [1, 2]}
+    assert scripting.encode_json(obj) == '{"a":"ü","b":[1,2]}'
+    assert scripting.encode_json(obj, pretty=True) == (
+        '{\n  "a": "ü",\n  "b": [\n    1,\n    2\n  ]\n}'
+    )

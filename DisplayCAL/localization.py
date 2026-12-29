@@ -162,29 +162,25 @@ CATALOG = {}
 
 if DEBUG:
     import atexit
+    import json
 
     from DisplayCAL.config import CONFIG_HOME
-    from DisplayCAL.jsondict import JSONDict
 
-    usage = JSONDict()
     usage_path = os.path.join(CONFIG_HOME, "localization_usage.json")
+    usage = {}
     if os.path.isfile(usage_path):
-        usage.path = usage_path
+        try:
+            with open(usage_path, encoding="utf-8") as usagefile:
+                usage = json.load(usagefile)
+        except (OSError, ValueError) as exception:
+            print(f"Warning - couldn't read {usage_path!r}: {exception}")
 
     def write_usage() -> None:
         """Write localization usage to file on exit."""
-        global usage
         if not usage:
             return
-        if os.path.isfile(usage_path):
-            temp = JSONDict(usage_path)
-            temp.load()
-            temp.update(usage)
-            usage = temp
-        with open(usage_path, "wb") as usagefile:
-            usagefile.write(b"{\n")
-            for key, count in sorted(usage.items()):
-                usagefile.write(b'\t"%s": %i,\n' % (key.encode("UTF-8"), count))
-            usagefile.write(b"}")
+        os.makedirs(CONFIG_HOME, exist_ok=True)
+        with open(usage_path, "w", encoding="utf-8") as usagefile:
+            json.dump(usage, usagefile, ensure_ascii=False, indent=2, sort_keys=True)
 
     atexit.register(write_usage)

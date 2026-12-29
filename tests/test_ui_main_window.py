@@ -10444,13 +10444,11 @@ def test_update_measurement_report_action_updates_and_launches(
         staticmethod(lambda *a, **k: (report_path, "")),
     )
     update_calls = []
-    monkeypatch.setattr(
-        report, "update", lambda path, pack=True: update_calls.append((path, pack))
-    )
+    monkeypatch.setattr(report, "update", update_calls.append)
     launched = []
     monkeypatch.setattr(mw, "launch_file", lambda path: launched.append(path))
     window._update_measurement_report_action_handler()
-    assert update_calls == [(report_path, getcfg("report.pack_js"))]
+    assert update_calls == [report_path]
     assert launched == [report_path]
 
 

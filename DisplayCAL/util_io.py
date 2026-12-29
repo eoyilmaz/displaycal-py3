@@ -18,7 +18,6 @@ from io import StringIO
 from time import time
 from typing import TYPE_CHECKING, Any, BinaryIO, TextIO
 
-# from safe_print import safe_print
 from DisplayCAL.util_str import universal_newlines
 
 if TYPE_CHECKING:
@@ -121,7 +120,6 @@ class Files:
         """Flush all files."""
         for item in self.files:
             with contextlib.suppress(AttributeError):
-                # TODO: Restore safe_log
                 item.flush()
 
     def seek(self, pos: int, mode: int = 0) -> None:
@@ -162,7 +160,7 @@ class Files:
             write = getattr(item, "write", None)
             if write is not None:
                 write(data)
-            else:  # TODO: restore safe_log, safe_print etc...
+            else:
                 with contextlib.suppress(TypeError):
                     item(data)
 

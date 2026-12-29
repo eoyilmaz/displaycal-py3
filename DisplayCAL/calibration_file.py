@@ -379,9 +379,11 @@ def restore_defaults(
 
 
 #: dispcal option letter -> ``main_settings`` setter taking just ``option``.
-#: The "d" (display number) and "X"/"E" options are intentionally excluded,
-#: see module docstring; "k", "V", "YA", "H", "F" need a constant or extra
-#: argument instead of ``option`` itself and are handled inline below.
+#: The "d" (display number) and "E" options are intentionally excluded, see
+#: module docstring; "X" also needs the path of the loaded file and is handled
+#: by ``_restore_colorimeter_correction``; "k", "V", "YA", "H", "F" need a
+#: constant or extra argument instead of ``option`` itself and are handled
+#: inline below.
 _DISPCAL_OPTION_SETTERS = {
     "m": main_settings.set_interactive_display_adjustment_config_with_option,
     "q": main_settings.set_calibration_quality_config_with_option,
@@ -439,8 +441,31 @@ def _dispatch_dispcal_option(option: str, black_point_correction: bool) -> bool:
     return black_point_correction
 
 
+def _restore_colorimeter_correction(options_dispcal: list[str], path: str) -> None:
+    """Select the colorimeter correction that belongs to the loaded file.
+
+    This is the file named by the "X" option or, without one, the only
+    correction file next to ``path``. If neither exists, the current selection
+    is kept.
+    """
+    ccmx = ""
+    for option in options_dispcal:
+        if option[0:1] == "X":
+            named, _ = main_settings.set_ccss_config_with_option(option, path)
+            # "X" can also be followed by a number instead of a file name
+            if os.path.isfile(named):
+                ccmx = named
+    mode = getcfg("colorimeter_correction_matrix_file").split(":", 1)[0]
+    if ccmx:
+        # A named file takes precedence over "AUTO", which would replace it
+        mode = ""
+    main_settings.update_ccmx_items_from_path(ccmx, path, mode, False)
+
+
 def apply_calibration_options(
-    options_dispcal: list[str] | None, options_colprof: list[str] | None
+    options_dispcal: list[str] | None,
+    options_colprof: list[str] | None,
+    path: str | None = None,
 ) -> None:
     """Dispatch dispcal/colprof options to their ``main_settings`` config setters.
 
@@ -488,6 +513,8 @@ def apply_calibration_options(
         if trc and not black_point_correction:
             setcfg("calibration.black_point_correction.auto", 1)
     main_settings.update_whitepoint_config_from_temperature()
+    if path:
+        _restore_colorimeter_correction(options_dispcal or [], path)
 
     if options_colprof:
         restore_defaults(

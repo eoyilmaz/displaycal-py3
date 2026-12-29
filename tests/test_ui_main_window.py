@@ -5401,6 +5401,66 @@ def test_load_calibration_file_applies_preset(window):
     assert window.install_profile_btn.isEnabled()
 
 
+def _load_profile_with_options(window, monkeypatch, tmp_path, options):
+    """Load a copy of a preset from ``tmp_path`` with the given dispcal options."""
+    path = str(tmp_path / "profile.icc")
+    shutil.copy(_srgb_preset_path(window), path)
+    monkeypatch.setattr(mw, "get_options_from_profile", lambda p: (options, []))
+    window._load_calibration_file(path, silent=True)
+
+
+def _copy_correction(folder, name):
+    source = os.path.join(
+        os.path.dirname(__file__),
+        "data",
+        "icc",
+        "Dell, DELL UP2516D (i1 Pro 2) 08.2020.ccss",
+    )
+    return shutil.copy(source, str(folder / name))
+
+
+def _selected_correction(window):
+    index = window.colorimeter_correction_matrix_ctrl.currentIndex()
+    return window._ccmx_catalog.item_paths[index - 2] if index >= 2 else None
+
+
+@pytest.mark.parametrize("previous", [":", "AUTO:", ":/somewhere/previous.ccss"])
+def test_load_calibration_file_restores_named_correction(
+    window, monkeypatch, tmp_path, previous
+):
+    named = _copy_correction(tmp_path, "named.ccss")
+    _copy_correction(tmp_path, "other.ccss")
+    setcfg("colorimeter_correction_matrix_file", previous)
+
+    _load_profile_with_options(window, monkeypatch, tmp_path, ['X "named.ccss"'])
+
+    assert getcfg("colorimeter_correction_matrix_file") == f":{named}"
+    assert _selected_correction(window) == named
+
+
+def test_load_calibration_file_uses_the_only_correction_next_to_it(
+    window, monkeypatch, tmp_path
+):
+    only = _copy_correction(tmp_path, "only.ccss")
+    setcfg("colorimeter_correction_matrix_file", ":/somewhere/previous.ccss")
+
+    _load_profile_with_options(window, monkeypatch, tmp_path, ["qm"])
+
+    assert getcfg("colorimeter_correction_matrix_file") == f":{only}"
+    assert _selected_correction(window) == only
+
+
+@pytest.mark.parametrize("option", ['X "missing.ccss"', "X1", "X 2"])
+def test_load_calibration_file_keeps_correction_without_a_usable_file(
+    window, monkeypatch, tmp_path, option
+):
+    setcfg("colorimeter_correction_matrix_file", "AUTO:")
+
+    _load_profile_with_options(window, monkeypatch, tmp_path, [option])
+
+    assert getcfg("colorimeter_correction_matrix_file") == "AUTO:"
+
+
 def test_load_calibration_file_applies_display_instrument_match(window, monkeypatch):
     path = _srgb_preset_path(window)
     monkeypatch.setattr(

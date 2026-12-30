@@ -2989,6 +2989,9 @@ class Worker(WorkerBase):
         self.send_buffer = None
         self._send_failures = 0
         self.partial_data = ""
+        # Whether to log the interaction with the Argyll tools to a file. Set by
+        # the Qt main window, see clear_cmd_output()
+        self.log_interaction = False
         self.owner = owner  # owner should be a wxFrame or similar
         if sys.platform == "win32":
             self.pty_encoding = f"cp{windll.kernel32.GetACP():d}"
@@ -5020,15 +5023,12 @@ END_DATA
         self.repeat = False
         self.send_buffer = None
         # Log interaction with Argyll tools
-        if not hasattr(self, "logger") or (
-            isinstance(self.logger, DummyLogger)
-            and self.owner
-            and self.owner.Name == "mainframe"
+        if not hasattr(self, "logger"):
+            self.logger = DummyLogger()
+        if isinstance(self.logger, DummyLogger) and (
+            self.log_interaction or (self.owner and self.owner.Name == "mainframe")
         ):
-            if not self.owner or self.owner.Name != "mainframe":
-                self.logger = DummyLogger()
-            else:
-                self.logger = get_file_logger("interact")
+            self.logger = get_file_logger("interact")
         if (
             getattr(self, "thread", None)
             and self.thread.is_alive()

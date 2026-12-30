@@ -1290,6 +1290,7 @@ class MainWindow(BaseWindow):
         )
         adopted_worker = worker is not None
         self.worker = worker if worker is not None else Worker()
+        self.worker.log_interaction = True
         self.flow = MeasurementFlow()
         #: Guards config-writing handlers while controls are repopulated.
         self._updating = False

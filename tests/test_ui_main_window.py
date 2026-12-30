@@ -6038,6 +6038,17 @@ def _available_size(window):
     return window.screen().availableSize()
 
 
+def test_window_logs_the_argyll_interaction(window):
+    """The interact log was never written with the Qt UI (#1273)."""
+    assert window.worker.log_interaction is True
+    # The start of the program hands its worker to the main window
+    next_window = mw.MainWindow(worker=Worker())
+    try:
+        assert next_window.worker.log_interaction is True
+    finally:
+        next_window.close()
+
+
 def test_window_size_is_restored_by_the_next_start(
     window, config_file, saved_position, saved_size
 ):

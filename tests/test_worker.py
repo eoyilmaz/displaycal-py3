@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import configparser
 import io
+import logging
 import os
 import pathlib
 import shutil
@@ -146,6 +147,39 @@ def test_clear_cmd_output_tolerates_cleared_thread_attribute():
     worker.interactive = True
     # Must not raise AttributeError: 'NoneType' object has no attribute 'is_alive'.
     worker.clear_cmd_output()
+
+
+@pytest.mark.parametrize(
+    "log_interaction, owner_name, expected",
+    [
+        (False, None, []),
+        (True, None, ["interact"]),
+        # With wx, the owner decides
+        (False, "mainframe", ["interact"]),
+        (False, "lut3dframe", []),
+    ],
+)
+def test_clear_cmd_output_interact_logger(
+    monkeypatch, log_interaction, owner_name, expected
+):
+    """Only the worker of the main window logs the interaction to a file (#1273)."""
+    from DisplayCAL import worker as worker_module
+
+    names = []
+
+    def fake_get_file_logger(name, *args, **kwargs):
+        names.append(name)
+        return logging.getLogger("test_interact")
+
+    monkeypatch.setattr(worker_module, "get_file_logger", fake_get_file_logger)
+    worker = Worker()
+    # The main window takes over a worker that already has a dummy logger
+    assert names == []
+    worker.log_interaction = log_interaction
+    worker.owner = owner_name and SimpleNamespace(Name=owner_name)
+    worker.clear_cmd_output()
+    worker.clear_cmd_output()
+    assert names == expected
 
 
 def test_write_frame_insertion_logs_float_config_values(monkeypatch, tmp_path):

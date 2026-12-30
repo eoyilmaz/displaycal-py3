@@ -91,3 +91,45 @@ def test_linux_app_data_is_only_installed_in_the_package(
     assert os.path.join("share", "metainfo") in targets
     assert os.path.join("share", "man", "man1") in targets
     assert os.path.join("share", "icons", "hicolor", "256x256", "apps") in targets
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="needs os.geteuid()")
+@pytest.mark.parametrize("euid", [0, 1000])
+@pytest.mark.parametrize(
+    "prefix, is_rpm_build, expected",
+    [
+        ("", False, os.path.join("etc", "xdg", "autostart")),
+        ("/usr", False, "/etc/xdg/autostart"),
+        ("", True, "/etc/xdg/autostart"),
+    ],
+)
+def test_autostart_entry_does_not_depend_on_the_build_user(
+    monkeypatch: pytest.MonkeyPatch,
+    euid: int,
+    prefix: str,
+    is_rpm_build: bool,
+    expected: str,
+) -> None:
+    """The home folder of the build user doesn't end up in the wheel (#1282)."""
+    monkeypatch.setattr(_setup.sys, "platform", "linux")
+    monkeypatch.setattr(_setup.os, "geteuid", lambda: euid)
+    # None when the tests run on macOS
+    monkeypatch.setattr(_setup, "AUTOSTART", "/etc/xdg/autostart")
+
+    *_, data_files = _collect_data_files(
+        do_py2app=False,
+        sdist=False,
+        doc_layout="deb",
+        install_data=None,
+        is_rpm_build=is_rpm_build,
+        skip_instrument_conf_files=True,
+        prefix=prefix,
+        use_sdl=False,
+    )
+
+    targets = [
+        target
+        for target, files in data_files
+        if any(f.endswith("z-displaycal-apply-profiles.desktop") for f in files)
+    ]
+    assert targets == [expected]

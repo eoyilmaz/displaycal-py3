@@ -80,7 +80,7 @@ import distutils.filelist
 distutils.filelist.findall = findall  # Fix findall bug in distutils
 
 
-from DisplayCAL.defaultpaths import AUTOSTART, AUTOSTART_HOME
+from DisplayCAL.defaultpaths import AUTOSTART
 from DisplayCAL.meta import (
     APPSTREAM_ID,
     AUTHOR,
@@ -627,12 +627,16 @@ def _collect_data_files(
                     ],
                 )
             )
+            # A wheel is built once and installed elsewhere, so the target must not
+            # depend on the user or the environment of the build (#1282). Only
+            # native packages, which install to an absolute prefix like `/usr`,
+            # need the absolute path, as the entry isn't read from `/usr/etc/xdg`.
             data_files.append(
                 (
                     (
                         AUTOSTART
-                        if os.geteuid() == 0 or prefix.startswith("/")
-                        else AUTOSTART_HOME
+                        if is_rpm_build or prefix.startswith("/")
+                        else os.path.join("etc", "xdg", "autostart")
                     ),
                     [
                         os.path.join(

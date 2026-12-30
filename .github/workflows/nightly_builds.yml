@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - develop  # Runs whenever you push or merge to the develop branch
+      - develop-4.0  # DisplayCAL 4, published next to the builds of develop
   workflow_dispatch: # Allows manual triggering
 
 jobs:

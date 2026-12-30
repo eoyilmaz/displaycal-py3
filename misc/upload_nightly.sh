@@ -6,7 +6,9 @@
 # SUFFIX is the platform, architecture and extension, like "Linux-amd64.deb".
 # The file is published as "DisplayCAL-<version>-nightly-<SUFFIX>", and only the
 # assets with the same suffix are deleted, so that the jobs of the other
-# platforms can run at the same time.
+# platforms can run at the same time. The assets also need to have the same major
+# version, so that the builds of `develop` and `develop-4.0` don't delete each
+# other.
 #
 # This needs the GitHub CLI and the GH_TOKEN environment variable, and also runs
 # in Git Bash on Windows, see .gitattributes for the line endings.
@@ -23,6 +25,7 @@ tag="nightly"
 export GH_REPO="${GH_REPO:-$GITHUB_REPOSITORY}"
 
 version="$(tr -d '[:space:]' < "$(dirname "$0")/../DisplayCAL/VERSION")"
+major="${version%%.*}"
 asset="DisplayCAL-${version}-nightly-${suffix}"
 
 # gh uses the file name as the asset name
@@ -37,7 +40,7 @@ assets="$(gh release view "$tag" --json assets --jq '.assets[].name' | tr -d '\r
 for old_asset in $assets; do
   case "$old_asset" in
     "$asset") ;;
-    DisplayCAL-*-nightly-"$suffix")
+    DisplayCAL-"$major".*-nightly-"$suffix")
       echo "Deleting $old_asset"
       # Another run might have deleted it already
       gh release delete-asset "$tag" "$old_asset" --yes ||

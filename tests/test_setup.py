@@ -53,15 +53,12 @@ def test_scripts_do_not_duplicate_gui_scripts() -> None:
     assert expected <= installed | gui_scripts
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="needs os.geteuid()")
+@pytest.mark.skipif(sys.platform == "win32", reason="Linux data files")
 def test_linux_app_data_is_only_installed_in_the_package(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """App data isn't duplicated in share/DisplayCAL on Linux (#1175)."""
     monkeypatch.setattr(_setup.sys, "platform", "linux")
-    # These are None when the tests run on macOS
-    monkeypatch.setattr(_setup, "AUTOSTART", "/etc/xdg/autostart")
-    monkeypatch.setattr(_setup, "AUTOSTART_HOME", "/home/user/.config/autostart")
 
     package_data, _scripts, data_files = _collect_data_files(
         do_py2app=False, sdist=False, doc_layout="deb"
@@ -82,3 +79,25 @@ def test_linux_app_data_is_only_installed_in_the_package(
     assert os.path.join("share", "metainfo") in targets
     assert os.path.join("share", "man", "man1") in targets
     assert os.path.join("share", "icons", "hicolor", "256x256", "apps") in targets
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Linux data files")
+@pytest.mark.parametrize("euid", [0, 1000])
+def test_autostart_entry_does_not_depend_on_the_build_user(
+    monkeypatch: pytest.MonkeyPatch,
+    euid: int,
+) -> None:
+    """The home folder of the build user doesn't end up in the wheel (#1282)."""
+    monkeypatch.setattr(_setup.sys, "platform", "linux")
+    monkeypatch.setattr(_setup.os, "geteuid", lambda: euid)
+
+    *_, data_files = _collect_data_files(
+        do_py2app=False, sdist=False, doc_layout="deb"
+    )
+
+    targets = [
+        target
+        for target, files in data_files
+        if any(f.endswith("z-displaycal-apply-profiles.desktop") for f in files)
+    ]
+    assert targets == [os.path.join("etc", "xdg", "autostart")]

@@ -79,6 +79,7 @@ include DisplayCAL/pnp.ids
 include DisplayCAL/presets/*.icc
 include DisplayCAL/ref/*.cie
 include DisplayCAL/ref/*.gam
+include DisplayCAL/ref/*.icc
 include DisplayCAL/ref/*.icm
 include DisplayCAL/ref/*.ti1
 include DisplayCAL/report/*.css

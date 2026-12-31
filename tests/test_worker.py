@@ -2046,3 +2046,32 @@ def test_patterngenerator_send_without_pattern_window_returns(monkeypatch):
     worker._patterngenerator_wait = False
     worker.patterngenerator_send((0.25, 0.5, 0.75))
     assert worker._patterngenerator_wait is False
+
+
+@pytest.mark.parametrize("platform", ["darwin", "linux", "win32"])
+def test_measure_ti1_does_not_quote_the_arguments(monkeypatch, tmp_path, platform):
+    """The paths reach dispread as they are, `subprocess` quotes them if needed.
+
+    Quoted under Windows, dispread failed with "Unable to open file
+    '"C:\\Program Files\\DisplayCAL\\linear.cal"' for reading".
+    """
+    from DisplayCAL import worker as worker_module
+
+    initcfg()
+    worker = Worker()
+    executed = []
+    monkeypatch.setattr(worker_module.config, "get_display_name", lambda *a: "Test")
+    monkeypatch.setattr(worker_module, "get_argyll_util", lambda name: name)
+    monkeypatch.setattr(worker, "has_lut_access", lambda: True)
+    monkeypatch.setattr(worker, "add_measurement_features", lambda *a, **k: True)
+    monkeypatch.setattr(
+        worker, "exec_cmd", lambda cmd, args, **k: executed.append(args) or True
+    )
+    cal_path = str(tmp_path / "Program Files" / "linear.cal")
+    ti1_path = str(tmp_path / "with space" / "0_16.ti1")
+
+    # Only for the worker module, the configuration needs the real platform
+    monkeypatch.setattr(worker_module, "sys", SimpleNamespace(platform=platform))
+    worker.measure_ti1(ti1_path, cal_path, allow_video_levels=False)
+
+    assert executed[0][-2:] == [cal_path, ti1_path[:-4]]

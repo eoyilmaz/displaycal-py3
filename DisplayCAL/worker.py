@@ -17837,8 +17837,6 @@ BEGIN_DATA
                 args.append(cal_path)
             if getcfg("extra_args.dispread").strip():
                 args += parse_argument_string(getcfg("extra_args.dispread"))
-        if sys.platform == "win32":
-            args = quote_args(args)
         result = self.add_measurement_features(
             args,
             cmd == get_argyll_util("dispread"),

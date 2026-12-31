@@ -138,6 +138,15 @@ def test_sendintr(run):
     assert process.exitstatus != 0
 
 
+def test_arguments_arrive_unchanged():
+    """Paths with spaces and special characters need no quoting."""
+    args = ["C:\\Program Files\\linear.cal", "-P0.5,0.5,1", "a & b (c)", "d\\ e\\"]
+    code = "import sys; print(ascii(sys.argv[1:]))"
+    process = PipeProcess([sys.executable, "-u", "-c", code, *args])
+    process.expect([EOF], timeout=30)
+    assert process.before.strip() == ascii(args)
+
+
 def test_missing_command_raises():
     with pytest.raises(OSError):
         PipeProcess(["/nonexistent/command"])

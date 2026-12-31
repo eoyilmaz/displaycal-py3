@@ -97,6 +97,7 @@ config = {
             "presets/*.icc",
             "ref/*.cie",
             "ref/*.gam",
+            "ref/*.icc",
             "ref/*.icm",
             "ref/*.ti1",
             "report/*.css",

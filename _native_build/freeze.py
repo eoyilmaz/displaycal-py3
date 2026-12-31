@@ -117,6 +117,7 @@ config = {
             "theme/icons/128x128/*.png",
             "theme/icons/256x256/*.png",
             "theme/icons/512x512/*.png",
+            "theme/icons/flags/*.png",
             "theme/jet_anim/*.png",
             "theme/patch_anim/*.png",
             "theme/splash_anim/*.png",
@@ -393,6 +394,7 @@ def _collect_data_files(
         "128x128",
         "256x256",
         "512x512",
+        "flags",
     ):
         # Get all the icons needed, depending on platform
         # Only the icon sizes 10, 16, 32, 72, 256 and 512 include icons

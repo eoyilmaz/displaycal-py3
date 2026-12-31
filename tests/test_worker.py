@@ -802,18 +802,18 @@ def test_is_allowed_1():
 
 
 class _FakeSudoProcess:
-    """Stand-in for a ``wexpect.spawn`` handle, driven by a scripted sequence.
+    """Stand-in for a ``PipeProcess``, driven by a scripted sequence.
 
     Each ``.expect()`` call consumes the next ``(after, before, exitstatus,
-    alive)`` tuple, mirroring how ``Sudo.authenticate``/``_expect_timeout``
+    alive)`` tuple, mirroring how ``Sudo.authenticate``
     read ``.after``/``.before``/``.exitstatus``/``.isalive()`` after a real
-    ``wexpect`` expect call.
+    ``expect()`` call.
     """
 
     def __init__(self, script):
         self._script = list(script)
         self.after = None
-        self.before = b""
+        self.before = ""
         self.exitstatus = None
         self._alive = True
         self.sent = []
@@ -828,7 +828,7 @@ class _FakeSudoProcess:
     def send(self, data):
         self.sent.append(data)
 
-    def sendcontrol(self, char):  # noqa: ARG002
+    def close_input(self):
         pass
 
     def terminate(self, force=False):  # noqa: ARG002
@@ -837,7 +837,7 @@ class _FakeSudoProcess:
 
 def test_sudo_authenticate_uses_prompt_seam(monkeypatch):
     """Sudo.authenticate() calls a given prompt callable to ask for the password."""
-    from DisplayCAL import wexpect
+    from DisplayCAL.pipe_process import EOF
     from DisplayCAL import worker as worker_module
 
     sudo = Sudo()
@@ -847,12 +847,12 @@ def test_sudo_authenticate_uses_prompt_seam(monkeypatch):
 
     fake_process = _FakeSudoProcess(
         [
-            ("Password:", b"", None, True),
-            (wexpect.EOF, b"", 0, False),
+            ("Password:", "", None, True),
+            (EOF, "", 0, False),
         ]
     )
     monkeypatch.setattr(
-        worker_module.wexpect, "spawn", lambda *args, **kwargs: fake_process
+        worker_module, "PipeProcess", lambda *args, **kwargs: fake_process
     )
 
     prompts = []
@@ -866,7 +866,7 @@ def test_sudo_authenticate_uses_prompt_seam(monkeypatch):
     assert result == "allowed"
     assert pwd == "hunter2"
     assert len(prompts) == 1
-    assert fake_process.sent == ["hunter2" + os.linesep]
+    assert fake_process.sent == ["hunter2\n"]
 
 
 def test_sudo_authenticate_prompt_cancel_returns_false(monkeypatch):
@@ -878,9 +878,9 @@ def test_sudo_authenticate_prompt_cancel_returns_false(monkeypatch):
     monkeypatch.setattr(Sudo, "kill", lambda self: None)
     monkeypatch.setattr(Sudo, "_terminate", lambda self: None)
 
-    fake_process = _FakeSudoProcess([("Password:", b"", None, True)])
+    fake_process = _FakeSudoProcess([("Password:", "", None, True)])
     monkeypatch.setattr(
-        worker_module.wexpect, "spawn", lambda *args, **kwargs: fake_process
+        worker_module, "PipeProcess", lambda *args, **kwargs: fake_process
     )
 
     result, pwd = sudo.authenticate(["true"], prompt=lambda msg: None)
@@ -892,7 +892,7 @@ def test_sudo_authenticate_prompt_cancel_returns_false(monkeypatch):
 
 def test_sudo_authenticate_prompt_retries_on_rejected_password(monkeypatch):
     """A rejected password re-prompts with the sudo error prepended."""
-    from DisplayCAL import wexpect
+    from DisplayCAL.pipe_process import EOF
     from DisplayCAL import worker as worker_module
 
     sudo = Sudo()
@@ -902,13 +902,13 @@ def test_sudo_authenticate_prompt_retries_on_rejected_password(monkeypatch):
 
     fake_process = _FakeSudoProcess(
         [
-            ("Password:", b"", None, True),
-            ("Password:", b"Sorry, try again.", None, True),
-            (wexpect.EOF, b"", 0, False),
+            ("Password:", "", None, True),
+            ("Password:", "Sorry, try again.", None, True),
+            (EOF, "", 0, False),
         ]
     )
     monkeypatch.setattr(
-        worker_module.wexpect, "spawn", lambda *args, **kwargs: fake_process
+        worker_module, "PipeProcess", lambda *args, **kwargs: fake_process
     )
 
     prompts = []
@@ -1976,8 +1976,7 @@ def test_sudo_authenticate_without_prompt_fails(monkeypatch):
 
     sudo = Sudo()
     monkeypatch.setattr(
-        worker_module.wexpect,
-        "spawn",
+        worker_module, "PipeProcess",
         lambda *args, **kwargs: pytest.fail("sudo must not be started"),
     )
     result, pwd = sudo.authenticate(["true"], None)

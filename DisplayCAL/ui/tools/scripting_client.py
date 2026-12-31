@@ -32,7 +32,7 @@ from DisplayCAL.config import CONFIG_HOME, getcfg
 from DisplayCAL.meta import NAME as APPNAME
 from DisplayCAL.ui.application import Application
 from DisplayCAL.ui.base_window import BaseWindow
-from DisplayCAL.wexpect import split_command_line
+from DisplayCAL.util_str import split_command_line
 
 ERRORCOLOR = "#FF3300"
 RESPONSECOLOR = "#CCCCCC"

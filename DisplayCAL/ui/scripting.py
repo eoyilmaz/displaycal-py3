@@ -53,9 +53,8 @@ from DisplayCAL.config import (
 )
 from DisplayCAL.meta import NAME as APPNAME
 from DisplayCAL.network import ScriptingClientSocket, get_network_addr
-from DisplayCAL.util_str import safe_str
+from DisplayCAL.util_str import safe_str, split_command_line
 from DisplayCAL.util_xml import dict2xml
-from DisplayCAL.wexpect import split_command_line
 
 #: Per-connection response format ("plain", "json[.pretty]", "xml[.pretty]").
 #: Keyed by the live socket, mirroring the wx module-level state.

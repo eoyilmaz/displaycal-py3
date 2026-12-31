@@ -87,11 +87,6 @@ environment again before calling `python -m DisplayCAL`:
 %USERPROFILE%\venv-displaycal\Scripts\activate
 ```
 
-> [!WARNING]
-> Under Windows don't run DisplayCAL inside the IDE (Vscode, Pycharm etc.) terminal as
-> most of the IDE's are creating virtual terminals and it is not possible to capture the
-> command outputs with Wexpect.
-
 Build From Source
 -----------------
 

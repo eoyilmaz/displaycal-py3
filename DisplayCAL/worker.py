@@ -71,7 +71,7 @@ if sys.platform == "win32":
     from win32com.shell import shell as win32com_shell
 
 # custom
-from DisplayCAL import audio, colormath, config, defaultpaths, imfile, madvr, wexpect
+from DisplayCAL import audio, colormath, config, defaultpaths, imfile, madvr
 from DisplayCAL import localization as lang
 from DisplayCAL.argyll import (
     check_argyll_bin,
@@ -209,6 +209,7 @@ from DisplayCAL.patterngenerators import (
     ResolveLSPatternGeneratorServer,
     WebWinHTTPPatternGeneratorServer,
 )
+from DisplayCAL.pipe_process import EOF, TIMEOUT, PipeProcess
 from DisplayCAL.rect import Rect
 from DisplayCAL.util_decimal import stripzeros
 from DisplayCAL.util_dict import dict_sort
@@ -312,7 +313,6 @@ INST_CAL_MSGS = [
     "Use the appropriate tramissive blocking",
     "Change filter on instrument to",
 ]
-USE_WPOPEN = 0
 # How often a keystroke that keeps failing to send is logged in full, see
 # Worker._send_pending_buffer()
 SEND_FAILURE_LOG_INTERVAL = 10
@@ -1835,42 +1835,40 @@ class Sudo:
         """
         return str(self.sudo or "")
 
-    def _expect_timeout(self, patterns, timeout=-1, child_timeout=1):
-        """wexpect.spawn.expect with better timeout handling.
+    def _spawn(self, args):
+        """Run sudo, it asks for the password with ``Password:``.
 
-        The default expect can block up to timeout seconds if the child is already dead.
-        To prevent this, we run expect in a loop until a pattern is matched, timeout is
-        reached or an exception occurs. The max time an expect call will block if the
-        child is already dead can be set with the child_timeout parameter.
+        Args:
+            args (list[str]): The arguments for sudo.
+
+        Returns:
+            PipeProcess: The running sudo.
         """
-        if timeout == -1:
-            timeout = self.subprocess.timeout
-        patterns = list(patterns)
-        if wexpect.TIMEOUT not in patterns:
-            patterns.append(wexpect.TIMEOUT)
-        start = time()
-        while True:
-            result = self.subprocess.expect(patterns, timeout=child_timeout)
-            if (
-                self.subprocess.after is not wexpect.TIMEOUT
-                or time() - start >= timeout
-            ):
-                break
-        return result
+        self.subprocess = PipeProcess(
+            [safe_str(self.sudo), "-S", "-p", "Password:", *args], encoding=ENC
+        )
+        return self.subprocess
+
+    def _wait(self):
+        """Wait until sudo asks for the password, exits, or 10 seconds passed."""
+        self.subprocess.expect(["Password:", EOF, TIMEOUT], timeout=10)
+        if self.subprocess.after is EOF:
+            # It closed its output, but may need a moment to exit
+            ts = time()
+            while self.subprocess.isalive() and time() - ts < 10:
+                sleep(0.01)
 
     def _terminate(self):
         """Terminate running sudo subprocess."""
-        self.subprocess.sendcontrol("C")
-        self._expect_timeout([wexpect.EOF], 10)
-        if self.subprocess.after is wexpect.TIMEOUT:
+        # It gives up if it can't read a password
+        self.subprocess.close_input()
+        self.subprocess.expect([EOF, TIMEOUT], timeout=10)
+        if self.subprocess.after is TIMEOUT:
             print("Warning: sudo timed out")
             if not self.subprocess.terminate(force=True):
                 print("Warning: Couldn't terminate timed-out sudo subprocess")
         else:
-            subprocess_before = self.subprocess.before.strip()
-            if isinstance(subprocess_before, bytes):
-                subprocess_before = subprocess_before.decode(ENC, "replace")
-            print(subprocess_before)
+            print(self.subprocess.before.strip())
 
     def authenticate(self, args, prompt):
         """Authenticate for a given command.
@@ -1909,9 +1907,9 @@ class Sudo:
             )
         # Remove cached credentials
         self.kill()
-        sudo_args = ["-p", "Password:", "true"]
+        sudo_args = ["true"]
         try:
-            p = self.subprocess = wexpect.spawn(safe_str(self.sudo), sudo_args)
+            p = self._spawn(sudo_args)
         except Exception as exception:
             return (
                 StringWithLengthOverride(
@@ -1922,7 +1920,7 @@ class Sudo:
                 ),
                 pwd,
             )
-        self._expect_timeout(["Password:", wexpect.EOF], 10)
+        self._wait()
         # We need to call isalive() to set the exitstatus
         msg = lang.getstr("dialog.enter_password")
         while p.isalive() and p.after == "Password:":
@@ -1932,15 +1930,15 @@ class Sudo:
             if entered is None:
                 self._terminate()
                 return False, pwd
-            p.send(pwd + os.linesep)
-            self._expect_timeout(["Password:", wexpect.EOF], 10)
+            p.send(f"{pwd}\n")
+            self._wait()
             if p.after == "Password:":
                 msg = lang.getstr("dialog.enter_password")
                 errstr = p.before.strip()
                 if errstr:
                     print(errstr)
                     msg = f"{errstr}\n\n{msg}"
-        if p.after is wexpect.TIMEOUT:
+        if p.after is TIMEOUT:
             print("Error: sudo timed out")
             if not p.terminate(force=True):
                 print("Warning: Couldn't terminate timed-out sudo subprocess")
@@ -1969,12 +1967,12 @@ class Sudo:
         if the command is not allowed (even if the actual string length is
         non-zero), thus allowing for easy boolean comparisons.
         """
-        sudo_args = ["-p", "Password:", "-l"]
+        sudo_args = ["-l"]
         # Set sudo args based on available options
         if self.availoptions.get("l [command]") and args:
             sudo_args += args
         try:
-            p = self.subprocess = wexpect.spawn(safe_str(self.sudo), sudo_args)
+            p = self._spawn(sudo_args)
         except Exception as exception:
             return StringWithLengthOverride(
                 "Could not run {} {}: {}".format(
@@ -1982,16 +1980,16 @@ class Sudo:
                 ),
                 0,
             )
-        self._expect_timeout(["Password:", wexpect.EOF], 10)
+        self._wait()
         # We need to call isalive() to set the exitstatus
         while p.isalive() and p.after == "Password:":
-            p.send(pwd + os.linesep)
-            self._expect_timeout(["Password:", wexpect.EOF], 10)
+            p.send(f"{pwd}\n")
+            self._wait()
             if p.after == "Password:":
                 # Password was not accepted
                 self._terminate()
                 return StringWithLengthOverride(p.before.strip(), 0)
-        if p.after is wexpect.TIMEOUT:
+        if p.after is TIMEOUT:
             print("Error: sudo timed out")
             if not p.terminate(force=True):
                 print("Warning: Couldn't terminate timed-out sudo subprocess")
@@ -2015,97 +2013,44 @@ class Sudo:
             sp.call([safe_str(self.sudo), kill_arg])
 
 
-class WPopen(sp.Popen):
-    """A wrapper around subprocess.Popen to handle output and errors."""
+class ProgressFilter:
+    """Skip progress lines that are followed by another one.
 
-    def __init__(self, *args, **kwargs):
-        sp.Popen.__init__(self, *args, **kwargs)
-        self._seekpos = 0
-        self._stdout = kwargs["stdout"]
-        self.after = None
-        self.before = None
-        self.exitstatus = None
-        self.logfile_read = None
-        self.match = None
-        self.maxlen = 80
-        self.timeout = 30
+    Without a terminal, the ArgyllCMS tools print a new line for each patch or
+    reading, instead of replacing the last one. Only the last one is worth
+    logging.
 
-    def isalive(self):
-        """Check if the process is still alive.
+    Args:
+        stream: The stream to write to. Has to be written to line by line.
+    """
 
-        Returns:
-            bool: True if the process is still running, False otherwise.
-        """
-        self.exitstatus = self.poll()
-        return self.exitstatus is None
+    progress = re.compile(r"\s*(?:patch \d+ of \d+|[/\\] Current )", re.I)
 
-    def expect(self, patterns, timeout=-1):
-        """Wait for one of the specified patterns in the process's stdout.
+    def __init__(self, stream) -> None:
+        self.stream = stream
+        self._last = None
+
+    def write(self, line: str) -> None:
+        """Write a line, or keep it until the next one if it's a progress line.
 
         Args:
-            patterns (list or str): A list of patterns to match against the
-                process's stdout, or a single pattern.
-            timeout (int): The maximum time to wait for a match, in seconds.
-                If -1, the default timeout is used.
-
-        Returns:
-            str: The matched pattern if found, or None if no match is found
-                before the timeout.
+            line (str): The line.
         """
-        if not isinstance(patterns, list):
-            patterns = [patterns]
-        if timeout == -1:
-            timeout = self.timeout
-        if timeout is not None:
-            end = time() + timeout
-        while timeout is None or time() < end:
-            self._stdout.seek(self._seekpos)
-            buf = self._stdout.read()
-            self._seekpos += len(buf)
-            if not buf and not self.isalive():
-                self.match = wexpect.EOF(
-                    "End Of File (EOF) in expect() - dead child process"
-                )
-                if wexpect.EOF in patterns:
-                    return self.match
-                raise self.match
-            if buf and self.logfile_read:
-                self.logfile_read.write(buf)
-            for pattern in patterns:
-                if isinstance(pattern, str) and pattern in buf:
-                    offset = buf.find(pattern)
-                    self.after = buf[offset:]
-                    self.before = buf[:offset]
-                    self.match = buf[offset : offset + len(pattern)]
-                    return self.match
-            sleep(0.01)
-        if timeout is not None:
-            self.match = wexpect.TIMEOUT("Timeout exceeded in expect()")
-            if wexpect.TIMEOUT in patterns:
-                return self.match
-            raise self.match
-        return None
+        if self.progress.match(line):
+            self._last = line
+        else:
+            self.finish()
+            self.stream.write(line)
 
-    def send(self, s):
-        """Send a string to the process's stdin.
+    def finish(self) -> None:
+        """Write the last progress line."""
+        if self._last is not None:
+            self.stream.write(self._last)
+            self._last = None
 
-        Args:
-            s (str): The string to send.
-        """
-        self.stdin.write(s)
-        self._stdout.seek(self._seekpos)
-        buf = self._stdout.read()
-        self._seekpos += len(buf)
-        if buf and self.logfile_read:
-            self.logfile_read.write(buf)
-
-    def terminate(self, force=False):
-        """Terminate the process, optionally forcing it.
-
-        Args:
-            force (bool): If True, force termination of the process.
-        """
-        sp.Popen.terminate(self)
+    def flush(self) -> None:
+        """Flush the stream."""
+        self.stream.flush()
 
 
 _coregraphics = None
@@ -2800,9 +2745,9 @@ class Worker(WorkerBase):
         # patterngenerator_send()
         self.show_pattern = None
         if sys.platform == "win32":
-            self.pty_encoding = f"cp{windll.kernel32.GetACP():d}"
+            self.cmd_encoding = f"cp{windll.kernel32.GetACP():d}"
         else:
-            self.pty_encoding = ENC
+            self.cmd_encoding = ENC
         self.cmdrun = False
         self.dispcal_create_fast_matrix_shaper = False
         self.dispread_after_dispcal = False
@@ -2862,14 +2807,14 @@ class Worker(WorkerBase):
         self.triggers = ["Password:"]
         self.recent = FilteredStream(
             LineCache(maxlines=3),
-            self.pty_encoding,
+            self.cmd_encoding,
             discard=self.recent_discard,
             triggers=[*self.triggers, "stopped at user request"],
             prestrip=prestrip,
         )
         self.lastmsg = FilteredStream(
             LineCache(),
-            self.pty_encoding,
+            self.cmd_encoding,
             discard=self.lastmsg_discard,
             triggers=self.triggers,
             prestrip=prestrip,
@@ -5818,7 +5763,7 @@ END_DATA
                         interp_args,
                         capture_output=True,
                         skip_scripts=True,
-                        use_pty=True,
+                        stream_output=True,
                     )
                     if DEBUG:
                         h3d = madvr.H3DLUT(os.path.join(cwd, name + ".3dlut"))
@@ -6692,7 +6637,7 @@ END_DATA
         working_dir=None,
         dry_run=None,
         sessionlogfile=None,
-        use_pty=False,
+        stream_output=False,
     ):
         """Execute a command.
 
@@ -6723,7 +6668,9 @@ END_DATA
                 and file arguments not changed.
             dry_run (bool): If True, does not run the command, but returns.
             sessionlogfile (str): If not None, the session log file to write.
-            use_pty (bool): If True, uses a pseudo terminal to run the command.
+            stream_output (bool): If True, processes the output while the command
+                runs instead of afterwards. Always the case for the measurement
+                commands and some others.
         """
         if args is None:
             args = []
@@ -6773,12 +6720,12 @@ END_DATA
             get_argyll_utilname("colprof"),
             get_argyll_utilname("targen"),
         )
-        # Run commands through wexpect.spawn instead of subprocess.Popen if
+        # Run commands through PipeProcess instead of subprocess.Popen if
         # any of these conditions apply
-        use_pty = (
+        stream_output = (
             args
             and "-?" not in args
-            and (use_pty or cmdname in measure_cmds + process_cmds)
+            and (stream_output or cmdname in measure_cmds + process_cmds)
         )
         self.measure_cmd = "-?" not in args and cmdname in measure_cmds
         report_current_cal = cmdname == get_argyll_utilname("dispcal") and (
@@ -7496,9 +7443,8 @@ BEGIN_DATA
                         return result
                 sudo = str(self.sudo)
         if sudo:
-            if not use_pty:
-                # Sudo may need a tty depending on configuration
-                use_pty = True
+            # Sudo may ask for the password
+            stream_output = True
             cmdline.insert(0, sudo)
             if (
                 cmdname == get_argyll_utilname("dispwin")
@@ -7508,15 +7454,9 @@ BEGIN_DATA
             ):
                 # Preserve environment so $DISPLAY is set
                 cmdline.insert(1, "-E")
-            if not use_pty:
-                cmdline.insert(1, "-S")
-                # Set empty string as password prompt to hide it from stderr
-                cmdline.insert(1, "")
-                cmdline.insert(1, "-p")
-            else:
-                # Use a designated prompt
-                cmdline.insert(1, "Password:")
-                cmdline.insert(1, "-p")
+            # Use a designated prompt
+            cmdline.insert(1, "Password:")
+            cmdline.insert(1, "-p")
         if (
             working_dir
             and working_basename
@@ -7657,15 +7597,15 @@ BEGIN_DATA
                     "Warning - error during shell script creation:", str(exception)
                 )
         cmdline = [safe_str(arg, FS_ENC) for arg in cmdline]
+        if sudo:
+            # Read the password from stdin. Not wanted in the shell scripts
+            # above, the terminal would show the password there.
+            cmdline.insert(1, "-S")
         working_dir = working_dir if working_dir else None
         try:
-            if not self.measure_cmd:
-                # Argyll tools will no longer respond to keys
-                if DEBUG:
-                    self.log("[D] Setting ARGYLL_NOT_INTERACTIVE 1")
-                os.environ["ARGYLL_NOT_INTERACTIVE"] = "1"
-            elif "ARGYLL_NOT_INTERACTIVE" in os.environ:
-                del os.environ["ARGYLL_NOT_INTERACTIVE"]
+            # Argyll tools read keys from stdin instead of the terminal, see
+            # DisplayCAL.pipe_process
+            os.environ["ARGYLL_NOT_INTERACTIVE"] = "1"
             if DEBUG:
                 self.log("[D] argyll_version", self.argyll_version)
                 self.log(
@@ -7720,8 +7660,7 @@ BEGIN_DATA
                 startupinfo.wShowWindow = sp.SW_HIDE
             else:
                 startupinfo = None
-            if not use_pty:
-                data_encoding = ENC
+            if not stream_output:
                 stderr = sp.STDOUT if silent else tempfile.SpooledTemporaryFile()  # noqa: SIM115
                 if capture_output:
                     stdout = tempfile.SpooledTemporaryFile()  # noqa: SIM115
@@ -7731,27 +7670,10 @@ BEGIN_DATA
                     stdout = sys.stdout
                 else:
                     stdout = sp.PIPE
-                if sudo:
-                    stdin = tempfile.SpooledTemporaryFile()  # noqa: SIM115
-                    stdin.write(
-                        self.pwd.encode(ENC, "replace")
-                        + os.linesep.encode(ENC, "replace")
-                    )
-                    stdin.seek(0)
-                else:
-                    stdin = sp.PIPE
             else:
-                data_encoding = self.pty_encoding
-                kwargs = {"timeout": 20, "cwd": working_dir, "env": os.environ}
-                if sys.platform == "win32":
-                    # FIX: stdio cp1252 vs utf-8 (cp65001) issue under Windows 10/11+
-                    # os.environ["PYTHONLEGACYWINDOWSSTDIO"] = "1"
-                    kwargs["codepage"] = windll.kernel32.GetACP()
-                    # As Windows' console always hard wraps at the
-                    # rightmost column, increase the buffer width
-                    kwargs["columns"] = 160
                 stderr = None
-                stdout = EncodedWriter(StringIO(), None, data_encoding)
+                stdout = EncodedWriter(StringIO(), None, self.cmd_encoding)
+                progress_filter = None
                 logfiles = []
                 if (
                     getattr(self, "thread", None)
@@ -7776,17 +7698,17 @@ BEGIN_DATA
                         linebuffered_logfiles.append(LOG)
                     if self.sessionlogfile:
                         linebuffered_logfiles.append(self.sessionlogfile)
-                    logfiles.append(
-                        LineBufferedStream(
-                            FilteredStream(
-                                Files(linebuffered_logfiles),
-                                data_encoding,
-                                discard="",
-                                linesep_in="\n",
-                                triggers=[],
-                            )
+                    progress_filter = ProgressFilter(
+                        FilteredStream(
+                            Files(linebuffered_logfiles),
+                            self.cmd_encoding,
+                            discard="",
+                            linesep_in="\n",
+                            triggers=[],
                         )
                     )
+                    log_stream = LineBufferedStream(progress_filter)
+                    logfiles.append(log_stream)
                 logfiles.append(stdout)
                 if getattr(self, "thread", None) and self.thread.is_alive():
                     logfiles.extend([self.recent, self.lastmsg, self])
@@ -7821,85 +7743,64 @@ BEGIN_DATA
                     # Don't report the result of a previous command
                     self.retcode = -1
                     break
-                if use_pty:
-                    if USE_WPOPEN and os.environ.get("ARGYLL_NOT_INTERACTIVE"):
-                        self.subprocess = WPopen(
-                            cmdline,
-                            stdin=sp.PIPE,
-                            stdout=tempfile.SpooledTemporaryFile(),  # noqa: SIM115
-                            stderr=sp.STDOUT,
-                            shell=shell,
-                            cwd=working_dir,
-                            startupinfo=startupinfo,
+                if stream_output:
+                    try:
+                        self.subprocess = PipeProcess(
+                            cmdline, cwd=working_dir, encoding=self.cmd_encoding
                         )
-                    else:
-                        # Minimum Windows version: XP or Server 2003
-                        if sys.platform == "win32" and sys.getwindowsversion() < (5, 1):
-                            raise Error(lang.getstr("windows.version.unsupported"))
+                    except (OSError, ValueError) as exception:
+                        self.retcode = -1
+                        raise Error(str(exception)) from exception
 
-                        try:
-                            self.subprocess = wexpect.spawn(
-                                cmdline[0], cmdline[1:], **kwargs
-                            )
-                        except wexpect.ExceptionPexpect as exception:
-                            self.retcode = -1
-                            raise Error(str(exception)) from exception
-
-                        if sys.platform == "darwin" and self.measure_cmd:
-                            # Caffeinate (prevent sleep/screensaver)
-                            caffeinate = which("caffeinate")
-                            if caffeinate:
-                                wait_pid = str(self.subprocess.pid)
-                                try:
-                                    # -d prevent idle display sleep
-                                    # -i prevent idle system sleep
-                                    # -w wait for process <pid> to exit
-                                    caffeinated = sp.Popen(
-                                        [caffeinate, "-d", "-i", "-w", wait_pid],
-                                        stdin=sp.PIPE,
-                                        stdout=sp.PIPE,
-                                        stderr=sp.PIPE,
-                                    )
-                                except Exception as exception:
-                                    self.log(
-                                        f"{APPNAME}: caffeinate could not "
-                                        "be started - screensaver and "
-                                        "display/system sleep may still "
-                                        "occur!"
-                                    )
-                                    self.log(exception)
-                                else:
-                                    self.log(
-                                        f"{APPNAME}: caffeinate started, "
-                                        "preventing screensaver and "
-                                        "display/system sleep - waiting "
-                                        "for {} (PID {}) to exit".format(
-                                            cmdname, wait_pid
-                                        )
-                                    )
-
-                                    def caffeinate_wait(proc):
-                                        proc.wait()
-                                        self.log(
-                                            f"{APPNAME}: caffeinate exited "
-                                            f"with code {proc.returncode}"
-                                        )
-
-                                    wait_thread = threading.Thread(
-                                        target=partial(
-                                            caffeinate_wait, proc=caffeinated
-                                        )
-                                    )
-                                    wait_thread.daemon = True
-                                    wait_thread.start()
+                    if sys.platform == "darwin" and self.measure_cmd:
+                        # Caffeinate (prevent sleep/screensaver)
+                        caffeinate = which("caffeinate")
+                        if caffeinate:
+                            wait_pid = str(self.subprocess.pid)
+                            try:
+                                # -d prevent idle display sleep
+                                # -i prevent idle system sleep
+                                # -w wait for process <pid> to exit
+                                caffeinated = sp.Popen(
+                                    [caffeinate, "-d", "-i", "-w", wait_pid],
+                                    stdin=sp.PIPE,
+                                    stdout=sp.PIPE,
+                                    stderr=sp.PIPE,
+                                )
+                            except Exception as exception:
+                                self.log(
+                                    f"{APPNAME}: caffeinate could not "
+                                    "be started - screensaver and "
+                                    "display/system sleep may still "
+                                    "occur!"
+                                )
+                                self.log(exception)
                             else:
                                 self.log(
-                                    f"{APPNAME}: caffeinate not found - "
-                                    "screensaver and display/system sleep "
-                                    "may still occur!"
+                                    f"{APPNAME}: caffeinate started, "
+                                    "preventing screensaver and "
+                                    "display/system sleep - waiting "
+                                    "for {} (PID {}) to exit".format(cmdname, wait_pid)
                                 )
-                        if DEBUG >= 9 or (TEST and "-?" not in args):
-                            self.subprocess.interact()
+
+                                def caffeinate_wait(proc):
+                                    proc.wait()
+                                    self.log(
+                                        f"{APPNAME}: caffeinate exited "
+                                        f"with code {proc.returncode}"
+                                    )
+
+                                wait_thread = threading.Thread(
+                                    target=partial(caffeinate_wait, proc=caffeinated)
+                                )
+                                wait_thread.daemon = True
+                                wait_thread.start()
+                        else:
+                            self.log(
+                                f"{APPNAME}: caffeinate not found - "
+                                "screensaver and display/system sleep "
+                                "may still occur!"
+                            )
                     self.subprocess.logfile_read = logfiles
                     if self.subprocess_abort and abortable:
                         # Aborted while the subprocess was being started, so
@@ -7928,13 +7829,11 @@ BEGIN_DATA
                             curpatterns = patterns
                         # NOTE: Using a timeout of None can block indefinitely
                         # and prevent expect() from ever returning!
-                        self.subprocess.expect(
-                            [*curpatterns, wexpect.EOF, wexpect.TIMEOUT], timeout=1
-                        )
-                        if self.subprocess.after is wexpect.EOF:
+                        self.subprocess.expect([*curpatterns, EOF, TIMEOUT], timeout=1)
+                        if self.subprocess.after is EOF:
                             self.log(f"{APPNAME}: Reached EOF (OK)")
                             break
-                        if self.subprocess.after is wexpect.TIMEOUT:
+                        if self.subprocess.after is TIMEOUT:
                             if not self.subprocess.isalive():
                                 self.log(
                                     f"{APPNAME}: Subprocess no longer alive (timeout)"
@@ -7956,14 +7855,11 @@ BEGIN_DATA
                             continue
                         if self.subprocess.after == "Password:" and loop < 1 and sudo:
                             if pwdsent:
-                                self.subprocess.sendcontrol("C")
+                                self.subprocess.close_input()
                                 authfailed = True
                                 self.auth_timestamp = 0
                             else:
-                                self._safe_send(
-                                    self.pwd + os.linesep,
-                                    obfuscate=True,
-                                )
+                                self.subprocess.send(f"{self.pwd}\n")
                                 pwdsent = True
                             if not self.subprocess.isalive():
                                 break
@@ -8014,6 +7910,9 @@ BEGIN_DATA
                             sleep(0.1)
                         self.log(f"{APPNAME}: Subprocess no longer alive (OK)")
                     self.retcode = self.subprocess.exitstatus
+                    if progress_filter:
+                        log_stream.commit()
+                        progress_filter.finish()
                     if authfailed:
                         raise Error(lang.getstr("auth.failed"))
                 else:
@@ -8035,7 +7934,7 @@ BEGIN_DATA
                             return self.retcode == 0
                         self.subprocess = sp.Popen(
                             cmdline,
-                            stdin=stdin,
+                            stdin=sp.PIPE,
                             stdout=stdout,
                             stderr=stderr,
                             shell=shell,
@@ -8054,8 +7953,6 @@ BEGIN_DATA
                             self._raise_if_unkillable()
                         else:
                             break
-                    if stdin != sp.PIPE and not getattr(stdin, "closed", True):
-                        stdin.close()
                 if self.is_working() and self.subprocess_abort and self.retcode == 0:
                     self.retcode = -1
                 self.subprocess = None
@@ -8086,9 +7983,9 @@ BEGIN_DATA
                                 < 0
                             ):
                                 self.errors.append(line)
-                    if tries > 0 and not use_pty:
+                    if tries > 0 and not stream_output:
                         stderr = tempfile.SpooledTemporaryFile()  # noqa: SIM115
-                if capture_output or use_pty:
+                if capture_output or stream_output:
                     stdout.seek(0)
                     stdout_readlines = stdout.readlines()
                     self.output = []
@@ -8099,9 +7996,9 @@ BEGIN_DATA
                         line = re.sub(r"^\.{4,}\s*$", "", line).strip()
                         self.output.append(line)
                     stdout.close()
-                    if len(self.output) and log_output and not use_pty:
+                    if len(self.output) and log_output and not stream_output:
                         self.log("".join(self.output).strip())
-                    if tries > 0 and not use_pty:
+                    if tries > 0 and not stream_output:
                         stdout = tempfile.SpooledTemporaryFile()  # noqa: SIM115
                 if not silent and len(self.errors):
                     errstr = "".join(self.errors).strip()
@@ -8215,9 +8112,9 @@ BEGIN_DATA
         if not silent:
             self.log(cmdname, "exitcode:", self.retcode)
         if self.retcode != 0:
-            if use_pty and VERBOSE >= 1 and not silent:
+            if stream_output and VERBOSE >= 1 and not silent:
                 self.log(lang.getstr("aborted"))
-            if use_pty and len(self.output):
+            if stream_output and len(self.output):
                 errmsg = None
                 for i, line in enumerate(self.output):
                     if (
@@ -15287,12 +15184,7 @@ BEGIN_DATA
             int: The timeout in seconds.
         """
         output = getattr(subprocess, "before", None) or ""
-        if isinstance(output, bytes):
-            output = output.decode("utf-8", "replace")
-        if not isinstance(output, str):
-            return ABORT_TIMEOUT
-        # Under Unix, the terminal may echo the ESC keystrokes we sent
-        output = output.replace("^[", "").replace("\x1b", "").strip()
+        output = output.strip()
         if output and "Setting up the instrument" in output.splitlines()[-1]:
             return ABORT_TIMEOUT_INSTRUMENT_SETUP
         return ABORT_TIMEOUT
@@ -15389,9 +15281,8 @@ BEGIN_DATA
         reacting
 
         """
-        # If running wexpect.spawn in a thread under Windows, writing to
-        # sys.stdout from another thread can fail sporadically with IOError 9
-        # 'Bad file descriptor', so don't use sys.stdout
+        # Log to the logfile only if called from another thread than the one
+        # that runs the subprocess.
         # self.thread may be present but None (e.g. the Qt UI clears it once
         # its producer thread finishes), so check for None, not just presence.
         thread = getattr(self, "thread", None)
@@ -15542,8 +15433,7 @@ BEGIN_DATA
         """Send ``self.send_buffer`` to the current subprocess.
 
         The buffer is only cleared once the keystroke was actually delivered,
-        so a failed send (e.g. wexpect intermittently failing to attach to the
-        child console on Windows 11, see issue #990) is retried by the caller
+        so a failed send is retried by the caller
         instead of being silently dropped, which would leave the subprocess
         waiting at its prompt forever (issue #1156).
 
@@ -15582,29 +15472,22 @@ BEGIN_DATA
             self.send_buffer = None
         return True
 
-    def _safe_send(self, data, retry=3, obfuscate=False, quiet=False):
+    def _safe_send(self, data, retry=3, quiet=False):
         """Safely send a keystroke to the current subprocess.
 
         Args:
             data (str): Data to send to the subprocess.
             retry (int): Number of times to retry sending the data.
-            obfuscate (bool): If True, obfuscate the data in the log output.
             quiet (bool): If True, don't log the attempts and their errors.
 
         Returns:
             bool: True if the data was sent successfully, False otherwise.
         """
         for i in range(retry):
-            logbytes = "***" if obfuscate else data
             if not quiet:
-                self.logger.info(f"Sending key(s) {logbytes} ({i + 1:d})")
+                self.logger.info(f"Sending key(s) {data} ({i + 1:d})")
             try:
-                if sys.platform == "win32":
-                    # directly send the bytes_ without encoding to anything
-                    self.subprocess.send(data)
-                else:
-                    # for Linux and MacOS encode to bytes
-                    self.subprocess.send(data.encode())
+                self.subprocess.send_key(data)
             except Exception as exception:
                 if not quiet:
                     self.logger.exception(f"Exception: {exception}")

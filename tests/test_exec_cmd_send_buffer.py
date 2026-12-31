@@ -1,7 +1,7 @@
 """Tests for the keystroke hand-off in the ``Worker.exec_cmd()`` read loop.
 
 Issue #1156: a keystroke that couldn't be delivered to an Argyll measurement
-command (e.g. wexpect failing to attach to the child console on Windows 11) was
+command was
 dropped silently, leaving ``dispread`` waiting at its "hit a key" prompt
 forever. The abort keystrokes ``quit_terminate_cmd()`` queues were never
 delivered to such a silent subprocess either, because the loop only sent the
@@ -17,19 +17,19 @@ import time
 
 import pytest
 
-from DisplayCAL import wexpect
 from DisplayCAL import worker as worker_module
+from DisplayCAL.pipe_process import EOF, TIMEOUT
 from DisplayCAL.worker import Worker
 
 KEYHIT_PROMPT = " or Q to "
 
 
 class _FakeMeasureProcess:
-    """Stand-in for a ``wexpect.spawn`` handle of a measurement command.
+    """Stand-in for a ``PipeProcess`` of a measurement command.
 
     Each ``expect()`` call consumes the next scripted step: either the value
-    to expose as ``after`` (a pattern string, ``wexpect.TIMEOUT`` or
-    ``wexpect.EOF``) or a callable returning it, to act at that point.
+    to expose as ``after`` (a pattern string, ``TIMEOUT`` or
+    ``EOF``) or a callable returning it, to act at that point.
     """
 
     def __init__(self, script):
@@ -47,23 +47,20 @@ class _FakeMeasureProcess:
         if callable(step) and not isinstance(step, type):
             step = step()
         self.after = step
-        if step is wexpect.EOF:
+        if step is EOF:
             self._alive = False
         return 0
 
     def isalive(self):
         return self._alive
 
-    def send(self, data):
-        self.sent.append(data)
-
-    def interact(self):
-        pass
+    def send_key(self, key):
+        self.sent.append(key)
 
 
 @pytest.fixture
 def measure_worker(tmp_path, monkeypatch):
-    """A Worker set up to run a fake ``dispread`` through the wexpect path.
+    """A Worker set up to run a fake ``dispread`` through the output loop.
 
     ``exec_cmd`` sets and removes Argyll environment variables for real, so
     the environment is restored afterwards.
@@ -82,7 +79,7 @@ def measure_worker(tmp_path, monkeypatch):
 
 
 def _run(worker, exe, fake_process, monkeypatch):
-    monkeypatch.setattr(wexpect, "spawn", lambda *args, **kwargs: fake_process)
+    monkeypatch.setattr(worker_module, "PipeProcess", lambda *args, **kwargs: fake_process)
     return worker.exec_cmd(exe, ["-v", "name"], skip_scripts=True, silent=True)
 
 
@@ -92,11 +89,11 @@ def test_failed_keystroke_is_retried_on_timeout(measure_worker, monkeypatch):
     original_safe_send = worker._safe_send
     failures = [True]
 
-    def flaky_safe_send(data, retry=3, obfuscate=False, quiet=False):
+    def flaky_safe_send(data, retry=3, quiet=False):
         if failures:
             failures.pop()
             return False
-        return original_safe_send(data, retry=retry, obfuscate=obfuscate, quiet=quiet)
+        return original_safe_send(data, retry=retry, quiet=quiet)
 
     monkeypatch.setattr(worker, "_safe_send", flaky_safe_send)
 
@@ -105,11 +102,11 @@ def test_failed_keystroke_is_retried_on_timeout(measure_worker, monkeypatch):
         return KEYHIT_PROMPT
 
     fake_process = _FakeMeasureProcess(
-        [prompt, wexpect.TIMEOUT, wexpect.TIMEOUT, wexpect.EOF]
+        [prompt, TIMEOUT, TIMEOUT, EOF]
     )
 
     assert _run(worker, exe, fake_process, monkeypatch) is True
-    assert fake_process.sent in ([b" "], [" "])
+    assert fake_process.sent == [" "]
     assert worker.send_buffer is None
 
 
@@ -121,13 +118,13 @@ def test_abort_keystroke_is_sent_to_silent_subprocess(measure_worker, monkeypatc
         # What abort_subprocess() / quit_terminate_cmd() do from other threads
         worker.subprocess_abort = True
         worker.safe_send("\x1b")
-        return wexpect.TIMEOUT
+        return TIMEOUT
 
-    fake_process = _FakeMeasureProcess([abort, wexpect.EOF])
+    fake_process = _FakeMeasureProcess([abort, EOF])
 
     _run(worker, exe, fake_process, monkeypatch)
 
-    assert fake_process.sent in ([b"\x1b"], ["\x1b"])
+    assert fake_process.sent == ["\x1b"]
     assert worker.send_buffer is None
 
 
@@ -142,23 +139,23 @@ def test_pending_keystroke_waits_for_prompt_on_timeout(measure_worker, monkeypat
 
     def queue_key():
         worker.safe_send(" ")
-        return wexpect.TIMEOUT
+        return TIMEOUT
 
-    fake_process = _FakeMeasureProcess([queue_key, wexpect.TIMEOUT, KEYHIT_PROMPT, wexpect.EOF])
+    fake_process = _FakeMeasureProcess([queue_key, TIMEOUT, KEYHIT_PROMPT, EOF])
 
     sent_at_prompt = []
     original_safe_send = worker._safe_send
 
-    def recording_safe_send(data, retry=3, obfuscate=False, quiet=False):
+    def recording_safe_send(data, retry=3, quiet=False):
         sent_at_prompt.append(fake_process.after)
-        return original_safe_send(data, retry=retry, obfuscate=obfuscate, quiet=quiet)
+        return original_safe_send(data, retry=retry, quiet=quiet)
 
     monkeypatch.setattr(worker, "_safe_send", recording_safe_send)
 
     _run(worker, exe, fake_process, monkeypatch)
 
     assert sent_at_prompt == [KEYHIT_PROMPT]
-    assert fake_process.sent in ([b" "], [" "])
+    assert fake_process.sent == [" "]
 
 
 def test_send_pending_buffer_keeps_buffer_on_failure(monkeypatch):
@@ -222,56 +219,6 @@ def test_send_pending_buffer_limits_failure_logging(monkeypatch):
     assert any(f"after {attempts:d} failed attempt(s)" in str(args) for args in logged)
 
 
-def _make_wtty(monkeypatch, written, switch_back):
-    """Return a ``wexpect.Wtty`` whose console calls are stubbed out."""
-
-    class _ConsoleInput:
-        def WriteConsoleInput(self, records):  # noqa: N802
-            written.extend(records)
-            return len(records)
-
-    wtty = object.__new__(wexpect.Wtty)
-    wtty._Wtty__consin = _ConsoleInput()
-    monkeypatch.setattr(wtty, "createKeyEvent", lambda char: char, raising=False)
-    monkeypatch.setattr(wtty, "switchTo", lambda *args, **kwargs: None, raising=False)
-    monkeypatch.setattr(wtty, "switchBack", switch_back, raising=False)
-    monkeypatch.setattr(wexpect, "log", lambda *args, **kwargs: None)
-    return wtty
-
-
-def test_wtty_write_succeeds_when_switch_back_fails(monkeypatch):
-    """Keys already written aren't reported as failed (issue #1156).
-
-    Otherwise ``Worker._send_pending_buffer`` keeps the keystroke and sends it
-    to the child a second time.
-    """
-    written = []
-
-    def failing_switch_back():
-        raise OSError("AttachConsole failed")
-
-    wtty = _make_wtty(monkeypatch, written, failing_switch_back)
-
-    assert wtty.write(" ") == 1
-    assert written == [" "]
-
-
-def test_wtty_write_raises_when_write_fails(monkeypatch):
-    """A failed ``WriteConsoleInput`` is still reported to the caller."""
-    switched_back = []
-    wtty = _make_wtty(monkeypatch, [], lambda: switched_back.append(True))
-
-    class _BrokenConsoleInput:
-        def WriteConsoleInput(self, records):  # noqa: N802
-            raise OSError("write failed")
-
-    wtty._Wtty__consin = _BrokenConsoleInput()
-
-    with pytest.raises(OSError, match="write failed"):
-        wtty.write(" ")
-    assert switched_back == [True]
-
-
 class _StuckProcess(_FakeMeasureProcess):
     """A subprocess that never prints anything and ignores all keystrokes."""
 
@@ -283,7 +230,7 @@ class _StuckProcess(_FakeMeasureProcess):
 
     def expect(self, patterns, timeout=None):  # noqa: ARG002
         time.sleep(0.01)
-        self.after = wexpect.TIMEOUT if self._alive else wexpect.EOF
+        self.after = TIMEOUT if self._alive else EOF
         return 0
 
     def terminate(self, force=False):  # noqa: ARG002
@@ -296,7 +243,7 @@ class _StuckProcess(_FakeMeasureProcess):
 
 def _run_in_thread(worker, exe, spawn, monkeypatch):
     """Run ``exec_cmd()`` in a thread standing in for the producer."""
-    monkeypatch.setattr(wexpect, "spawn", spawn)
+    monkeypatch.setattr(worker_module, "PipeProcess", spawn)
     results = []
     thread = threading.Thread(
         target=lambda: results.append(
@@ -374,7 +321,7 @@ def test_skipped_command_after_abort_is_not_successful(measure_worker, monkeypat
     def spawn(*args, **kwargs):
         raise AssertionError("must not be started")
 
-    monkeypatch.setattr(wexpect, "spawn", spawn)
+    monkeypatch.setattr(worker_module, "PipeProcess", spawn)
     assert worker.exec_cmd(exe, ["-v", "x"], skip_scripts=True, silent=True) is False
 
 
@@ -392,13 +339,9 @@ def test_abort_flag_is_cleared_without_running_producer(measure_worker, monkeypa
     ("output", "expected"),
     [
         ("Setting up the instrument", 10),
-        ("Setting up the instrument\r\n^[^[", 10),
-        (b"Setting up the instrument\r\n", 10),
         ("Setting up the instrument\r\nPlace instrument on test window", 20),
         ("Patch 1 of 10", 20),
         ("", 20),
-        (None, 20),
-        (wexpect.TIMEOUT, 20),
     ],
 )
 def test_abort_timeout_is_short_only_during_instrument_setup(

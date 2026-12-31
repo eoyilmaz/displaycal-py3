@@ -673,6 +673,74 @@ def strtr(txt, replacements):
     return txt
 
 
+def split_command_line(command_line: str) -> list[str]:
+    """Split a command line into a list of arguments.
+
+    It splits arguments on spaces, but handles embedded quotes, doublequotes,
+    and escaped characters. It's impossible to do this with a regular
+    expression, so I wrote a little state machine to parse the command line.
+    """
+    arg_list = []
+    arg = ""
+
+    # Constants to name the states we can be in.
+    state_basic = 0
+    state_esc = 1
+    state_singlequote = 2
+    state_doublequote = 3
+    state_whitespace = 4  # The state of consuming whitespace between commands.
+    state = state_basic
+    state_backup = state
+
+    for c in command_line:
+        if (
+            state not in (state_esc, state_singlequote) and c == "\\"
+        ):  # Escape the next character
+            state_backup = state
+            state = state_esc
+        elif state in [state_basic, state_whitespace]:
+            if c == r"'":  # Handle single quote
+                state = state_singlequote
+            elif c == r'"':  # Handle double quote
+                state = state_doublequote
+            elif c.isspace():
+                # Add arg to arg_list if we aren't in the middle of whitespace.
+                if state != state_whitespace:
+                    arg_list.append(arg)
+                    arg = ""
+                    state = state_whitespace
+            else:
+                arg = arg + c
+                state = state_basic
+        elif state == state_esc:
+            # Follow bash escaping rules within double quotes:
+            # http://www.gnu.org/software/bash/manual/html_node/Double-Quotes.html
+            if state_backup == state_doublequote and c not in (
+                "$",
+                "`",
+                '"',
+                "\\",
+                "\n",
+            ):
+                arg += "\\"
+            arg = arg + c
+            state = state_backup if state_backup != state_whitespace else state_basic
+        elif state == state_singlequote:
+            if c == r"'":
+                state = state_basic
+            else:
+                arg = arg + c
+        elif state == state_doublequote:
+            if c == r'"':
+                state = state_basic
+            else:
+                arg = arg + c
+
+    if arg != "":
+        arg_list.append(arg)
+    return arg_list
+
+
 def wrap(text, width=70):
     r"""A word-wrap function that preserves existing line breaks and spaces.
 

@@ -9,6 +9,13 @@ on:
       - develop-4.0  # DisplayCAL 4, published next to the builds of develop
   workflow_dispatch: # Allows manual triggering
 
+# Only the latest push of a branch is built. An older build that finishes last would
+# replace the files of the newer one in the nightly release. The branches don't
+# cancel each other.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   windows:
     name: Build on Windows (${{ matrix.architecture }})

@@ -215,7 +215,6 @@ _RESTORE_SKIP = (
     "argyll.dir",
     "argyll.version",
     "calibration.autoload",
-    "calibration.black_point_rate.enabled",
     "calibration.file.previous",
     "calibration.update",
     "colorimeter_correction.instrument",

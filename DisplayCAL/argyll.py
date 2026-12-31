@@ -38,6 +38,10 @@ from DisplayCAL.util_str import make_filename_safe
 
 ARGYLL_UTILS = {}
 
+#: The oldest ArgyllCMS version DisplayCAL works with. An older install is
+#: treated like a missing one, see :func:`check_argyll_bin`.
+MIN_ARGYLL_VERSION = "3.2.0"
+
 
 def debug_print(*args, **kwargs) -> None:
     """Prints messages if DEBUG is set to 1 or higher."""
@@ -60,14 +64,15 @@ def get_path_from_env() -> list[str]:
     return getenvu("PATH", os.defpath).split(os.pathsep)
 
 
-def check_argyll_bin(paths: None | list[str] = None) -> bool:
-    """Check if the Argyll binaries can be found.
+def find_argyll_bin_dir(paths: None | list[str] = None) -> None | str:
+    """Find the directory of the Argyll binaries, whatever their version is.
 
     Args:
         paths (None | list[str]): The paths to look for.
 
     Returns:
-        bool: True if all required Argyll binaries are found, False otherwise.
+        None | str: The directory, or None if a required binary is missing or
+            isn't in the same directory as the others.
     """
     prev_dir = None
     cur_dir = os.curdir
@@ -76,7 +81,7 @@ def check_argyll_bin(paths: None | list[str] = None) -> bool:
         if not exe:
             if name in ARGYLL_OPTIONAL:
                 continue
-            return False
+            return None
         cur_dir = os.path.dirname(exe)
         if not prev_dir:
             prev_dir = cur_dir
@@ -94,7 +99,88 @@ def check_argyll_bin(paths: None | list[str] = None) -> bool:
                 f"Error: Main Argyll executable {exe} is not in the "
                 f"same directory as the other executables ({prev_dir})."
             )
-            return False
+            return None
+    return cur_dir
+
+
+@cache
+def _read_argyll_util_version(exe: str, _mtime_ns: int) -> None | str:
+    """Return the version an Argyll executable prints in its usage text.
+
+    Args:
+        exe (str): The path of the executable.
+        _mtime_ns (int): The modification time, so that an updated executable
+            is asked again.
+
+    Returns:
+        None | str: The version, or None if it couldn't be determined.
+    """
+    startupinfo = None
+    if sys.platform == "win32":
+        startupinfo = sp.STARTUPINFO()
+        startupinfo.dwFlags |= sp.STARTF_USESHOWWINDOW
+        startupinfo.wShowWindow = sp.SW_HIDE
+    try:
+        output = sp.run(
+            [exe, "-?"],
+            check=False,
+            stdin=sp.DEVNULL,
+            stdout=sp.PIPE,
+            stderr=sp.STDOUT,
+            startupinfo=startupinfo,
+            timeout=30,
+        ).stdout
+    except (OSError, sp.SubprocessError) as exception:
+        print(f"Warning: Couldn't get the version of {exe}: {exception}")
+        return None
+    match = re.search(rb"Version (\d+(?:\.\d+)+\S*)", output or b"")
+    return match.group(1).decode("utf-8", "replace") if match else None
+
+
+def get_outdated_argyll_version(paths: None | list[str] = None) -> None | str:
+    """Return the version of the found ArgyllCMS if it's too old.
+
+    Args:
+        paths (None | list[str]): The paths to look for.
+
+    Returns:
+        None | str: The version if it's older than :data:`MIN_ARGYLL_VERSION`.
+            None if it's new enough, can't be determined, or if ArgyllCMS
+            isn't found at all.
+    """
+    if not find_argyll_bin_dir(paths):
+        return None
+    # xicclu, as dispcal and the like look for displays and instruments first,
+    # and icclu doesn't print the ArgyllCMS version
+    exe = get_argyll_util("xicclu", paths)
+    try:
+        version = _read_argyll_util_version(exe, os.stat(exe).st_mtime_ns)
+    except OSError:
+        return None
+    if version and not argyll_version_at_least(version, MIN_ARGYLL_VERSION):
+        return version
+    return None
+
+
+def check_argyll_bin(paths: None | list[str] = None) -> bool:
+    """Check if the Argyll binaries can be found and are new enough.
+
+    Args:
+        paths (None | list[str]): The paths to look for.
+
+    Returns:
+        bool: True if all required Argyll binaries are found and aren't older
+            than :data:`MIN_ARGYLL_VERSION`, False otherwise.
+    """
+    cur_dir = find_argyll_bin_dir(paths)
+    if not cur_dir:
+        return False
+    if version := get_outdated_argyll_version(paths):
+        verbose_print(
+            f"Error: ArgyllCMS {version} in {cur_dir} is too old, DisplayCAL "
+            f"needs {MIN_ARGYLL_VERSION} or newer."
+        )
+        return False
 
     verbose_print("Argyll binary directory:", cur_dir, verbose_level=3)
     debug_print("[D] check_argyll_bin OK")
@@ -210,7 +296,7 @@ def set_missing_argyll_prompt(prompt: None | Callable[[], None]) -> None:
 
 
 def check_set_argyll_bin(paths: None | list[str] = None) -> bool:
-    """Check if Argyll binaries can be found, otherwise let the user choose.
+    """Check if usable Argyll binaries can be found, otherwise let the user choose.
 
     Args:
         paths (list[str]): The paths to look for.
@@ -223,7 +309,10 @@ def check_set_argyll_bin(paths: None | list[str] = None) -> bool:
         return False
     if not is_gui_thread(app):
         # Qt widgets can't be shown from another thread
-        print("Warning: ArgyllCMS not found, can't prompt outside the GUI thread.")
+        print(
+            "Warning: ArgyllCMS not found or too old, can't prompt outside the "
+            "GUI thread."
+        )
         return False
     prompt = _missing_argyll_prompt()
     if prompt is None:

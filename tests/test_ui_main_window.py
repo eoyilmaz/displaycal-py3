@@ -323,30 +323,6 @@ def test_profile_types_cover_config_valid_values():
     assert values == set(config.VALID_VALUES["profile.type"])
 
 
-def test_lut3d_format_items_double_digit_argyll_includes_madvr():
-    # Regression test for #847: "1.10.0" < "1.6" lexicographically, which
-    # wrongly hid madVR for Argyll releases with a double-digit component.
-    values = {value for value, _label in mw.lut3d_format_items("1.10.0")}
-    assert "madVR" in values
-
-
-def test_lut3d_format_items_old_argyll_excludes_madvr():
-    values = {value for value, _label in mw.lut3d_format_items("1.5.0")}
-    assert "madVR" not in values
-
-
-def test_lut3d_rendering_intent_items_double_digit_argyll_includes_lp():
-    # Regression test for #847: "1.10.0" < "1.8.3" lexicographically, which
-    # wrongly hid "lp" for Argyll releases with a double-digit component.
-    values = {value for value, _label in mw.lut3d_rendering_intent_items("1.10.0")}
-    assert "lp" in values
-
-
-def test_lut3d_rendering_intent_items_old_argyll_excludes_lp():
-    values = {value for value, _label in mw.lut3d_rendering_intent_items("1.5.0")}
-    assert "lp" not in values
-
-
 # --- window construction / wiring ------------------------------------------
 
 
@@ -744,12 +720,13 @@ def test_confirm_bpc_choice_skips_mark_when_cal_already_changed(window, monkeypa
 
 
 def test_colorimeter_correction_matrix_ctrl_hidden_when_ccxx_unsupported(window):
-    # The stub worker's default argyll_version ([0, 0, 0]) can't use CCXX.
+    window.worker.instruments = []
+    window.update_colorimeter_correction_matrix_ctrl()
     assert window.colorimeter_correction_matrix_ctrl.isVisibleTo(window) is False
 
 
 def test_colorimeter_correction_matrix_ctrl_shown_when_ccxx_supported(window):
-    window.worker.argyll_version = [1, 5, 0]
+    window.worker.argyll_version = [3, 5, 0]
     window.update_colorimeter_correction_matrix_ctrl()
     assert window.colorimeter_correction_matrix_ctrl.isVisibleTo(window) is True
 
@@ -2917,10 +2894,6 @@ def test_lut3d_gamut_mapping_radios_persist_use_b2a(window):
 
 
 def test_lut3d_format_madvr_forces_encoding_and_size(qapp, stub_worker):
-    # madVR is only offered in the format combo for Argyll 1.6+, and that
-    # combo's item set is fixed at window-construction time (mirrors wx's
-    # ``lut3d_setup_language``), so pin the version before constructing.
-    setcfg("argyll.version", "1.9.0")
     win = mw.MainWindow()
     try:
         values = win._lut3d_format_values
@@ -2958,7 +2931,6 @@ def test_lut3d_visibility_apply_cal_row_gated_by_advanced_options(window):
 
 
 def test_lut3d_visibility_hdr_display_only_for_smpte2084_madvr(qapp, stub_worker):
-    setcfg("argyll.version", "1.9.0")
     win = mw.MainWindow()
     try:
         values = win._lut3d_format_values
@@ -6908,8 +6880,6 @@ def test_show_advanced_options_keeps_ffp_row_hidden_for_ordinary_display(window)
 
 
 def test_show_advanced_options_gates_display_delay_override_rows(window):
-    setcfg("argyll.version", "1.9.2")
-
     setcfg("show_advanced_options", 0)
     window._update_advanced_options_visibility()
     assert window._delay_form.isRowVisible(window._override_delay_row_widget) is False
@@ -6919,14 +6889,6 @@ def test_show_advanced_options_gates_display_delay_override_rows(window):
     window._update_advanced_options_visibility()
     assert window._delay_form.isRowVisible(window._override_delay_row_widget) is True
     assert window._delay_form.isRowVisible(window._override_settle_row_widget) is True
-
-
-def test_show_advanced_options_hides_settle_override_for_old_argyll(window):
-    setcfg("argyll.version", "1.6.0")
-    setcfg("show_advanced_options", 1)
-    window._update_advanced_options_visibility()
-    assert window._delay_form.isRowVisible(window._override_delay_row_widget) is True
-    assert window._delay_form.isRowVisible(window._override_settle_row_widget) is False
 
 
 def test_update_controls_resyncs_advanced_options_menu_action(window):
@@ -10767,16 +10729,9 @@ def test_limited_range_output_levels_turn_video_lut_off_on_macos(
     assert getcfg("calibration.use_video_lut") == 1
 
 
-@pytest.mark.parametrize(
-    "argyll_version,lut_access,checked",
-    [([3, 3, 0], [False, False], True), ([1, 3, 2], [True, True], False)],
-)
-def test_do_not_use_video_lut_is_disabled_without_a_choice(
-    video_lut_window, argyll_version, lut_access, checked
-):
-    video_lut_window.worker.argyll_version = argyll_version
-    video_lut_window.worker.lut_access = lut_access
+def test_do_not_use_video_lut_is_disabled_without_a_choice(video_lut_window):
+    video_lut_window.worker.lut_access = [False, False]
     video_lut_window.update_use_video_lut()
     action = video_lut_window.do_not_use_video_lut_action
     assert not action.isEnabled()
-    assert action.isChecked() is checked
+    assert action.isChecked()

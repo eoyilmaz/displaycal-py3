@@ -171,7 +171,6 @@ from DisplayCAL import localization as lang
 from DisplayCAL import measurement_report as measurement_report_pipeline
 from DisplayCAL import profile_name as profile_name_mod
 from DisplayCAL.argyll import (
-    argyll_version_at_least,
     check_argyll_bin,
     check_set_argyll_bin,
     get_argyll_instrument_config,
@@ -1091,31 +1090,19 @@ def trc_selection_from_config(
     return 0, "", type_row
 
 
-def lut3d_format_items(argyll_version: str = "0.0.0") -> list[tuple[str, str]]:
-    """Return ``(config value, label)`` pairs for the 3D LUT file formats.
-
-    Mirrors ``LUT3DMixin.lut3d_setup_language``: madVR is only offered with
-    Argyll 1.6+.
-    """
+def lut3d_format_items() -> list[tuple[str, str]]:
+    """Return ``(config value, label)`` pairs for the 3D LUT file formats."""
     return [
         (fmt, lang.getstr(f"3dlut.format.{fmt}"))
         for fmt in config.VALID_VALUES["3dlut.format"]
-        if fmt != "madVR" or argyll_version_at_least(argyll_version, "1.6")
     ]
 
 
-def lut3d_rendering_intent_items(
-    argyll_version: str = "0.0.0",
-) -> list[tuple[str, str]]:
-    """Return ``(config value, label)`` pairs for the 3D LUT rendering intents.
-
-    Mirrors ``LUT3DMixin.lut3d_setup_language``: "Perceptual, LUT proof"
-    (``"lp"``) needs Argyll 1.8.3+.
-    """
+def lut3d_rendering_intent_items() -> list[tuple[str, str]]:
+    """Return ``(config value, label)`` pairs for the 3D LUT rendering intents."""
     return [
         (ri, lang.getstr(f"gamap.intents.{ri}"))
         for ri in config.VALID_VALUES["3dlut.rendering_intent"]
-        if ri != "lp" or argyll_version_at_least(argyll_version, "1.8.3")
     ]
 
 
@@ -2264,16 +2251,12 @@ class MainWindow(BaseWindow):
 
     def _update_do_not_use_video_lut_action(self) -> None:
         """Show the state that is in effect in the "Do not use..." menu item."""
-        supported = self.worker.argyll_version >= [1, 3, 3]
         has_lut_access = self.worker.has_lut_access()
         action = self.do_not_use_video_lut_action
         blocked = action.blockSignals(True)
-        action.setChecked(
-            supported
-            and (not has_lut_access or not getcfg("calibration.use_video_lut"))
-        )
+        action.setChecked(not has_lut_access or not getcfg("calibration.use_video_lut"))
         action.blockSignals(blocked)
-        action.setEnabled(supported and has_lut_access)
+        action.setEnabled(has_lut_access)
 
     def _do_not_use_video_lut_toggled(self, checked: bool) -> None:
         """Options > Advanced > "Do not use video card gamma table...".
@@ -3336,8 +3319,7 @@ class MainWindow(BaseWindow):
             self._override_delay_row_widget, show_advanced and not_untethered
         )
         self._delay_form.setRowVisible(
-            self._override_settle_row_widget,
-            show_advanced and not_untethered and getcfg("argyll.version") >= "1.7",
+            self._override_settle_row_widget, show_advanced and not_untethered
         )
 
         display_name = config.get_display_name(None, True)
@@ -4346,10 +4328,7 @@ class MainWindow(BaseWindow):
         form.addRow("", self._ambient_row_widget)
 
         # Black point correction (0-100 %), auto checkbox, and the
-        # rate sub-controls -- the latter permanently hidden, matching wx's
-        # own ``DEFAULTS["calibration.black_point_rate.enabled"]`` gate,
-        # which is hardcoded ``0`` there too (dead code in wx today, not
-        # just here; kept for byte-for-byte parity in case that ever flips).
+        # rate sub-controls -- the latter permanently hidden, as in wx.
         self.black_point_correction_auto_cb = QCheckBox(lang.getstr("auto"))
         self._value_checks["calibration.black_point_correction.auto"] = (
             self.black_point_correction_auto_cb
@@ -4385,7 +4364,6 @@ class MainWindow(BaseWindow):
         self.black_point_rate_floatctrl.valueChanged.connect(
             self._black_point_rate_floatctrl_changed
         )
-        # Dead per wx's DEFAULTS["calibration.black_point_rate.enabled"] gate.
         self.black_point_rate_label.setVisible(False)
         self.black_point_rate_ctrl.setVisible(False)
         self.black_point_rate_floatctrl.setVisible(False)
@@ -4834,16 +4812,14 @@ class MainWindow(BaseWindow):
         self._add_value_combo(
             self.lut3d_rendering_intent_ctrl,
             "3dlut.rendering_intent",
-            lut3d_rendering_intent_items(getcfg("argyll.version")),
+            lut3d_rendering_intent_items(),
         )
         form.addRow(lang.getstr("rendering_intent"), self.lut3d_rendering_intent_ctrl)
 
         # Format + (madVR-only) HDR display sub-mode.
         self.lut3d_format_ctrl = QComboBox()
-        format_items = lut3d_format_items(getcfg("argyll.version"))
-        #: ``lut3d_format_ctrl`` row index -> config value (built once, like
-        #: wx's ``lut3d_formats_ab``; the Argyll-version-gated item set
-        #: doesn't change during a session).
+        format_items = lut3d_format_items()
+        #: ``lut3d_format_ctrl`` row index -> config value
         self._lut3d_format_values = [value for value, _label in format_items]
         self.lut3d_format_ctrl.addItems([label for _value, label in format_items])
         self.lut3d_format_ctrl.currentIndexChanged.connect(
@@ -5622,10 +5598,7 @@ class MainWindow(BaseWindow):
         ``lut3d_update_encoding_controls``.
         """
         file_format = getcfg("3dlut.format")
-        argyll_version = getcfg("argyll.version")
-        input_codes, output_codes = lut3d_settings.lut3d_encoding_codes(
-            file_format, argyll_version
-        )
+        input_codes, output_codes = lut3d_settings.lut3d_encoding_codes(file_format)
         self._lut3d_encoding_input_values = input_codes
         self._lut3d_encoding_output_values = output_codes
 
@@ -5716,24 +5689,21 @@ class MainWindow(BaseWindow):
     def _apply_lut3d_visibility(self) -> None:
         """Show/hide 3D LUT tab rows for the current config.
 
-        Mirrors ``LUT3DMixin.lut3d_show_trc_controls`` /
-        ``lut3d_show_encoding_controls`` and ``MainFrame.lut3d_show_controls``, via
+        Mirrors ``LUT3DMixin.lut3d_show_trc_controls`` and
+        ``MainFrame.lut3d_show_controls``, via
         :func:`DisplayCAL.lut3d_settings.compute_trc_visibility`.
         """
-        argyll_version = getcfg("argyll.version")
         cc_is_custom = self.lut3d_content_colorspace_ctrl.currentIndex() == len(
             lut3d_settings.CONTENT_COLORSPACE_NAMES
         )
         v = lut3d_settings.compute_trc_visibility(
             trc=str(getcfg("3dlut.trc")),
             trc_format=getcfg("3dlut.format"),
-            argyll_version=argyll_version,
             show_advanced_options=bool(getcfg("show_advanced_options")),
             lut3d_create=bool(getcfg("3dlut.create")),
             hdr_maxmll=getcfg("3dlut.hdr_maxmll"),
             content_colorspace_is_custom=cc_is_custom,
         )
-        self.lut3d_trc_ctrl.setVisible(v.trc_row)
         self.lut3d_trc_gamma_label.setVisible(v.trc_gamma)
         self.lut3d_trc_gamma_ctrl.setVisible(v.trc_gamma)
         self.lut3d_trc_gamma_type_ctrl.setVisible(v.trc_gamma_type)
@@ -5769,12 +5739,6 @@ class MainWindow(BaseWindow):
         self._lut3d_form.setRowVisible(
             self._lut3d_gamut_mapping_row_widget, show_advanced
         )
-
-        encoding_visible = lut3d_settings.lut3d_encoding_controls_visible(
-            argyll_version
-        )
-        self._lut3d_form.setRowVisible(self.encoding_input_ctrl, encoding_visible)
-        self._lut3d_form.setRowVisible(self.encoding_output_ctrl, encoding_visible)
 
     # -- 3D LUT handlers ----------------------------------------------------
 
@@ -6244,11 +6208,9 @@ class MainWindow(BaseWindow):
     def measurement_mode_ctrl_handler(self, index: int) -> None:
         """Persist the selected measurement mode.
 
-        Mirrors wx's ``measurement_mode_ctrl_handler``, minus the old-Argyll
-        "projector/adaptive mode unavailable" fallback dialogs (those only
-        applied to Argyll versions far older than anything this Qt port
-        targets). The confirm-and-toggle-BPC prompt, a separate dialog, is
-        reproduced via :meth:`_confirm_black_point_correction_choice`.
+        Mirrors wx's ``measurement_mode_ctrl_handler``. The
+        confirm-and-toggle-BPC prompt, a separate dialog, is reproduced via
+        :meth:`_confirm_black_point_correction_choice`.
 
         Args:
             index (int): The newly selected combo index.

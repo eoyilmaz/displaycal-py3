@@ -238,9 +238,6 @@
 "active_matrix_display": |-
   액티브 매트릭스 디스플레이
 
-"adaptive_mode_unavailable": |-
-  적응 모드는 ArgyllCMS 1.1.0 RC3 또는 그 이상의 버전에서만 가능합니다.
-
 "add": |-
   추가...
 
@@ -340,6 +337,10 @@
 "argyll.dir.invalid": |-
   ArgyllCMS 실행파일을 찾을 수 없습니다!
   실행파일이 들어있는 디렉토리를 선택해 주세요 (“argyll-” 로 시작하거나 “-argyll”로 끝나는 디렉토리입니다.): %s
+
+"argyll.dir.outdated": |-
+  ArgyllCMS %s 버전입니다. %s 이상의 버전이 필요합니다.
+  다른 디렉토리를 선택해 주세요.
 
 "argyll.use_homebrew": |-
   Homebrew 설치 사용 (%s)
@@ -1249,6 +1250,9 @@
 
 "dialog.argyll.notfound.choice": |-
   DisplayCAL의 실행을 위해서는 이 컴퓨터에 ArgyllCMS 컬러 엔진이 설치되어 있어야 합니다. 자동으로 다운로드 하시겠습니까? 아니면 직접 수동으로 설치하시겠습니까?
+
+"dialog.argyll.outdated.choice": |-
+  이 컴퓨터에서 ArgyllCMS %s 버전을 찾았지만, %s에는 %s 이상의 버전이 필요합니다. 최신 버전을 자동으로 다운로드 하시겠습니까? 아니면 직접 찾아보시겠습니까?
 
 "dialog.cal_info": |-
   캘리브레이션 파일 “%s” 이 사용됩니다. 계속하시겠습니까?
@@ -3145,9 +3149,6 @@
 
 "projector": |-
   프로젝터
-
-"projector_mode_unavailable": |-
-  프로젝터 모드는 ArgyllCMS 1.1.0 Beta 또는 그 이상의 버전에서만 가능합니다.
 
 "quality.ultra.warning": |-
   Ultra 품질은 거의 사용하지 않아야 한다는 것을 증명할 때 빼고는 거의 사용되지 않아야 합니다 (긴 처리 시간!). 높은 품질 또는 중간 품질을 대신 선택할 수 있습니다.

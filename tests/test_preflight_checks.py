@@ -31,10 +31,7 @@ def _restore_config():
 class FakeWorker:
     """Minimal worker exposing what ``resolve_cal_choice_info`` touches."""
 
-    def __init__(self, argyll_version=None, lut_access=True):
-        self.argyll_version = (
-            argyll_version if argyll_version is not None else [3, 0, 0]
-        )
+    def __init__(self, lut_access=True):
         self._lut_access = lut_access
 
     def has_lut_access(self):
@@ -145,14 +142,6 @@ class TestResolveCalChoiceInfo:
         assert info.can_use_current_cal is False
         assert info.msg_key == "dialog.linear_cal_info"
         assert info.show_reset_checkbox is False
-
-    def test_old_argyll_version_disables_current_cal(self, monkeypatch):
-        monkeypatch.setattr(pfc.config, "is_uncalibratable_display", lambda: False)
-        setcfg("calibration.file", None)
-        info = pfc.resolve_cal_choice_info(
-            FakeWorker(argyll_version=[1, 0, 0], lut_access=True)
-        )
-        assert info.can_use_current_cal is False
 
     def test_existing_cal_file_uses_cal_info_message(
         self, monkeypatch, tmp_path, data_path

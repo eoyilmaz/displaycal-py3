@@ -173,7 +173,6 @@ class InstallProfileWindow(BaseWindow):
             layout.addWidget(self.load_by_os_check)
 
         scope_options = pi.resolve_install_scope_options(
-            argyll_version=self.worker.argyll_version,
             is_superuser_or_sudo=self._is_superuser_or_sudo(),
             windows_version=self._windows_version(),
             network_profiles_dir_exists=sys.platform == "darwin"

@@ -208,9 +208,7 @@ class GamapWindow(BaseWindow):
         self.setCentralWidget(central)
 
     def _populate_choices(self) -> None:
-        argyll_version = getcfg("argyll.version")
-
-        intents = gamap_settings.intent_items(argyll_version)
+        intents = gamap_settings.intent_items()
         for combo in (
             self.gamap_perceptual_intent_ctrl,
             self.gamap_saturation_intent_ctrl,
@@ -219,7 +217,7 @@ class GamapWindow(BaseWindow):
             for code in intents:
                 combo.addItem(lang.getstr(f"gamap.intents.{code}"), code)
 
-        viewconds = gamap_settings.viewcond_items(argyll_version)
+        viewconds = gamap_settings.viewcond_items()
         for combo in (self.gamap_src_viewcond_ctrl, self.gamap_out_viewcond_ctrl):
             combo.clear()
             combo.addItem(lang.getstr("none"), None)

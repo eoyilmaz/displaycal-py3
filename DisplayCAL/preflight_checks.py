@@ -194,10 +194,7 @@ def resolve_cal_choice_info(worker: Worker) -> CalChoiceInfo:
                 f"-{arg}" for arg in get_options_from_profile(profile)[0]
             ]
         cal = f"{filename}.cal" if os.path.isfile(filename + ".cal") else None
-    if worker.argyll_version < [1, 1, 0] or not worker.has_lut_access():
-        can_use_current_cal = False
-    else:
-        can_use_current_cal = True
+    can_use_current_cal = worker.has_lut_access()
     if cal:
         msg_key, icon = "dialog.cal_info", "information"
     elif can_use_current_cal:

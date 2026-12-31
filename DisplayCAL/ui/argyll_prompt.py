@@ -1,4 +1,4 @@
-"""Qt "ArgyllCMS not found" prompt.
+"""Qt "ArgyllCMS not found" prompt, also shown if the found version is too old.
 
 Qt port of :func:`DisplayCAL.argyll.set_argyll_bin`, the wx chooser that
 offers to download ArgyllCMS, browse for it or use the Homebrew or MacPorts
@@ -30,10 +30,12 @@ from qtpy.QtWidgets import (
 
 from DisplayCAL import localization as lang
 from DisplayCAL.argyll import (
+    MIN_ARGYLL_VERSION,
     check_argyll_bin,
     get_argyll_util,
     get_homebrew_argyll_bin,
     get_macports_argyll_bin,
+    get_outdated_argyll_version,
 )
 from DisplayCAL.argyll_names import ALTNAMES as ARGYLL_ALTNAMES
 from DisplayCAL.argyll_names import NAMES as ARGYLL_NAMES
@@ -58,14 +60,28 @@ class MissingArgyllDialog(QDialog):
     Args:
         parent (QWidget | None): The parent of the dialog.
         labels (list[str]): The choices, the first one is preselected.
+        outdated_version (None | str): The version of the found ArgyllCMS if
+            it's too old, None if there is none.
     """
 
-    def __init__(self, parent: QWidget | None, labels: list[str]) -> None:
+    def __init__(
+        self,
+        parent: QWidget | None,
+        labels: list[str],
+        outdated_version: None | str = None,
+    ) -> None:
         super().__init__(parent)
         self.setWindowTitle(APPNAME)
         icon = QLabel()
         icon.setPixmap(get_theme_pixmap(32, "dialog-warning"))
-        message = QLabel(lang.getstr("dialog.argyll.notfound.choice"))
+        if outdated_version:
+            text = lang.getstr(
+                "dialog.argyll.outdated.choice",
+                (outdated_version, APPNAME, MIN_ARGYLL_VERSION),
+            )
+        else:
+            text = lang.getstr("dialog.argyll.notfound.choice")
+        message = QLabel(text)
         message.setWordWrap(True)
         message.setMinimumWidth(400)
         self.choices_ctrl = QListWidget()
@@ -77,7 +93,9 @@ class MissingArgyllDialog(QDialog):
             + 2 * self.choices_ctrl.frameWidth()
             + 4
         )
-        self.choices_ctrl.itemDoubleClicked.connect(lambda _item: self.accept())
+        # Not a lambda: it would keep the dialog alive in a reference cycle, and
+        # PySide can crash if such a dialog is still around when Python exits
+        self.choices_ctrl.itemDoubleClicked.connect(self.accept)
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         buttons.button(QDialogButtonBox.Ok).setText(lang.getstr("ok"))
         buttons.button(QDialogButtonBox.Cancel).setText(lang.getstr("cancel"))
@@ -117,7 +135,9 @@ def ask_missing_argyll_action(parent: QWidget | None) -> None | str:
         choices.append((HOMEBREW, lang.getstr("argyll.use_homebrew", bin_dir), bin_dir))
     if bin_dir := get_macports_argyll_bin():
         choices.append((MACPORTS, lang.getstr("argyll.use_macports", bin_dir), bin_dir))
-    dialog = MissingArgyllDialog(parent, [label for _, label, _ in choices])
+    dialog = MissingArgyllDialog(
+        parent, [label for _, label, _ in choices], get_outdated_argyll_version()
+    )
     if dialog.exec_() != QDialog.Accepted:
         return None
     action, _label, bin_dir = choices[dialog.choices_ctrl.currentRow()]
@@ -132,7 +152,7 @@ def choose_argyll_bin_dir(parent: QWidget | None) -> bool:
 
     Qt port of the directory-picker half of
     :func:`DisplayCAL.argyll.set_argyll_bin`: an invalid choice shows the
-    missing executables and asks again.
+    missing executables, or the version if it's too old, and asks again.
 
     Args:
         parent (QWidget | None): The parent of the dialogs.
@@ -154,6 +174,11 @@ def choose_argyll_bin_dir(parent: QWidget | None) -> bool:
             setcfg("argyll.dir", path)
             writecfg()
             return True
+        if version := get_outdated_argyll_version([path]):
+            message = lang.getstr("argyll.dir.outdated", (version, MIN_ARGYLL_VERSION))
+            message_box.critical(parent, APPNAME, f"{path}\n\n{message}")
+            default_dir = path
+            continue
         missing = [
             f" {lang.getstr('or')} ".join(
                 altname + EXE_EXT

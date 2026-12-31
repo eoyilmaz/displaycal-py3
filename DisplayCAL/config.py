@@ -23,7 +23,12 @@ from DisplayCAL.argyll_names import INTENTS, OBSERVERS, VIDEO_ENCODINGS, VIEWCON
 if sys.platform == "win32":
     from DisplayCAL.defaultpaths import COMMON_PROGRAM_FILES
 elif sys.platform == "darwin":
-    from DisplayCAL.defaultpaths import LIBRARY, LIBRARY_HOME, PREFS, PREFS_HOME
+    from DisplayCAL.defaultpaths import (
+        LIBRARY,  # noqa: F401, used by other modules
+        LIBRARY_HOME,  # noqa: F401, used by other modules
+        PREFS,
+        PREFS_HOME,
+    )
 else:
     from DisplayCAL.defaultpaths import (
         XDG_CONFIG_DIR_DEFAULT,
@@ -338,19 +343,7 @@ def get_argyll_data_dir() -> str:
     Returns:
         str: The ArgyllCMS data dir.
     """
-    argyll_version = getcfg("argyll.version")
-    if isinstance(argyll_version, str):
-        argyll_version = list(map(int, argyll_version.split(".")))
-
-    argyll_data_dirname = "color" if argyll_version < [1, 5, 0] else "ArgyllCMS"
-
-    if sys.platform == "darwin" and argyll_version < [1, 5, 0]:
-        return os.path.join(
-            LIBRARY if is_superuser() else LIBRARY_HOME, argyll_data_dirname
-        )
-    return os.path.join(
-        COMMONAPPDATA[0] if is_superuser() else APPDATA, argyll_data_dirname
-    )
+    return os.path.join(COMMONAPPDATA[0] if is_superuser() else APPDATA, "ArgyllCMS")
 
 
 def get_display_name(
@@ -888,9 +881,7 @@ DEFAULTS = {
     "calibration.black_point_correction": 0.0,
     "calibration.black_point_correction.auto": 0,
     "calibration.black_point_correction_choice.show": 1,
-    "calibration.black_point_hack": 0,
     "calibration.black_point_rate": 4.0,
-    "calibration.black_point_rate.enabled": 0,
     "calibration.continue_next": 0,
     "calibration.file": "",
     "calibration.file.previous": None,
@@ -1624,9 +1615,7 @@ def get_total_patches(
         getcfg("tc_white_patches") if white_patches is None else white_patches
     )
     black_patches = (
-        getcfg("tc_black_patches")
-        if (black_patches is None and getcfg("argyll.version") >= "1.6")
-        else black_patches
+        getcfg("tc_black_patches") if black_patches is None else black_patches
     )
     single_channel_patches = (
         getcfg("tc_single_channel_patches")
@@ -1642,13 +1631,8 @@ def get_total_patches(
     )
     multi_steps = getcfg("tc_multi_steps") if multi_steps is None else multi_steps
     multi_bcc_steps = (
-        getcfg("tc_multi_bcc_steps")
-        if (multi_bcc_steps is None and getcfg("argyll.version") >= "1.6")
-        else multi_bcc_steps
+        getcfg("tc_multi_bcc_steps") if multi_bcc_steps is None else multi_bcc_steps
     )
-    if multi_bcc_steps is None:
-        # Argyll < 1.6 has no multi-BCC-step support.
-        multi_bcc_steps = 0
     fullspread_patches = (
         getcfg("tc_fullspread_patches")
         if fullspread_patches is None

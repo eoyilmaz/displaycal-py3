@@ -1236,6 +1236,8 @@ def test_prepare_dispcal_1(monkeypatch: pytest.MonkeyPatch):
             "-g2.2",
             "-f1.0",
             return_val[1][9],  # '-k0.0',
+            "-A4.0",
+            "-b",
             "/var/folders/8l/xy1__ym94nn35x86xyg56xq80000gn/T/DisplayCAL-2fdjtyql/",
         ]
         assert return_val[0] == get_argyll_util("dispcal")
@@ -1304,45 +1306,10 @@ def test_get_technology_strings_returns_dict(setup_argyll):
     assert isinstance(result, dict)
 
 
-def test_get_technology_strings_without_argyll_returns_from_argyll_17():
-    """Test get_technology_strings() returns a dictionary from argyll 1.7."""
-    get_argyll_latest_version.cache_clear()
-    worker = Worker()
-    worker.argyll_version = [0, 0, 0]
-
-    result = worker.get_technology_strings()
-    assert result == {
-        "c": "CRT",
-        "m": "Plasma",
-        "l": "LCD",
-        "1": "LCD CCFL",
-        "2": "LCD CCFL IPS",
-        "3": "LCD CCFL VPA",
-        "4": "LCD CCFL TFT",
-        "L": "LCD CCFL Wide Gamut",
-        "5": "LCD CCFL Wide Gamut IPS",
-        "6": "LCD CCFL Wide Gamut VPA",
-        "7": "LCD CCFL Wide Gamut TFT",
-        "e": "LCD White LED",
-        "8": "LCD White LED IPS",
-        "9": "LCD White LED VPA",
-        "d": "LCD White LED TFT",
-        "b": "LCD RGB LED",
-        "f": "LCD RGB LED IPS",
-        "g": "LCD RGB LED VPA",
-        "i": "LCD RGB LED TFT",
-        "h": "LCD RG Phosphor",
-        "j": "LCD RG Phosphor IPS",
-        "k": "LCD RG Phosphor VPA",
-        "n": "LCD RG Phosphor TFT",
-        "o": "LED OLED",
-        "a": "LED AMOLED",
-        "p": "DLP Projector",
-        "q": "DLP Projector RGB Filter Wheel",
-        "r": "DPL Projector RGBW Filter Wheel",
-        "s": "DLP Projector RGBCMY Filter Wheel",
-        "u": "Unknown",
-    }
+def test_get_technology_strings_without_argyll(monkeypatch):
+    """Test get_technology_strings() if ArgyllCMS isn't installed."""
+    monkeypatch.setattr("DisplayCAL.worker.get_argyll_util", lambda name: None)
+    assert Worker().get_technology_strings() == {}
 
 
 @pytest.mark.skipif(

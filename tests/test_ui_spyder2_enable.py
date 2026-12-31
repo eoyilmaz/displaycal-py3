@@ -49,7 +49,7 @@ def _init_config():
 @pytest.fixture
 def worker(qapp):
     w = Worker()
-    w.argyll_version = [1, 2, 0]
+    w.argyll_version = [3, 5, 0]
     w.instruments = ["Spyder2"]
     return w
 
@@ -77,15 +77,7 @@ def _record_threads(monkeypatch, module, name):
 
 
 class TestEnableSpyder2Dialog:
-    def test_needroot_forces_systemwide(self, qapp, worker):
-        worker.argyll_version = [1, 1, 0]
-        dialog = s2._EnableSpyder2Dialog(worker, None)
-        assert not dialog._install_user.isEnabled()
-        assert dialog._install_systemwide.isChecked()
-        assert dialog.asroot is True
-
-    def test_no_needroot_defaults_to_user(self, qapp, worker):
-        worker.argyll_version = [1, 2, 0]
+    def test_defaults_to_user(self, qapp, worker):
         dialog = s2._EnableSpyder2Dialog(worker, None)
         assert dialog._install_user.isEnabled()
         assert dialog._install_user.isChecked()
@@ -122,21 +114,6 @@ class TestEnableSpyder2:
         assert result is True
         assert seen["cmd"] == "/bin/spyd2en"
         assert seen["args"] == ["-v", "-Sl", "/tmp/installer.exe"]
-
-    def test_no_sl_when_argyll_below_1_2_0(self, qapp, worker, monkeypatch):
-        worker.argyll_version = [1, 1, 0]
-        monkeypatch.setattr(s2, "get_argyll_util", lambda name: "/bin/spyd2en")
-        seen = {}
-        monkeypatch.setattr(
-            Worker,
-            "exec_cmd",
-            lambda self, cmd, args, **k: seen.setdefault("args", list(args)) or True,
-        )
-        monkeypatch.setattr(
-            Worker, "spyder2_firmware_exists", lambda self, scope=None: True
-        )
-        s2._enable_spyder2(worker, None, True)
-        assert seen["args"] == ["-v"]
 
     def test_result_overridden_by_firmware_check_on_success(
         self, qapp, worker, monkeypatch

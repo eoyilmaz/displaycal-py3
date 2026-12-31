@@ -9,6 +9,8 @@ measurement instrument and take the actual readings, it is not bundled with the
 installer or any of the install methods described below and needs to be obtained
 separately.
 
+DisplayCAL needs ArgyllCMS 3.2.0 or newer, an older version is treated like a missing one.
+
 You don't have to grab it upfront though. The first time you launch DisplayCAL and it
 can't find a working ArgyllCMS installation, it will offer to either **download** a
 matching build for you automatically (from

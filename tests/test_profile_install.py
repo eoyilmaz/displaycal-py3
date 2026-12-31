@@ -62,7 +62,6 @@ class TestResolveInstallScopeOptions:
     def test_darwin_superuser_offers_user_and_local(self, monkeypatch):
         monkeypatch.setattr(sys, "platform", "darwin")
         options = pi.resolve_install_scope_options(
-            argyll_version=[1, 9, 0],
             is_superuser_or_sudo=True,
             windows_version=None,
             network_profiles_dir_exists=False,
@@ -72,7 +71,6 @@ class TestResolveInstallScopeOptions:
     def test_darwin_with_network_dir_offers_network_too(self, monkeypatch):
         monkeypatch.setattr(sys, "platform", "darwin")
         options = pi.resolve_install_scope_options(
-            argyll_version=[1, 9, 0],
             is_superuser_or_sudo=True,
             windows_version=None,
             network_profiles_dir_exists=True,
@@ -82,27 +80,24 @@ class TestResolveInstallScopeOptions:
     def test_no_privilege_offers_nothing(self, monkeypatch):
         monkeypatch.setattr(sys, "platform", "darwin")
         options = pi.resolve_install_scope_options(
-            argyll_version=[1, 9, 0],
             is_superuser_or_sudo=False,
             windows_version=None,
             network_profiles_dir_exists=False,
         )
         assert options == []
 
-    def test_old_argyll_on_linux_offers_nothing(self, monkeypatch):
+    def test_linux_superuser_offers_user_and_local(self, monkeypatch):
         monkeypatch.setattr(sys, "platform", "linux")
         options = pi.resolve_install_scope_options(
-            argyll_version=[1, 0, 0],
             is_superuser_or_sudo=True,
             windows_version=None,
             network_profiles_dir_exists=False,
         )
-        assert options == []
+        assert options == ["u", "l"]
 
     def test_windows_vista_and_later_offers_user_and_local(self, monkeypatch):
         monkeypatch.setattr(sys, "platform", "win32")
         options = pi.resolve_install_scope_options(
-            argyll_version=[1, 1, 2],
             is_superuser_or_sudo=False,
             windows_version=(6, 1),
             network_profiles_dir_exists=False,
@@ -112,7 +107,6 @@ class TestResolveInstallScopeOptions:
     def test_windows_pre_vista_offers_nothing(self, monkeypatch):
         monkeypatch.setattr(sys, "platform", "win32")
         options = pi.resolve_install_scope_options(
-            argyll_version=[1, 1, 2],
             is_superuser_or_sudo=False,
             windows_version=(5, 1),
             network_profiles_dir_exists=False,
@@ -121,7 +115,6 @@ class TestResolveInstallScopeOptions:
 
     def test_test_mode_forces_options(self):
         options = pi.resolve_install_scope_options(
-            argyll_version=[1, 0, 0],
             is_superuser_or_sudo=False,
             windows_version=None,
             network_profiles_dir_exists=False,

@@ -11,6 +11,7 @@ from unittest import mock
 import pytest
 
 from DisplayCAL import config
+from DisplayCAL import localization as lang
 from DisplayCAL.profile_loader import ProfileLoader
 from DisplayCAL.worker import Worker, reload_black_videoluts
 
@@ -455,3 +456,25 @@ def test_macos_watch_backs_off_after_repeated_non_convergence():
         config.setcfg("profile_loader.macos_reapply_watch_interval", 5)
         config.setcfg("profile_loader.macos_reapply_watch_unstable_threshold", 3)
         config.setcfg("profile_loader.macos_reapply_watch_backoff_seconds", 300)
+
+
+@pytest.mark.parametrize("version", ["3.1.0", None])
+def test_apply_profiles_reports_a_too_old_argyll(monkeypatch, version):
+    """Nothing is loaded with a too old ArgyllCMS, the user is told why."""
+    lang.init()
+    monkeypatch.setattr("DisplayCAL.worker.get_argyll_util", lambda name: "dispwin")
+    monkeypatch.setattr(
+        "DisplayCAL.argyll.get_outdated_argyll_version", lambda paths=None: version
+    )
+    monkeypatch.setattr("DisplayCAL.util_os.which", lambda *args, **kwargs: None)
+    pl = _profile_loader_stub()
+    pl._tray_active = False
+    with mock.patch("DisplayCAL.worker.Worker") as worker_cls:
+        worker_cls.return_value.displays = []
+        errors = pl.apply_profiles()
+    if version:
+        assert len(errors) == 1
+        assert version in errors[0]
+        assert "3.2.0" in errors[0]
+    else:
+        assert errors == []

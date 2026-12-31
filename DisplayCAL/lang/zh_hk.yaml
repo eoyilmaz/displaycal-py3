@@ -238,9 +238,6 @@
 "active_matrix_display": |-
   動態矩陣顯示
 
-"adaptive_mode_unavailable": |-
-  自動適應模式僅適用於 CMS 1.1.0 RC3 或更新版本。
-
 "add": |-
   加入...
 
@@ -340,6 +337,10 @@
 "argyll.dir.invalid": |-
   無法找到 ArgyllCMS 執行檔案!
   請選擇放置執行檔案的資料夾路徑 (可能前綴或後綴為 “argyll-” / “-argyll”): %s
+
+"argyll.dir.outdated": |-
+  這是 ArgyllCMS %s，但需要 %s 或更新的版本。
+  請選擇其他資料夾。
 
 "argyll.use_homebrew": |-
   使用 Homebrew 安裝 (%s)
@@ -1252,6 +1253,9 @@
 
 "dialog.argyll.notfound.choice": |-
   ArgyllCMS 是 DisplayCAL 正常運行所需要的彩色管理引擎，但似乎並沒有安裝在這部電腦。你是否需要自動下載或自行瀏覽以選取其位置？
+
+"dialog.argyll.outdated.choice": |-
+  在這部電腦找到了 ArgyllCMS %s，但 %s 需要 %s 或更新的版本。你是否需要自動下載目前的版本或自行瀏覽以選取其位置？
 
 "dialog.cal_info": |-
   將會使用校正檔案 “%s”。 你是否想繼續？
@@ -3173,9 +3177,6 @@
 
 "projector": |-
   投影機
-
-"projector_mode_unavailable": |-
-  只有 ArgyllCMS 1.1.0 Beta 或更新版本才可以使用投影模式。
 
 "quality.ultra.warning": |-
   超高品質應該幾乎不應使用，除非想證明它幾乎不應使用 (非常長的處理時間！)。或許選擇高品質或中等品質會比較好。

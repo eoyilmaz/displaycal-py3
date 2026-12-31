@@ -238,9 +238,6 @@
 "active_matrix_display": |-
   Affichage à matrice active
 
-"adaptive_mode_unavailable": |-
-  Le mode adaptatif n'est disponible qu’avec ArgyllCMS 1.1.0 RC3 ou ultérieur.
-
 "add": |-
   Ajouter…
 
@@ -340,6 +337,10 @@
 "argyll.dir.invalid": |-
   Exécutables d’ArgyllCMS introuvables.
   Veuillez sélectionner le répertoire contenant les fichiers exécutables (peut-être préfixé  « argyll- » ou suffixé « -argyll ») : %s
+
+"argyll.dir.outdated": |-
+  Il s’agit d’ArgyllCMS %s, mais la version %s ou une version plus récente est nécessaire.
+  Veuillez sélectionner un autre répertoire.
 
 "argyll.use_homebrew": |-
   Utiliser l’installation Homebrew (%s)
@@ -1252,6 +1253,9 @@
 
 "dialog.argyll.notfound.choice": |-
   ArgyllCMS, le moteur de couleurs est nécessaire pour faire tourner DisplayCAL, il ne semble pas être installé sur cet ordinateur. Voulez-vous le télécharger automatiquement ou le rechercher vous-même ?
+
+"dialog.argyll.outdated.choice": |-
+  ArgyllCMS %s a été trouvé sur cet ordinateur, mais %s nécessite la version %s ou une version plus récente. Voulez-vous télécharger automatiquement la version actuelle ou la rechercher vous-même ?
 
 "dialog.cal_info": |-
   Le fichier d’étalonnage « %s » sera utilisé. Voulez-vous continuer ?
@@ -3142,9 +3146,6 @@
 
 "projector": |-
   Projecteur
-
-"projector_mode_unavailable": |-
-  Le mode Projecteur n'est disponible qu’avec ArgyllCMS 1.1.0 Bêta ou ultérieur.
 
 "quality.ultra.warning": |-
   La qualité Ultra ne devrait pratiquement jamais être utilisée, excepté pour prouver qu’elle ne devrait pratiquement jamais être utilisée (durée de traitement longue). Préférez plutôt une qualité moyenne ou élevée.

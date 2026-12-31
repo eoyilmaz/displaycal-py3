@@ -65,7 +65,7 @@ def _enable_spyder2(worker: Worker, path: str | None, asroot: bool) -> bool | Ex
     """
     cmd = get_argyll_util("spyd2en")
     args = ["-v"]
-    if asroot and worker.argyll_version >= [1, 2, 0]:
+    if asroot:
         args.append("-Sl")
     if path:
         args.append(path)
@@ -153,12 +153,9 @@ class _EnableSpyder2Dialog(QDialog):
         label.setWordWrap(True)
         layout.addWidget(label)
 
-        needroot = worker.argyll_version < [1, 2, 0]
         self._install_user = QRadioButton(lang.getstr("install_user"))
-        self._install_user.setEnabled(not needroot)
-        self._install_user.setChecked(not needroot)
+        self._install_user.setChecked(True)
         self._install_systemwide = QRadioButton(lang.getstr("install_local_system"))
-        self._install_systemwide.setChecked(needroot)
         layout.addSpacing(8)
         layout.addWidget(self._install_user)
         layout.addWidget(self._install_systemwide)

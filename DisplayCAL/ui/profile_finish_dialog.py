@@ -266,7 +266,6 @@ class ProfileFinishDialog(QDialog):
             tuple(sys.getwindowsversion()) if sys.platform == "win32" else None
         )
         scope_options = pi.resolve_install_scope_options(
-            argyll_version=worker.argyll_version,
             is_superuser_or_sudo=is_superuser_or_sudo,
             windows_version=windows_version,
             network_profiles_dir_exists=(

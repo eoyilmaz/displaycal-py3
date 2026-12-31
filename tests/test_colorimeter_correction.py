@@ -378,7 +378,7 @@ class TestBuildUploadParams:
 class TestGetArgyllDataFiles:
     def test_returns_list_without_worker_state_for_empty_scope(self, monkeypatch):
         worker = MagicMock()
-        worker.argyll_version = [1, 2]
+        worker.argyll_version = [3, 5, 0]
         result = cc.get_argyll_data_files(worker, "", "*.ccmx")
         assert result == []
 
@@ -398,7 +398,7 @@ class TestGetArgyllDataFiles:
         # tell monkeypatch not to require that.
         monkeypatch.setattr(cfg, "LIBRARY_HOME", str(tmp_path), raising=False)
         worker = MagicMock()
-        worker.argyll_version = [1, 2]
+        worker.argyll_version = [3, 5, 0]
         result = cc.get_argyll_data_files(worker, "u", "*.ccmx", include_lastmod=True)
         assert len(result) == 1
         path, lastmod = result[0]

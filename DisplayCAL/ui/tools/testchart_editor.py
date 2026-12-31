@@ -399,7 +399,6 @@ class TestchartEditorWindow(BaseWindow):
         )
         self.worker = Worker()
         self.worker.set_argyll_version("targen")
-        self.argyll_version = self.worker.argyll_version
         self.cfg = cfg
         self._chart_selected_callback = chart_selected_callback
         self.ti1: CGATS | None = None
@@ -421,9 +420,8 @@ class TestchartEditorWindow(BaseWindow):
             "q": lang.getstr("tc.q"),
             "i": lang.getstr("tc.i"),
             "I": lang.getstr("tc.I"),
+            "Q": lang.getstr("tc.Q"),
         }
-        if self.argyll_version >= [1, 1, 0]:
-            self.tc_algos_ab["Q"] = lang.getstr("tc.Q")
         self.tc_algos_ba = swap_dict_keys_values(self.tc_algos_ab)
 
         self._build_ui()
@@ -464,11 +462,9 @@ class TestchartEditorWindow(BaseWindow):
         params.addLayout(single_cell, row, 3)
         row += 1
 
-        self.tc_black_patches: QSpinBox | None = None
-        if self.argyll_version >= [1, 6]:
-            self.tc_black_patches = self._spin(0, 9999)
-            params.addWidget(QLabel(lang.getstr("tc.black")), row, 0)
-            params.addWidget(self.tc_black_patches, row, 1)
+        self.tc_black_patches = self._spin(0, 9999)
+        params.addWidget(QLabel(lang.getstr("tc.black")), row, 0)
+        params.addWidget(self.tc_black_patches, row, 1)
         self.tc_gray_patches = self._spin(0, 256)
         params.addWidget(QLabel(lang.getstr("tc.gray")), row, 2)
         params.addWidget(self.tc_gray_patches, row, 3)
@@ -478,11 +474,9 @@ class TestchartEditorWindow(BaseWindow):
         params.addWidget(QLabel(lang.getstr("tc.multidim")), row, 0)
         multi_cell = QHBoxLayout()
         multi_cell.addWidget(self.tc_multi_steps)
-        self.tc_multi_bcc_cb: QCheckBox | None = None
-        if self.argyll_version >= [1, 6, 0]:
-            self.tc_multi_bcc_cb = QCheckBox(lang.getstr("centered"))
-            self.tc_multi_bcc_cb.toggled.connect(self._on_multi_bcc)
-            multi_cell.addWidget(self.tc_multi_bcc_cb)
+        self.tc_multi_bcc_cb = QCheckBox(lang.getstr("centered"))
+        self.tc_multi_bcc_cb.toggled.connect(self._on_multi_bcc)
+        multi_cell.addWidget(self.tc_multi_bcc_cb)
         self.tc_multi_patches = QLabel("")
         multi_cell.addWidget(self.tc_multi_patches)
         multi_cell.addStretch(1)
@@ -531,45 +525,39 @@ class TestchartEditorWindow(BaseWindow):
         params.addWidget(self.tc_gamma_floatctrl, row, 1)
         row += 1
 
-        self.tc_neutral_axis_emphasis_slider: QSlider | None = None
-        self.tc_neutral_axis_emphasis_intctrl: QSpinBox | None = None
-        if self.argyll_version >= [1, 3, 3]:
-            (
+        (
+            self.tc_neutral_axis_emphasis_slider,
+            self.tc_neutral_axis_emphasis_intctrl,
+        ) = self._slider_spin(0, 100, self._on_neutral_axis_emphasis)
+        params.addWidget(QLabel(lang.getstr("tc.neutral_axis_emphasis")), row, 0)
+        params.addLayout(
+            self._pair_layout(
                 self.tc_neutral_axis_emphasis_slider,
                 self.tc_neutral_axis_emphasis_intctrl,
-            ) = self._slider_spin(0, 100, self._on_neutral_axis_emphasis)
-            params.addWidget(QLabel(lang.getstr("tc.neutral_axis_emphasis")), row, 0)
-            params.addLayout(
-                self._pair_layout(
-                    self.tc_neutral_axis_emphasis_slider,
-                    self.tc_neutral_axis_emphasis_intctrl,
-                    "%",
-                ),
-                row,
-                1,
-                1,
-                3,
-            )
-            row += 1
+                "%",
+            ),
+            row,
+            1,
+            1,
+            3,
+        )
+        row += 1
 
-        self.tc_dark_emphasis_slider: QSlider | None = None
-        self.tc_dark_emphasis_intctrl: QSpinBox | None = None
-        if self.argyll_version >= [1, 6, 2]:
-            (
-                self.tc_dark_emphasis_slider,
-                self.tc_dark_emphasis_intctrl,
-            ) = self._slider_spin(0, 100, self._on_dark_emphasis)
-            params.addWidget(QLabel(lang.getstr("tc.dark_emphasis")), row, 0)
-            params.addLayout(
-                self._pair_layout(
-                    self.tc_dark_emphasis_slider, self.tc_dark_emphasis_intctrl, "%"
-                ),
-                row,
-                1,
-                1,
-                3,
-            )
-            row += 1
+        (
+            self.tc_dark_emphasis_slider,
+            self.tc_dark_emphasis_intctrl,
+        ) = self._slider_spin(0, 100, self._on_dark_emphasis)
+        params.addWidget(QLabel(lang.getstr("tc.dark_emphasis")), row, 0)
+        params.addLayout(
+            self._pair_layout(
+                self.tc_dark_emphasis_slider, self.tc_dark_emphasis_intctrl, "%"
+            ),
+            row,
+            1,
+            1,
+            3,
+        )
+        row += 1
 
         # Patch-count spinners share one plain handler (recount + persist).
         for spin in (
@@ -580,8 +568,7 @@ class TestchartEditorWindow(BaseWindow):
             self.tc_fullspread_patches,
         ):
             spin.valueChanged.connect(self._on_patch_count)
-        if self.tc_black_patches is not None:
-            self.tc_black_patches.valueChanged.connect(self._on_patch_count)
+        self.tc_black_patches.valueChanged.connect(self._on_patch_count)
 
         # Preconditioning profile + CIE-sphere filter.
         root.addLayout(self._build_precond_row())
@@ -952,8 +939,7 @@ class TestchartEditorWindow(BaseWindow):
                 )
             )
             self.tc_white_patches.setValue(getcfg("tc_white_patches"))
-            if self.tc_black_patches is not None:
-                self.tc_black_patches.setValue(getcfg("tc_black_patches"))
+            self.tc_black_patches.setValue(getcfg("tc_black_patches"))
             self.tc_single_channel_patches.setValue(getcfg("tc_single_channel_patches"))
             self.tc_gray_patches.setValue(getcfg("tc_gray_patches"))
             if getcfg("tc_multi_bcc_steps"):
@@ -962,20 +948,17 @@ class TestchartEditorWindow(BaseWindow):
             else:
                 setcfg("tc_multi_bcc", 0)
                 self.tc_multi_steps.setValue(getcfg("tc_multi_steps"))
-            if self.tc_multi_bcc_cb is not None:
-                self.tc_multi_bcc_cb.setChecked(bool(getcfg("tc_multi_bcc")))
+            self.tc_multi_bcc_cb.setChecked(bool(getcfg("tc_multi_bcc")))
             self.tc_fullspread_patches.setValue(getcfg("tc_fullspread_patches"))
             self.tc_angle_intctrl.setValue(int(getcfg("tc_angle") * 10000))
             self.tc_adaption_intctrl.setValue(int(getcfg("tc_adaption") * 100))
             self.tc_gamma_floatctrl.setValue(getcfg("tc_gamma"))
-            if self.tc_neutral_axis_emphasis_intctrl is not None:
-                self.tc_neutral_axis_emphasis_intctrl.setValue(
-                    int(getcfg("tc_neutral_axis_emphasis") * 100)
-                )
-            if self.tc_dark_emphasis_intctrl is not None:
-                self.tc_dark_emphasis_intctrl.setValue(
-                    int(getcfg("tc_dark_emphasis") * 100)
-                )
+            self.tc_neutral_axis_emphasis_intctrl.setValue(
+                int(getcfg("tc_neutral_axis_emphasis") * 100)
+            )
+            self.tc_dark_emphasis_intctrl.setValue(
+                int(getcfg("tc_dark_emphasis") * 100)
+            )
             self.view_3d_format_ctrl.setCurrentText(getcfg("3d.format"))
             self.tc_vrml_device.setChecked(bool(int(getcfg("tc_vrml_device"))))
             self.tc_vrml_device_colorspace_ctrl.setCurrentText(
@@ -1010,11 +993,10 @@ class TestchartEditorWindow(BaseWindow):
     def tc_save_cfg(self) -> None:
         """Persist the core control values to configuration."""
         setcfg("tc_white_patches", self.tc_white_patches.value())
-        if self.tc_black_patches is not None:
-            setcfg("tc_black_patches", self.tc_black_patches.value())
+        setcfg("tc_black_patches", self.tc_black_patches.value())
         setcfg("tc_single_channel_patches", self.tc_single_channel_patches.value())
         setcfg("tc_gray_patches", self.tc_gray_patches.value())
-        if self.tc_multi_bcc_cb is not None and self.tc_multi_bcc_cb.isChecked():
+        if self.tc_multi_bcc_cb.isChecked():
             setcfg("tc_multi_bcc", 1)
             setcfg("tc_multi_bcc_steps", self.tc_multi_steps.value())
             setcfg("tc_multi_steps", 0)
@@ -1028,13 +1010,11 @@ class TestchartEditorWindow(BaseWindow):
         setcfg("tc_angle", self.tc_angle_intctrl.value() / 10000.0)
         setcfg("tc_adaption", self.tc_adaption_intctrl.value() / 100.0)
         setcfg("tc_gamma", self.tc_gamma_floatctrl.value())
-        if self.tc_neutral_axis_emphasis_intctrl is not None:
-            setcfg(
-                "tc_neutral_axis_emphasis",
-                self.tc_neutral_axis_emphasis_intctrl.value() / 100.0,
-            )
-        if self.tc_dark_emphasis_intctrl is not None:
-            setcfg("tc_dark_emphasis", self.tc_dark_emphasis_intctrl.value() / 100.0)
+        setcfg(
+            "tc_neutral_axis_emphasis",
+            self.tc_neutral_axis_emphasis_intctrl.value() / 100.0,
+        )
+        setcfg("tc_dark_emphasis", self.tc_dark_emphasis_intctrl.value() / 100.0)
         setcfg("tc.saturation_sweeps", self.saturation_sweeps_intctrl.value())
         for component, spin in self.saturation_sweeps_custom_ctrls.items():
             setcfg(f"tc.saturation_sweeps.custom.{component}", spin.value())
@@ -1267,21 +1247,8 @@ class TestchartEditorWindow(BaseWindow):
         precond_enable = algo in ("I", "Q", "R", "t") or (
             algo == "" and self.tc_adaption_intctrl.value() > 0
         )
-        if self.tc_neutral_axis_emphasis_slider is not None:
-            self.tc_neutral_axis_emphasis_slider.setEnabled(
-                algo_enable and precond_enable
-            )
-            self.tc_neutral_axis_emphasis_intctrl.setEnabled(
-                algo_enable and precond_enable
-            )
-        if self.tc_dark_emphasis_slider is not None:
-            dark_enable = self.argyll_version >= [1, 6, 3] or (
-                precond_enable
-                and bool(int(getcfg("tc_precond")))
-                and bool(getcfg("tc_precond_profile"))
-            )
-            self.tc_dark_emphasis_slider.setEnabled(dark_enable)
-            self.tc_dark_emphasis_intctrl.setEnabled(dark_enable)
+        self.tc_neutral_axis_emphasis_slider.setEnabled(algo_enable and precond_enable)
+        self.tc_neutral_axis_emphasis_intctrl.setEnabled(algo_enable and precond_enable)
         self.tc_precond.setEnabled(bool(getcfg("tc_precond_profile")))
         self._update_add_precond_controls()
         self._update_sort_controls()
@@ -1374,11 +1341,7 @@ class TestchartEditorWindow(BaseWindow):
             gray_patches = 2
         if multi_steps is None:
             multi_steps = self.tc_multi_steps.value()
-        if (
-            multi_bcc_steps is None
-            and getcfg("tc_multi_bcc")
-            and self.argyll_version >= [1, 6]
-        ):
+        if multi_bcc_steps is None and getcfg("tc_multi_bcc"):
             multi_bcc_steps = self.tc_multi_steps.value()
         if fullspread_patches is None:
             fullspread_patches = self.tc_fullspread_patches.value()
@@ -1398,9 +1361,7 @@ class TestchartEditorWindow(BaseWindow):
         Returns:
             int: The black patch count after gray/multi adjustments.
         """
-        black_patches = (
-            self.tc_black_patches.value() if self.tc_black_patches is not None else 0
-        )
+        black_patches = self.tc_black_patches.value()
         single = self.tc_single_channel_patches.value()
         gray = self.tc_gray_patches.value()
         if gray == 0 and single > 0 and black_patches > 0:
@@ -2331,9 +2292,7 @@ class TestchartEditorWindow(BaseWindow):
         w = round(image.width() / scale)
         h = round(image.height() / scale)
         ext = os.path.splitext(chart)[1].lower()
-        if ext in (".tif", ".tiff") or (
-            self.worker.argyll_version >= [1, 4] and ext in (".jpeg", ".jpg")
-        ):
+        if ext in (".tif", ".tiff", ".jpeg", ".jpg"):
             imgpath = chart
         else:
             imgpath = os.path.join(cwd, "image.tif")
@@ -2444,13 +2403,7 @@ class TestchartEditorWindow(BaseWindow):
         if use_gamut:
             args = [f"-d{10 if is_source else 1}", "-O", gam]
         else:
-            args = ["-a"]
-            if self.worker.argyll_version >= [1, 4]:
-                args.append("-fT")
-            elif self.worker.argyll_version >= [1, 1]:
-                args.append("-t1")
-            else:
-                args.append("-e1")
+            args = ["-a", "-fT"]
         args.append(f"-i{intent}")
         if attempt == 0:
             args.append(imgpath)

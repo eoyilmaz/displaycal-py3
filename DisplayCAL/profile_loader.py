@@ -286,6 +286,7 @@ class ProfileLoader:
         Returns:
             None | list[str]: A list of errors if any, None otherwise.
         """
+        from DisplayCAL.argyll import MIN_ARGYLL_VERSION, get_outdated_argyll_version
         from DisplayCAL.util_os import dlopen, which
         from DisplayCAL.worker import Worker, get_argyll_util
 
@@ -329,6 +330,13 @@ class ProfileLoader:
                 self.monitors = []
                 if sys.platform == "win32" and worker.displays:
                     self._enumerate_monitors()
+                if version := get_outdated_argyll_version():
+                    # No displays were enumerated. Leave out the second line,
+                    # it's about choosing a folder.
+                    message = lang.getstr(
+                        "argyll.dir.outdated", (version, MIN_ARGYLL_VERSION)
+                    )
+                    errors.append(message.splitlines()[0])
         elif index is None:
             errors.append(lang.getstr("argyll.util.not_found", "dispwin"))
 

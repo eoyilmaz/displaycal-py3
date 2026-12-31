@@ -238,9 +238,6 @@
 "active_matrix_display": |-
   Aktiv-Matrix Anzeigegerät
 
-"adaptive_mode_unavailable": |-
-  Der adaptive Modus ist erst mit ArgyllCMS 1.1.0 RC3 oder neuer verfügbar.
-
 "add": |-
   Hinzufügen...
 
@@ -340,6 +337,10 @@
 "argyll.dir.invalid": |-
   ArgyllCMS-Programmdateien nicht gefunden!
   Bitte legen Sie das Verzeichnis fest, in dem sich die ausführbaren Dateien mit den folgenden möglichen Namen und eventuellem „argyll-“-Präfix oder „-argyll“-Suffix befinden: %s
+
+"argyll.dir.outdated": |-
+  Dies ist ArgyllCMS %s, benötigt wird aber Version %s oder neuer.
+  Bitte wählen Sie ein anderes Verzeichnis.
 
 "argyll.use_homebrew": |-
   Homebrew-Installation verwenden (%s)
@@ -1250,6 +1251,9 @@
 
 "dialog.argyll.notfound.choice": |-
   ArgyllCMS, das Farbmanagement-System, das benötigt wird, um DisplayCAL zu verwenden, scheint nicht auf diesem Computer installiert zu sein. Möchten Sie es automatisch herunterladen oder selbst danach suchen?
+
+"dialog.argyll.outdated.choice": |-
+  ArgyllCMS %s wurde auf diesem Computer gefunden, %s benötigt aber Version %s oder neuer. Möchten Sie die aktuelle Version automatisch herunterladen oder selbst danach suchen?
 
 "dialog.cal_info": |-
   Die Kalibrierungsdatei „%s“ wird verwendet. Wollen Sie fortfahren?
@@ -3146,9 +3150,6 @@
 
 "projector": |-
   Projektor
-
-"projector_mode_unavailable": |-
-  Der Projektor-Modus ist erst mit ArgyllCMS 1.1.0 Beta oder neuer verfügbar.
 
 "quality.ultra.warning": |-
   Ultra-Qualität sollte so gut wie nie benutzt werden, ausser um damit zu belegen, dass sie so gut wie nie benutzt werden sollte (sehr lange Verarbeitungszeit!). Verwenden Sie stattdessen hohe oder mittlere Qualität.

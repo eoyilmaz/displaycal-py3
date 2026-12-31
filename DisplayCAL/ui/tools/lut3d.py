@@ -861,10 +861,7 @@ class LUT3DWindow(BaseWindow):
         self.rendering_intents_ab = {}
         self.rendering_intents_ba = {}
         self.lut3d_rendering_intent_ctrl.clear()
-        intents = list(config.VALID_VALUES["3dlut.rendering_intent"])
-        if self.worker.argyll_version < [1, 8, 3] and "lp" in intents:
-            intents.remove("lp")
-        for i, ri in enumerate(intents):
+        for i, ri in enumerate(config.VALID_VALUES["3dlut.rendering_intent"]):
             self.lut3d_rendering_intent_ctrl.addItem(lang.getstr("gamap.intents." + ri))
             self.rendering_intents_ab[i] = ri
             self.rendering_intents_ba[ri] = i
@@ -872,15 +869,10 @@ class LUT3DWindow(BaseWindow):
         self.lut3d_formats_ab = {}
         self.lut3d_formats_ba = {}
         self.lut3d_format_ctrl.clear()
-        i = 0
-        for file_format in config.VALID_VALUES["3dlut.format"]:
-            if file_format != "madVR" or self.worker.argyll_version >= [1, 6]:
-                self.lut3d_format_ctrl.addItem(
-                    lang.getstr(f"3dlut.format.{file_format}")
-                )
-                self.lut3d_formats_ab[i] = file_format
-                self.lut3d_formats_ba[file_format] = i
-                i += 1
+        for i, file_format in enumerate(config.VALID_VALUES["3dlut.format"]):
+            self.lut3d_format_ctrl.addItem(lang.getstr(f"3dlut.format.{file_format}"))
+            self.lut3d_formats_ab[i] = file_format
+            self.lut3d_formats_ba[file_format] = i
 
         self.lut3d_hdr_display_ctrl.clear()
         self.lut3d_hdr_display_ctrl.addItems(
@@ -919,11 +911,7 @@ class LUT3DWindow(BaseWindow):
             encodings = ["n"] if file_format == "dcl" else list(VIDEO_ENCODINGS)
             DEFAULTS["3dlut.encoding.input"] = "n"
             DEFAULTS["3dlut.encoding.output"] = "n"
-        if (
-            self.worker.argyll_version >= [1, 7]
-            and self.worker.argyll_version != [1, 7, 0, "_beta"]
-            and file_format != "dcl"
-        ):
+        if file_format != "dcl":
             encodings.insert(2, "T")
         config.VALID_VALUES["3dlut.encoding.input"] = encodings
         config.VALID_VALUES["3dlut.encoding.output"] = [
@@ -1565,21 +1553,13 @@ class LUT3DWindow(BaseWindow):
         )
 
     def lut3d_show_encoding_controls(self, show: bool = True) -> None:
-        """Show the encoding combos subject to the Argyll version.
+        """Show/hide the encoding combos.
 
         Args:
             show (bool): Whether the encoding controls may be shown.
         """
-        show = show and (
-            (
-                self.worker.argyll_version >= [1, 7]
-                and self.worker.argyll_version != [1, 7, 0, "_beta"]
-            )
-            or self.worker.argyll_version >= [1, 6]
-        )
         self.encoding_input_label.setVisible(show)
         self.encoding_input_ctrl.setVisible(show)
-        show = show and self.worker.argyll_version >= [1, 6]
         self.encoding_output_label.setVisible(show)
         self.encoding_output_ctrl.setVisible(show)
 
@@ -1589,7 +1569,6 @@ class LUT3DWindow(BaseWindow):
         Args:
             show (bool): Whether the TRC controls may be shown.
         """
-        show = show and self.worker.argyll_version >= [1, 6]
         self.lut3d_trc_apply_ctrl.setVisible(show)
         self.lut3d_trc_ctrl.setVisible(show)
         trc = getcfg("3dlut.trc")

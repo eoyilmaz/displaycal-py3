@@ -481,22 +481,10 @@ def get_argyll_data_files(
         if "l" in scope:
             data_files += safe_glob(os.path.join(config.LIBRARY, "color", wildcard))
             data_files += safe_glob(os.path.join(config.LIBRARY, "ArgyllCMS", wildcard))
-            if [1, 9] <= worker.argyll_version <= [1, 9, 1]:
-                # Argyll CMS 1.9 and 1.9.1 use *nix locations due to a
-                # configuration problem
-                data_files += safe_glob(
-                    os.path.join("/usr/local/share", "ArgyllCMS", wildcard)
-                )
         if "u" in scope:
             data_files += safe_glob(
                 os.path.join(config.LIBRARY_HOME, "color", wildcard)
             )
-            if [1, 9] <= worker.argyll_version <= [1, 9, 1]:
-                # Argyll CMS 1.9 and 1.9.1 use *nix locations due to a
-                # configuration problem
-                data_files += safe_glob(
-                    os.path.join(config.HOME, ".local", "share", "ArgyllCMS", wildcard)
-                )
     if "u" in scope:
         data_files += safe_glob(os.path.join(config.APPDATA, "ArgyllCMS", wildcard))
 
@@ -1019,8 +1007,6 @@ def compute_measurement_modes(
         measurement_modes_ab = {instrument_type: ["c"]}
     instrument_features = worker.get_instrument_features(instrument_name)
     if instrument_name in ("Spyder4", "Spyder5") and worker.spyder4_cal_exists():
-        # Spyder4 Argyll CMS >= 1.3.6
-        # Spyder5 Argyll CMS >= 1.7.0
         # See http://www.argyllcms.com/doc/instruments.html#spyd4
         # for description of supported modes
         measurement_modes[instrument_type].extend(
@@ -1032,10 +1018,7 @@ def compute_measurement_modes(
                 lang.getstr("measurement_mode.lcd.ccfl.2"),
             ]
         )
-        if worker.argyll_version >= [1, 5, 0]:
-            measurement_modes_ab[instrument_type].extend(["f", "L", "e", "B", "x"])
-        else:
-            measurement_modes_ab[instrument_type].extend(["3", "4", "5", "6", "7"])
+        measurement_modes_ab[instrument_type].extend(["f", "L", "e", "B", "x"])
     elif instrument_name == "SpyderX":
         # Argyll SpyderX modes:
         # l General [Default,CB1] (LCD/CCFL)
@@ -1072,10 +1055,9 @@ def compute_measurement_modes(
         ]
         measurement_modes_ab[instrument_type] = ["l", "e", "b", "i", "h", "o", "m"]
     elif instrument_name in ("ColorHug", "ColorHug2"):
-        # Argyll CMS 1.3.6, spectro/colorhug.c, colorhug_disptypesel
+        # See spectro/colorhug.c, colorhug_disptypesel in the Argyll source
         # Note: projector mode (-yp) is not the same as ColorMunki
         # projector mode! (-p)
-        # ColorHug2 needs Argyll CMS 1.7
         measurement_modes[instrument_type].extend(
             [
                 lang.getstr("projector"),
@@ -1086,25 +1068,18 @@ def compute_measurement_modes(
             ]
         )
         measurement_modes_ab[instrument_type].extend(["p", "e", "F", "R", "auto"])
-    elif instrument_name == "DTP94" and worker.argyll_version >= [1, 5, 0]:
-        # Argyll CMS 1.5.x introduces new measurement mode
+    elif instrument_name == "DTP94":
         measurement_modes[instrument_type].extend(
             [lang.getstr("measurement_mode.generic")]
         )
         measurement_modes_ab[instrument_type].append("g")
     elif instrument_name == "ColorMunki Smile":
-        # Only supported in Argyll CMS 1.5.x and newer
         measurement_modes[instrument_type] = [
             lang.getstr("measurement_mode.lcd.ccfl"),
             lang.getstr("measurement_mode.lcd.white_led"),
         ]
         measurement_modes_ab[instrument_type] = ["f", "e"]
-    elif instrument_name == "Colorimtre HCFR" and worker.argyll_version >= [
-        1,
-        5,
-        0,
-    ]:
-        # Argyll CMS 1.5.x introduces new measurement mode
+    elif instrument_name == "Colorimtre HCFR":
         measurement_modes[instrument_type].extend([lang.getstr("measurement_mode.raw")])
         measurement_modes_ab[instrument_type].append("R")
     elif instrument_name == "K-10" or not instrument_features:
@@ -1119,12 +1094,7 @@ def compute_measurement_modes(
         and measurement_mode not in measurement_modes_ab[instrument_type]
     ):
         measurement_mode = "F"
-    if instrument_features.get("projector_mode") and worker.argyll_version >= [
-        1,
-        1,
-        0,
-    ]:
-        # Projector mode introduced in Argyll 1.1.0 Beta
+    if instrument_features.get("projector_mode"):
         measurement_modes[instrument_type].append(lang.getstr("projector"))
         measurement_modes_ab[instrument_type].append("p")
     if measurement_mode not in measurement_modes_ab[instrument_type]:
@@ -1132,16 +1102,7 @@ def compute_measurement_modes(
             measurement_mode = measurement_modes_ab[instrument_type][0]
         else:
             measurement_mode = config.DEFAULTS["measurement_mode"]
-    if instrument_features.get("adaptive_mode") and (
-        worker.argyll_version[0:3] > [1, 1, 0]
-        or (
-            worker.argyll_version[0:3] == [1, 1, 0]
-            and "Beta" not in worker.argyll_version_string
-            and "RC1" not in worker.argyll_version_string
-            and "RC2" not in worker.argyll_version_string
-        )
-    ):
-        # Adaptive mode introduced in Argyll 1.1.0 RC3
+    if instrument_features.get("adaptive_mode"):
         for key in iter(measurement_modes):
             instrument_modes = list(measurement_modes[key])
             for i, mode in reversed(

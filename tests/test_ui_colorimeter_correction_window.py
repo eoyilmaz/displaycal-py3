@@ -133,20 +133,12 @@ def stub_worker(monkeypatch):
     # every window construction. The real implementation shells out to
     # `ccxxmake -?` with a 30s timeout, which reliably eats the full 30s on
     # CI (same "no real hardware" cause as above) instead of returning fast.
-    # Set a realistic modern version via the string parser (no subprocess)
-    # rather than a bare no-op: TestBuildCorrectionEndToEnd's two tests run
-    # the real ccxxmake pipeline below, and modern ccxxmake (matching the
-    # 3.5.0 CI pins in .github/workflows/pytest.yml) has dropped the old
-    # "-T <tech>" flag in favor of "-t <dtech-id>", which is only selected
-    # when self.worker.argyll_version reads as >= [1, 7].
+    # Set a realistic version via the string parser (no subprocess) rather
+    # than a bare no-op.
     def fake_set_argyll_version(self, name, silent=False, cfg=False):
         self.set_argyll_version_from_string("3.5.0", cfg=cfg)
 
     monkeypatch.setattr(Worker, "set_argyll_version", fake_set_argyll_version)
-    # _build_correction() separately calls the module-level get_argyll_version()
-    # (not via self.worker), which shells out the same way. Stub it to the
-    # same version so both stay on the modern "-t" branch together.
-    monkeypatch.setattr(ccxx_window, "get_argyll_version", lambda *a, **k: [3, 5, 0])
 
 
 @pytest.fixture

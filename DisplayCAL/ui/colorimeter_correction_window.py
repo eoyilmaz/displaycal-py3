@@ -82,7 +82,6 @@ from qtpy.QtWidgets import (
 from DisplayCAL import argyll_instruments, colord, colormath
 from DisplayCAL import colorimeter_correction as ccxx_helpers
 from DisplayCAL import localization as lang
-from DisplayCAL.argyll import get_argyll_version
 from DisplayCAL.argyll_instruments import get_canonical_instrument_name
 from DisplayCAL.cgats import CGATS, CGATSError
 from DisplayCAL.config import DEFAULTS, get_argyll_data_dir, getcfg, setcfg
@@ -983,12 +982,8 @@ class CreateCorrectionWindow(BaseWindow):
         if display:
             args.extend(["-I", safe_str(display, "UTF-8")])
         technology_strings = self.worker.get_technology_strings()
-        ccxxmake_version = get_argyll_version("ccxxmake")
-        if ccxxmake_version >= [1, 7]:
-            technology_ids = {v: k for k, v in technology_strings.items()}
-            args.extend(["-t", technology_ids.get(tech, "u")])
-        else:
-            args.extend(["-T", safe_str(tech, "UTF-8")])
+        technology_ids = {v: k for k, v in technology_strings.items()}
+        args.extend(["-t", technology_ids.get(tech, "u")])
 
         cwd = self.worker.create_tempdir()
         ti3_names = ["reference.ti3"]

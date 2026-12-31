@@ -36,7 +36,7 @@ from DisplayCAL import (
 from DisplayCAL import (
     localization as lang,
 )
-from DisplayCAL.argyll import get_argyll_util, get_argyll_version
+from DisplayCAL.argyll import get_argyll_util
 from DisplayCAL.cgats import CGATS
 from DisplayCAL.colormath import (
     VidRGB_to_cLUT65,
@@ -614,18 +614,15 @@ class Xicclu(WorkerBase):
                 self.show_actual_if_clipped = True
             if use_cam_clipping:
                 args.append("-b")
-            if get_argyll_version("xicclu") >= [1, 6]:
-                # Add encoding parameters
-                # Note: Not adding -e -E can cause problems due to unitialized
-                # in_tvenc and out_tvenc variables in xicclu.c for Argyll 1.6.x
-                if not input_encoding:
-                    input_encoding = "n"
-                if not output_encoding:
-                    output_encoding = "n"
-                args += [
-                    "-e" + safe_str(input_encoding),
-                    "-E" + safe_str(output_encoding),
-                ]
+            # Add encoding parameters
+            if not input_encoding:
+                input_encoding = "n"
+            if not output_encoding:
+                output_encoding = "n"
+            args += [
+                "-e" + safe_str(input_encoding),
+                "-E" + safe_str(output_encoding),
+            ]
         args.append("-f" + direction)
         self.output_scale = 1.0
         if is_profile:

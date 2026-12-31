@@ -3,8 +3,8 @@
 wx implements this as ``GamapFrame`` (``display_cal.py``, ``xrc/gamap.xrc``): a
 small standalone window opened from ``MainFrame``'s Profiling tab (the
 ``gamap_btn``) that configures CIECAM02 gamut mapping and B2A ("perceptual" /
-"saturation" table) profile quality. This module holds the pure,
-Argyll-version-gated item lists and enable/disable predicates so both the wx
+"saturation" table) profile quality. This module holds the pure
+item lists and enable/disable predicates so both the wx
 window and the Qt :class:`~DisplayCAL.ui.gamap_window.GamapWindow` can share
 them, and so :class:`~DisplayCAL.ui.main_window.MainWindow` can compute the
 black-point-compensation checkbox's enabled state (``MainFrame.update_bpc``)
@@ -14,7 +14,6 @@ without reading gamut-mapping widget state directly.
 from __future__ import annotations
 
 from DisplayCAL import config
-from DisplayCAL.argyll import argyll_version_at_least
 from DisplayCAL.argyll_names import INTENTS, VIEWCONDS
 
 #: Profile types whose gamut can be usefully remapped. Mirrors wx's
@@ -33,46 +32,22 @@ CURVE_MATRIX_PROFILE_TYPES = ("s", "S")
 VIEWCONDS_OUT_NONDISPLAY = ("pp", "pe", "pc", "pcd", "ob", "cx")
 
 
-def viewcond_items(argyll_version: str) -> list[str]:
-    """Return the viewing-condition codes available for ``argyll_version``.
-
-    Mirrors ``GamapFrame.setup_language``'s ``VIEWCONDS`` loop (``pc`` needs
-    Argyll >= 1.1.1, ``tv`` needs Argyll >= 1.6).
-
-    Args:
-        argyll_version (str): ``getcfg("argyll.version")``.
+def viewcond_items() -> list[str]:
+    """Return the viewing-condition codes.
 
     Returns:
         list[str]: Viewing-condition codes, in wx's fixed display order.
     """
-    return [
-        v
-        for v in VIEWCONDS
-        if not (
-            (v == "pc" and not argyll_version_at_least(argyll_version, "1.1.1"))
-            or (v == "tv" and not argyll_version_at_least(argyll_version, "1.6"))
-        )
-    ]
+    return list(VIEWCONDS)
 
 
-def intent_items(argyll_version: str) -> list[str]:
-    """Return the rendering-intent codes available for ``argyll_version``.
-
-    Mirrors ``GamapFrame.setup_language``'s ``intents`` list (``pa`` needs
-    Argyll >= 1.3.3, ``lp`` needs Argyll >= 1.8.3).
-
-    Args:
-        argyll_version (str): ``getcfg("argyll.version")``.
+def intent_items() -> list[str]:
+    """Return the rendering-intent codes.
 
     Returns:
         list[str]: Rendering-intent codes, in wx's fixed display order.
     """
-    items = list(INTENTS)
-    if not argyll_version_at_least(argyll_version, "1.3.3"):
-        items.remove("pa")
-    if not argyll_version_at_least(argyll_version, "1.8.3"):
-        items.remove("lp")
-    return items
+    return list(INTENTS)
 
 
 def default_intent_items() -> list[str]:

@@ -10,28 +10,8 @@ from DisplayCAL import gamap_settings as gs
 # -- viewcond_items -----------------------------------------------------------
 
 
-def test_viewcond_items_old_argyll_excludes_pc_and_tv():
-    items = gs.viewcond_items("1.0.0")
-    assert "pc" not in items
-    assert "tv" not in items
-
-
-def test_viewcond_items_modern_argyll_includes_pc_and_tv():
-    items = gs.viewcond_items("1.9.2")
-    assert "pc" in items
-    assert "tv" in items
-
-
-def test_viewcond_items_double_digit_argyll_includes_pc_and_tv():
-    # Regression test for #847: "1.10.0" < "1.3.3" lexicographically, which
-    # wrongly hid "pc"/"tv" for Argyll releases with a double-digit component.
-    items = gs.viewcond_items("1.10.0")
-    assert "pc" in items
-    assert "tv" in items
-
-
 def test_viewcond_items_preserves_order():
-    items = gs.viewcond_items("1.9.2")
+    items = gs.viewcond_items()
     assert items == [
         "pp",
         "pe",
@@ -51,31 +31,10 @@ def test_viewcond_items_preserves_order():
 # -- intent_items -------------------------------------------------------------
 
 
-def test_intent_items_old_argyll_excludes_pa_and_lp():
-    items = gs.intent_items("1.0.0")
-    assert "pa" not in items
-    assert "lp" not in items
-
-
-def test_intent_items_modern_argyll_includes_pa_and_lp():
-    items = gs.intent_items("1.9.2")
+def test_intent_items_includes_pa_and_lp():
+    items = gs.intent_items()
     assert "pa" in items
     assert "lp" in items
-
-
-def test_intent_items_double_digit_argyll_includes_pa_and_lp():
-    # Regression test for #847: "1.10.0" < "1.8.3" lexicographically, which
-    # wrongly hid "pa"/"lp" for Argyll releases with a double-digit component.
-    items = gs.intent_items("1.10.0")
-    assert "pa" in items
-    assert "lp" in items
-
-
-def test_intent_items_partial_argyll_version():
-    # >= 1.3.3 (has "pa") but < 1.8.3 (no "lp" yet).
-    items = gs.intent_items("1.5.0")
-    assert "pa" in items
-    assert "lp" not in items
 
 
 # -- default_intent_items / b2a_hires_size_items ------------------------------

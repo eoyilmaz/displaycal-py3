@@ -78,7 +78,6 @@ def get_profile_load_on_login_label(os_cal: bool) -> str:
 
 def resolve_install_scope_options(
     *,
-    argyll_version: list[int],
     is_superuser_or_sudo: bool,
     windows_version: tuple[int, ...] | None,
     network_profiles_dir_exists: bool,
@@ -92,7 +91,6 @@ def resolve_install_scope_options(
     ``profile.install_scope`` to ``"u"`` without showing any radio buttons.
 
     Args:
-        argyll_version: ``Worker.argyll_version``.
         is_superuser_or_sudo: ``os.geteuid() == 0 or which("sudo")`` (ignored
             on win32, where elevation works differently).
         windows_version: ``sys.getwindowsversion()`` tuple, or ``None`` off
@@ -106,14 +104,12 @@ def resolve_install_scope_options(
         offered. ``"u"`` (current user) is always first when the list is
         non-empty.
     """
-    non_windows_dispwin_ok = sys.platform != "win32" and argyll_version >= [1, 1, 0]
     offer_non_user_scopes = (
-        ((sys.platform == "darwin" or non_windows_dispwin_ok) and is_superuser_or_sudo)
+        (sys.platform != "win32" and is_superuser_or_sudo)
         or (
             sys.platform == "win32"
             and windows_version is not None
             and windows_version >= (6,)
-            and argyll_version > [1, 1, 1]
         )
         or test_mode
     )

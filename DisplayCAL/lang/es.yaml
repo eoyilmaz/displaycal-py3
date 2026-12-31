@@ -158,8 +158,6 @@
   Perfil abstracto
 "active_matrix_display": |-
   Pantalla de matriz activa
-"adaptive_mode_unavailable": |-
-  El modo adaptivo esta solo disponible con ArgyllCMS 1.1.0 RC3 o reciente.
 "add": |-
   Añadir...
 "adjust_rolloff": |-
@@ -227,6 +225,9 @@
 "argyll.dir.invalid": |-
   Los ejecutables de ArgyllCMS no se han encontrado!
   Por favor seleccione el directorio que contiene los archivos ejecutables (quizá el prefijo o sufijo “argyll-” / “-argyll”): %s
+"argyll.dir.outdated": |-
+  Esta es la versión %s de ArgyllCMS, pero se necesita la versión %s o posterior.
+  Por favor seleccione otro directorio.
 "argyll.use_homebrew": |-
   Usar instalación de Homebrew (%s)
 "argyll.use_macports": |-
@@ -835,6 +836,8 @@
   Perfil de enlace de dispositivo
 "dialog.argyll.notfound.choice": |-
   ArgyllCMS, el motor de color necesario para ejecutar DisplayCAL, parece no estar instalado en este equipo. ¿Desea descargarlo automáticamente o buscarlo manualmente?
+"dialog.argyll.outdated.choice": |-
+  Se ha encontrado ArgyllCMS %s en este equipo, pero %s necesita la versión %s o posterior. ¿Desea descargar automáticamente la versión actual o buscarla manualmente?
 "dialog.cal_info": |-
   Se usará el archivo de calibración “%s”. ¿Desea continuar?
 "dialog.confirm_cancel": |-
@@ -2131,8 +2134,6 @@
   Televisión de proyección
 "projector": |-
   Proyector
-"projector_mode_unavailable": |-
-  El modo proyector esta solo disponible con ArgyllCMS 1.1.0 Beta o mas actual.
 "quality.ultra.warning": |-
   La calidad Ultra no deberia ser usada nunca, excepto para probar que no deberia ser nunca usada (tiempo muy largo de procesado!). Quizas deberia escoger calidad media o alta.
 "readme": |-

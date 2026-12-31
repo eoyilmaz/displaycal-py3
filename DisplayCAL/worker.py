@@ -2967,13 +2967,10 @@ class Worker(WorkerBase):
             # when updating)
             # The specbos 1201 (unlike 1211) doesn't support measurement
             # mode selection
-            if self.argyll_version >= [1, 5, 0]:
-                measurement_mode_map = instrument_features.get(
-                    "measurement_mode_map", {}
-                )
-                measurement_mode = measurement_mode_map.get(
-                    measurement_mode[0], measurement_mode
-                )
+            measurement_mode_map = instrument_features.get("measurement_mode_map", {})
+            measurement_mode = measurement_mode_map.get(
+                measurement_mode[0], measurement_mode
+            )
             args.append("-y" + measurement_mode[0])
         result = self.check_spyder2024_measurement_mode(args, instrument_name)
         if isinstance(result, Exception):
@@ -2981,46 +2978,22 @@ class Worker(WorkerBase):
         if (
             getcfg("measurement_mode.projector")
             and instrument_features.get("projector_mode")
-            and self.argyll_version >= [1, 1, 0]
             and not get_arg("-p", args)
         ):
-            # Projector mode, Argyll >= 1.1.0 Beta
+            # Projector mode
             args.append("-p")
-        if instrument_features.get("adaptive_mode"):
-            if getcfg("measurement_mode.adaptive"):
-                if (
-                    (
-                        self.argyll_version[0:3] > [1, 1, 0]
-                        or (
-                            self.argyll_version[0:3] == [1, 1, 0]
-                            and "Beta" not in self.argyll_version_string
-                            and "RC1" not in self.argyll_version_string
-                            and "RC2" not in self.argyll_version_string
-                        )
-                    )
-                    and self.argyll_version[0:3] < [1, 5, 0]
-                    and not get_arg("-V", args, True)
-                ):
-                    # Adaptive measurement mode, Argyll >= 1.1.0 RC3
-                    args.append("-V")
-            elif self.argyll_version[0:3] >= [1, 5, 0]:
-                # Disable adaptive measurement mode
-                args.append("-YA")
-        if (
-            instrument_name in ("Spyder4", "Spyder5")
-            and self.argyll_version == [1, 7, 0]
-            and measurement_mode in ("f", "e")
-            and not get_arg("-YR:", args)
+        if instrument_features.get("adaptive_mode") and not getcfg(
+            "measurement_mode.adaptive"
         ):
-            # Prevent 'Warning - Spyder: measuring refresh rate failed'
-            args.append("-YR:60")
+            # Disable adaptive measurement mode
+            args.append("-YA")
         non_argyll_prisma = (
             config.get_display_name() == "Prisma"
             and not DEFAULTS["patterngenerator.prisma.argyll"]
         )
         if display and not (get_arg("-dweb", args) or get_arg("-dmadvr", args)):
-            if (self.argyll_version <= [1, 0, 4] and not get_arg("-p", args)) or (
-                (self.argyll_version > [1, 0, 4] and not get_arg("-P", args))
+            if (
+                not get_arg("-P", args)
                 and f"-d{self.argyll_virtual_display}" not in args
             ):
                 if (
@@ -3144,7 +3117,6 @@ class Worker(WorkerBase):
                 getcfg("drift_compensation.blacklevel")
                 or getcfg("drift_compensation.whitelevel")
             )
-            and self.argyll_version >= [1, 3, 0]
             and not get_arg("-I", args)
         ):
             args.append("-I")
@@ -3171,7 +3143,6 @@ class Worker(WorkerBase):
                 )
             )
             and instrument_features.get("skip_sensor_cal")
-            and self.argyll_version >= [1, 1, 0]
             and not get_arg("-N", args, True)
             and not self.spotread_just_do_instrument_calibration
         ):
@@ -3188,7 +3159,6 @@ class Worker(WorkerBase):
         if (
             config.get_display_name() not in ("madVR", "Resolve", "Prisma")
             and getcfg("patterngenerator.use_video_levels")
-            and self.argyll_version >= [1, 6]
             and self.get_display() != self.argyll_virtual_display
         ):
             # For madVR and dummy display, -E is invalid
@@ -3650,8 +3620,7 @@ class Worker(WorkerBase):
         if not instrument_name:
             instrument_name = self.get_instrument_name()
         return (
-            self.argyll_version >= [1, 3, 0]
-            and bool(instrument_name)
+            bool(instrument_name)
             and not self.get_instrument_features(instrument_name).get("spectral")
             and (
                 not check_measurement_mode
@@ -4963,7 +4932,6 @@ END_DATA
             self.set_sessionlogfile(None, name, cwd)
 
             collink_version_string = get_argyll_version_string("collink")
-            collink_version = parse_argyll_version_string(collink_version_string)
             use_collink_bt1886 = trc_gamma and not hdr
 
             # The display profile may not reflect the measured black point.
@@ -5002,10 +4970,9 @@ END_DATA
             if apply_cal:
                 extract_cal_from_profile(profile_out, profile_out_cal_path)
 
-                if self.argyll_version < [1, 6] or use_xicclu:
-                    # Can't apply the calibration with old collink versions -
-                    # apply the calibration to the 'out' profile prior to
-                    # device linking instead
+                if use_xicclu:
+                    # Apply the calibration to the 'out' profile, as collink
+                    # isn't used for the device link
                     applycal = get_argyll_util("applycal")
                     if not applycal:
                         raise Error(lang.getstr("argyll.util.not_found", "applycal"))
@@ -5100,11 +5067,7 @@ END_DATA
 
             # Deal with applying TRC
             if trc_gamma:
-                if (
-                    use_collink_bt1886
-                    and not use_xicclu
-                    and (collink_version >= [1, 7] or not trc_output_offset)
-                ):
+                if use_collink_bt1886 and not use_xicclu:
                     # Make sure the profile has the expected Rec. 709 TRC
                     # for BT.1886
                     self.log(
@@ -5115,12 +5078,9 @@ END_DATA
                         if f"{channel}TRC" in profile_in.tags:
                             profile_in.tags[f"{channel}TRC"].set_trc(-709)
                 else:
-                    # For HDR or Argyll < 1.7 beta, alter profile TRC
-                    # Argyll CMS prior to 1.7 beta development code 2014-07-10
-                    # does not support output offset, alter the source profile
-                    # instead (note that accuracy is limited due to 16-bit
-                    # encoding used in ICC profile, collink 1.7 can use full
-                    # floating point processing and will be more precise)
+                    # For HDR, or if collink can't be used, alter the TRC of the
+                    # source profile (note that accuracy is limited due to
+                    # 16-bit encoding used in ICC profile)
                     self.blend_profile_blackpoint(
                         profile_in,
                         profile_out,
@@ -5301,29 +5261,22 @@ END_DATA
             if profile_abst:
                 profile_abst.write(os.path.join(cwd, "abstract.icc"))
                 args.extend(["-p", "abstract.icc"])
-            if self.argyll_version >= [1, 6]:
-                if file_format == "madVR":
-                    args.append("-3m")
-                elif file_format == "eeColor" and not TEST:
-                    args.append("-3e")
-                elif file_format == "cube" and collink_version >= [1, 7] and not TEST:
-                    args.append("-3c")
-                args.append(f"-e{input_encoding}")
-                args.append(f"-E{output_encoding}")
-                if collink_version >= [1, 7]:
-                    args.append("-b")  # Use RGB->RGB forced black point hack
-                if use_collink_bt1886 and trc_gamma_type in ("b", "B"):
-                    if collink_version >= [1, 7]:
-                        args.append(
-                            f"-I{trc_gamma_type}:{trc_output_offset}:{trc_gamma}"
-                        )
-                    elif not trc_output_offset:
-                        args.append(f"-I{trc_gamma_type}:{trc_gamma}")
-                if apply_cal:
-                    # Apply the calibration when building our device link
-                    # i.e. use collink -a parameter (apply calibration curves
-                    # to link output and append linear)
-                    args.extend(["-a", os.path.basename(profile_out_cal_path)])
+            if file_format == "madVR":
+                args.append("-3m")
+            elif file_format == "eeColor" and not TEST:
+                args.append("-3e")
+            elif file_format == "cube" and not TEST:
+                args.append("-3c")
+            args.append(f"-e{input_encoding}")
+            args.append(f"-E{output_encoding}")
+            args.append("-b")  # Use RGB->RGB forced black point hack
+            if use_collink_bt1886 and trc_gamma_type in ("b", "B"):
+                args.append(f"-I{trc_gamma_type}:{trc_output_offset}:{trc_gamma}")
+            if apply_cal:
+                # Apply the calibration when building our device link
+                # i.e. use collink -a parameter (apply calibration curves
+                # to link output and append linear)
+                args.extend(["-a", os.path.basename(profile_out_cal_path)])
             if extra_args:
                 args += extra_args
 
@@ -5721,19 +5674,9 @@ END_DATA
                 del A2B0
             else:
                 # Create device link (and 3D LUT, if applicable) using collink
-                is_argyll_lut_format = (
-                    self.argyll_version >= [1, 6]
-                    and (
-                        (
-                            (
-                                file_format == "eeColor"
-                                or (file_format == "cube" and collink_version >= [1, 7])
-                            )
-                            and not TEST
-                        )
-                        or file_format == "madVR"
-                    )
-                ) or file_format == "icc"
+                is_argyll_lut_format = file_format in ("madVR", "icc") or (
+                    file_format in ("eeColor", "cube") and not TEST
+                )
                 result = self.exec_cmd(
                     collink,
                     [*args, profile_in_basename, profile_out_basename, link_filename],
@@ -6089,8 +6032,6 @@ END_DATA
                     RGB_indexes.append(list(RGB_index))
 
         # Lookup RGB -> RGB values through devicelink profile using icclu
-        # (Using icclu instead of xicclu because xicclu in versions
-        # prior to Argyll CMS 1.6.0 could not deal with devicelink profiles)
         RGB_out = self.xicclu(
             link_filename, RGB_in, scale=scale, use_icclu=True, logfile=logfiles
         )
@@ -6299,8 +6240,6 @@ END_DATA
             if isinstance(result, Exception):
                 print(result)
             arg = None
-            DEFAULTS["calibration.black_point_hack"] = 0
-            DEFAULTS["calibration.black_point_rate.enabled"] = 0
             DEFAULTS["patterngenerator.prisma.argyll"] = 0
             n = -1
             self.display_rects = []
@@ -6327,32 +6266,17 @@ END_DATA
                         f"Argyll CMS {argyll_version_string}"
                     )
 
-                    if self.argyll_version > [1, 0, 4]:
-                        # Rate of blending from neutral to black point.
-                        DEFAULTS["calibration.black_point_rate.enabled"] = 1
-
-                    if (
-                        self.argyll_version >= [1, 7]
-                        and "Beta" not in self.argyll_version_string
-                    ):
-                        # Forced black point hack available
-                        # (Argyll CMS 1.7)
-                        DEFAULTS["calibration.black_point_hack"] = 1
-
                     # TODO: OBSERVERS should include 2012_2 and 2012_10 already.
-                    if self.argyll_version >= [1, 9, 4]:
-                        if self.argyll_version < [3, 4, 0]:
-                            # Add CIE 2012 observers
-                            valid_observers = natsort([*OBSERVERS, "2012_2", "2012_10"])
-                        else:
-                            # Add CIE 2015 observers (renamed from "2012_*" in
-                            # ArgyllCMS 3.4.0; migrate any stored "2012_*" values
-                            # so they don't silently fall back to the default
-                            # "1931_2" observer and produce wrong results).
-                            valid_observers = natsort([*OBSERVERS, "2015_2", "2015_10"])
-                            observer_rename = {"2012_2": "2015_2", "2012_10": "2015_10"}
+                    if self.argyll_version < [3, 4, 0]:
+                        # Add CIE 2012 observers
+                        valid_observers = natsort([*OBSERVERS, "2012_2", "2012_10"])
                     else:
-                        valid_observers = OBSERVERS
+                        # Add CIE 2015 observers (renamed from "2012_*" in
+                        # ArgyllCMS 3.4.0; migrate any stored "2012_*" values
+                        # so they don't silently fall back to the default
+                        # "1931_2" observer and produce wrong results).
+                        valid_observers = natsort([*OBSERVERS, "2015_2", "2015_10"])
+                        observer_rename = {"2012_2": "2015_2", "2012_10": "2015_10"}
                     for key in [
                         "{}",
                         "colorimeter_correction.{}",
@@ -6370,24 +6294,16 @@ END_DATA
                     arg = line[0]
                     value = line[-1].split(None, 1)[0]
                     if arg == "-d" and not value.startswith("n"):
-                        # Argyll 2.0.2 started listing -d madvr and -d dummy
-                        # instead of -dmadvr and -ddummy
+                        # Argyll lists -d madvr and -d dummy
                         # Use the non-space-delimited as the canonical form
                         arg += value
-                    if arg == "-A":
-                        # Rate of blending from neutral to black point.
-                        DEFAULTS["calibration.black_point_rate.enabled"] = 1
-                    elif arg in non_standard_display_args:
+                    if arg in non_standard_display_args:
                         displays.append(arg)
-                    elif arg == "-b" and not line[-1].startswith("bright"):
-                        # Forced black point hack available
-                        # (Argyll CMS 1.7b 2014-12-22)
-                        DEFAULTS["calibration.black_point_hack"] = 1
                     elif arg == "-dprisma[:host]":
                         DEFAULTS["patterngenerator.prisma.argyll"] = 1
                     elif arg in ("-dvirtual", "-ddummy"):
                         # Custom modified Argyll V2.0.2 (-dvirtual)
-                        # or Argyll >= 2.0.2 (-d dummy)
+                        # or Argyll (-d dummy)
                         self.argyll_virtual_display = arg[2:]
                         print("Argyll has virtual display support")
                 elif len(line) > 1 and line[1][0] == "=":
@@ -6616,18 +6532,16 @@ END_DATA
                     self.display_generic_names.append(
                         split_display_name(generic_display)
                     )
-                if self.argyll_version >= [1, 4, 0]:
-                    displays.append("Web @ localhost")
-                    self.display_edid.append({})
-                    self.display_manufacturers.append("")
-                    self.display_names.append("Web")
-                    self.display_generic_names.append("Web")
-                if self.argyll_version >= [1, 6, 0]:
-                    displays.append("madVR")
-                    self.display_edid.append({})
-                    self.display_manufacturers.append("")
-                    self.display_names.append("madVR")
-                    self.display_generic_names.append("madVR")
+                displays.append("Web @ localhost")
+                self.display_edid.append({})
+                self.display_manufacturers.append("")
+                self.display_names.append("Web")
+                self.display_generic_names.append("Web")
+                displays.append("madVR")
+                self.display_edid.append({})
+                self.display_manufacturers.append("")
+                self.display_names.append("madVR")
+                self.display_generic_names.append("madVR")
                 # Prisma (via DisplayCAL)
                 displays.append("Prisma")
                 self.display_edid.append({})
@@ -6661,12 +6575,10 @@ END_DATA
                 # IMPORTANT: Also make changes to display filtering in
                 # worker.Worker.has_separate_lut_access
                 displays = displays[:-3]
-                if self.argyll_version >= [1, 6, 0]:
-                    # Filter out madVR
-                    displays = displays[:-1]
-                if self.argyll_version >= [1, 4, 0]:
-                    # Filter out Web @ localhost
-                    displays = displays[:-1]
+                # Filter out madVR
+                displays = displays[:-1]
+                # Filter out Web @ localhost
+                displays = displays[:-1]
                 if check_lut_access:
                     dispwin = get_argyll_util("dispwin")
                     test_cal = get_data_path("test.cal")
@@ -6752,12 +6664,10 @@ END_DATA
                                 print(lang.getstr("failure"))
                 else:
                     lut_access.extend([None] * len(displays))
-                if self.argyll_version >= [1, 4, 0]:
-                    # Web @ localhost
-                    lut_access.append(False)
-                if self.argyll_version >= [1, 6, 0]:
-                    # madVR
-                    lut_access.append(True)
+                # Web @ localhost
+                lut_access.append(False)
+                # madVR
+                lut_access.append(True)
                 # Prisma (via DisplayCAL)
                 lut_access.append(False)
                 # Resolve
@@ -7433,10 +7343,8 @@ BEGIN_DATA
                         if not get_arg("-P", args):
                             # Setup patch size to match pattern config
                             args.insert(0, f"-P0.5,0.5,{math.sqrt(patternconfig[0]):f}")
-                        if not patternconfig[1] and self.argyll_version >= [1, 7]:
-                            # Setup black background if background level is zero.
-                            # Only do this for Argyll >= 1.7 to prevent messing
-                            # with pattern area when Argyll 1.6.x is used
+                        if not patternconfig[1]:
+                            # Setup black background if background level is zero
                             args.insert(0, "-F")
                     self.log("")
                 else:
@@ -7751,7 +7659,7 @@ BEGIN_DATA
         cmdline = [safe_str(arg, FS_ENC) for arg in cmdline]
         working_dir = working_dir if working_dir else None
         try:
-            if not self.measure_cmd and self.argyll_version >= [1, 2]:
+            if not self.measure_cmd:
                 # Argyll tools will no longer respond to keys
                 if DEBUG:
                     self.log("[D] Setting ARGYLL_NOT_INTERACTIVE 1")
@@ -7767,16 +7675,10 @@ BEGIN_DATA
             if self.measure_cmd:
                 if isinstance(self.measurement_sound, audio.DummySound):
                     self._init_sounds(dummy=False)
-                for name, version in (
-                    ("MIN_DISPLAY_UPDATE_DELAY_MS", [1, 5]),
-                    ("DISPLAY_SETTLE_TIME_MULT", [1, 7]),
-                ):
+                for name in ("MIN_DISPLAY_UPDATE_DELAY_MS", "DISPLAY_SETTLE_TIME_MULT"):
                     backup = os.getenv(f"ARGYLL_{name}_BACKUP")
                     value = None
-                    if (
-                        getcfg(f"measure.override_{name.lower()}")
-                        and self.argyll_version >= version
-                    ):
+                    if getcfg(f"measure.override_{name.lower()}"):
                         if backup is None:
                             # Backup current value if any
                             current = os.getenv(f"ARGYLL_{name}", "")
@@ -7920,11 +7822,7 @@ BEGIN_DATA
                     self.retcode = -1
                     break
                 if use_pty:
-                    if (
-                        self.argyll_version >= [1, 2]
-                        and USE_WPOPEN
-                        and os.environ.get("ARGYLL_NOT_INTERACTIVE")
-                    ):
+                    if USE_WPOPEN and os.environ.get("ARGYLL_NOT_INTERACTIVE"):
                         self.subprocess = WPopen(
                             cmdline,
                             stdin=sp.PIPE,
@@ -10163,47 +10061,11 @@ BEGIN_DATA
         Returns:
             dict: Mapping of technology strings to their descriptions.
         """
-        if self.argyll_version < [1, 7]:
-            # Argyll ccxxmake before V1.7 didn't have the ability to list
-            # dtechs with -??
-            # Argyll V1.7 had different keys (we still want to use those for
-            # V1.7) with some duplicates
-            # Use Argyll V1.7.1 mapping (which has no duplicate keys) for
-            # Argyll before V1.7
-            return {
-                "c": "CRT",
-                "m": "Plasma",
-                "l": "LCD",
-                "1": "LCD CCFL",
-                "2": "LCD CCFL IPS",
-                "3": "LCD CCFL VPA",
-                "4": "LCD CCFL TFT",
-                "L": "LCD CCFL Wide Gamut",
-                "5": "LCD CCFL Wide Gamut IPS",
-                "6": "LCD CCFL Wide Gamut VPA",
-                "7": "LCD CCFL Wide Gamut TFT",
-                "e": "LCD White LED",
-                "8": "LCD White LED IPS",
-                "9": "LCD White LED VPA",
-                "d": "LCD White LED TFT",
-                "b": "LCD RGB LED",
-                "f": "LCD RGB LED IPS",
-                "g": "LCD RGB LED VPA",
-                "i": "LCD RGB LED TFT",
-                "h": "LCD RG Phosphor",
-                "j": "LCD RG Phosphor IPS",
-                "k": "LCD RG Phosphor VPA",
-                "n": "LCD RG Phosphor TFT",
-                "o": "LED OLED",
-                "a": "LED AMOLED",
-                "p": "DLP Projector",
-                "q": "DLP Projector RGB Filter Wheel",
-                "r": "DPL Projector RGBW Filter Wheel",
-                "s": "DLP Projector RGBCMY Filter Wheel",
-                "u": "Unknown",
-            }
+        ccxxmake = get_argyll_util("ccxxmake")
+        if not ccxxmake:
+            return {}
         result = self.exec_cmd(
-            get_argyll_util("ccxxmake"),
+            ccxxmake,
             ["-??"],
             capture_output=True,
             skip_scripts=True,
@@ -10250,12 +10112,10 @@ BEGIN_DATA
         # IMPORTANT: Also make changes to display filtering in
         # worker.Worker.enumerate_displays_and_ports
         lut_access = self.lut_access[:-3]
-        if self.argyll_version >= [1, 6, 0]:
-            # Filter out madVR
-            lut_access = lut_access[:-1]
-        if self.argyll_version >= [1, 4, 0]:
-            # Filter out Web @ localhost
-            lut_access = lut_access[:-1]
+        # Filter out madVR
+        lut_access = lut_access[:-1]
+        # Filter out Web @ localhost
+        lut_access = lut_access[:-1]
         return len(self.displays) > 1 and False in lut_access and True in lut_access
 
     def import_colorimeter_corrections(self, cmd, args=None, asroot=False):
@@ -10562,7 +10422,6 @@ BEGIN_DATA
             and not getcfg("dry_run")
             and (
                 argyll_install is not True
-                or self.argyll_version < [1, 6]
                 or not os.getenv("ARGYLL_USE_COLORD")
                 or not dlopen("libcolordcompat.so")
             )
@@ -12033,9 +11892,7 @@ BEGIN_DATA
                     display_name,
                     self.log,
                 )
-                if getcfg("profile.type") == "x" and (
-                    self.argyll_version < [2, 1, 0] or "-aY" in args
-                ):
+                if getcfg("profile.type") == "x" and "-aY" in args:
                     # Swapped matrix - need to create it ourselves
                     # Start with sRGB
                     sRGB = profile.from_named_rgb_space("sRGB")
@@ -12210,7 +12067,7 @@ BEGIN_DATA
                     if is_regular_grid:
                         # Do not preserve output shaper curves in devicelink
                         collink_args.append("-no")
-                    if profile.colorSpace == b"RGB" and self.argyll_version >= [1, 7]:
+                    if profile.colorSpace == b"RGB":
                         # Use RGB->RGB forced black point hack
                         collink_args.append("-b")
                     if gamap_profile:
@@ -14080,14 +13937,10 @@ BEGIN_DATA
                                 "-A1.0",
                             ],
                         )
-                        if self.argyll_version >= [1, 1]:
-                            args.append("-G")
-                        if self.argyll_version >= [1, 3, 3]:
-                            args.append("-N0.5")
-                        if self.argyll_version >= [1, 6]:
-                            args.extend(["-B4", "-b0"])
-                        if self.argyll_version >= [1, 6, 2]:
-                            args.append("-V1.6")
+                        args.append("-G")
+                        args.append("-N0.5")
+                        args.extend(["-B4", "-b0"])
+                        args.append("-V1.6")
                         args.extend(["-c", basename + PROFILE_EXT, basename])
                         result = self.exec_cmd(cmd, args)
                         self.pauseable = True
@@ -14932,25 +14785,18 @@ BEGIN_DATA
                     args.append(
                         "-k{}".format(getcfg("calibration.black_point_correction"))
                     )
-                if (
-                    DEFAULTS["calibration.black_point_rate.enabled"]
-                    and float(getcfg("calibration.black_point_correction")) < 1
-                ):
+                if float(getcfg("calibration.black_point_correction")) < 1:
                     black_point_rate = getcfg("calibration.black_point_rate")
                     if black_point_rate:
                         args.append(f"-A{black_point_rate}")
             black_luminance = getcfg("calibration.black_luminance", False)
             if black_luminance:
                 args.append(f"-B{black_luminance:f}")
-            elif (
-                not (
-                    getcfg("calibration.black_point_correction.auto")
-                    or getcfg("calibration.black_point_correction")
-                )
-                and DEFAULTS["calibration.black_point_hack"]
+            elif not (
+                getcfg("calibration.black_point_correction.auto")
+                or getcfg("calibration.black_point_correction")
             ):
                 # Forced black point hack
-                # (Argyll CMS 1.7b 2014-12-22)
                 # Always use this if no black luminance or black point hue
                 # correction specified. The rationale is that a reasonably good
                 # quality digitally driven display should have no "dead zone"
@@ -14961,10 +14807,8 @@ BEGIN_DATA
             if verify:
                 if calibrate and isinstance(verify, int):
                     args.append(f"-e{verify}")  # Verify final computed curves
-                elif self.argyll_version >= [1, 6]:
-                    args.append("-z")  # Verify current curves
                 else:
-                    args.append("-E")  # Verify current curves
+                    args.append("-z")  # Verify current curves
         if getcfg("extra_args.dispcal").strip():
             args += parse_argument_string(getcfg("extra_args.dispcal"))
         if config.get_display_name() == "Resolve" or (
@@ -15222,10 +15066,7 @@ BEGIN_DATA
             return result, None
         if apply_calibration is not False:
             if (
-                self.argyll_version >= [1, 3, 3]
-                and (
-                    not self.has_lut_access() or not getcfg("calibration.use_video_lut")
-                )
+                (not self.has_lut_access() or not getcfg("calibration.use_video_lut"))
                 # Only use -K if we don't use -d n,m (Linux X11)
                 and len(get_arg("-d", args)[1].split(",")) == 1
             ):
@@ -15264,10 +15105,7 @@ BEGIN_DATA
         args = []
         args.append("-v")
         if getcfg("argyll.debug"):
-            if self.argyll_version >= [1, 3, 1]:
-                args.append("-D8")
-            else:
-                args.append("-E8")
+            args.append("-D8")
         args.append("-d" + self.get_display())
         if sys.platform != "darwin" or cal is False:
             # Mac OS X 10.7 Lion needs root privileges when clearing
@@ -15323,21 +15161,8 @@ BEGIN_DATA
                 )
             if install:
                 if getcfg("profile.install_scope") != "u" and (
-                    (
-                        (
-                            sys.platform == "darwin"
-                            or (
-                                sys.platform != "win32"
-                                and self.argyll_version >= [1, 1, 0]
-                            )
-                        )
-                        and (os.geteuid() == 0 or which("sudo"))
-                    )
-                    or (
-                        sys.platform == "win32"
-                        and sys.getwindowsversion() >= (6,)
-                        and self.argyll_version > [1, 1, 1]
-                    )
+                    (sys.platform != "win32" and (os.geteuid() == 0 or which("sudo")))
+                    or (sys.platform == "win32" and sys.getwindowsversion() >= (6,))
                 ):
                     # -S option is broken on Linux with current Argyll
                     # releases
@@ -15403,13 +15228,11 @@ BEGIN_DATA
         args.append("-v")
         args.append("-d3")
         args.append("-e{}".format(getcfg("tc_white_patches")))
-        if self.argyll_version >= [1, 6]:
-            args.append("-B{}".format(getcfg("tc_black_patches")))
+        args.append("-B{}".format(getcfg("tc_black_patches")))
         args.append("-s{}".format(getcfg("tc_single_channel_patches")))
         args.append("-g{}".format(getcfg("tc_gray_patches")))
         args.append("-m{}".format(getcfg("tc_multi_steps")))
-        if self.argyll_version >= [1, 6, 0]:
-            args.append("-b{}".format(getcfg("tc_multi_bcc_steps")))
+        args.append("-b{}".format(getcfg("tc_multi_bcc_steps")))
         tc_algo = getcfg("tc_algo")
         if getcfg("tc_fullspread_patches") > 0:
             args.append(f"-f{config.get_total_patches()}")
@@ -15419,10 +15242,8 @@ BEGIN_DATA
                 args.append("-a{}".format(getcfg("tc_angle")))
             if tc_algo == "":
                 args.append("-A{}".format(getcfg("tc_adaption")))
-            if self.argyll_version >= [1, 3, 3]:
-                args.append("-N{}".format(getcfg("tc_neutral_axis_emphasis")))
-            if self.argyll_version == [1, 1, "RC1"] or self.argyll_version >= [1, 1]:
-                args.append("-G")
+            args.append("-N{}".format(getcfg("tc_neutral_axis_emphasis")))
+            args.append("-G")
         else:
             args.append("-f0")
         if getcfg("tc_precond") and getcfg("tc_precond_profile"):
@@ -15437,12 +15258,8 @@ BEGIN_DATA
                     getcfg("tc_filter_rad"),
                 )
             )
-        if self.argyll_version >= [1, 6, 2] and (
-            "-c" in args or self.argyll_version >= [1, 6, 3]
-        ):
-            args.append("-V{}".format(1 + getcfg("tc_dark_emphasis") * 3))
-        if self.argyll_version == [1, 1, "RC2"] or self.argyll_version >= [1, 1]:
-            args.append("-p{}".format(getcfg("tc_gamma")))
+        args.append("-V{}".format(1 + getcfg("tc_dark_emphasis") * 3))
+        args.append("-p{}".format(getcfg("tc_gamma")))
         if getcfg("extra_args.targen").strip():
             # Disallow -d and -D as the testchart editor only supports
             # video RGB (-d3)
@@ -15812,20 +15629,15 @@ BEGIN_DATA
             None | Exception: None if successful, or an Exception if an error
                 occurs.
         """
-        result = None
-        if self.argyll_version[0:3] > [1, 1, 0] or (
-            self.argyll_version[0:3] == [1, 1, 0]
-            and "Beta" not in self.argyll_version_string
-        ):
-            cmd, args = (
-                get_argyll_util("dispwin"),
-                [f"-d{display_no}", "-s", outfilename],
-            )
-            result = self.exec_cmd(
-                cmd, args, capture_output=True, skip_scripts=True, silent=silent
-            )
-            if isinstance(result, Exception) and not isinstance(result, UnloggedInfo):
-                return result
+        cmd, args = (
+            get_argyll_util("dispwin"),
+            [f"-d{display_no}", "-s", outfilename],
+        )
+        result = self.exec_cmd(
+            cmd, args, capture_output=True, skip_scripts=True, silent=silent
+        )
+        if isinstance(result, Exception) and not isinstance(result, UnloggedInfo):
+            return result
         if not result:
             return Error(lang.getstr("calibration.load_error"))
         # Make sure there are 256 entries in the .cal file, otherwise dispwin
@@ -15982,34 +15794,20 @@ BEGIN_DATA
             if not scope or scope == "l":
                 paths.append(defaultpaths.LIBRARY)
         searchpaths = []
-        if self.argyll_version >= [1, 5, 0]:
-            if sys.platform != "darwin":
-                searchpaths.extend(
-                    os.path.join(dir_, "ArgyllCMS", name) for dir_ in paths
-                )
-            else:
-                paths2 = []
-                if not scope or scope == "u":
-                    paths2.append(defaultpaths.APPDATA)
-                if not scope or scope == "l":
-                    paths2.append(defaultpaths.LIBRARY)
-                if [1, 9] <= self.argyll_version <= [1, 9, 1]:
-                    # Argyll CMS 1.9 and 1.9.1 use *nix locations due to a
-                    # configuration problem
-                    paths2.extend(
-                        [
-                            os.path.join(defaultpaths.HOME, ".local", "share"),
-                            "/usr/local/share",
-                        ]
-                    )
-                searchpaths.extend(
-                    os.path.join(dir_, "ArgyllCMS", name) for dir_ in paths2
-                )
+        if sys.platform != "darwin":
+            searchpaths.extend(os.path.join(dir_, "ArgyllCMS", name) for dir_ in paths)
+        else:
+            paths2 = []
+            if not scope or scope == "u":
+                paths2.append(defaultpaths.APPDATA)
+            if not scope or scope == "l":
+                paths2.append(defaultpaths.LIBRARY)
+            searchpaths.extend(os.path.join(dir_, "ArgyllCMS", name) for dir_ in paths2)
         searchpaths.extend(os.path.join(dir_, "color", name) for dir_ in paths)
         return any(os.path.isfile(searchpath) for searchpath in searchpaths)
 
     def spyder2_firmware_exists(self, scope=None):
-        """Check if the Spyder 2 firmware file exists for the current Argyll version.
+        """Check if the Spyder 2 firmware file exists.
 
         Args:
             scope (None | str): Scope can be 'u' (user), 'l' (local system) or
@@ -16018,25 +15816,15 @@ BEGIN_DATA
         Returns:
             bool: True if the Spyder 2 firmware file exists, False otherwise.
         """
-        if self.argyll_version < [1, 2, 0]:
-            spyd2en = get_argyll_util("spyd2en")
-            if not spyd2en:
-                return False
-            return os.path.isfile(
-                os.path.join(os.path.dirname(spyd2en), "spyd2PLD.bin")
-            )
         return self.argyll_support_file_exists("spyd2PLD.bin", scope=scope)
 
     def spyder4_cal_exists(self):
-        """Check if Spyder4/5 calibration file exists for current Argyll version.
+        """Check if the Spyder4/5 calibration file exists.
 
         Returns:
             bool: True if the Spyder4/5 calibration file exists, False
                 otherwise.
         """
-        if self.argyll_version < [1, 3, 6]:
-            # We couldn't use it even if it exists
-            return False
         return self.argyll_support_file_exists("spyd4cal.bin")
 
     def _init_run_state(
@@ -17138,12 +16926,7 @@ BEGIN_DATA
             for v in idata:
                 print(" ".join(("{:3.4f}",) * len(v)).format(*v))
 
-        # lookup device->cie values through profile using (x)icclu
-        #
-        # Under older ArgyllCMS versions, we have to use DeviceLink profile with
-        # icclu, because older xicclu cannot handle devicelink
-        use_icclu = not (pcs or self.argyll_version >= [1, 6])
-
+        # lookup device->cie values through profile using xicclu
         input_encoding = None
         output_encoding = None
         if not pcs:
@@ -17168,14 +16951,6 @@ BEGIN_DATA
                 or output_encoding not in config.VALID_VALUES["3dlut.encoding.output"]
             ):
                 output_encoding = getcfg("3dlut.encoding.output")
-            if self.argyll_version < [1, 6] and not (
-                input_encoding == output_encoding == "n"
-            ):
-                # Fail if encoding is not n (data levels)
-                raise ValueError(
-                    "The used version of ArgyllCMS only"
-                    "supports full range RGB encoding."
-                )
 
         odata = self.xicclu(
             profile,
@@ -17184,7 +16959,6 @@ BEGIN_DATA
             function,
             pcs=pcs,
             scale=100,
-            use_icclu=use_icclu,
             input_encoding=input_encoding,
             output_encoding=output_encoding,
         )
@@ -18173,9 +17947,7 @@ BEGIN_DATA
             if config.get_display_name() in ("madVR", "Prisma") and colormanaged:
                 args.append("-V")
             if cal_path:
-                if self.argyll_version >= [1, 3, 3] and (
-                    not self.has_lut_access() or not getcfg("calibration.use_video_lut")
-                ):
+                if not self.has_lut_access() or not getcfg("calibration.use_video_lut"):
                     args.append("-K")
                 else:
                     args.append("-k")

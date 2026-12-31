@@ -96,7 +96,6 @@ def _visibility(**overrides):
     kwargs = dict(
         trc="customgamma",
         trc_format="cube",
-        argyll_version="1.9.0",
         show_advanced_options=False,
         lut3d_create=True,
         hdr_maxmll=10000.0,
@@ -104,21 +103,6 @@ def _visibility(**overrides):
     )
     kwargs.update(overrides)
     return l3d.compute_trc_visibility(**kwargs)
-
-
-def test_visibility_old_argyll_hides_everything():
-    v = _visibility(argyll_version="1.4.0")
-    assert v.trc_row is False
-    assert v.trc_gamma is False
-    assert v.black_output_offset is False
-
-
-def test_visibility_double_digit_argyll_shows_everything():
-    # Regression test for #847: "1.10.0" < "1.6" lexicographically, which
-    # wrongly hid the TRC row for Argyll releases with a double-digit
-    # component.
-    v = _visibility(argyll_version="1.10.0")
-    assert v.trc_row is True
 
 
 def test_visibility_custom_gamma_shown_without_advanced_options():
@@ -402,59 +386,30 @@ def test_format_side_effects_png_keeps_16bit():
 def test_lut3d_encoding_codes_madvr_output_is_t_only():
     # madVR always forces "t" input/output in practice (the format handler
     # sets it directly), but the combo's populated *code list* still gets
-    # "T" spliced in for modern Argyll like every non-"dcl" format (mirrors
+    # "T" spliced in like every non-"dcl" format (mirrors
     # wx's ``lut3d_setup_encoding_ctrl``, which doesn't special-case madVR
     # for this insertion even though it starts from a single-item list).
-    inputs, outputs = l3d.lut3d_encoding_codes("madVR", "1.9.0")
+    inputs, outputs = l3d.lut3d_encoding_codes("madVR")
     assert inputs == ["t", "T"]
     assert outputs == ["t"]
 
 
-def test_lut3d_encoding_codes_madvr_old_argyll_is_t_only():
-    inputs, outputs = l3d.lut3d_encoding_codes("madVR", "1.5.0")
-    assert inputs == ["t"]
-    assert outputs == ["t"]
-
-
 def test_lut3d_encoding_codes_dcl_is_n_only():
-    inputs, outputs = l3d.lut3d_encoding_codes("dcl", "1.9.0")
+    inputs, outputs = l3d.lut3d_encoding_codes("dcl")
     assert inputs == ["n"]
     assert outputs == ["n"]
 
 
-def test_lut3d_encoding_codes_inserts_clip_wtw_for_modern_argyll():
-    inputs, outputs = l3d.lut3d_encoding_codes("cube", "1.9.0")
+def test_lut3d_encoding_codes_inserts_clip_wtw():
+    inputs, outputs = l3d.lut3d_encoding_codes("cube")
     assert "T" in inputs
     assert "T" not in outputs  # collink doesn't support xvYCC output encoding.
 
 
-def test_lut3d_encoding_codes_omits_clip_wtw_for_old_argyll():
-    inputs, _outputs = l3d.lut3d_encoding_codes("cube", "1.5.0")
-    assert "T" not in inputs
-
-
-def test_lut3d_encoding_codes_inserts_clip_wtw_for_double_digit_argyll():
-    # Regression test for #847: "1.10.0" < "1.7" lexicographically, which
-    # wrongly omitted "T" for Argyll releases with a double-digit component.
-    inputs, _outputs = l3d.lut3d_encoding_codes("cube", "1.10.0")
-    assert "T" in inputs
-
-
 def test_lut3d_encoding_codes_output_excludes_x_and_bigx():
-    _inputs, outputs = l3d.lut3d_encoding_codes("cube", "1.9.0")
+    _inputs, outputs = l3d.lut3d_encoding_codes("cube")
     assert "x" not in outputs
     assert "X" not in outputs
-
-
-def test_lut3d_encoding_controls_visible_gated_on_argyll_1_6():
-    assert l3d.lut3d_encoding_controls_visible("1.6.0") is True
-    assert l3d.lut3d_encoding_controls_visible("1.9.0") is True
-    assert l3d.lut3d_encoding_controls_visible("1.5.0") is False
-
-
-def test_lut3d_encoding_controls_visible_double_digit_argyll():
-    # Regression test for #847: "1.10.0" < "1.6" lexicographically.
-    assert l3d.lut3d_encoding_controls_visible("1.10.0") is True
 
 
 def test_lut3d_bitdepth_controls_visible():

@@ -50,7 +50,6 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from DisplayCAL import colormath, config
-from DisplayCAL.argyll import argyll_version_at_least
 from DisplayCAL.argyll_cgats import cal_to_fake_profile
 from DisplayCAL.argyll_names import VIDEO_ENCODINGS
 from DisplayCAL.config import PROFILE_EXT, get_data_path
@@ -169,7 +168,6 @@ class Lut3dTrcVisibility:
     ``MainFrame``-embedded tab (see this module's docstring).
     """
 
-    trc_row: bool
     trc_gamma: bool
     trc_gamma_type: bool
     hdr_peak_luminance: bool
@@ -190,7 +188,6 @@ def compute_trc_visibility(
     *,
     trc: str,
     trc_format: str,
-    argyll_version: str,
     show_advanced_options: bool,
     lut3d_create: bool,
     hdr_maxmll: float,
@@ -202,7 +199,6 @@ def compute_trc_visibility(
         trc (str): Stored ``3dlut.trc`` value.
         trc_format (str): Stored ``3dlut.format`` value (only ``"madVR"``
             matters here, for the HDR-display row).
-        argyll_version (str): ``getcfg("argyll.version")``.
         show_advanced_options (bool): The Options-menu toggle.
         lut3d_create (bool): Stored ``3dlut.create`` value.
         hdr_maxmll (float): Stored ``3dlut.hdr_maxmll`` value (gates the
@@ -210,13 +206,12 @@ def compute_trc_visibility(
         content_colorspace_is_custom (bool): Whether the content-colorspace
             combo's selection is its trailing "custom" row.
     """
-    base_show = argyll_version_at_least(argyll_version, "1.6")
     smpte2084 = trc.startswith("smpte2084")
     smpte2084r = trc == "smpte2084.rolloffclip"
     hlg = trc == "hlg"
     hdr = smpte2084 or hlg
 
-    gamma_show = base_show and (trc == "customgamma" or show_advanced_options)
+    gamma_show = trc == "customgamma" or show_advanced_options
     showcc = (smpte2084r or hlg) and show_advanced_options
     hdr_maxmll_shown = gamma_show and smpte2084r
 
@@ -224,7 +219,6 @@ def compute_trc_visibility(
     trailing_show = trailing_pre and lut3d_create
 
     return Lut3dTrcVisibility(
-        trc_row=base_show,
         trc_gamma=gamma_show and not hdr,
         trc_gamma_type=trailing_show and not hdr,
         hdr_peak_luminance=smpte2084,
@@ -389,9 +383,7 @@ def lut3d_format_side_effects(
     return updates
 
 
-def lut3d_encoding_codes(
-    file_format: str, argyll_version: str
-) -> tuple[list[str], list[str]]:
+def lut3d_encoding_codes(file_format: str) -> tuple[list[str], list[str]]:
     """Return the ``(input codes, output codes)`` valid for ``file_format``.
 
     Mirrors ``LUT3DMixin.lut3d_setup_encoding_ctrl``.
@@ -400,27 +392,12 @@ def lut3d_encoding_codes(
         encodings = ["t"]
     else:
         encodings = ["n"] if file_format == "dcl" else list(VIDEO_ENCODINGS)
-    if (
-        argyll_version_at_least(argyll_version, "1.7")
-        and argyll_version != "1.7.0_beta"
-        and file_format != "dcl"
-    ):
-        # Argyll 1.7 beta 3 (2015-04-02) added clip WTW on input TV encoding.
+    if file_format != "dcl":
+        # Clip WTW on input TV encoding
         encodings.insert(2, "T")
     # collink: xvYCC output encoding is not supported.
     output_encodings = [e for e in encodings if e not in ("T", "x", "X")]
     return encodings, output_encodings
-
-
-def lut3d_encoding_controls_visible(argyll_version: str) -> bool:
-    """Return whether the encoding input/output rows should be shown.
-
-    Mirrors ``LUT3DMixin.lut3d_show_encoding_controls``, whose two-clause
-    Argyll-version check reduces to a plain ``>= "1.6"`` (the "exclude Argyll
-    1.7.0 beta 3" clause has no effect on the result: every version it would
-    exclude from the first OR-clause still satisfies the second).
-    """
-    return argyll_version_at_least(argyll_version, "1.6")
 
 
 def lut3d_bitdepth_controls_visible(file_format: str) -> tuple[bool, bool]:

@@ -112,7 +112,7 @@ def _measurement_mode_label(measurement_mode: str | None) -> str:
 
 
 class ProfileType(StrEnum):
-    """Profile type codes for modern Argyll (>= 1.1.0 RC4).
+    """Profile type codes.
 
     Matches the wx ordering in ``update_profile_type_ctrl_items``. Being a
     ``StrEnum`` means a member compares and serializes as its plain
@@ -422,17 +422,12 @@ def profile_name_placeholders() -> str:
         f"%ca\t{lang.getstr('calibration.ambient_viewcond_adjust')}",
         f"%cf\t{lang.getstr('calibration.black_output_offset')}",
         f"%ck\t{lang.getstr('calibration.black_point_correction')}",
+        f"%cA\t{lang.getstr('calibration.black_point_rate')}",
+        f"%cq\t{lang.getstr('calibration.speed')}",
+        f"%pq\t{lang.getstr('profile.quality')}",
+        f"%pt\t{lang.getstr('profile.type')}",
+        f"%tpa\t{lang.getstr('testchart.info')}",
     ]
-    if DEFAULTS["calibration.black_point_rate.enabled"]:
-        info.append(f"%cA\t{lang.getstr('calibration.black_point_rate')}")
-    info.extend(
-        [
-            f"%cq\t{lang.getstr('calibration.speed')}",
-            f"%pq\t{lang.getstr('profile.quality')}",
-            f"%pt\t{lang.getstr('profile.type')}",
-            f"%tpa\t{lang.getstr('testchart.info')}",
-        ]
-    )
     return "{}\n{}".format(lang.getstr("profile.name.placeholders"), "\n".join(info))
 
 

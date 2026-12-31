@@ -11,6 +11,11 @@ measurement instrument and take the actual readings, it is not bundled with any 
 the packages/installers or install methods described below and needs to be obtained
 separately.
 
+DisplayCAL needs ArgyllCMS 3.2.0 or newer, an older version is treated like a missing
+one. Some distros ship an older version (Ubuntu 24.04 has 3.1.0 and Debian 12 has
+2.3.1), in that case let DisplayCAL download the current one, the package of the distro
+can stay installed.
+
 You don't have to grab it upfront though. The first time you launch DisplayCAL and it
 can't find a working ArgyllCMS installation, it will offer to either **download** a
 matching build for you automatically (from

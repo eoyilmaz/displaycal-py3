@@ -34,7 +34,8 @@ UninstallDisplayName=%(AppName)s
 UninstallDisplayIcon={app}\%(AppName)s.exe
 AlwaysShowComponentsList=false
 ShowLanguageDialog=auto
-MinVersion=0,6.1.2600
+; Python 3.13 and Qt 6 don't support older versions
+MinVersion=10.0
 ;SignTool=sign.cmd
 ;SignedUninstaller=yes
 
@@ -49,7 +50,7 @@ Name: spanish; MessagesFile: ..\misc\InnoSetup\v5\Languages\Spanish.isl;
 Name: desktopicon; Description: {cm:CreateDesktopIcon}; GroupDescription: {cm:AdditionalIcons}; Flags: unchecked
 Name: quicklaunchicon; Description: {cm:CreateQuickLaunchIcon}; GroupDescription: {cm:AdditionalIcons}; Flags: unchecked
 Name: calibrationloadinghandledbydisplaycal; Description: {cm:CalibrationLoadingHandledByDisplayCAL}; Flags: exclusive; GroupDescription: {cm:CalibrationLoading};
-Name: calibrationloadinghandledbyos; Description: {cm:CalibrationLoadingHandledByOS}; Flags: exclusive unchecked; GroupDescription: {cm:CalibrationLoading}; MinVersion: 0,6.1.7600;
+Name: calibrationloadinghandledbyos; Description: {cm:CalibrationLoadingHandledByOS}; Flags: exclusive unchecked; GroupDescription: {cm:CalibrationLoading};
 
 [Files]
 Source: py2exe.%(Platform)s-py%(PythonVersion)s\%(AppName)s-%(AppVersion)s\*; DestDir: {app}; Flags: recursesubdirs replacesameversion; Excludes: \%(AppName)s.exe,\README.html;
@@ -72,16 +73,15 @@ Name: {commondesktop}\%(AppName)s; Filename: {app}\%(AppName)s.exe; Tasks: deskt
 Name: {userappdata}\Microsoft\Internet Explorer\Quick Launch\%(AppName)s; Filename: {app}\%(AppName)s.exe; Tasks: quicklaunchicon; IconFilename: {app}\%(AppName)s.exe
 Name: {group}\LICENSE; Filename: {app}\LICENSE.txt
 Name: {group}\README; Filename: {app}\README.html; Tasks: ; Languages:
-Name: "{commonstartup}\%(AppName)s Profile Loader"; Filename: {app}\%(AppName)s-apply-profiles.exe; OnlyBelowVersion: 0,6.0; Tasks: calibrationloadinghandledbydisplaycal;
 
 [Run]
 Filename: {app}\%(AppName)s.exe; Description: {cm:LaunchProgram,%(AppName)s}; Flags: nowait postinstall skipifsilent;
-MinVersion: 0,6.1.7600; Filename: {app}\%(AppName)s-apply-profiles.exe; Parameters: "--disable-calibration-management"; Flags: RunHidden RunAsCurrentUser; Description: {cm:CalibrationLoadingHandledByDisplayCAL}; Tasks: calibrationloadinghandledbydisplaycal;
-MinVersion: 0,6.0; Filename: schtasks.exe; parameters: "/Delete /TN ""%(AppName)s Profile Loader Launcher"" /F"; Flags: RunHidden RunAsCurrentUser;
-MinVersion: 0,6.0; Filename: schtasks.exe; parameters: "/Delete /TN ""%(AppName)s Profile Loader Launcher - Daily Restart"" /F"; Flags: RunHidden RunAsCurrentUser;
-MinVersion: 0,6.0; Filename: {app}\%(AppName)s-apply-profiles.exe; Parameters: "--setup-task"; Flags: RunHidden RunAsCurrentUser; Tasks: calibrationloadinghandledbydisplaycal;
+Filename: {app}\%(AppName)s-apply-profiles.exe; Parameters: "--disable-calibration-management"; Flags: RunHidden RunAsCurrentUser; Description: {cm:CalibrationLoadingHandledByDisplayCAL}; Tasks: calibrationloadinghandledbydisplaycal;
+Filename: schtasks.exe; parameters: "/Delete /TN ""%(AppName)s Profile Loader Launcher"" /F"; Flags: RunHidden RunAsCurrentUser;
+Filename: schtasks.exe; parameters: "/Delete /TN ""%(AppName)s Profile Loader Launcher - Daily Restart"" /F"; Flags: RunHidden RunAsCurrentUser;
+Filename: {app}\%(AppName)s-apply-profiles.exe; Parameters: "--setup-task"; Flags: RunHidden RunAsCurrentUser; Tasks: calibrationloadinghandledbydisplaycal;
 Filename: {app}\%(AppName)s-apply-profiles.exe; Flags: nowait runasoriginaluser; Tasks: calibrationloadinghandledbydisplaycal;
-MinVersion: 0,6.1.7600; Filename: {app}\%(AppName)s-apply-profiles.exe; Parameters: "--enable-calibration-management"; Flags: RunHidden RunAsCurrentUser; Description: {cm:CalibrationLoadingHandledByOS}; Tasks: calibrationloadinghandledbyos;
+Filename: {app}\%(AppName)s-apply-profiles.exe; Parameters: "--enable-calibration-management"; Flags: RunHidden RunAsCurrentUser; Description: {cm:CalibrationLoadingHandledByOS}; Tasks: calibrationloadinghandledbyos;
 
 [InstallDelete]
 Type: files; Name: "{commonstartup}\dispcalGUI Profile Loader.lnk"
@@ -108,8 +108,8 @@ Type: filesandordirs; Name: "{userprograms}\{groupname}"
 Type: filesandordirs; Name: "{commonprograms}\{groupname}"
 
 [UninstallRun]
-MinVersion: 0,6.0; Filename: schtasks.exe; parameters: "/Delete /TN ""%(AppName)s Profile Loader Launcher"" /F"; Flags: RunHidden RunAsCurrentUser;
-MinVersion: 0,6.0; Filename: schtasks.exe; parameters: "/Delete /TN ""%(AppName)s Profile Loader Launcher - Daily Restart"" /F"; Flags: RunHidden RunAsCurrentUser;
+Filename: schtasks.exe; parameters: "/Delete /TN ""%(AppName)s Profile Loader Launcher"" /F"; Flags: RunHidden RunAsCurrentUser;
+Filename: schtasks.exe; parameters: "/Delete /TN ""%(AppName)s Profile Loader Launcher - Daily Restart"" /F"; Flags: RunHidden RunAsCurrentUser;
 
 [Code]
 function Get_RunEntryShellExec_Message(Value: string): string;

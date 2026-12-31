@@ -14,19 +14,19 @@ import datetime
 from collections import UserString
 from typing import TYPE_CHECKING, Any
 
-from DisplayCAL import colormath
-from DisplayCAL.icc_profile.codecs import (
+from displaycal.color import colormath
+from displaycal.icc_profile.codecs import (
     dateTimeNumber,
     s15Fixed16Number,
     s15Fixed16Number_tohex,
 )
-from DisplayCAL.icc_profile.constants import FS_ENC
-from DisplayCAL.icc_profile.structures import AODict
+from displaycal.icc_profile.constants import FS_ENC
+from displaycal.icc_profile.structures import AODict
 
 if TYPE_CHECKING:
     from typing import Self
 
-    from DisplayCAL.icc_profile import ICCProfile
+    from displaycal.icc_profile import ICCProfile
 
 
 class ICCProfileTag:
@@ -582,8 +582,8 @@ class LazyLoadTagAODict(AODict):
         """
         # Deferred import: the tag registries and ICCProfileInvalidError only
         # exist once every tag type module has been wired up in
-        # DisplayCAL.icc_profile, which itself imports this module.
-        from DisplayCAL.icc_profile import (
+        # displaycal.icc_profile, which itself imports this module.
+        from displaycal.icc_profile import (
             TAG_SIGNATURE_TO_TAG,
             TYPE_SIGNATURE_TO_TYPE,
             ICCProfileInvalidError,

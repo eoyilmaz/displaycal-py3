@@ -1,7 +1,7 @@
-"""Tests for the interactive-adjustment parser ``DisplayCAL.ui.display_adjustment``.
+"""Tests for the interactive-adjustment parser ``displaycal.ui.display_adjustment``.
 
 ``parse_adjustment`` is the toolkit-neutral core lifted out of the wx
-``DisplayAdjustmentFrame.parse_txt`` (see ``DisplayCAL/ui/MAINFRAME_PORT_PLAN.md``,
+``DisplayAdjustmentFrame.parse_txt`` (see ``displaycal/ui/MAINFRAME_PORT_PLAN.md``,
 Stage 5, sub-slice 5c-i). It needs no display, so these run as plain unit tests
 against real ``dispcal`` interactive output captured from the wx frame's own test
 fixtures (``tests/test_wx_display_adjustment_frame.py``).
@@ -9,9 +9,9 @@ fixtures (``tests/test_wx_display_adjustment_frame.py``).
 
 import pytest
 
-from DisplayCAL import config
-from DisplayCAL import localization as lang
-from DisplayCAL.ui.display_adjustment import (
+from displaycal import config
+from displaycal import localization as lang
+from displaycal.ui.display_adjustment import (
     AdjustmentContext,
     parse_adjustment,
 )

@@ -1,7 +1,7 @@
 """Tests for the toolkit-neutral calibration/profile-file header-bar helpers.
 
 Covers the pure pieces of ``MainFrame.load_cal_handler`` extracted into
-``DisplayCAL/calibration_file.py``: the EDID/instrument auto-matching, the
+``displaycal/workflow/calibration_file.py``: the EDID/instrument auto-matching, the
 ICC-profile-load config defaults, and the session-archive import. No display
 or QApplication is needed.
 """
@@ -12,10 +12,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from DisplayCAL import calibration_file as cf
-from DisplayCAL import config
-from DisplayCAL import localization as lang
-from DisplayCAL.config import getcfg, setcfg
+from displaycal import config
+from displaycal import localization as lang
+from displaycal.config import getcfg, setcfg
+from displaycal.workflow import calibration_file as cf
 
 
 @pytest.fixture(autouse=True)
@@ -40,7 +40,7 @@ def test_apply_calibration_options_restores_xy_whitepoint():
 
 
 class FakeProfile:
-    """Minimal stand-in for :class:`~DisplayCAL.icc_profile.ICCProfile`."""
+    """Minimal stand-in for :class:`~displaycal.icc_profile.ICCProfile`."""
 
     def __init__(self, model_description="", meta=None):
         self._model_description = model_description

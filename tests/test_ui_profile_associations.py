@@ -1,6 +1,6 @@
 """Tests for the Qt profile-associations dialog (issue #888).
 
-Drives ``DisplayCAL.ui.tools.profile_associations.ProfileAssociationsDialog``
+Drives ``displaycal.ui.tools.profile_associations.ProfileAssociationsDialog``
 headless via the shared offscreen ``QApplication`` fixture, the same pattern
 as ``tests/test_ui_profile_finish_dialog.py``.
 
@@ -20,7 +20,7 @@ import threading
 
 import pytest
 
-from DisplayCAL import config
+from displaycal import config
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QT_API", "pyside6")
@@ -29,9 +29,9 @@ pytest.importorskip("qtpy")
 
 from qtpy.QtWidgets import QWidget  # noqa: E402
 
-from DisplayCAL.ui.tools import profile_associations as pa  # noqa: E402
-from DisplayCAL.ui.tools import profile_info  # noqa: E402
-from DisplayCAL.ui.tools.apply_profiles import QtProfileLoader  # noqa: E402
+from displaycal.ui.tools import profile_associations as pa  # noqa: E402
+from displaycal.ui.tools import profile_info  # noqa: E402
+from displaycal.ui.tools.apply_profiles import QtProfileLoader  # noqa: E402
 
 
 @pytest.fixture(scope="session")
@@ -264,7 +264,7 @@ class _FakeDevice:
 
 def _patch_associations(monkeypatch, advanced_color, sdr, ac, color_mode=None):
     """Patch the Advanced Color state and the registry association lists."""
-    from DisplayCAL.icc_profile.display_profile import windows as dp_windows
+    from displaycal.icc_profile.display_profile import windows as dp_windows
 
     monkeypatch.setattr(
         pa, "uses_advanced_color_associations", lambda gdi: advanced_color

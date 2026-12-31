@@ -1,7 +1,7 @@
 """Tests for the toolkit-neutral profile-finish (``colprof`` stage) helpers.
 
 Covers the pure pieces extracted from ``MainFrame.start_profile_worker`` /
-``profile_finish`` in ``DisplayCAL/profile_finish.py``. No display or
+``profile_finish`` in ``displaycal/workflow/profile_finish.py``. No display or
 QApplication is needed.
 """
 
@@ -9,9 +9,9 @@ import os
 
 import pytest
 
-from DisplayCAL import profile_finish as pf
-from DisplayCAL.config import PROFILE_EXT, getcfg, setcfg
-from DisplayCAL.icc_profile import GAMUT_VOLUME_SRGB, ICCProfileTag
+from displaycal.config import PROFILE_EXT, getcfg, setcfg
+from displaycal.icc_profile import GAMUT_VOLUME_SRGB, ICCProfileTag
+from displaycal.workflow import profile_finish as pf
 
 
 @pytest.fixture
@@ -49,7 +49,7 @@ class TestValidateBuiltProfile:
     def test_non_display_profile_raises_not_display_error(
         self, srgb_profile_path, monkeypatch
     ):
-        from DisplayCAL.icc_profile import ICCProfile as RealICCProfile
+        from displaycal.icc_profile import ICCProfile as RealICCProfile
 
         def fake_ctor(path):
             profile = RealICCProfile(path)
@@ -102,7 +102,7 @@ class TestSyncCalibrationFileConfig:
         setcfg("calibration.file", srgb_profile_path)
         calls = []
         monkeypatch.setattr(
-            "DisplayCAL.profile_finish.setcfg",
+            "displaycal.workflow.profile_finish.setcfg",
             lambda *a, **k: calls.append(a),
         )
         assert pf.sync_calibration_file_config(srgb_profile_path) is False

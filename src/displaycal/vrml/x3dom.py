@@ -16,17 +16,17 @@ import urllib.parse
 import urllib.request
 from typing import TYPE_CHECKING
 
-from DisplayCAL import colormath
-from DisplayCAL import localization as lang
-from DisplayCAL.config import get_data_path
-from DisplayCAL.defaultpaths import CACHE as CACHEPATH
-from DisplayCAL.meta import DOMAIN
-from DisplayCAL.options import DEBUG
-from DisplayCAL.util_io import GzipFileProper
-from DisplayCAL.util_str import StrList, create_replace_function
+from displaycal import localization as lang
+from displaycal.color import colormath
+from displaycal.config import get_data_path
+from displaycal.defaultpaths import CACHE as CACHEPATH
+from displaycal.meta import DOMAIN
+from displaycal.options import DEBUG
+from displaycal.utils.streams import GzipFileProper
+from displaycal.utils.strings import StrList, create_replace_function
 
 if TYPE_CHECKING:
-    from DisplayCAL.worker import Worker
+    from displaycal.worker import Worker
 
 
 class VRMLParseError(Exception):

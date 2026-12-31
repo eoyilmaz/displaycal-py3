@@ -22,19 +22,19 @@ from functools import cache
 from typing import overload
 
 # Local Imports
-from DisplayCAL import config, options
-from DisplayCAL.argyll_names import ALTNAMES as ARGYLL_ALTNAMES
-from DisplayCAL.argyll_names import NAMES as ARGYLL_NAMES
-from DisplayCAL.argyll_names import OPTIONAL as ARGYLL_OPTIONAL
-from DisplayCAL.config import (
+from displaycal import config, options
+from displaycal.argyll.names import ALTNAMES as ARGYLL_ALTNAMES
+from displaycal.argyll.names import NAMES as ARGYLL_NAMES
+from displaycal.argyll.names import OPTIONAL as ARGYLL_OPTIONAL
+from displaycal.config import (
     EXE_EXT,
     FS_ENC,
     get_data_path,
     getcfg,
 )
-from DisplayCAL.util_os import getenvu, safe_glob, which
-from DisplayCAL.util_qt import is_gui_thread, running_qt_application
-from DisplayCAL.util_str import make_filename_safe
+from displaycal.utils.os_util import getenvu, safe_glob, which
+from displaycal.utils.qt import is_gui_thread, running_qt_application
+from displaycal.utils.strings import make_filename_safe
 
 ARGYLL_UTILS = {}
 
@@ -316,7 +316,7 @@ def check_set_argyll_bin(paths: None | list[str] = None) -> bool:
         return False
     prompt = _missing_argyll_prompt()
     if prompt is None:
-        from DisplayCAL.ui.argyll_prompt import prompt_missing_argyll
+        from displaycal.ui.argyll_prompt import prompt_missing_argyll
 
         prompt = prompt_missing_argyll
     prompt()

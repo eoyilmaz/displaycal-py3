@@ -1,4 +1,4 @@
-"""Tests for DisplayCAL.ui.file_dialog."""
+"""Tests for displaycal.ui.file_dialog."""
 
 import ntpath
 import os
@@ -7,7 +7,7 @@ import pytest
 
 pytest.importorskip("qtpy")
 
-from DisplayCAL.ui import file_dialog  # noqa: E402
+from displaycal.ui import file_dialog  # noqa: E402
 
 
 @pytest.fixture

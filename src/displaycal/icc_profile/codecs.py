@@ -14,10 +14,10 @@ import struct
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
-from DisplayCAL import colormath
+from displaycal.color import colormath
 
 if TYPE_CHECKING:
-    from DisplayCAL.icc_profile.tags.video_card_gamma import (
+    from displaycal.icc_profile.tags.video_card_gamma import (
         VideoCardGammaFormulaType,
         VideoCardGammaTableType,
     )
@@ -346,7 +346,7 @@ def videoCardGamma(  # noqa: N802
     """
     # Deferred import: avoids a circular import with the tag classes, which
     # themselves live downstream of these codecs.
-    from DisplayCAL.icc_profile import (
+    from displaycal.icc_profile import (
         VideoCardGammaFormulaType,
         VideoCardGammaTableType,
     )

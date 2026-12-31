@@ -10,13 +10,13 @@ import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from DisplayCAL.defaultpaths import ICCPROFILES
-from DisplayCAL.icc_profile.constants import (
+from displaycal.defaultpaths import ICCPROFILES
+from displaycal.icc_profile.constants import (
     COLOR_PROFILE_SUBTYPE,
     COLOR_PROFILE_TYPE,
     WCS_PROFILE_MANAGEMENT_SCOPE,
 )
-from DisplayCAL.mscms_types import COLORPROFILESUBTYPE, COLORPROFILETYPE
+from displaycal.system.windows.mscms_types import COLORPROFILESUBTYPE, COLORPROFILETYPE
 
 if sys.platform == "win32":
     import winreg
@@ -27,9 +27,11 @@ if sys.platform == "win32":
     except ImportError:
         pass
 
-    from DisplayCAL import util_win
-    from DisplayCAL.mscms import WCSManagerProxy
-    from DisplayCAL.mscms_wrapper import display_color_profile_apis_available
+    from displaycal.system.windows import util as util_win
+    from displaycal.system.windows.mscms import WCSManagerProxy
+    from displaycal.system.windows.mscms_wrapper import (
+        display_color_profile_apis_available,
+    )
 
     # WCS only available under Vista and later
     mscms = None if sys.getwindowsversion() < (6,) else WCSManagerProxy()
@@ -37,7 +39,7 @@ if sys.platform == "win32":
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from DisplayCAL.icc_profile import ICCProfile
+    from displaycal.icc_profile import ICCProfile
 
 
 SRGB_PROFILE_NAME = "sRGB Color Space Profile.icm"
@@ -170,7 +172,7 @@ def _wcs_get_display_profile(
         None | str | ICCProfile: The display profile path as a string or
             an ICCProfile object, or None if no profile is found.
     """
-    from DisplayCAL.icc_profile import ICCProfile
+    from displaycal.icc_profile import ICCProfile
 
     prof = mscms.get_default_color_profile(
         scope, devicekey, profile_type, profile_subtype, profile_id
@@ -284,7 +286,7 @@ def _profile_from_filename(
         None | str | ICCProfile: The profile path or ICCProfile, None if
             filename is None.
     """
-    from DisplayCAL.icc_profile import ICCProfile
+    from displaycal.icc_profile import ICCProfile
 
     if not filename:
         return None
@@ -427,7 +429,7 @@ def get_display_profile_windows(
         None | str | ICCProfile: The display profile path as a string or
             an ICCProfile object, or None if no profile is found.
     """
-    from DisplayCAL.icc_profile import ICCProfile
+    from displaycal.icc_profile import ICCProfile
 
     profile = None
     if "win32api" not in sys.modules:

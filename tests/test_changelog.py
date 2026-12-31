@@ -1,4 +1,4 @@
-"""Tests for the Markdown changelog helpers (DisplayCAL/changelog.py)."""
+"""Tests for the Markdown changelog helpers (displaycal/utils/changelog.py)."""
 
 from pathlib import Path
 
@@ -6,7 +6,11 @@ import pytest
 
 from _native_build.appdata import strip_non_linux_sections
 from _native_build.templates import format_changelog
-from DisplayCAL.changelog import CHANGELOG_FILENAME, get_latest_entry, markdown_to_html
+from displaycal.utils.changelog import (
+    CHANGELOG_FILENAME,
+    get_latest_entry,
+    markdown_to_html,
+)
 
 CHANGELOG_PATH = Path(__file__).resolve().parent.parent / CHANGELOG_FILENAME
 

@@ -1,4 +1,4 @@
-"""Tests for the DisplayCAL.multiprocess module."""
+"""Tests for the displaycal.utils.multiprocess module."""
 
 from __future__ import annotations
 
@@ -16,8 +16,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from DisplayCAL import multiprocess
-from DisplayCAL.multiprocess import (
+from displaycal.utils import multiprocess
+from displaycal.utils.multiprocess import (
     MP_CONTEXT,
     NonDaemonicPool,
     WorkerProcessError,

@@ -8,7 +8,7 @@ the 3D LUT one) the profile-load-on-login checkbox(es) and install-scope
 radio buttons.
 
 Deliberately dropped versus wx, matching the intentional cuts already
-documented in :mod:`DisplayCAL.ui.profile_install_window`: the share-profile
+documented in :mod:`displaycal.ui.profile_install_window`: the share-profile
 button (dead code upstream, icc.opensuse.org has been down since #194) and
 the "show LUT" checkbox (toggles a curve-viewer window with no Qt port).
 """
@@ -35,18 +35,18 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
-from DisplayCAL import localization as lang
-from DisplayCAL import profile_install as pi
-from DisplayCAL.config import getcfg, setcfg
-from DisplayCAL.meta import NAME as APPNAME
-from DisplayCAL.ui.assets import get_theme_pixmap
-from DisplayCAL.util_os import is_superuser, which
+from displaycal import localization as lang
+from displaycal.config import getcfg, setcfg
+from displaycal.meta import NAME as APPNAME
+from displaycal.ui.assets import get_theme_pixmap
+from displaycal.utils.os_util import is_superuser, which
+from displaycal.workflow import profile_install as pi
 
 if sys.platform == "win32":
-    from DisplayCAL import util_win
+    from displaycal.system.windows import util as util_win
 
 if TYPE_CHECKING:
-    from DisplayCAL.worker import Worker
+    from displaycal.worker import Worker
 
 
 def _bold(label: QLabel) -> QLabel:

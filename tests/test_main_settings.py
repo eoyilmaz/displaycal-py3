@@ -1,15 +1,16 @@
-"""Tests for the toolkit-neutral ``DisplayCAL.main_settings`` module.
+"""Tests for the toolkit-neutral ``displaycal.workflow.main_settings`` module.
 
 These cover the ``option string -> config`` marshalling extracted from
-``display_cal.MainFrame`` (see ``DisplayCAL/ui/MAINFRAME_PORT_PLAN.md``,
-Stage 0). The functions only read/write :mod:`DisplayCAL.config`, so the tests
+``display_cal.MainFrame`` (see ``displaycal/ui/MAINFRAME_PORT_PLAN.md``,
+Stage 0). The functions only read/write :mod:`displaycal.config`, so the tests
 drive them purely through ``getcfg``/``setcfg`` without any GUI toolkit.
 """
 
 import pytest
 
-from DisplayCAL import config, main_settings
-from DisplayCAL.config import getcfg, setcfg
+from displaycal import config
+from displaycal.config import getcfg, setcfg
+from displaycal.workflow import main_settings
 
 
 @pytest.fixture(autouse=True)

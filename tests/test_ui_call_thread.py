@@ -1,4 +1,4 @@
-"""Headless tests for ``DisplayCAL.ui.call_thread``."""
+"""Headless tests for ``displaycal.ui.call_thread``."""
 
 import os
 import threading
@@ -14,7 +14,7 @@ pytest.importorskip("qtpy")
 
 from qtpy.QtCore import QCoreApplication, QEvent, Qt  # noqa: E402
 
-from DisplayCAL.ui.call_thread import CallThread  # noqa: E402
+from displaycal.ui.call_thread import CallThread  # noqa: E402
 
 
 @pytest.fixture(scope="session")

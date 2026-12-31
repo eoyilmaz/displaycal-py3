@@ -17,9 +17,9 @@ from decimal import Decimal
 from io import BytesIO
 from time import strftime
 
-from DisplayCAL import colormath
-from DisplayCAL import localization as lang
-from DisplayCAL.cgats import (
+from displaycal import localization as lang
+from displaycal.color import colormath
+from displaycal.color.cgats import (
     CGATS,
     CGATSError,
     CGATSInvalidError,
@@ -28,8 +28,7 @@ from DisplayCAL.cgats import (
     CGATSTypeError,
     CGATSValueError,
 )
-from DisplayCAL.debughelpers import Error
-from DisplayCAL.icc_profile import (
+from displaycal.icc_profile import (
     ICCProfile,
     ICCProfileInvalidError,
     Text,
@@ -38,7 +37,8 @@ from DisplayCAL.icc_profile import (
     VideoCardGammaType,
     WcsProfilesTagType,
 )
-from DisplayCAL.options import DEBUG
+from displaycal.options import DEBUG
+from displaycal.utils.debughelpers import Error
 
 CALS = {}
 
@@ -495,7 +495,7 @@ def extract_fix_copy_cal(
         None | list[str] | Exception: Returns a list of CAL lines if found and
             None if not and Exception if any exception is raised.
     """
-    from DisplayCAL.worker import get_options_from_profile
+    from displaycal.worker import get_options_from_profile
 
     try:
         profile = ICCProfile(source_filename)

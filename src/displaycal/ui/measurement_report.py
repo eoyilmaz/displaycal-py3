@@ -8,12 +8,12 @@ kicking off a measurement report.
 
 The load-bearing, toolkit-neutral string/number helpers this window relies on
 (default report filename, quantization, the BT.1886 label) already live in the
-Qt-free :mod:`DisplayCAL.measurement_report` module and are shared with the
+Qt-free :mod:`displaycal.workflow.measurement_report` module and are shared with the
 still-shipping wx path.
 
 Two pieces of the wx frame are deliberately *not* reproduced here and are
 surfaced as Qt signals for the Qt main window to wire up, matching the
-deferral :class:`DisplayCAL.ui.measure_frame.MeasureFrame` made for its
+deferral :class:`displaycal.ui.measure_frame.MeasureFrame` made for its
 Measure button:
 
 * :attr:`ReportPanel.measure_requested` — the actual measurement run
@@ -62,9 +62,9 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
-from DisplayCAL import config
-from DisplayCAL import localization as lang
-from DisplayCAL.cgats import (
+from displaycal import config
+from displaycal import localization as lang
+from displaycal.color.cgats import (
     CGATS,
     CGATSInvalidError,
     CGATSInvalidOperationError,
@@ -72,27 +72,27 @@ from DisplayCAL.cgats import (
     CGATSTypeError,
     CGATSValueError,
 )
-from DisplayCAL.config import (
+from displaycal.config import (
     get_data_path,
     getcfg,
     setcfg,
 )
-from DisplayCAL.icc_profile import (
+from displaycal.icc_profile import (
     CurveType,
     ICCProfile,
     ICCProfileInvalidError,
     LUT16Type,
     XYZType,
 )
-from DisplayCAL.meta import NAME as APPNAME
-from DisplayCAL.ui import file_dialog, message_box
-from DisplayCAL.ui.application import Application
-from DisplayCAL.ui.assets import get_theme_pixmap
-from DisplayCAL.ui.base_window import BaseWindow
-from DisplayCAL.ui.file_drop import FileDropTarget
-from DisplayCAL.ui.tooltip_window import info_text_html
-from DisplayCAL.util_list import natsort_key_factory
-from DisplayCAL.worker import Worker, get_current_profile_path
+from displaycal.meta import NAME as APPNAME
+from displaycal.ui import file_dialog, message_box
+from displaycal.ui.application import Application
+from displaycal.ui.assets import get_theme_pixmap
+from displaycal.ui.base_window import BaseWindow
+from displaycal.ui.file_drop import FileDropTarget
+from displaycal.ui.tooltip_window import info_text_html
+from displaycal.utils.lists import natsort_key_factory
+from displaycal.worker import Worker, get_current_profile_path
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -735,7 +735,7 @@ class ReportPanel(QWidget):
         panel = QWidget()
         # wx's info panel doesn't set an explicit background either (it
         # inherits the app's BGCOLOUR/FGCOLOUR like everything else) --
-        # matches DisplayCAL.ui.main_window.MainWindow._build_info_panel's
+        # matches displaycal.ui.main_window.MainWindow._build_info_panel's
         # equivalent for the other four tabs, so this one follows the app's
         # light/dark theme instead of staying hardcoded white.
         # The rule must be scoped by object name: an unscoped declaration is
@@ -1857,7 +1857,7 @@ class ReportPanel(QWidget):
 class ReportWindow(BaseWindow):
     """Standalone top-level window wrapping :class:`ReportPanel`.
 
-    Used by the ``python -m DisplayCAL.ui.measurement_report`` entry point
+    Used by the ``python -m displaycal.ui.measurement_report`` entry point
     (:func:`main`); the Qt main window instead embeds a bare
     :class:`ReportPanel` directly as its Verification tab. Every attribute
     not found on the window itself (e.g. ``measurement_report_btn``,

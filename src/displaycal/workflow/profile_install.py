@@ -18,8 +18,8 @@ from __future__ import annotations
 import sys
 from dataclasses import dataclass, field
 
-from DisplayCAL import localization as lang
-from DisplayCAL.icc_profile import ICCProfile
+from displaycal import localization as lang
+from displaycal.icc_profile import ICCProfile
 
 
 class ProfileUnsupportedError(Exception):

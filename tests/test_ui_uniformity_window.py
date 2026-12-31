@@ -12,9 +12,9 @@ import os
 
 import pytest
 
-from DisplayCAL import config
-from DisplayCAL import localization as lang
-from DisplayCAL.config import setcfg
+from displaycal import config
+from displaycal import localization as lang
+from displaycal.config import setcfg
 
 # Run headless: pick the offscreen platform before any Qt import.
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -22,7 +22,7 @@ os.environ.setdefault("QT_API", "pyside6")
 
 pytest.importorskip("qtpy")
 
-from DisplayCAL.ui import uniformity_window as uw  # noqa: E402
+from displaycal.ui import uniformity_window as uw  # noqa: E402
 
 
 @pytest.fixture(scope="session")

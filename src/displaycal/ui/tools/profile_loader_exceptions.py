@@ -1,11 +1,11 @@
 """Profile-loader exceptions dialog -- Qt port.
 
 Qt counterpart of
-:class:`DisplayCAL.profile_loader.ProfileLoaderExceptionsDialog`: lets the
+:class:`displaycal.profile_loader.ProfileLoaderExceptionsDialog`: lets the
 user manage per-executable exceptions for the apply-profiles tray daemon --
 disable profile loading entirely while a given executable is running, or
 force a gamma-ramp reset instead of loading a profile. See
-:mod:`DisplayCAL.ui.tools.apply_profiles` for where the tray's "Exceptions"
+:mod:`displaycal.ui.tools.apply_profiles` for where the tray's "Exceptions"
 menu item wires this dialog up and persists the result via
 ``config.setcfg("profile_loader.exceptions", ...)``.
 
@@ -36,10 +36,10 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
-from DisplayCAL import localization as lang
-from DisplayCAL.ui import file_dialog
-from DisplayCAL.ui.assets import get_theme_pixmap
-from DisplayCAL.util_os import getenvu
+from displaycal import localization as lang
+from displaycal.ui import file_dialog
+from displaycal.ui.assets import get_theme_pixmap
+from displaycal.utils.os_util import getenvu
 
 #: Column indices of the exceptions table.
 _COL_ENABLED = 0

@@ -4,7 +4,7 @@ Renders the two views the wx original toggles between: the "ccxx" view
 (spectral power-distribution curves for a CCSS, or a matrix "flower" plot of
 colorimeter-simulated vs. reference colour patches for a CCMX), and a CIE
 1931 2-degree xy chromaticity plot with comparison RGB gamut triangles. All
-colorimetry/data prep lives in :mod:`DisplayCAL.ui.plot.ccxx_data`; this
+colorimetry/data prep lives in :mod:`displaycal.ui.plot.ccxx_data`; this
 widget only translates already-resolved points into pyqtgraph items.
 
 Interactive zoom/pan is pyqtgraph's own (wheel to zoom, drag to pan) rather
@@ -21,16 +21,16 @@ import pyqtgraph as pg
 from qtpy.QtCore import Qt
 from qtpy.QtGui import QColor
 
-from DisplayCAL import colormath
-from DisplayCAL.icc_profile import CRInterpolation
-from DisplayCAL.ui.plot.ccxx_data import COMPARISON_GAMUTS, comparison_gamut_triangle
-from DisplayCAL.ui.theme import plot_colors
+from displaycal.color import colormath
+from displaycal.icc_profile import CRInterpolation
+from displaycal.ui.plot.ccxx_data import COMPARISON_GAMUTS, comparison_gamut_triangle
+from displaycal.ui.theme import plot_colors
 
 if TYPE_CHECKING:
     from qtpy.QtCore import QEvent
     from qtpy.QtWidgets import QWidget
 
-    from DisplayCAL.ui.plot.ccxx_data import CCXXPlotData
+    from displaycal.ui.plot.ccxx_data import CCXXPlotData
 
 #: Neutral greys reused from the wx canvas for the CIE outline/comparison
 #: gamuts; legible in both light and dark themes.

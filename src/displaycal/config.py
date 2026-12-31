@@ -16,21 +16,22 @@ import time
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
+from displaycal.argyll.names import INTENTS, OBSERVERS, VIDEO_ENCODINGS, VIEWCONDS
+
 # Local Imports
-from DisplayCAL import colormath
-from DisplayCAL.argyll_names import INTENTS, OBSERVERS, VIDEO_ENCODINGS, VIEWCONDS
+from displaycal.color import colormath
 
 if sys.platform == "win32":
-    from DisplayCAL.defaultpaths import COMMON_PROGRAM_FILES
+    from displaycal.defaultpaths import COMMON_PROGRAM_FILES
 elif sys.platform == "darwin":
-    from DisplayCAL.defaultpaths import (
+    from displaycal.defaultpaths import (
         LIBRARY,  # noqa: F401, used by other modules
         LIBRARY_HOME,  # noqa: F401, used by other modules
         PREFS,
         PREFS_HOME,
     )
 else:
-    from DisplayCAL.defaultpaths import (
+    from displaycal.defaultpaths import (
         XDG_CONFIG_DIR_DEFAULT,
         XDG_CONFIG_HOME,
         XDG_DATA_DIRS,
@@ -38,7 +39,7 @@ else:
         XDG_DATA_HOME_DEFAULT,
     )
 
-from DisplayCAL.defaultpaths import (  # noqa: F401
+from displaycal.defaultpaths import (  # noqa: F401
     APPDATA,
     AUTOSTART,  # don't remove this, imported by other modules
     AUTOSTART_HOME,  # don't remove this, imported by other modules
@@ -47,13 +48,11 @@ from DisplayCAL.defaultpaths import (  # noqa: F401
     ICCPROFILES,
     ICCPROFILES_HOME,
 )
-from DisplayCAL.encoding import get_encodings
-from DisplayCAL.meta import NAME as APPNAME
-from DisplayCAL.meta import VERSION_STRING
-from DisplayCAL.options import DEBUG
-from DisplayCAL.rect import Rect
-from DisplayCAL.util_io import StringIOu as StringIO
-from DisplayCAL.util_os import (
+from displaycal.meta import NAME as APPNAME
+from displaycal.meta import VERSION_STRING
+from displaycal.options import DEBUG
+from displaycal.utils.encoding import get_encodings
+from displaycal.utils.os_util import (
     FileLock,
     expanduseru,
     getenvu,
@@ -61,11 +60,13 @@ from DisplayCAL.util_os import (
     listdir_re,
     which,
 )
-from DisplayCAL.util_str import create_replace_function, strtr
+from displaycal.utils.rect import Rect
+from displaycal.utils.streams import StringIOu as StringIO
+from displaycal.utils.strings import create_replace_function, strtr
 
 if TYPE_CHECKING:
-    from DisplayCAL.icc_profile import ICCProfile
-    from DisplayCAL.worker import Worker
+    from displaycal.icc_profile import ICCProfile
+    from displaycal.worker import Worker
 
 configparser.DEFAULTSECT = "Default"  # Sadly, this line needs to be here.
 
@@ -103,15 +104,19 @@ else:
         EXE if ISEXE else os.path.abspath(os.path.dirname(__file__))
     )
 
+PACKAGE_DIR = os.path.abspath(os.path.dirname(__file__))
+
 # TODO: Modifying ``data_dirs`` here was not an elegant solution,
 #       and it is not solving the problem either.
 DATA_DIRS = [
     # venv/share/DisplayCAL
     os.path.join(os.path.dirname(os.path.dirname(PYPATH)), "share", "DisplayCAL"),
-    # venv/lib/python3.x/site-packages/DisplayCAL, the package's own data must
+    # venv/lib/python3.x/site-packages/displaycal, the package's own data must
     # take precedence over leftovers of older installs in the XDG data dirs
-    # (e.g. a stale /usr/share/DisplayCAL/lang/en.yaml lacking newer strings)
-    os.path.abspath(os.path.dirname(__file__)),
+    # (e.g. a stale /usr/share/DisplayCAL/lang/en.yaml lacking newer strings).
+    # The frozen applications have all of these in PYDIR instead
+    os.path.join(PACKAGE_DIR, "data"),
+    os.path.join(PACKAGE_DIR, "ui", "resources"),
     # venv/lib/python3.x/site-packages
     PYDIR,
     # venv/share
@@ -119,6 +124,11 @@ DATA_DIRS = [
     # venv/lib/python3.x/site-packages/DisplayCAL-*.egg/share/DisplayCAL
     os.path.join(os.path.dirname(PYDIR), "share", "DisplayCAL"),
 ]
+if os.path.basename(PYDIR) == "src" and os.path.isfile(
+    os.path.join(PYDIR, "..", "pyproject.toml")
+):
+    # Running from source, README.html, LICENSE.txt and scripts/ are in the root
+    DATA_DIRS.append(os.path.dirname(PYDIR))
 
 
 EXTRA_DATA_DIRS = []
@@ -568,7 +578,7 @@ def runtimeconfig(pyfile: str) -> str:
     Returns:
         str: The runtime type.
     """
-    from DisplayCAL.log import setup_logging
+    from displaycal.log import setup_logging
 
     setup_logging(LOGDIR, PYNAME, PYEXT, confighome=CONFIG_HOME)
     debug_print("[D] pydir:", PYDIR)
@@ -1265,6 +1275,27 @@ TESTCHART_DEFAULTS = {
 }
 
 
+BUNDLED_PATH_OPTIONS = tuple(
+    name + suffix
+    for name in (
+        "3dlut.input.profile",
+        "calibration.file",
+        "calibration.file.previous",
+        "gamap_profile",
+        "measurement_report.chart",
+        "measurement_report.output_profile",
+        "measurement_report.simulation_profile",
+        "testchart.file",
+    )
+    for suffix in ("", ".backup")
+    if name + suffix in DEFAULTS
+)
+"""tuple[str]: Options which can have the path of a file we bundle.
+
+These are saved relative to the data folder, see `make_bundled_path_portable`.
+"""
+
+
 def _init_testcharts() -> None:
     RES_FILES.extend(
         os.path.join("ti1", chart)
@@ -1370,6 +1401,72 @@ def get_config_value(
     return value
 
 
+def get_bundled_relpath(path: str) -> None | str:
+    """Return the path of a bundled file relative to the data folder.
+
+    Args:
+        path (str): An absolute path to a file of this or another installation
+            (``DisplayCAL/ref/sRGB.icm`` up to 3.x,
+            ``displaycal/data/ref/sRGB.icm`` since 4.0), or a relative path. The
+            file doesn't need to exist.
+
+    Returns:
+        None | str: The relative path like ``ref/sRGB.icm``, None if this is not
+            the path of a bundled file.
+    """
+    parts = os.path.normpath(path).split(os.path.sep)
+    if parts[-2:-1] not in (["presets"], ["ref"], ["ti1"]):
+        return None
+    if (
+        os.path.isabs(path)
+        and parts[-3:-2] != [APPNAME]
+        and parts[-4:-2] != ["displaycal", "data"]
+    ):
+        return None
+    return os.path.join(*parts[-2:])
+
+
+def resolve_bundled_paths(cfg: configparser.ConfigParser = CFG) -> None:
+    """Point the options with a path to a bundled file to this installation.
+
+    The bundled files are not in the same place in every version and package, so
+    a path which was saved by another one might not exist.
+
+    Args:
+        cfg (configparser.ConfigParser): Configuration instance.
+    """
+    for name in BUNDLED_PATH_OPTIONS:
+        value = cfg.get(configparser.DEFAULTSECT, name, fallback=None)
+        if not value or (os.path.isabs(value) and os.path.exists(value)):
+            continue
+        relpath = get_bundled_relpath(value)
+        path = relpath and get_data_path(relpath)
+        if path:
+            setcfg(name, path, cfg=cfg)
+
+
+def make_bundled_path_portable(name: str, value: str) -> str:
+    """Return the value to save for an option, relative if it's a bundled file.
+
+    Args:
+        name (str): Configuration option name.
+        value (str): Configuration option value.
+
+    Returns:
+        str: The relative path like ``ref/sRGB.icm`` if the option has the path of
+            a file bundled with this installation, else the unchanged value.
+    """
+    if name not in BUNDLED_PATH_OPTIONS or not value or not os.path.isabs(value):
+        return value
+    parts = os.path.normpath(value).split(os.path.sep)
+    relpath = "/".join(parts[-2:])
+    if parts[-2:-1] in (["presets"], ["ref"], ["ti1"]) and (
+        get_data_path(relpath) == os.path.normpath(value)
+    ):
+        return relpath
+    return value
+
+
 def get_corrected_colorimeter_path(
     name: str = "colorimeter_correction_matrix_file",
     value: str | None = None,
@@ -1396,14 +1493,8 @@ def get_corrected_colorimeter_path(
     # Normalize path (important, this turns altsep into sep under Windows)
     value = os.path.normpath(value)
     # Check if this is a relative path covered by data_dirs
-    splits = value.split(os.path.sep)
-    if (splits[-3:-2] == [APPNAME] or not os.path.isabs(value)) and (
-        splits[-2:-1] == ["presets"]
-        or splits[-2:-1] == ["ref"]
-        or splits[-2:-1] == ["ti1"]
-    ):
-        value = os.path.join(*splits[-2:])
-        value = get_data_path(value)
+    if relpath := get_bundled_relpath(value):
+        value = get_data_path(relpath)
     elif has_default:
         value = None
     if not value and has_default:
@@ -1465,7 +1556,7 @@ def get_current_profile(include_display_profile: bool = False) -> None | ICCProf
     """
     path = getcfg("calibration.file", False)
     if path:
-        from DisplayCAL.icc_profile import ICCProfile, ICCProfileInvalidError
+        from displaycal.icc_profile import ICCProfile, ICCProfileInvalidError
 
         try:
             profile = ICCProfile(path, use_cache=True)
@@ -1491,14 +1582,14 @@ def get_display_profile(display_no: None | int = None) -> None | ICCProfile:
         display_no = max(getcfg("display.number") - 1, 0)
     if is_virtual_display(display_no):
         return None
-    from DisplayCAL.icc_profile import get_display_profile
+    from displaycal.icc_profile import get_display_profile
 
     try:
         return get_display_profile(display_no)
     except Exception:
-        from DisplayCAL.log import LOG
+        from displaycal.log import LOG
 
-        print(f"DisplayCAL.icc_profile.get_display_profile({display_no}):", file=LOG)
+        print(f"displaycal.icc_profile.get_display_profile({display_no}):", file=LOG)
 
 
 STANDARD_PROFILES = []
@@ -1515,7 +1606,7 @@ def get_standard_profiles(paths_only: bool = False) -> list:
         list: A list of standard ICC profiles or their file paths.
     """
     if not STANDARD_PROFILES:
-        from DisplayCAL.icc_profile import ICCProfile
+        from displaycal.icc_profile import ICCProfile
 
         # Reference profiles (Argyll + DisplayCAL)
         ref_icc = get_data_path("ref", r"\.ic[cm]$") or []
@@ -1866,7 +1957,7 @@ def is_profile(
     filename = filename or getcfg("calibration.file", False)
     if filename:
         if os.path.exists(filename):
-            from DisplayCAL.icc_profile import ICCProfile, ICCProfileInvalidError
+            from displaycal.icc_profile import ICCProfile, ICCProfileInvalidError
 
             try:
                 ICCProfile(filename, use_cache=True)
@@ -2064,6 +2155,7 @@ def initcfg(
         )
     finally:
         migrate_wx_options(cfg)
+        resolve_bundled_paths(cfg)
         if not module:
             if getcfg("lang", fallback=False, cfg=cfg) is None:
                 setcfg("lang", DEFAULTS["lang"], cfg=cfg)
@@ -2371,7 +2463,7 @@ def writecfg(
 
     Args:
         which (str): 'user' or 'system'
-        worker (DisplayCAL.worker.Worker): worker instance if ``which == 'system'``
+        worker (displaycal.worker.Worker): worker instance if ``which == 'system'``
         module (None | str): module name.
         options (tuple[str]): options to write.
         cfg (configparser.ConfigParser): configuration instance.
@@ -2391,7 +2483,12 @@ def writecfg(
         lockfilename = cfgfilename + ".lock"
         try:
             io = StringIO()
-            cfg.write(io)
+            portable_cfg = CaseSensitiveConfigParser()
+            portable_cfg[configparser.DEFAULTSECT] = {
+                name: make_bundled_path_portable(name, value)
+                for name, value in cfg.items(configparser.DEFAULTSECT)
+            }
+            portable_cfg.write(io)
             io.seek(0)
             lines = io.read().strip("\n").split("\n")
             if options:

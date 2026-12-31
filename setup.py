@@ -3,7 +3,7 @@
 
 setuptools' `build_meta` backend execs whatever file is literally named
 `setup.py` on every build hook call, so this file has to exist and has to
-route to the real build, `DisplayCAL._setup.main()`: that is where
+route to the real build, `_native_build.setuptools_build.main()`: that is where
 `data_files` (desktop entries, icons, man pages, the appdata.xml and
 copyright templates, ...) is actually assembled, pyproject.toml has no
 declarative equivalent for it that can depend on the platform.
@@ -20,7 +20,7 @@ from pathlib import Path
 
 pydir = Path(__file__).resolve().parent
 
-sys.path.insert(0, str(pydir / "DisplayCAL"))
+sys.path.insert(0, str(pydir / "src"))
 sys.path.insert(1, str(pydir))
 
 
@@ -45,7 +45,7 @@ def setup() -> None:
         get_build_time(),
     )
 
-    from DisplayCAL._setup import main
+    from _native_build.setuptools_build import main
 
     main()
 

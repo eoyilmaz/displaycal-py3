@@ -8,7 +8,7 @@ patch-count/profile-type suggestion (``testchart_patches_amount_ctrl_handler``),
 and the estimated-measurement-time computation
 (``wx_report_frame.ReportFrame.update_estimated_measurement_time``). None of
 this touches a GUI toolkit, so both the still-shipping wx path and the Qt
-Profiling tab (:mod:`DisplayCAL.ui.main_window`) can share it.
+Profiling tab (:mod:`displaycal.ui.main_window`) can share it.
 
 Also holds the pure path-resolution/gating halves of
 ``MainFrame.set_default_testchart`` (:func:`resolve_default_testchart`) and
@@ -35,15 +35,16 @@ from time import gmtime, strftime
 from typing import Self
 from zlib import crc32
 
-from DisplayCAL import colormath, config
-from DisplayCAL import localization as lang
-from DisplayCAL.argyll_cgats import ti3_to_ti1, verify_ti1_rgb_xyz
-from DisplayCAL.cgats import CGATS
-from DisplayCAL.config import DEFAULTS, RES_FILES, get_data_path, getcfg
-from DisplayCAL.icc_profile import ICCProfile
-from DisplayCAL.util_list import natsort
-from DisplayCAL.util_os import listdir_re
-from DisplayCAL.util_str import strtr
+from displaycal import config
+from displaycal import localization as lang
+from displaycal.argyll.cgats import ti3_to_ti1, verify_ti1_rgb_xyz
+from displaycal.color import colormath
+from displaycal.color.cgats import CGATS
+from displaycal.config import DEFAULTS, RES_FILES, get_data_path, getcfg
+from displaycal.icc_profile import ICCProfile
+from displaycal.utils.lists import natsort
+from displaycal.utils.os_util import listdir_re
+from displaycal.utils.strings import strtr
 
 #: Testchart/profile file extensions recognized by the testchart chooser.
 TESTCHART_FILE_EXTENSIONS = (".icc", ".icm", ".ti1", ".ti3")
@@ -146,7 +147,7 @@ class ProfileType(StrEnum):
 
 
 #: ``(config value, label key)`` pairs, in combo-display order -- the shape
-#: the Qt ``profile_type_ctrl`` combo (:mod:`DisplayCAL.ui.main_window`) and
+#: the Qt ``profile_type_ctrl`` combo (:mod:`displaycal.ui.main_window`) and
 #: wx's ``update_profile_type_ctrl_items`` both build their items from.
 PROFILE_TYPES = tuple((member.value, member.label_key) for member in ProfileType)
 
@@ -704,7 +705,7 @@ def estimate_measurement_time(
     widget).
 
     Args:
-        worker: The :class:`~DisplayCAL.worker.Worker` instance (for
+        worker: The :class:`~displaycal.worker.Worker` instance (for
             instrument features).
         patches: The number of patches to measure.
         which: ``"testchart"``, ``"chart"``, or ``"cal"`` -- only affects
@@ -806,7 +807,7 @@ def calibration_measurement_patches(worker, quality: str) -> float:
     Feed the result to :func:`estimate_measurement_time` with ``which="cal"``.
 
     Args:
-        worker: The :class:`~DisplayCAL.worker.Worker` instance (for
+        worker: The :class:`~displaycal.worker.Worker` instance (for
             instrument features).
         quality (str): A ``calibration.quality`` letter (``v``/``l``/``m``/
             ``h``/``u``).
@@ -859,8 +860,8 @@ def load_testchart_from_file(path: str) -> CGATS:
     """Load and validate a testchart (``.ti1``/``.ti3``/``.icc``/``.icm``).
 
     Port of ``MainFrame.load_testchart_from_file``: raises
-    :class:`~DisplayCAL.cgats.CGATSError` (or an ``OSError``/
-    :class:`~DisplayCAL.icc_profile.ICCProfileInvalidError` for a malformed
+    :class:`~displaycal.color.cgats.CGATSError` (or an ``OSError``/
+    :class:`~displaycal.icc_profile.ICCProfileInvalidError` for a malformed
     ICC profile) on invalid content -- the caller is responsible for showing
     an error dialog, matching wx's ``InfoDialog`` call site.
     """

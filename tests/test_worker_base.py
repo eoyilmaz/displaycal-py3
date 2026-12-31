@@ -1,7 +1,7 @@
 import multiprocessing.synchronize
 
-from DisplayCAL import worker_base
-from DisplayCAL.multiprocess import pool_slice
+from displaycal import worker_base
+from displaycal.utils.multiprocess import pool_slice
 
 
 def _report_abort(chunk, thread_abort_event, progress_queue):
@@ -65,6 +65,6 @@ def test_printcmdline_1():
         "UP2516D_#1_2022-04-01_00-26_2.2_F-S_XYZLUT+MTX",
         "/tmp/DisplayCAL-i91d9z8_/UP2516D_#1_2022-04-01_00-26_2.2_F-S_XYZLUT+MTX",
     ]
-    # fn = "<bound method WorkerBase.log of <DisplayCAL.worker.Worker object at 0x7f7b941bb6a0>>"
+    # fn = "<bound method WorkerBase.log of <displaycal.worker.Worker object at 0x7f7b941bb6a0>>"
     cwd = "/tmp/DisplayCAL-i91d9z8_"
     worker_base.printcmdline(cmd=cmd, args=args, cwd=cwd)

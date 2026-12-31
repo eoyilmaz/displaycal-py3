@@ -1,13 +1,13 @@
 """Headless tests for the Qt CCMX/CCSS plot window and its MainWindow wiring.
 
-Exercise ``DisplayCAL.ui.ccxx_plot_window.CCXXPlotWindow`` and
-``DisplayCAL.ui.plot.ccxx.CCXXPlotWidget`` under the shared offscreen
+Exercise ``displaycal.ui.ccxx_plot_window.CCXXPlotWindow`` and
+``displaycal.ui.plot.ccxx.CCXXPlotWidget`` under the shared offscreen
 ``QApplication``: construction from a CCMX/CCSS ``CGATS``, the CCSS-only
 toggle button switching between the "ccxx" and CIE xy views, and
 ``MainWindow.colorimeter_correction_info_btn_handler``'s guard clauses and
 window-caching. No display or instrument is needed; the CCSS case runs
 Argyll's ``spec2cie`` for real (skipped if Argyll isn't installed). See
-``DisplayCAL/ui/MAINFRAME_PORT_PLAN.md`` (``CCXXPlot`` visualization).
+``displaycal/ui/MAINFRAME_PORT_PLAN.md`` (``CCXXPlot`` visualization).
 """
 
 import os
@@ -20,12 +20,12 @@ os.environ.setdefault("QT_API", "pyside6")
 
 pytest.importorskip("qtpy")
 
-from DisplayCAL import config  # noqa: E402
-from DisplayCAL import localization as lang  # noqa: E402
-from DisplayCAL.cgats import CGATS  # noqa: E402
-from DisplayCAL.config import setcfg  # noqa: E402
-from DisplayCAL.worker import Worker  # noqa: E402
-from DisplayCAL.worker_base import get_argyll_util  # noqa: E402
+from displaycal import config  # noqa: E402
+from displaycal import localization as lang  # noqa: E402
+from displaycal.color.cgats import CGATS  # noqa: E402
+from displaycal.config import setcfg  # noqa: E402
+from displaycal.worker import Worker  # noqa: E402
+from displaycal.worker_base import get_argyll_util  # noqa: E402
 
 CCMX_TEXT = (
     "CCMX\n\n"
@@ -78,7 +78,7 @@ def ccmx_path(tmp_path):
 
 class TestCCXXPlotWindowCcmx:
     def test_no_toggle_button_for_matrix_correction(self, qapp, ccmx_path):
-        from DisplayCAL.ui.ccxx_plot_window import CCXXPlotWindow
+        from displaycal.ui.ccxx_plot_window import CCXXPlotWindow
 
         cgats = CGATS(ccmx_path)
         win = CCXXPlotWindow(cgats)
@@ -89,7 +89,7 @@ class TestCCXXPlotWindowCcmx:
             win.close()
 
     def test_plot_widget_has_flower_data(self, qapp, ccmx_path):
-        from DisplayCAL.ui.ccxx_plot_window import CCXXPlotWindow
+        from displaycal.ui.ccxx_plot_window import CCXXPlotWindow
 
         cgats = CGATS(ccmx_path)
         win = CCXXPlotWindow(cgats)
@@ -103,7 +103,7 @@ class TestCCXXPlotWindowCcmx:
 @needs_argyll
 class TestCCXXPlotWindowCcss:
     def test_toggle_button_present_and_switches_modes(self, qapp):
-        from DisplayCAL.ui.ccxx_plot_window import CCXXPlotWindow
+        from displaycal.ui.ccxx_plot_window import CCXXPlotWindow
 
         cgats = CGATS(CCSS_PATH)
         win = CCXXPlotWindow(cgats, Worker())
@@ -121,8 +121,8 @@ class TestCCXXPlotWindowCcss:
 class TestMainWindowHandler:
     @pytest.fixture
     def main_window(self, qapp, monkeypatch):
-        from DisplayCAL.ui.main_window import MainWindow
-        from DisplayCAL.worker import Worker
+        from displaycal.ui.main_window import MainWindow
+        from displaycal.worker import Worker
 
         def fake_enumerate(self, *args, **kwargs):
             self.displays = ["DELL U2413 @ 0, 0, 1920x1080 [PRIMARY]"]
@@ -158,7 +158,7 @@ class TestMainWindowHandler:
         monkeypatch.setattr(config, "get_display_profile", lambda *a, **k: None)
         saved = dict(config.CFG["Default"])
         # Closing the window must not save the config of this test
-        monkeypatch.setattr("DisplayCAL.ui.main_window.writecfg", lambda: True)
+        monkeypatch.setattr("displaycal.ui.main_window.writecfg", lambda: True)
         win = MainWindow()
         try:
             yield win

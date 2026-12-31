@@ -7,9 +7,9 @@ import os
 import re
 from typing import TYPE_CHECKING, Any, TextIO
 
-from DisplayCAL.config import get_data_path
-from DisplayCAL.debughelpers import handle_error
-from DisplayCAL.util_str import safe_str
+from displaycal.config import get_data_path
+from displaycal.utils.debughelpers import handle_error
+from displaycal.utils.strings import safe_str
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator

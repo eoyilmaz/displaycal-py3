@@ -26,19 +26,19 @@ from qtpy.QtCore import Qt, QUrl
 from qtpy.QtGui import QDesktopServices
 from qtpy.QtWidgets import QLabel, QScrollArea, QVBoxLayout, QWidget
 
-from DisplayCAL import audio
-from DisplayCAL import localization as lang
-from DisplayCAL.meta import AUTHOR, DOMAIN, VERSION_STRING
-from DisplayCAL.meta import NAME as APPNAME
-from DisplayCAL.ui.base_window import BaseWindow
-from DisplayCAL.ui.header_banner import (
+from displaycal import localization as lang
+from displaycal.meta import AUTHOR, DOMAIN, VERSION_STRING
+from displaycal.meta import NAME as APPNAME
+from displaycal.ui.base_window import BaseWindow
+from displaycal.ui.header_banner import (
     HEADER_BANNER_SIZE,
     HeaderBanner,
     header_banner_pixmap,
 )
+from displaycal.utils import audio
 
 if TYPE_CHECKING:
-    from DisplayCAL.worker import Worker
+    from displaycal.worker import Worker
 
 try:
     _QT_VERSION = importlib.import_module(QT_API_NAME).__version__

@@ -1,14 +1,14 @@
 """VRML-to-X3D converter window.
 
-Built on :mod:`DisplayCAL.ui` and the backend in :mod:`DisplayCAL.x3dom`.
+Built on :mod:`displaycal.ui` and the backend in :mod:`displaycal.vrml.x3dom`.
 
 * The conversion runs on a small ``QThread`` (:class:`_ConversionThread`)
-  instead of going through the heavyweight :class:`DisplayCAL.worker.Worker`
+  instead of going through the heavyweight :class:`displaycal.worker.Worker`
   and its custom progress dialog; we only need to keep the UI responsive and
   report success/failure.
 * File-type drag-and-drop is handled by the reusable
-  :class:`DisplayCAL.ui.file_drop.FileDropTarget`.
-* The console / ``--no-gui`` path is :func:`DisplayCAL.vrml_to_x3d.main`.
+  :class:`displaycal.ui.file_drop.FileDropTarget`.
+* The console / ``--no-gui`` path is :func:`displaycal.vrml.vrml_to_x3d.main`.
 """
 
 from __future__ import annotations
@@ -23,15 +23,20 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
-from DisplayCAL import config, x3dom
-from DisplayCAL import localization as lang
-from DisplayCAL.meta import NAME as APPNAME
-from DisplayCAL.ui import file_dialog, message_box
-from DisplayCAL.ui.application import Application
-from DisplayCAL.ui.assets import get_theme_pixmap
-from DisplayCAL.ui.base_window import BaseWindow
-from DisplayCAL.ui.file_drop import FileDropTarget
-from DisplayCAL.util_os import launch_file, make_win32_compatible_long_path, waccess
+from displaycal import config
+from displaycal import localization as lang
+from displaycal.meta import NAME as APPNAME
+from displaycal.ui import file_dialog, message_box
+from displaycal.ui.application import Application
+from displaycal.ui.assets import get_theme_pixmap
+from displaycal.ui.base_window import BaseWindow
+from displaycal.ui.file_drop import FileDropTarget
+from displaycal.utils.os_util import (
+    launch_file,
+    make_win32_compatible_long_path,
+    waccess,
+)
+from displaycal.vrml import x3dom
 
 #: Suffixes the converter accepts (lowercased), longest first matters for the
 #: drop target's matching.
@@ -39,7 +44,7 @@ VRML_SUFFIXES = (".vrml.gz", ".wrl.gz", ".vrml", ".wrl", ".wrz")
 
 
 class _ConversionThread(QThread):
-    """Run :func:`DisplayCAL.x3dom.vrmlfile2x3dfile` off the GUI thread.
+    """Run :func:`displaycal.vrml.x3dom.vrmlfile2x3dfile` off the GUI thread.
 
     Args:
         vrmlpath (str): Path to the source VRML file.
@@ -277,11 +282,11 @@ def main() -> int:
     Returns:
         int: Process exit code (0 on success). Returned rather than passed to
         ``sys.exit`` so callers (e.g. the shared launcher in
-        :mod:`DisplayCAL.main`) can still run their own cleanup.
+        :mod:`displaycal.main`) can still run their own cleanup.
     """
     # Console / help mode is unchanged; it has no window.
     if "--help" in sys.argv[1:] or "--no-gui" in sys.argv[1:]:
-        from DisplayCAL.vrml_to_x3d import main as console_main
+        from displaycal.vrml.vrml_to_x3d import main as console_main
 
         console_main()
         return 0

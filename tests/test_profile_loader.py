@@ -10,10 +10,10 @@ from unittest import mock
 
 import pytest
 
-from DisplayCAL import config
-from DisplayCAL import localization as lang
-from DisplayCAL.profile_loader import ProfileLoader
-from DisplayCAL.worker import Worker, reload_black_videoluts
+from displaycal import config
+from displaycal import localization as lang
+from displaycal.profile_loader import ProfileLoader
+from displaycal.worker import Worker, reload_black_videoluts
 
 
 class FakeMultiDisplayWorker:
@@ -132,7 +132,7 @@ def test_clobbered_threshold_is_configurable():
 
 def test_reload_black_videoluts_noop_off_macos():
     """The recovery is macOS-only; elsewhere it does nothing."""
-    with mock.patch("DisplayCAL.worker.sys.platform", "win32"):
+    with mock.patch("displaycal.worker.sys.platform", "win32"):
         assert reload_black_videoluts("dispwin") == []
 
 
@@ -141,7 +141,7 @@ def test_reload_black_videoluts_reloads_only_black_displays():
     runs = []
     # display 0 is fine (1.0), display 1 is black (0.0); after one reload all fine.
     maxima_seq = iter([[1.0, 0.0], [1.0, 1.0]])
-    with mock.patch("DisplayCAL.worker.sys.platform", "darwin"):
+    with mock.patch("displaycal.worker.sys.platform", "darwin"):
         reloaded = reload_black_videoluts(
             "dispwin",
             retries=4,
@@ -158,7 +158,7 @@ def test_reload_black_videoluts_retries_until_sticks():
     runs = []
     # black, black again after first reload, then clean.
     maxima_seq = iter([[0.0], [0.0], [1.0]])
-    with mock.patch("DisplayCAL.worker.sys.platform", "darwin"):
+    with mock.patch("displaycal.worker.sys.platform", "darwin"):
         reloaded = reload_black_videoluts(
             "dispwin",
             retries=5,
@@ -173,7 +173,7 @@ def test_reload_black_videoluts_retries_until_sticks():
 def test_reload_black_videoluts_noop_when_all_fine():
     """No re-load when every display has a healthy VideoLUT."""
     runs = []
-    with mock.patch("DisplayCAL.worker.sys.platform", "darwin"):
+    with mock.patch("displaycal.worker.sys.platform", "darwin"):
         reloaded = reload_black_videoluts(
             "dispwin",
             _maxima_fn=lambda: [1.0, 0.98],
@@ -187,7 +187,7 @@ def test_reload_black_videoluts_noop_when_all_fine():
 def test_reload_black_videoluts_ignores_unreadable_displays():
     """A display that couldn't be read (None) is left alone."""
     runs = []
-    with mock.patch("DisplayCAL.worker.sys.platform", "darwin"):
+    with mock.patch("displaycal.worker.sys.platform", "darwin"):
         reloaded = reload_black_videoluts(
             "dispwin",
             _maxima_fn=lambda: [None, 1.0],
@@ -206,7 +206,7 @@ def test_reload_black_videoluts_reloads_all_black_displays_in_one_call():
     """
     runs = []
     maxima_seq = iter([[0.0, 0.0], [1.0, 1.0]])
-    with mock.patch("DisplayCAL.worker.sys.platform", "darwin"):
+    with mock.patch("displaycal.worker.sys.platform", "darwin"):
         reloaded = reload_black_videoluts(
             "dispwin",
             _maxima_fn=lambda: next(maxima_seq),
@@ -221,11 +221,11 @@ def test_reload_black_videoluts_doesnt_run_dispwin():
     """The default re-load never runs a dispwin process."""
     maxima_seq = iter([[1.0, 0.0], [1.0, 1.0]])
     with (
-        mock.patch("DisplayCAL.worker.sys.platform", "darwin"),
+        mock.patch("displaycal.worker.sys.platform", "darwin"),
         mock.patch(
-            "DisplayCAL.worker.reload_macos_calibration", return_value=[1]
+            "displaycal.worker.reload_macos_calibration", return_value=[1]
         ) as reload_mock,
-        mock.patch("DisplayCAL.worker.sp.call") as call_mock,
+        mock.patch("displaycal.worker.sp.call") as call_mock,
     ):
         reloaded = reload_black_videoluts(
             "dispwin",
@@ -248,11 +248,11 @@ def test_clobbered_displays_skips_virtual_displays():
     pl = _profile_loader_stub()
     with (
         mock.patch(
-            "DisplayCAL.profile_loader.config.is_virtual_display",
+            "displaycal.profile_loader.config.is_virtual_display",
             side_effect=lambda i: i == 2,
         ),
         mock.patch(
-            "DisplayCAL.worker.get_macos_videolut_maxima",
+            "displaycal.worker.get_macos_videolut_maxima",
             return_value=_maxima_from_clobbered(3, {0, 2}),
         ),
     ):
@@ -274,17 +274,17 @@ def test_reload_clobbered_displays_batches_simultaneous_clobbers_in_one_pass():
 
     with (
         mock.patch(
-            "DisplayCAL.profile_loader.config.is_virtual_display",
+            "displaycal.profile_loader.config.is_virtual_display",
             return_value=False,
         ),
         mock.patch(
-            "DisplayCAL.worker.get_macos_videolut_maxima",
+            "displaycal.worker.get_macos_videolut_maxima",
             side_effect=lambda: _maxima_from_clobbered(2, clobbered),
         ),
         mock.patch(
-            "DisplayCAL.worker.reload_macos_calibration", side_effect=fake_reload
+            "displaycal.worker.reload_macos_calibration", side_effect=fake_reload
         ),
-        mock.patch("DisplayCAL.profile_loader.time.sleep"),
+        mock.patch("displaycal.profile_loader.time.sleep"),
     ):
         converged = pl._reload_clobbered_displays(
             worker, "dispwin", max_passes=5, settle=0
@@ -323,17 +323,17 @@ def test_reload_clobbered_displays_converges_after_a_reload_not_sticking():
 
     with (
         mock.patch(
-            "DisplayCAL.profile_loader.config.is_virtual_display",
+            "displaycal.profile_loader.config.is_virtual_display",
             return_value=False,
         ),
         mock.patch(
-            "DisplayCAL.worker.get_macos_videolut_maxima",
+            "displaycal.worker.get_macos_videolut_maxima",
             side_effect=lambda: _maxima_from_clobbered(2, clobbered),
         ),
         mock.patch(
-            "DisplayCAL.worker.reload_macos_calibration", side_effect=fake_reload
+            "displaycal.worker.reload_macos_calibration", side_effect=fake_reload
         ),
-        mock.patch("DisplayCAL.profile_loader.time.sleep", side_effect=fake_sleep),
+        mock.patch("displaycal.profile_loader.time.sleep", side_effect=fake_sleep),
     ):
         converged = pl._reload_clobbered_displays(
             worker, "dispwin", max_passes=10, settle=0
@@ -357,17 +357,17 @@ def test_reload_clobbered_displays_stops_after_max_passes_without_hanging():
 
     with (
         mock.patch(
-            "DisplayCAL.profile_loader.config.is_virtual_display",
+            "displaycal.profile_loader.config.is_virtual_display",
             return_value=False,
         ),
         mock.patch(
-            "DisplayCAL.worker.get_macos_videolut_maxima",
+            "displaycal.worker.get_macos_videolut_maxima",
             side_effect=lambda: _maxima_from_clobbered(2, clobbered),
         ),
         mock.patch(
-            "DisplayCAL.worker.reload_macos_calibration", side_effect=fake_reload
+            "displaycal.worker.reload_macos_calibration", side_effect=fake_reload
         ),
-        mock.patch("DisplayCAL.profile_loader.time.sleep"),
+        mock.patch("displaycal.profile_loader.time.sleep"),
     ):
         converged = pl._reload_clobbered_displays(
             worker, "dispwin", max_passes=4, settle=0
@@ -392,17 +392,17 @@ def test_reload_clobbered_displays_stops_on_shutdown():
 
     with (
         mock.patch(
-            "DisplayCAL.profile_loader.config.is_virtual_display",
+            "displaycal.profile_loader.config.is_virtual_display",
             return_value=False,
         ),
         mock.patch(
-            "DisplayCAL.worker.get_macos_videolut_maxima",
+            "displaycal.worker.get_macos_videolut_maxima",
             side_effect=lambda: _maxima_from_clobbered(1, clobbered),
         ),
         mock.patch(
-            "DisplayCAL.worker.reload_macos_calibration", side_effect=fake_reload
+            "displaycal.worker.reload_macos_calibration", side_effect=fake_reload
         ),
-        mock.patch("DisplayCAL.profile_loader.time.sleep"),
+        mock.patch("displaycal.profile_loader.time.sleep"),
     ):
         converged = pl._reload_clobbered_displays(
             worker, "dispwin", max_passes=10, settle=0
@@ -442,9 +442,9 @@ def test_macos_watch_backs_off_after_repeated_non_convergence():
 
     try:
         with (
-            mock.patch("DisplayCAL.profile_loader.time.sleep"),
-            mock.patch("DisplayCAL.worker.get_argyll_util", return_value="dispwin"),
-            mock.patch("DisplayCAL.worker.Worker") as mock_worker_cls,
+            mock.patch("displaycal.profile_loader.time.sleep"),
+            mock.patch("displaycal.worker.get_argyll_util", return_value="dispwin"),
+            mock.patch("displaycal.worker.Worker") as mock_worker_cls,
         ):
             mock_worker_cls.return_value.enumerate_displays_and_ports = mock.Mock()
             pl._macos_watch()
@@ -462,14 +462,14 @@ def test_macos_watch_backs_off_after_repeated_non_convergence():
 def test_apply_profiles_reports_a_too_old_argyll(monkeypatch, version):
     """Nothing is loaded with a too old ArgyllCMS, the user is told why."""
     lang.init()
-    monkeypatch.setattr("DisplayCAL.worker.get_argyll_util", lambda name: "dispwin")
+    monkeypatch.setattr("displaycal.worker.get_argyll_util", lambda name: "dispwin")
     monkeypatch.setattr(
-        "DisplayCAL.argyll.get_outdated_argyll_version", lambda paths=None: version
+        "displaycal.argyll.tools.get_outdated_argyll_version", lambda paths=None: version
     )
-    monkeypatch.setattr("DisplayCAL.util_os.which", lambda *args, **kwargs: None)
+    monkeypatch.setattr("displaycal.utils.os_util.which", lambda *args, **kwargs: None)
     pl = _profile_loader_stub()
     pl._tray_active = False
-    with mock.patch("DisplayCAL.worker.Worker") as worker_cls:
+    with mock.patch("displaycal.worker.Worker") as worker_cls:
         worker_cls.return_value.displays = []
         errors = pl.apply_profiles()
     if version:

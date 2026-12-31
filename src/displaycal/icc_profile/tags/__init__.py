@@ -8,8 +8,8 @@ registries used to look up a tag class from its signature.
 
 from __future__ import annotations
 
-from DisplayCAL.icc_profile.codecs import videoCardGamma
-from DisplayCAL.icc_profile.tags.base import (
+from displaycal.icc_profile.codecs import videoCardGamma
+from displaycal.icc_profile.tags.base import (
     ChromaticAdaptionTag,
     DateTimeType,
     ICCProfileTag,
@@ -20,7 +20,7 @@ from DisplayCAL.icc_profile.tags.base import (
     XYZNumber,
     XYZType,
 )
-from DisplayCAL.icc_profile.tags.colorant import (
+from displaycal.icc_profile.tags.colorant import (
     ChromaticityType,
     Colorant,
     ColorantTableType,
@@ -31,27 +31,27 @@ from DisplayCAL.icc_profile.tags.colorant import (
     ProfileSequenceDescType,
     ViewingConditionsType,
 )
-from DisplayCAL.icc_profile.tags.curve import CurveType, ParametricCurveType
-from DisplayCAL.icc_profile.tags.dict_type import DictType, DictTypeJSONEncoder
-from DisplayCAL.icc_profile.tags.lut import LUT16Type
-from DisplayCAL.icc_profile.tags.named_color import (
+from displaycal.icc_profile.tags.curve import CurveType, ParametricCurveType
+from displaycal.icc_profile.tags.dict_type import DictType, DictTypeJSONEncoder
+from displaycal.icc_profile.tags.lut import LUT16Type
+from displaycal.icc_profile.tags.named_color import (
     NamedColor2Type,
     NamedColor2Value,
     NamedColor2ValueTuple,
 )
-from DisplayCAL.icc_profile.tags.text import (
+from displaycal.icc_profile.tags.text import (
     MakeAndModelType,
     MultiLocalizedUnicodeType,
     SignatureType,
     TextDescriptionType,
     TextType,
 )
-from DisplayCAL.icc_profile.tags.video_card_gamma import (
+from displaycal.icc_profile.tags.video_card_gamma import (
     VideoCardGammaFormulaType,
     VideoCardGammaTableType,
     VideoCardGammaType,
 )
-from DisplayCAL.icc_profile.tags.wcs import WcsProfilesTagType
+from displaycal.icc_profile.tags.wcs import WcsProfilesTagType
 
 TAG_SIGNATURE_TO_TAG = {"arts": ChromaticAdaptionTag, "chad": ChromaticAdaptionTag}
 

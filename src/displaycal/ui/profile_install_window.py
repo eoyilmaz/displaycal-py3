@@ -5,16 +5,16 @@ Qt equivalent of the profile-install portion of
 ``install_profile_handler`` / ``select_install_profile_handler``: pick an
 ``.icc``/``.icm`` display profile, choose an install scope and whether it
 should reload on login, and install it via
-:meth:`DisplayCAL.worker.Worker.install_profile` on a background thread
+:meth:`displaycal.worker.Worker.install_profile` on a background thread
 (the same one-shot-Argyll-call-behind-an-indeterminate-progress-dialog pattern
-as :mod:`DisplayCAL.ui.tools.lut3d` /
-:mod:`DisplayCAL.ui.colorimeter_correction_window`).
-Reuses the toolkit-neutral :mod:`DisplayCAL.profile_install` validation /
+as :mod:`displaycal.ui.tools.lut3d` /
+:mod:`displaycal.ui.colorimeter_correction_window`).
+Reuses the toolkit-neutral :mod:`displaycal.workflow.profile_install` validation /
 scope / result-summary helpers shared with the still-shipping wx path.
 
 Installing with an elevated scope (local system / network) authenticates via
-:meth:`DisplayCAL.worker.Worker.authenticate`, whose sudo password prompt is
-serviced by a :class:`~DisplayCAL.ui.worker_runner.PasswordPromptAdapter`
+:meth:`displaycal.worker.Worker.authenticate`, whose sudo password prompt is
+serviced by a :class:`~displaycal.ui.worker_runner.PasswordPromptAdapter`
 assigned to ``self.worker.password_prompt`` (in place of the wx
 ``ConfirmDialog`` that seam falls back to). Windows elevation (UAC) and
 macOS/Linux "already root" don't go through this prompt at all
@@ -26,11 +26,11 @@ Deliberately dropped / deferred versus the wx dialog:
   calibration session on the running main window (the wx dialog reads
   ``self.cal`` / ``self.preview``); they return with the Qt main window. The
   "show profile info" checkbox is kept, but opens the already-ported
-  :class:`DisplayCAL.ui.tools.profile_info.ProfileInfoWindow` directly rather
+  :class:`displaycal.ui.tools.profile_info.ProfileInfoWindow` directly rather
   than toggling an embedded frame.
 * The 3D LUT install branch of ``profile_finish`` (madVR/Prisma/pattern
   generator) is a separate feature already covered by the ported
-  :mod:`DisplayCAL.ui.tools.lut3d`.
+  :mod:`displaycal.ui.tools.lut3d`.
 * "Profile share" is dead code upstream (icc.opensuse.org has been down since
   #194); not reproduced here either.
 * The Windows profile-loader IPC resync (talking to a separately running
@@ -60,25 +60,25 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
-from DisplayCAL import config
-from DisplayCAL import localization as lang
-from DisplayCAL import profile_install as pi
-from DisplayCAL.argyll import check_set_argyll_bin
-from DisplayCAL.config import get_verified_path, getcfg, setcfg, writecfg
-from DisplayCAL.icc_profile import ICCProfile, ICCProfileInvalidError
-from DisplayCAL.meta import NAME as APPNAME
-from DisplayCAL.ui import file_dialog, message_box
-from DisplayCAL.ui.application import Application
-from DisplayCAL.ui.background_thread import BackgroundThread
-from DisplayCAL.ui.base_window import BaseWindow
-from DisplayCAL.ui.file_drop import FileDropTarget
-from DisplayCAL.ui.tools.profile_info import ProfileInfoWindow
-from DisplayCAL.ui.worker_runner import PasswordPromptAdapter
-from DisplayCAL.util_os import is_superuser, which
-from DisplayCAL.worker import Worker
+from displaycal import config
+from displaycal import localization as lang
+from displaycal.argyll.tools import check_set_argyll_bin
+from displaycal.config import get_verified_path, getcfg, setcfg, writecfg
+from displaycal.icc_profile import ICCProfile, ICCProfileInvalidError
+from displaycal.meta import NAME as APPNAME
+from displaycal.ui import file_dialog, message_box
+from displaycal.ui.application import Application
+from displaycal.ui.background_thread import BackgroundThread
+from displaycal.ui.base_window import BaseWindow
+from displaycal.ui.file_drop import FileDropTarget
+from displaycal.ui.tools.profile_info import ProfileInfoWindow
+from displaycal.ui.worker_runner import PasswordPromptAdapter
+from displaycal.utils.os_util import is_superuser, which
+from displaycal.worker import Worker
+from displaycal.workflow import profile_install as pi
 
 if sys.platform == "win32":
-    from DisplayCAL import util_win
+    from displaycal.system.windows import util as util_win
 
 
 class _InstallThread(BackgroundThread):
@@ -361,7 +361,7 @@ def show_install_summary(parent: QWidget | None, title: str, result: tuple) -> N
 
     Ports the per-backend (ArgyllCMS/colord/Oyranos/profile-loader) success
     breakdown in ``MainFrame.profile_finish_consumer``. Shared with
-    :mod:`DisplayCAL.ui.main_window`'s post-calibration/profiling completion
+    :mod:`displaycal.ui.main_window`'s post-calibration/profiling completion
     dialog, which installs directly rather than going through
     :class:`InstallProfileWindow`.
 

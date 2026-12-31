@@ -3,17 +3,17 @@
 Covers the pure pieces extracted from ``MainFrame.create_profile_name`` /
 ``get_testchart_names`` / ``testchart_patches_amount_ctrl_handler`` /
 ``wx_report_frame.ReportFrame.update_estimated_measurement_time`` in
-``DisplayCAL/profile_name.py``. No display or QApplication is needed.
+``displaycal/workflow/profile_name.py``. No display or QApplication is needed.
 """
 
 import os
 
 import pytest
 
-from DisplayCAL import config
-from DisplayCAL import localization as lang
-from DisplayCAL import profile_name as pn
-from DisplayCAL.cgats import CGATSError
+from displaycal import config
+from displaycal import localization as lang
+from displaycal.color.cgats import CGATSError
+from displaycal.workflow import profile_name as pn
 
 
 def _ctx(**overrides):
@@ -369,7 +369,7 @@ class TestCalibrationMeasurementPatches:
 
 class TestLoadTestchartFromFile:
     def test_loads_bundled_ti1(self):
-        path = os.path.join(os.path.dirname(config.__file__), "ti1", "ccxx.ti1")
+        path = config.get_data_path("ti1/ccxx.ti1")
         ti1 = pn.load_testchart_from_file(path)
         assert ti1.queryv1("NUMBER_OF_SETS")
 
@@ -384,7 +384,7 @@ class TestLoadTestchartFromFile:
 
 class TestIccProfileHasEmbeddedTi3:
     def test_profile_without_embedded_ti3_returns_false(self, data_path):
-        from DisplayCAL.icc_profile import ICCProfile
+        from displaycal.icc_profile import ICCProfile
 
         path = data_path / "icc" / "vcgt_cm_test_cyanish_reddish.icc"
         profile = ICCProfile(str(path))

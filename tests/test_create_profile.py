@@ -1,8 +1,8 @@
-"""Tests for DisplayCAL.create_profile.
+"""Tests for displaycal.workflow.create_profile.
 
 Toolkit-neutral pipeline backing the Qt File menu's "Create profile from
-measurement data..." action (``DisplayCAL.ui.main_window``), ported from wx's
-``MainFrame.create_profile_handler``. See ``DisplayCAL/ui/MAINFRAME_PORT_PLAN.md``.
+measurement data..." action (``displaycal.ui.main_window``), ported from wx's
+``MainFrame.create_profile_handler``. See ``displaycal/ui/MAINFRAME_PORT_PLAN.md``.
 """
 
 import os
@@ -10,10 +10,10 @@ import shutil
 
 import pytest
 
-from DisplayCAL import create_profile as cp
-from DisplayCAL.cgats import CGATS
-from DisplayCAL.config import DEFAULTS, initcfg
-from DisplayCAL.icc_profile import ICCProfile
+from displaycal.color.cgats import CGATS
+from displaycal.config import DEFAULTS, initcfg
+from displaycal.icc_profile import ICCProfile
+from displaycal.workflow import create_profile as cp
 
 DATA_DIR = os.path.join(os.path.dirname(__file__), "data", "icc")
 TI3_PATH = os.path.join(

@@ -143,8 +143,8 @@ if [ -d "$QT_DIR" ]; then
 
   # Same idea for the plugin tree: keep only the plugin kinds our own Qt
   # bundling config for the frozen Windows/macOS builds also keeps (see
-  # DisplayCAL/_setup.py's py2app qt_plugins option and
-  # DisplayCAL/freeze.py's copy_qt_plugins()), plus a few small always-safe
+  # _native_build/setuptools_build.py's py2app qt_plugins option and
+  # _native_build/freeze.py's copy_qt_plugins()), plus a few small always-safe
   # ones. NOT sqldrivers: DisplayCAL never uses QtSql (already pruned
   # above), and libqsqlodbc.so still depends on the system's ODBC driver
   # manager:
@@ -212,7 +212,7 @@ fi
 cp "$REPO_ROOT/misc/displaycal.desktop" "$APPDIR/displaycal.desktop"
 cp "$REPO_ROOT/misc/net.displaycal.DisplayCAL.appdata.xml" \
   "$APPDIR/usr/share/metainfo/net.displaycal.DisplayCAL.appdata.xml"
-ICON_FILE="$REPO_ROOT/DisplayCAL/theme/icons/256x256/displaycal.png"
+ICON_FILE="$REPO_ROOT/src/displaycal/ui/resources/theme/icons/256x256/displaycal.png"
 
 # 4. AppRun: invoke the bundled interpreter directly (rather than through a
 #    pip-generated console-script, whose shebang hardcodes this build's
@@ -223,7 +223,7 @@ cat > "$APPDIR/AppRun" <<'APPRUN'
 HERE="$(dirname "$(readlink -f "$0")")"
 export PYTHONHOME="$HERE/usr"
 export LD_LIBRARY_PATH="$HERE/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-exec "$HERE/usr/bin/python3" -c "import sys; from DisplayCAL.main import main; sys.exit(main())" "$@"
+exec "$HERE/usr/bin/python3" -c "import sys; from displaycal.main import main; sys.exit(main())" "$@"
 APPRUN
 chmod +x "$APPDIR/AppRun"
 

@@ -1,11 +1,11 @@
-"""Tests for the toolkit-neutral ``DisplayCAL/gamap_settings.py`` helpers.
+"""Tests for the toolkit-neutral ``displaycal/workflow/gamap_settings.py`` helpers.
 
 Covers the pieces ported from wx's ``GamapFrame`` (``display_cal.py``) that
 back the Qt gamut-mapping options window and ``MainWindow``'s black-point
 compensation sync. No display or QApplication is needed.
 """
 
-from DisplayCAL import gamap_settings as gs
+from displaycal.workflow import gamap_settings as gs
 
 # -- viewcond_items -----------------------------------------------------------
 
@@ -41,13 +41,13 @@ def test_intent_items_includes_pa_and_lp():
 
 
 def test_default_intent_items_matches_valid_values():
-    from DisplayCAL import config
+    from displaycal import config
 
     assert gs.default_intent_items() == config.VALID_VALUES["gamap_default_intent"]
 
 
 def test_b2a_hires_size_items_matches_valid_values():
-    from DisplayCAL import config
+    from displaycal import config
 
     assert gs.b2a_hires_size_items() == config.VALID_VALUES["profile.b2a.hires.size"]
 

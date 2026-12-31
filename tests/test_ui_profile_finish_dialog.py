@@ -1,6 +1,6 @@
 """Tests for the Qt post-calibration/profiling completion dialog.
 
-Drives ``DisplayCAL.ui.profile_finish_dialog.ProfileFinishDialog`` headless via
+Drives ``displaycal.ui.profile_finish_dialog.ProfileFinishDialog`` headless via
 the shared offscreen ``QApplication`` fixture, the same pattern as
 ``tests/test_ui_profile_install_window.py``.
 """
@@ -9,8 +9,8 @@ import os
 
 import pytest
 
-from DisplayCAL import config
-from DisplayCAL.worker import Worker
+from displaycal import config
+from displaycal.worker import Worker
 
 # Run headless: pick the offscreen platform before any Qt import.
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -18,7 +18,7 @@ os.environ.setdefault("QT_API", "pyside6")
 
 pytest.importorskip("qtpy")
 
-from DisplayCAL.ui import profile_finish_dialog as pfd  # noqa: E402
+from displaycal.ui import profile_finish_dialog as pfd  # noqa: E402
 
 
 @pytest.fixture(scope="session")

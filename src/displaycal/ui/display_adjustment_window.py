@@ -9,7 +9,7 @@ in-tolerance check mark, and lets the user pick which adjustment to run.
 
 The toolkit-neutral core of that -- the regex extraction plus the gauge /
 tolerance maths -- was lifted out in sub-slice 5c-i as
-:func:`DisplayCAL.ui.display_adjustment.parse_adjustment`. This module is the
+:func:`displaycal.ui.display_adjustment.parse_adjustment`. This module is the
 widget layer on top: it builds the five adjustment pages (black level / white
 point / white level / black point / check-all) with their gauges and labels,
 feeds each ``dispcal`` chunk through :func:`parse_adjustment`, and renders the
@@ -24,7 +24,7 @@ The window is toolkit-facing but worker-agnostic: instead of calling
 interactive ``dispcal`` (with this window as the worker's ``progress_wnd``) is
 sub-slice 5c-iii.
 
-See ``DisplayCAL/ui/MAINFRAME_PORT_PLAN.md`` (Stage 5, sub-slice 5c).
+See ``displaycal/ui/MAINFRAME_PORT_PLAN.md`` (Stage 5, sub-slice 5c).
 """
 
 from __future__ import annotations
@@ -47,17 +47,17 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
-from DisplayCAL import localization as lang
-from DisplayCAL.config import get_data_path, getcfg, writecfg
-from DisplayCAL.meta import NAME as APPNAME
-from DisplayCAL.ui.assets import get_theme_pixmap
-from DisplayCAL.ui.base_window import BaseWindow
-from DisplayCAL.ui.display_adjustment import (
+from displaycal import localization as lang
+from displaycal.config import get_data_path, getcfg, writecfg
+from displaycal.meta import NAME as APPNAME
+from displaycal.ui.assets import get_theme_pixmap
+from displaycal.ui.base_window import BaseWindow
+from displaycal.ui.display_adjustment import (
     AdjustmentContext,
     AdjustmentReadings,
     parse_adjustment,
 )
-from DisplayCAL.util_str import wrap
+from displaycal.utils.strings import wrap
 
 if TYPE_CHECKING:
     from qtpy.QtGui import QCloseEvent, QKeyEvent
@@ -176,7 +176,7 @@ def _button_icon(name: str, height: int = 10) -> tuple[QIcon, QSize]:
     ">>|" glyph -- not square), too small to read clearly next to the 16px
     sound-button icon in the same row. Loads the ``@2x`` (double-resolution)
     variant when available so downscaling to ``height`` stays crisp, the same
-    trick :func:`~DisplayCAL.ui.assets.get_header_icon_pixmap` uses for retina
+    trick :func:`~displaycal.ui.assets.get_header_icon_pixmap` uses for retina
     assets elsewhere in the Qt port, and derives the width from the source's
     own aspect ratio rather than forcing a square box (which would squash
     ``skip``), mirroring wx's ``FlatShadedButton.DoGetBestSize`` pinning only
@@ -219,7 +219,7 @@ def _tab_state_pixmap(name: str) -> QPixmap:
 
     ``theme/tab_selected.png`` / ``theme/tab_hilite.png`` live directly under
     ``theme/`` (not ``theme/icons/<size>x<size>/``), so this bypasses
-    :func:`~DisplayCAL.ui.assets.get_theme_pixmap`.
+    :func:`~displaycal.ui.assets.get_theme_pixmap`.
     """
     path = get_data_path(f"theme/{name}.png")
     return QPixmap(path) if path else QPixmap()
@@ -870,7 +870,7 @@ class DisplayAdjustmentWindow(BaseWindow):
 
     def _toggle_sound(self) -> None:
         """Toggle the measurement sound setting and update the button icon."""
-        from DisplayCAL.config import setcfg
+        from displaycal.config import setcfg
 
         setcfg(
             "measurement.play_sound",
@@ -889,8 +889,8 @@ class DisplayAdjustmentWindow(BaseWindow):
         if not getcfg("measurement.play_sound"):
             return
         try:
-            from DisplayCAL import audio
-            from DisplayCAL.config import get_data_path
+            from displaycal.config import get_data_path
+            from displaycal.utils import audio
 
             audio.Sound(get_data_path("beep.wav")).safe_play()
         except Exception:  # noqa: BLE001 - a missing/failed sound must never break adjustment

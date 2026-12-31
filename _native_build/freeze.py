@@ -15,16 +15,21 @@ from time import strftime
 
 from py2exe import freeze
 
-pypath = os.path.abspath(__file__)
-pydir = os.path.dirname(pypath)
-source_dir = os.path.dirname(pydir)
+# This runs as a script, so the first entry is `_native_build/`. Replace it, or
+# py2exe would find our `meta.py`, `version.py` etc. as top-level modules.
+_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[0] = os.path.join(_root, "src")
+sys.path.insert(1, _root)
 
-print(f"pydir     : {pydir}")
-print(f"source_dir: {source_dir}")
-sys.path.append(source_dir)
-
-
-from DisplayCAL.meta import (
+from _native_build.layout import (
+    DATA_DIR,
+    ICONS_DIR,
+    PACKAGE_DIR,
+    PACKAGE_NAME,
+    SOURCE_DIR,
+    to_package_patterns,
+)
+from displaycal.meta import (
     APPSTREAM_ID,
     AUTHOR,
     NAME,
@@ -32,8 +37,8 @@ from DisplayCAL.meta import (
     VERSION_TUPLE,
     script2pywname,
 )
-from DisplayCAL.util_os import getenvu, safe_glob
-from DisplayCAL.util_str import safe_str
+from displaycal.utils.os_util import getenvu, safe_glob
+from displaycal.utils.strings import safe_str
 
 appname = NAME
 
@@ -41,7 +46,7 @@ appname = NAME
 if sys.platform in ("darwin", "win32"):
     # Adjust PATH so ctypes.util.find_library can find SDL2 DLLs (if present)
     pth = getenvu("PATH")
-    libpth = os.path.join(pydir, "lib")
+    libpth = os.path.join(PACKAGE_DIR, "lib")
     if not pth.startswith(libpth + os.pathsep):
         pth = libpth + os.pathsep + pth
         os.environ["PATH"] = safe_str(pth)
@@ -168,11 +173,9 @@ def get_data(
             specified key and package name.
     """
     files = config[key]
-    src_dir = source_dir
-    resource_dir = src_dir
+    src_dir = SOURCE_DIR
     if pkgname:
         files = files[pkgname]
-        resource_dir = os.path.join(src_dir, pkgname)
         if subkey:
             files = files.get(subkey, [])
     data = []
@@ -181,9 +184,15 @@ def get_data(
             normalized_path = os.path.normpath(
                 os.path.join(tgt_dir, os.path.dirname(pth))
             )
+            patterns = (
+                [os.path.join(PACKAGE_DIR, p) for p in to_package_patterns(pth)]
+                if pkgname
+                else [os.path.join(src_dir, pth)]
+            )
             safe_path = [
                 os.path.relpath(p, src_dir)
-                for p in safe_glob(os.path.join(resource_dir, pth))
+                for pattern in patterns
+                for p in safe_glob(pattern)
             ]
             data.append((normalized_path, safe_path))
     return data
@@ -220,14 +229,14 @@ def get_scripts(excludes: None | list[str] = None) -> list[tuple[str, str]]:
     """
     # It is required that each script has an accompanying .desktop file
     scripts_with_desc = []
-    scripts = safe_glob(os.path.join(pydir, "..", "scripts", appname.lower() + "*"))
+    scripts = safe_glob(os.path.join(SOURCE_DIR, "scripts", appname.lower() + "*"))
 
     scripts = sorted(scripts, key=functools.cmp_to_key(sort_by_name))
     for script in scripts:
         script = os.path.basename(script)
         if script == appname.lower() + "-apply-profiles-launcher":
             continue
-        desktop_file = os.path.join(pydir, "..", "misc", f"{script}.desktop")
+        desktop_file = os.path.join(SOURCE_DIR, "misc", f"{script}.desktop")
         if os.path.isfile(desktop_file):
             cfg = ConfigParser()
             cfg.read(desktop_file)
@@ -298,7 +307,7 @@ def _collect_data_files(
     import certifi
 
     if cacert := certifi.where():
-        shutil.copyfile(cacert, os.path.join(pydir, "cacert.pem"))
+        shutil.copyfile(cacert, os.path.join(DATA_DIR, "cacert.pem"))
         config["package_data"][NAME].append("cacert.pem")
     else:
         print("WARNING: cacert.pem from certifi project not found!")
@@ -311,7 +320,7 @@ def _collect_data_files(
         data_files.append(
             (
                 doc,
-                [os.path.relpath(os.path.join(pydir, "..", "LICENSE.txt"), source_dir)],
+                [os.path.relpath(os.path.join(SOURCE_DIR, "LICENSE.txt"), SOURCE_DIR)],
             )
         )
     # metainfo / appdata.xml
@@ -321,9 +330,9 @@ def _collect_data_files(
             [
                 os.path.relpath(
                     os.path.normpath(
-                        os.path.join(pydir, "..", "dist", f"{APPSTREAM_ID}.appdata.xml")
+                        os.path.join(SOURCE_DIR, "dist", f"{APPSTREAM_ID}.appdata.xml")
                     ),
-                    source_dir,
+                    SOURCE_DIR,
                 )
             ],
         )
@@ -402,9 +411,7 @@ def _collect_data_files(
             largest_iconbundle_icon_size = "128x128"
         else:
             largest_iconbundle_icon_size = "256x256"
-        for iconpath in safe_glob(
-            os.path.join(pydir, "theme", "icons", dname, "*.png")
-        ):
+        for iconpath in safe_glob(os.path.join(ICONS_DIR, dname, "*.png")):
             if not os.path.basename(iconpath).startswith(NAME.lower()) or (
                 sys.platform in ("darwin", "win32")
                 and dname in ("16x16", "32x32", "48x48", largest_iconbundle_icon_size)
@@ -449,8 +456,7 @@ def _build_targets(
     arch = "amd64" if platform.architecture()[0] == "64bit" else "x86"
     manifest_xml = getmanifestxml(
         os.path.join(
-            pydir,
-            "..",
+            SOURCE_DIR,
             "misc",
             NAME
             + (
@@ -460,7 +466,7 @@ def _build_targets(
             ),
         )
     )
-    tmp_scripts_dir = os.path.join(source_dir, "build", "temp.scripts")
+    tmp_scripts_dir = os.path.join(SOURCE_DIR, "build", "temp.scripts")
     if not os.path.isdir(tmp_scripts_dir):
         os.makedirs(tmp_scripts_dir)
     apply_profiles_launcher = (
@@ -469,7 +475,7 @@ def _build_targets(
     )
     for script, _desc in [*scripts, apply_profiles_launcher]:
         shutil.copy(
-            os.path.join(source_dir, "scripts", script),
+            os.path.join(SOURCE_DIR, "scripts", script),
             os.path.join(tmp_scripts_dir, script2pywname(script)),
         )
     windows = [
@@ -479,9 +485,7 @@ def _build_targets(
                 (
                     1,
                     os.path.join(
-                        pydir,
-                        "theme",
-                        "icons",
+                        ICONS_DIR,
                         os.path.splitext(os.path.basename(script))[0] + ".ico",
                     ),
                 )
@@ -508,9 +512,7 @@ def _build_targets(
                 (
                     1,
                     os.path.join(
-                        pydir,
-                        "theme",
-                        "icons",
+                        ICONS_DIR,
                         appname + "-apply-profiles" + ".ico",
                     ),
                 )
@@ -528,7 +530,7 @@ def _build_targets(
         if not os.path.isfile(console_script_path):
             shutil.copy(
                 os.path.join(
-                    source_dir, "scripts", console_script.lower() + "-console"
+                    SOURCE_DIR, "scripts", console_script.lower() + "-console"
                 ),
                 console_script_path,
             )
@@ -539,9 +541,7 @@ def _build_targets(
                 (
                     1,
                     os.path.join(
-                        pydir,
-                        "theme",
-                        "icons",
+                        ICONS_DIR,
                         os.path.splitext(os.path.basename(script))[0] + ".ico",
                     ),
                 )
@@ -566,7 +566,7 @@ def _build_targets(
             icon_resources=[
                 (
                     1,
-                    os.path.join(pydir, "theme", "icons", appname + "-3DLUT-maker.ico"),
+                    os.path.join(ICONS_DIR, appname + "-3DLUT-maker.ico"),
                 )
             ],
             other_resources=[(24, 1, manifest_xml)],
@@ -608,7 +608,7 @@ def _build_py2exe_options(dist_dir: str, debug: bool) -> dict:
             # Force whole-package inclusion for the Qt UI stack: it
             # guards against any submodule pulled in dynamically at runtime
             # rather than via a literal import.
-            "packages": ["PySide6", "shiboken6", "qtpy", f"{NAME}.ui"],
+            "packages": ["PySide6", "shiboken6", "qtpy", f"{PACKAGE_NAME}.ui"],
             "bundle_files": 3,
             "compressed": 1,
             "optimize": 0,  # 0 = don't optimize (generate .pyc)
@@ -626,7 +626,7 @@ def _build_py2exe_options(dist_dir: str, debug: bool) -> dict:
 def build_py2exe() -> None:
     """py2exe builder that uses the new freeze API."""
     use_sdl = False
-    sys.path.insert(1, os.path.join(pydir, "..", "util"))
+    sys.path.insert(1, os.path.join(SOURCE_DIR, "util"))
 
     debug = False
     # do_full_install = False
@@ -638,7 +638,7 @@ def build_py2exe() -> None:
     # `attrs` only carries the fields py2exe_kwargs (further below) actually
     # reads: name/version/classifiers/description/license/entry_points/
     # package_data/etc. all live in pyproject.toml's `[project]` table (see
-    # DisplayCAL/_setup.py's own `attrs`), and were never passed to a real
+    # _native_build/setuptools_build.py's own `attrs`), and were never passed to a real
     # setup() call from here to begin with.
     attrs = {
         "data_files": data_files,
@@ -647,8 +647,7 @@ def build_py2exe() -> None:
     attrs["windows"], attrs["console"] = _build_targets(scripts)
 
     dist_dir = os.path.join(
-        pydir,
-        "..",
+        SOURCE_DIR,
         "dist",
         f"py2exe.{get_platform()}-py{sys.version_info[0]}.{sys.version_info[1]}",
         f"{NAME}-{VERSION_STRING}",

@@ -25,9 +25,9 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
-from DisplayCAL import localization as lang
-from DisplayCAL.config import PROFILE_EXT, getcfg, setcfg
-from DisplayCAL.icc_profile import (
+from displaycal import localization as lang
+from displaycal.config import PROFILE_EXT, getcfg, setcfg
+from displaycal.icc_profile import (
     GAMUT_VOLUME_ADOBERGB,
     GAMUT_VOLUME_SMPTE431_P3,
     GAMUT_VOLUME_SRGB,

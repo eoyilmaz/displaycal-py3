@@ -42,7 +42,7 @@ try:
 except OSError as e:
     raise ImportError("Couldn't load libXrandr") from e
 
-from DisplayCAL.options import DEBUG
+from displaycal.options import DEBUG
 
 XA_CARDINAL = 6
 XA_INTEGER = 19

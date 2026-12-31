@@ -24,7 +24,7 @@ if sys.platform == "win32":
     # Use registry as fallback for Win2k/XP/2003
     import winreg
 
-    from DisplayCAL import util_win
+    from displaycal.system.windows import util as util_win
 
     wmi = None
     if sys.getwindowsversion() >= (6,):
@@ -37,9 +37,10 @@ if sys.platform == "win32":
         # Use registry as fallback for Win2k/XP/2003
         import winreg
 
-from DisplayCAL import config, real_display_size_mm
-from DisplayCAL.util_os import which
-from DisplayCAL.util_str import safe_str
+from displaycal import config
+from displaycal.system import real_display_size_mm
+from displaycal.utils.os_util import which
+from displaycal.utils.strings import safe_str
 
 HEADER = (0, 8)
 MANUFACTURER_ID = (8, 10)
@@ -682,9 +683,8 @@ def get_pnp_id_paths() -> list:
     ]  # fallback gnome-desktop
     # if sys.platform in ("darwin", "win32"):
     # fallback
-    paths.append(os.path.join(config.PYDIR, "pnp.ids"))
-    # fallback for tests
-    paths.append(os.path.join(config.PYDIR, "DisplayCAL", "pnp.ids"))
+    if bundled := config.get_data_path("pnp.ids"):
+        paths.append(bundled)
     return paths
 
 

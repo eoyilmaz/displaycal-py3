@@ -4,7 +4,7 @@ This is the binding-agnostic backend extracted from
 ``wx_profile_info.GamutCanvas.setup`` (a ~250-line method). It samples a
 profile's device-value cube along the primary→secondary edges and looks the
 samples up through the profile with Argyll's ``xicclu`` to obtain PCS (XYZ)
-coordinates, which :class:`DisplayCAL.ui.plot.gamut.GamutPlot` then draws.
+coordinates, which :class:`displaycal.ui.plot.gamut.GamutPlot` then draws.
 
 Kept here (not in the widget) so the data path can be tested and reused without
 any UI. Only the common device-profile and named-colour cases are handled; the
@@ -15,12 +15,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from DisplayCAL import colormath
-from DisplayCAL.icc_profile import NamedColor2Type
+from displaycal.color import colormath
+from displaycal.icc_profile import NamedColor2Type
 
 if TYPE_CHECKING:
-    from DisplayCAL.icc_profile import ICCProfile
-    from DisplayCAL.worker import Worker
+    from displaycal.icc_profile import ICCProfile
+    from displaycal.worker import Worker
 
 #: Device channel counts by ICC colour-space signature.
 _CHANNELS = {
@@ -148,7 +148,7 @@ def compute_profile_gamut(
 
     Args:
         profile (ICCProfile): The profile to sample.
-        worker (Worker): A :class:`DisplayCAL.worker.Worker` used to drive
+        worker (Worker): A :class:`displaycal.worker.Worker` used to drive
             ``xicclu``.
         intent (str): Rendering intent (``a``/``r``/``p``/``s``).
         direction (str): ``f`` forward, or ``ib`` inverted-backward (round-trip).

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from DisplayCAL.icc_profile.codecs import (
+from displaycal.icc_profile.codecs import (
     u16Fixed16Number,
     u16Fixed16Number_tohex,
     uInt16Number,
@@ -17,10 +17,10 @@ from DisplayCAL.icc_profile.codecs import (
     uInt32Number,
     uInt32Number_tohex,
 )
-from DisplayCAL.icc_profile.constants import COLORANTS, GEOMETRY, ILLUMINANTS, OBSERVERS
-from DisplayCAL.icc_profile.structures import ADict, AODict
-from DisplayCAL.icc_profile.tags.base import ICCProfileTag, XYZNumber
-from DisplayCAL.icc_profile.tags.text import (
+from displaycal.icc_profile.constants import COLORANTS, GEOMETRY, ILLUMINANTS, OBSERVERS
+from displaycal.icc_profile.structures import ADict, AODict
+from displaycal.icc_profile.tags.base import ICCProfileTag, XYZNumber
+from displaycal.icc_profile.tags.text import (
     MultiLocalizedUnicodeType,
     TextDescriptionType,
 )
@@ -28,7 +28,7 @@ from DisplayCAL.icc_profile.tags.text import (
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-    from DisplayCAL.icc_profile import ICCProfile
+    from displaycal.icc_profile import ICCProfile
 
 
 class Colorant:

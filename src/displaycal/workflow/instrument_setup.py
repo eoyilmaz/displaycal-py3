@@ -11,7 +11,7 @@ are toolkit-specific and live with their caller.
 The Spyder2 "enable" wizard itself (``MainFrame.enable_spyder2_handler``,
 which downloads/patches OEM firmware through the discontinued ``spyd2en``
 Argyll utility) is a toolkit-specific flow and lives in
-:mod:`DisplayCAL.ui.spyder2_enable`; this module only detects whether it's
+:mod:`displaycal.ui.spyder2_enable`; this module only detects whether it's
 needed (``needs_spyder2_enable``) and, once that flow has actually run
 (success or failure, not a plain dialog cancel), whether the caller should
 recheck from scratch for other pending imports (``recheck_after_spyder2`` —
@@ -26,12 +26,12 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from DisplayCAL.config import getcfg, setcfg
-from DisplayCAL.meta import VERSION_STRING, VERSION_TUPLE
-from DisplayCAL.util_list import intlist
+from displaycal.config import getcfg, setcfg
+from displaycal.meta import VERSION_STRING, VERSION_TUPLE
+from displaycal.utils.lists import intlist
 
 if TYPE_CHECKING:
-    from DisplayCAL.worker import Worker
+    from displaycal.worker import Worker
 
 
 @dataclass
@@ -91,7 +91,7 @@ def should_show_donation_message() -> bool:
     Resets ``show_donation_message`` after a major-version update (same
     ``getcfg("last_launch", "0.0.0")`` fallback as the wx original; the
     snapshot-build skip is dropped since it's never reached from the Qt
-    startup path, matching :mod:`DisplayCAL.update_check`'s scope note).
+    startup path, matching :mod:`displaycal.utils.update_check`'s scope note).
     """
     if VERSION_TUPLE[0] > intlist(getcfg("last_launch", "0.0.0").split("."))[0]:
         setcfg("show_donation_message", 1)

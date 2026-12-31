@@ -36,9 +36,9 @@ if sys.platform == "win32":
     except ImportError:
         win32api = None
 
-from DisplayCAL.config import PYDIR
-from DisplayCAL.util_os import dlopen, getenvu
-from DisplayCAL.util_str import safe_str
+from displaycal.config import PYDIR
+from displaycal.utils.os_util import dlopen, getenvu
+from displaycal.utils.strings import safe_str
 
 if TYPE_CHECKING:
     import pyglet.media  # noqa: TC004
@@ -380,7 +380,7 @@ def _import_pyglet_media_keeping_app_delegate() -> None:
     and PySide crashes tearing them down.
     pyglet's event loop isn't used (Qt's runs): its delegate isn't needed.
     """
-    from DisplayCAL import util_mac
+    from displaycal.system.macos import util as util_mac
 
     delegate = util_mac.app_delegate()
     import pyglet.media  # noqa: F401 - imported here, under watch
@@ -392,11 +392,6 @@ def _import_pyglet_media_keeping_app_delegate() -> None:
 def _init_pyglet() -> None:
     """Initialize pyglet audio subsystem."""
     global _SERVER, _LIB, _LIB_VERSION, pyglet
-    if not getattr(sys, "frozen", False):
-        # Use included pyglet
-        lib_dir = os.path.join(os.path.dirname(__file__), "lib")
-        if lib_dir not in sys.path:
-            sys.path.insert(0, lib_dir)
     try:
         import pyglet
 

@@ -21,7 +21,7 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
-from DisplayCAL import localization as lang
+from displaycal import localization as lang
 
 
 def info_text_html(label_key: str) -> str:
@@ -30,8 +30,8 @@ def info_text_html(label_key: str) -> str:
     wx's markup (``<font weight='bold'>...</font>``, blank-line paragraph
     breaks) isn't valid Qt rich text; translate it rather than re-authoring
     the (long, translated) ``info.*`` strings. Shared between
-    :class:`DisplayCAL.ui.main_window.MainWindow` (its settings-tab info
-    panels) and :class:`DisplayCAL.ui.colorimeter_correction_window
+    :class:`displaycal.ui.main_window.MainWindow` (its settings-tab info
+    panels) and :class:`displaycal.ui.colorimeter_correction_window
     .CreateCorrectionWindow` (its display-technology info popup) so the
     markup translation lives in one place.
     """

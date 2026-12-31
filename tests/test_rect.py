@@ -2,7 +2,7 @@
 
 import pytest
 
-from DisplayCAL.rect import Rect
+from displaycal.utils.rect import Rect
 
 
 def test_fields_and_indices():

@@ -6,9 +6,10 @@ from unittest import mock
 import pytest
 from _pytest.monkeypatch import MonkeyPatch
 
-import DisplayCAL
-from DisplayCAL import argyll, config, real_display_size_mm
-from DisplayCAL.dev.mocks import check_call
+from displaycal import config
+from displaycal.argyll import tools as argyll
+from displaycal.dev.mocks import check_call
+from displaycal.system import linux, real_display_size_mm
 from tests.data.display_data import DisplayData
 
 try:
@@ -19,8 +20,8 @@ except ImportError:
 
 @pytest.fixture(scope="function")
 def patch_subprocess_on_rdsmm(monkeypatch, patch_subprocess):
-    """Patch DisplayCAL.real_display_size_mm.subprocess to return whatever we want."""
-    monkeypatch.setattr("DisplayCAL.real_display_size_mm.subprocess", patch_subprocess)
+    """Patch displaycal.system.real_display_size_mm.subprocess to return whatever we want."""
+    monkeypatch.setattr("displaycal.system.real_display_size_mm.subprocess", patch_subprocess)
     yield patch_subprocess
 
 
@@ -83,7 +84,7 @@ def test_enumerate_displays(clear_displays):
 def test__enumerate_displays_dispwin_path_is_none(monkeypatch, clear_displays):
     """_enumerate_displays() dispwin path is None returns empty list."""
     monkeypatch.setattr(
-        "DisplayCAL.real_display_size_mm.argyll.get_argyll_util", lambda x: None
+        "displaycal.system.real_display_size_mm.argyll.get_argyll_util", lambda x: None
     )
     result = real_display_size_mm._enumerate_displays()
     assert result == []
@@ -185,7 +186,7 @@ def test__enumerate_displays_with_argyll_3_1_style_output(
     patch_subprocess_on_rdsmm, patch_argyll_util
 ):
     """_enumerate_displays() can enumerate ArgyllCMS 3.1.0 dispwin output format."""
-    from DisplayCAL import localization as lang
+    from displaycal import localization as lang
 
     lang.init()
     patch_subprocess_on_rdsmm.output["dispwin-v-d0"] = DisplayData.DISPWIN_OUTPUT_6
@@ -203,7 +204,7 @@ def test__enumerate_displays_without_a_proper_dispwin_output_with_partial_match(
     patch_subprocess_on_rdsmm, patch_argyll_util
 ):
     """_enumerate_displays() return empty list when dispwin returns no usable data."""
-    from DisplayCAL import localization as lang
+    from displaycal import localization as lang
 
     lang.init()
     patch_subprocess_on_rdsmm.output["dispwin-v-d0"] = DisplayData.DISPWIN_OUTPUT_5
@@ -217,7 +218,7 @@ def test__enumerate_displays_without_a_proper_dispwin_output_with_partial_match(
 
 
 def test_get_display(clear_displays):
-    """Test DisplayCAL.real_display_size_mm.get_display() function."""
+    """Test displaycal.system.real_display_size_mm.get_display() function."""
     with (
         check_call(
             real_display_size_mm,
@@ -250,7 +251,7 @@ def test_get_display_out_of_bounds_returns_none(
 
 
 def test_get_x_display(clear_displays):
-    """Test DisplayCAL.real_display_size_mm.get_x_display() function."""
+    """Test displaycal.system.real_display_size_mm.get_x_display() function."""
     with (
         check_call(
             real_display_size_mm,
@@ -272,7 +273,7 @@ def test_get_x_display(clear_displays):
     ),
 )
 def test_get_x_icc_profile_atom_id(clear_displays, function) -> None:
-    """Test DisplayCAL.real_display_size_mm.get_x_icc_profile_atom_id() function."""
+    """Test displaycal.system.real_display_size_mm.get_x_icc_profile_atom_id() function."""
     with (
         check_call(
             real_display_size_mm,
@@ -304,7 +305,7 @@ def test_get_dispwin_output_dispwin_path_is_none_returns_empty_bytes(
         return None
 
     monkeypatch.setattr(
-        "DisplayCAL.real_display_size_mm.argyll.get_argyll_util",
+        "displaycal.system.real_display_size_mm.argyll.get_argyll_util",
         patched_get_argyll_util,
     )
     assert real_display_size_mm.get_dispwin_output() == b""
@@ -363,8 +364,8 @@ def test_get_x_screen_px_per_mm(
     # A fake xrandr module, the real one can't be imported without libX11
     xrandr = mock.MagicMock()
     xrandr.XDisplay.return_value = x_display
-    monkeypatch.setitem(sys.modules, "DisplayCAL.xrandr", xrandr)
-    monkeypatch.setattr(DisplayCAL, "xrandr", xrandr, raising=False)
+    monkeypatch.setitem(sys.modules, "displaycal.system.linux.xrandr", xrandr)
+    monkeypatch.setattr(linux, "xrandr", xrandr, raising=False)
     assert real_display_size_mm.get_x_screen_px_per_mm() == expected
     x_display.__enter__.return_value.screen_size.assert_called_once_with(0)
 
@@ -402,7 +403,7 @@ def test_get_x_screen_size(
     # A fake xrandr module, the real one can't be imported without libX11
     xrandr = mock.MagicMock()
     xrandr.XDisplay.return_value = x_display
-    monkeypatch.setitem(sys.modules, "DisplayCAL.xrandr", xrandr)
-    monkeypatch.setattr(DisplayCAL, "xrandr", xrandr, raising=False)
+    monkeypatch.setitem(sys.modules, "displaycal.system.linux.xrandr", xrandr)
+    monkeypatch.setattr(linux, "xrandr", xrandr, raising=False)
     assert real_display_size_mm.get_x_screen_size() == expected
     x_display.__enter__.return_value.screen_size.assert_called_once_with(0)

@@ -1,10 +1,10 @@
 """Headless tests for the Qt Spyder2 firmware-enable wizard.
 
-Exercises ``DisplayCAL.ui.spyder2_enable``: the choice dialog, the pure
+Exercises ``displaycal.ui.spyder2_enable``: the choice dialog, the pure
 producer functions (``_enable_spyder2`` / ``_enable_spyder2_producer``), and
 ``Spyder2EnableController``. Argyll-backed ``Worker`` methods and the network
 download are stubbed/monkeypatched so no real Argyll install or network
-access is needed. See ``DisplayCAL/ui/MAINFRAME_PORT_PLAN.md``.
+access is needed. See ``displaycal/ui/MAINFRAME_PORT_PLAN.md``.
 """
 
 import os
@@ -21,11 +21,11 @@ pytest.importorskip("qtpy")
 
 from qtpy.QtWidgets import QMessageBox  # noqa: E402
 
-from DisplayCAL import config  # noqa: E402
-from DisplayCAL import localization as lang  # noqa: E402
-from DisplayCAL.ui import file_dialog  # noqa: E402
-from DisplayCAL.ui import spyder2_enable as s2  # noqa: E402
-from DisplayCAL.worker import Worker  # noqa: E402
+from displaycal import config  # noqa: E402
+from displaycal import localization as lang  # noqa: E402
+from displaycal.ui import file_dialog  # noqa: E402
+from displaycal.ui import spyder2_enable as s2  # noqa: E402
+from displaycal.worker import Worker  # noqa: E402
 
 
 @pytest.fixture(scope="session")

@@ -5,7 +5,7 @@ loading/validating one or more ``.ti3``/ICC-profile source files, averaging
 several of them into one TI3 via Argyll's ``average`` utility, and extracting
 the dispcal/targen options and display name/manufacturer the subsequent
 ``colprof`` run needs. None of this touches wx (or Qt) widgets -- it takes a
-:class:`~DisplayCAL.worker.Worker` and plain values, matching the
+:class:`~displaycal.worker.Worker` and plain values, matching the
 ``preflight_checks.py`` / ``measurement_report.py`` precedent.
 
 The genuinely window-shaped parts (the multi-file open dialog, the "no CAL
@@ -26,12 +26,12 @@ import sys
 from dataclasses import dataclass, field
 from io import BytesIO
 
-from DisplayCAL import localization as lang
-from DisplayCAL.argyll import get_argyll_util
-from DisplayCAL.cgats import CGATS
-from DisplayCAL.config import DEFAULTS
-from DisplayCAL.icc_profile import ICCProfile, ICCProfileInvalidError
-from DisplayCAL.worker import get_arg, get_options_from_profile, get_options_from_ti3
+from displaycal import localization as lang
+from displaycal.argyll.tools import get_argyll_util
+from displaycal.color.cgats import CGATS
+from displaycal.config import DEFAULTS
+from displaycal.icc_profile import ICCProfile, ICCProfileInvalidError
+from displaycal.worker import get_arg, get_options_from_profile, get_options_from_ti3
 
 
 class CreateProfileError(Exception):
@@ -62,7 +62,7 @@ def load_measurement_lines(path: str) -> CollectedMeasurement:
 
     Pure port of the per-file half of ``create_profile_handler``'s collection
     loop (``display_cal.py``): unlike
-    :func:`DisplayCAL.measurement_report.load_measurement_file`, this keeps
+    :func:`displaycal.workflow.measurement_report.load_measurement_file`, this keeps
     the chart as raw stripped lines (not a parsed :class:`CGATS`), since
     :func:`merge_measurement_files` needs to re-serialize several charts
     verbatim for Argyll's ``average`` utility before anything is parsed.
@@ -171,7 +171,7 @@ def merge_measurement_files(
     outcome.
 
     Args:
-        worker: The :class:`~DisplayCAL.worker.Worker` to run ``average`` on.
+        worker: The :class:`~displaycal.worker.Worker` to run ``average`` on.
         collected: The source files to merge (2 or more).
         tmp_working_dir: Directory to write per-file temp copies into.
         ti3_tmp_path: Destination path for the merged TI3.

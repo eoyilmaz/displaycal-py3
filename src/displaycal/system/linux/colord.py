@@ -14,7 +14,7 @@ from binascii import hexlify
 from collections.abc import Callable
 from time import sleep
 
-from DisplayCAL.options import USE_COLORD_GI
+from displaycal.options import USE_COLORD_GI
 
 try:
     # XXX D-Bus API is more complete currently
@@ -27,18 +27,18 @@ except ImportError:
 else:
     cancellable = Gio.Cancellable.new()
 
-from DisplayCAL import localization as lang
-from DisplayCAL.util_dbus import (
+from displaycal import localization as lang
+from displaycal.system.linux.dbus_util import (
     BUSTYPE_SYSTEM,
     DBusException,
     DBusObject,
     get_dbus_error_name,
 )
-from DisplayCAL.util_os import which
-from DisplayCAL.util_str import safe_str
+from displaycal.utils.os_util import which
+from displaycal.utils.strings import safe_str
 
 if sys.platform not in ("darwin", "win32"):
-    from DisplayCAL.defaultpaths import XDG_DATA_HOME
+    from displaycal.defaultpaths import XDG_DATA_HOME
 
     if not Colord:
         try:
@@ -60,7 +60,7 @@ if (
     or isinstance(Colord, DBusObject)
     or not hasattr(Colord, "quirk_vendor_name")
 ):
-    # from DisplayCAL.config import get_data_path
+    # from displaycal.config import get_data_path
 
     # From colord/lib/colord/cd_quirk.c, cd_quirk_vendor_name
     quirk_cache = {
@@ -634,7 +634,7 @@ def import_profile(
     logfn(lang.getstr("commandline"))
     args = [cmd, "import-profile", safe_str(profile.filename)]
 
-    from DisplayCAL.worker import printcmdline
+    from displaycal.worker import printcmdline
 
     printcmdline(args[0], args[1:], fn=logfn)
     logfn("")
@@ -799,7 +799,7 @@ def add_profile_to_device(
         CDError: If there is an error running the command or if the command
             fails.
     """
-    from DisplayCAL.worker import printcmdline
+    from displaycal.worker import printcmdline
 
     logfn("-" * 80)
     logfn(lang.getstr("commandline"))
@@ -840,7 +840,7 @@ def make_profile_default_for_device(
         CDError: If there is an error running the command or if the command
             fails.
     """
-    from DisplayCAL.worker import printcmdline
+    from displaycal.worker import printcmdline
 
     logfn("")
     logfn(lang.getstr("commandline"))

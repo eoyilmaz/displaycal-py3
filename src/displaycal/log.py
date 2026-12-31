@@ -18,11 +18,11 @@ from io import BytesIO
 from time import localtime, strftime, time
 from typing import TextIO
 
-from DisplayCAL.meta import NAME as APPNAME
-from DisplayCAL.meta import script2pywname
-from DisplayCAL.multiprocess import mp
-from DisplayCAL.options import DEBUG
-from DisplayCAL.util_os import safe_glob
+from displaycal.meta import NAME as APPNAME
+from displaycal.meta import script2pywname
+from displaycal.options import DEBUG
+from displaycal.utils.multiprocess import mp
+from displaycal.utils.os_util import safe_glob
 
 logging.raiseExceptions = 0
 logging._warnings_showwarning = warnings.showwarning

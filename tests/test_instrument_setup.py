@@ -1,13 +1,13 @@
 """Tests for the toolkit-neutral instrument-setup / donation-nag helpers.
 
-Covers ``DisplayCAL/instrument_setup.py``, the detection half of
+Covers ``displaycal/workflow/instrument_setup.py``, the detection half of
 ``MainFrame.check_instrument_setup`` / ``check_donation``. No display or
 QApplication is needed.
 """
 
-from DisplayCAL import instrument_setup as isetup
-from DisplayCAL.config import getcfg, setcfg
-from DisplayCAL.meta import VERSION_STRING, VERSION_TUPLE
+from displaycal.config import getcfg, setcfg
+from displaycal.meta import VERSION_STRING, VERSION_TUPLE
+from displaycal.workflow import instrument_setup as isetup
 
 
 class FakeWorker:

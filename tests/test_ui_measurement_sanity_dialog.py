@@ -1,10 +1,10 @@
 """Headless tests for the measurement sanity-check review dialog.
 
-Exercise ``DisplayCAL.ui.measurement_sanity_dialog.MeasurementSanityDialog``
+Exercise ``displaycal.ui.measurement_sanity_dialog.MeasurementSanityDialog``
 under the shared offscreen ``QApplication``: row population, editing/
 recompute, selection state and the removed/mods result accessors. No display,
 Argyll or instrument is needed. The detection logic itself
-(``DisplayCAL.measurement_report.resolve_sanity_check``) is covered by
+(``displaycal.workflow.measurement_report.resolve_sanity_check``) is covered by
 ``tests/test_measurement_report.py``; this file only covers the widget.
 """
 
@@ -18,10 +18,10 @@ os.environ.setdefault("QT_API", "pyside6")
 
 pytest.importorskip("qtpy")
 
-from DisplayCAL import config  # noqa: E402
-from DisplayCAL import localization as lang  # noqa: E402
-from DisplayCAL import measurement_report as mr  # noqa: E402
-from DisplayCAL.cgats import CGATS  # noqa: E402
+from displaycal import config  # noqa: E402
+from displaycal import localization as lang  # noqa: E402
+from displaycal.color.cgats import CGATS  # noqa: E402
+from displaycal.workflow import measurement_report as mr  # noqa: E402
 
 
 @pytest.fixture(scope="session")
@@ -88,7 +88,7 @@ def ctx(qapp, monkeypatch, ti3_path):
 
 @pytest.fixture
 def dialog(qapp, ctx):
-    from DisplayCAL.ui.measurement_sanity_dialog import MeasurementSanityDialog
+    from displaycal.ui.measurement_sanity_dialog import MeasurementSanityDialog
 
     dlg = MeasurementSanityDialog(None, "Test TI3", ctx)
     try:

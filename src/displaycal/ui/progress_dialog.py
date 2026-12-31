@@ -1,7 +1,7 @@
 """Native Qt progress dialog for long-running worker operations.
 
 Qt successor to :class:`DisplayCAL.wx_windows.ProgressDialog` (see
-``DisplayCAL/ui/MAINFRAME_PORT_PLAN.md``, Stage 5 -- the worker execution
+``displaycal/ui/MAINFRAME_PORT_PLAN.md``, Stage 5 -- the worker execution
 layer). It reproduces the wx dialog's "fancy" presentation -- the dark
 theme, the animated shutter/patch throbber (:mod:`.progress_widgets`,
 porting wx ``AnimatedBitmap`` / ``get_bitmaps``) and the thin
@@ -42,10 +42,10 @@ from qtpy.QtWidgets import (
     QVBoxLayout,
 )
 
-from DisplayCAL import config
-from DisplayCAL import localization as lang
-from DisplayCAL.meta import NAME as APPNAME
-from DisplayCAL.ui.progress_widgets import (
+from displaycal import config
+from displaycal import localization as lang
+from displaycal.meta import NAME as APPNAME
+from displaycal.ui.progress_widgets import (
     AnimatedBitmap,
     GradientGauge,
     get_progress_bitmaps,
@@ -396,7 +396,7 @@ class ProgressDialog(QDialog):
         This only flips the shared config flag and the button icon: the
         actual per-patch ``commit_sound`` / ``measurement_sound`` playback
         lives in the toolkit-neutral ``Worker.audio_visual_feedback``
-        (``DisplayCAL/worker.py``), which reads this same config value fresh
+        (``displaycal/worker.py``), which reads this same config value fresh
         on every patch read.
         """
         config.setcfg(
@@ -457,7 +457,7 @@ class ProgressDialog(QDialog):
         (``anim_fadein`` never loops it, but never stops it either), so
         resetting the frame index here is what makes it blink once per patch
         instead of only once when measuring starts. See
-        :class:`DisplayCAL.ui.worker_runner.ProgressAdapter` for how this
+        :class:`displaycal.ui.worker_runner.ProgressAdapter` for how this
         reaches the GUI thread from the worker thread.
         """
         self.animbmp.frame = 0

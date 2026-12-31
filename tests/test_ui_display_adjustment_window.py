@@ -5,7 +5,7 @@ drive the widget itself headless via the shared offscreen ``QApplication`` and
 check that it builds the five pages, applies the mode-dependent page enabling,
 renders parsed readings onto the right page, tracks the measuring / menu phase,
 and surfaces the key strings to send to ``dispcal`` on ``send_requested``.
-See ``DisplayCAL/ui/MAINFRAME_PORT_PLAN.md`` (Stage 5, sub-slice 5c-ii).
+See ``displaycal/ui/MAINFRAME_PORT_PLAN.md`` (Stage 5, sub-slice 5c-ii).
 """
 
 import os
@@ -13,9 +13,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from DisplayCAL import config
-from DisplayCAL import localization as lang
-from DisplayCAL.config import setcfg
+from displaycal import config
+from displaycal import localization as lang
+from displaycal.config import setcfg
 
 # Run headless: pick the offscreen platform before any Qt import.
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -23,7 +23,7 @@ os.environ.setdefault("QT_API", "pyside6")
 
 pytest.importorskip("qtpy")
 
-from DisplayCAL.ui import display_adjustment_window as daw  # noqa: E402
+from displaycal.ui import display_adjustment_window as daw  # noqa: E402
 
 # Real dispcal samples, shared with test_ui_display_adjustment.
 from tests.test_ui_display_adjustment import (  # noqa: E402

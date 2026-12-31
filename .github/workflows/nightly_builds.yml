@@ -97,7 +97,7 @@ jobs:
 
       - name: Run freeze.py
         run: |
-          python DisplayCAL\freeze.py
+          python _native_build\freeze.py
           $build_folder = Get-ChildItem dist\py2exe.*
 
       - name: Create INNO script
@@ -205,7 +205,7 @@ jobs:
       - name: Build DisplayCAL
         run: |
           uv build --no-build-isolation;
-          version=$(cat DisplayCAL/VERSION)
+          version=$(cat src/displaycal/VERSION)
           uv pip install ./dist/displaycal-${version}-*.whl --force-reinstall;
 
       - name: Build macOS APP
@@ -223,7 +223,7 @@ jobs:
         run: |
           # HTTPS fails without it, and `setup.py` only warns if it's missing
           for app in dist/py2app.*/DisplayCAL-*/DisplayCAL.app; do
-            grep -q "BEGIN CERTIFICATE" "$app"/Contents/Resources/lib/python3.*/DisplayCAL/cacert.pem
+            grep -q "BEGIN CERTIFICATE" "$app"/Contents/Resources/lib/python3.*/displaycal/data/cacert.pem
           done
 
       - name: Force Ad-Hoc Signing
@@ -231,7 +231,7 @@ jobs:
 
       - name: Build macOS DMG
         run: |
-          version=$(cat DisplayCAL/VERSION)
+          version=$(cat src/displaycal/VERSION)
           build_folder=$(ls dist | grep -i py2app.macosx)
           TARGET_ARCH="${{ matrix.architecture == 'x64' && 'x86_64' || 'arm64' }}"
 
@@ -287,7 +287,7 @@ jobs:
       - name: Build DisplayCAL wheel
         run: |
           uv build
-          VERSION=$(cat DisplayCAL/VERSION)
+          VERSION=$(cat src/displaycal/VERSION)
           echo "VERSION=${VERSION}" >> $GITHUB_ENV
 
       - name: Create package staging directory
@@ -320,7 +320,7 @@ jobs:
           cp misc/displaycal*.desktop "${STAGING}/usr/share/applications/"
 
           # App icons across all available sizes
-          for size_dir in DisplayCAL/theme/icons/*/; do
+          for size_dir in src/displaycal/ui/resources/theme/icons/*/; do
             size=$(basename "${size_dir}")
             for icon in "${size_dir}"displaycal*.png; do
               [ -f "${icon}" ] || continue
@@ -476,7 +476,7 @@ jobs:
       - name: Build DisplayCAL wheel
         run: |
           uv build
-          VERSION=$(cat DisplayCAL/VERSION)
+          VERSION=$(cat src/displaycal/VERSION)
           echo "VERSION=${VERSION}" >> $GITHUB_ENV
 
       - name: Build AppImage

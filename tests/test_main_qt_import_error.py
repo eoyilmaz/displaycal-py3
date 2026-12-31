@@ -9,7 +9,7 @@ import sys
 
 import pytest
 
-from DisplayCAL import main
+from displaycal import main
 
 pytest.importorskip("qtpy")
 
@@ -30,7 +30,7 @@ class Finder:
             raise ImportError({OLD_MACOS_ERROR!r})
 
 sys.meta_path.insert(0, Finder())
-from DisplayCAL.main import initialize_qt_module
+from displaycal.main import initialize_qt_module
 initialize_qt_module()
 """
     result = sp.run(

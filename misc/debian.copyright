@@ -6,67 +6,63 @@ Source: ${URL}
 Copyright: 2008-${YEAR}, Florian Höch <${AUTHOR_EMAIL}>
 License: GPL-3+
 
-Files: ${APPNAME}/lang/es.yaml
+Files: src/displaycal/data/lang/es.yaml
 Copyright: 2008-${YEAR}, Roberto Quintero <betoven@ya.com>
 License: GPL-3+
 
-Files: ${APPNAME}/lang/fr.yaml
+Files: src/displaycal/data/lang/fr.yaml
 Copyright: 2008-${YEAR}, Loïc Guégant <loic.guegant@free.fr>
            2015-${YEAR}, François Leclerc
            2016-${YEAR}, Jean-Luc Coulon
 License: GPL-3+
 
-Files: ${APPNAME}/lang/it.yaml
+Files: src/displaycal/data/lang/it.yaml
 Copyright: 2008-${YEAR}, Tommaso Schiavinotto <mynos_main@yahoo.it>
 License: GPL-3+
 
-Files: ${APPNAME}/lang/ko.yaml
+Files: src/displaycal/data/lang/ko.yaml
 Copyright: 2017-${YEAR}, 김환(Howard Kim)
 License: GPL-3+
 
-Files: ${APPNAME}/lang/pt_br.yaml
+Files: src/displaycal/data/lang/pt_br.yaml
 Copyright: 2026-${YEAR}, Cleber Tavano
 License: GPL-3+
 
-Files: ${APPNAME}/lang/ru.yaml
+Files: src/displaycal/data/lang/ru.yaml
 Copyright: 2019-${YEAR}, Alex Sikorsky
 License: GPL-3+
 
-Files: ${APPNAME}/lang/ukr.yaml
+Files: src/displaycal/data/lang/ukr.yaml
 Copyright: 2019-${YEAR}, Alex Sikorsky
 License: GPL-3+
 
-Files: ${APPNAME}/lang/zh_cn.yaml
+Files: src/displaycal/data/lang/zh_cn.yaml
 Copyright: 2017-${YEAR}, 林泽帆(Xpesir)
 License: GPL-3+
 
-Files: ${APPNAME}/lang/zh_hk.yaml
+Files: src/displaycal/data/lang/zh_hk.yaml
 Copyright: 2016-${YEAR}, 楊添明
 License: GPL-3+
 
-Files: ${APPNAME}/theme/icons/16x16/3D.png
+Files: src/displaycal/ui/resources/theme/icons/16x16/3D.png
 Copyright: 2007-${YEAR}, Daniel Foré <daniel@elementaryos.org>
 License: GPL-3+
 
-Files: ${APPNAME}/theme/icons/16x16/applications-system.png ${APPNAME}/theme/icons/16x16/document-open.png ${APPNAME}/theme/icons/16x16/document-save-as.png ${APPNAME}/theme/icons/16x16/edit-delete.png ${APPNAME}/theme/icons/16x16/image-x-generic.png ${APPNAME}/theme/icons/16x16/info.png ${APPNAME}/theme/icons/16x16/install.png ${APPNAME}/theme/icons/16x16/list-add.png ${APPNAME}/theme/icons/16x16/package-x-generic.png ${APPNAME}/theme/icons/16x16/stock_lock.png ${APPNAME}/theme/icons/16x16/stock_lock-open.png ${APPNAME}/theme/icons/16x16/web.png ${APPNAME}/theme/icons/16x16/window-center.png ${APPNAME}/theme/icons/16x16/window-center-outline.png ${APPNAME}/theme/icons/16x16/zoom-original.png ${APPNAME}/theme/icons/16x16/zoom-original-outline.png
+Files: src/displaycal/ui/resources/theme/icons/16x16/applications-system.png src/displaycal/ui/resources/theme/icons/16x16/document-open.png src/displaycal/ui/resources/theme/icons/16x16/document-save-as.png src/displaycal/ui/resources/theme/icons/16x16/edit-delete.png src/displaycal/ui/resources/theme/icons/16x16/image-x-generic.png src/displaycal/ui/resources/theme/icons/16x16/info.png src/displaycal/ui/resources/theme/icons/16x16/install.png src/displaycal/ui/resources/theme/icons/16x16/list-add.png src/displaycal/ui/resources/theme/icons/16x16/package-x-generic.png src/displaycal/ui/resources/theme/icons/16x16/stock_lock.png src/displaycal/ui/resources/theme/icons/16x16/stock_lock-open.png src/displaycal/ui/resources/theme/icons/16x16/web.png src/displaycal/ui/resources/theme/icons/16x16/window-center.png src/displaycal/ui/resources/theme/icons/16x16/window-center-outline.png src/displaycal/ui/resources/theme/icons/16x16/zoom-original.png src/displaycal/ui/resources/theme/icons/16x16/zoom-original-outline.png
 Copyright: 2016-${YEAR}, Apricity OS Team
 License: GPL-3+
 
-Files: ${APPNAME}/theme/icons/16x16/color.png ${APPNAME}/theme/icons/16x16/stock_3d-color-picker.png
+Files: src/displaycal/ui/resources/theme/icons/16x16/color.png src/displaycal/ui/resources/theme/icons/16x16/stock_3d-color-picker.png
 Copyright: 2009-${YEAR}, GNOME Project <https://www.gnome.org/>
 License: CC-BY-SA-3
 
-Files: ${APPNAME}/theme/icons/16x16/checkmark.png ${APPNAME}/theme/icons/16x16/dialog-information.png ${APPNAME}/theme/icons/16x16/dialog-warning.png ${APPNAME}/theme/icons/16x16/rgbsquares.png ${APPNAME}/theme/icons/16x16/x.png ${APPNAME}/theme/icons/32x32/clock.png ${APPNAME}/theme/icons/32x32/dialog-error.png ${APPNAME}/theme/icons/32x32/dialog-information.png ${APPNAME}/theme/icons/32x32/dialog-ok.png ${APPNAME}/theme/icons/32x32/dialog-question.png ${APPNAME}/theme/icons/32x32/dialog-warning.png ${APPNAME}/theme/icons/32x32/lock.png
+Files: src/displaycal/ui/resources/theme/icons/16x16/checkmark.png src/displaycal/ui/resources/theme/icons/16x16/dialog-information.png src/displaycal/ui/resources/theme/icons/16x16/dialog-warning.png src/displaycal/ui/resources/theme/icons/16x16/rgbsquares.png src/displaycal/ui/resources/theme/icons/16x16/x.png src/displaycal/ui/resources/theme/icons/32x32/clock.png src/displaycal/ui/resources/theme/icons/32x32/dialog-error.png src/displaycal/ui/resources/theme/icons/32x32/dialog-information.png src/displaycal/ui/resources/theme/icons/32x32/dialog-ok.png src/displaycal/ui/resources/theme/icons/32x32/dialog-question.png src/displaycal/ui/resources/theme/icons/32x32/dialog-warning.png src/displaycal/ui/resources/theme/icons/32x32/lock.png
 Copyright: 2017-${YEAR}, Sam Hewitt
 License: GPL-3+
 
-Files: ${APPNAME}/cacert.pem
+Files: src/displaycal/data/cacert.pem
 Copyright: Kenneth Reitz me@kennethreitz.com
 License: MPL-2
-
-Files: ${APPNAME}/win_knownpaths.py
-Copyright: 2014-${YEAR}, Michael Kropat
-License: MIT-style or GPL-3+
 
 Files: theme/jquery.js
 Copyright: 2010-${YEAR}, jQuery Foundation and other contributors

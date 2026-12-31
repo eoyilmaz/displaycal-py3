@@ -10,7 +10,7 @@ from defusedxml.ElementTree import fromstring
 @pytest.mark.skipif(sys.platform != "win32", reason="requires Windows")
 def test_execaction_filters_none_values_in_args_and_will_not_raise_errors():
     """ExecAction will filter any None values in the args list and will not raise any errors."""
-    from DisplayCAL.taskscheduler import ExecAction
+    from displaycal.system.windows.taskscheduler import ExecAction
 
     ea = ExecAction(cmd="", args=[None])  # This should not raise any errors.
 
@@ -18,7 +18,7 @@ def test_execaction_filters_none_values_in_args_and_will_not_raise_errors():
 @pytest.mark.skipif(sys.platform != "win32", reason="requires Windows")
 def test_task_write_xml_writes_utf16_xml(tmp_path: Path) -> None:
     """Task.write_xml() writes a task with a Unicode name as valid UTF-16LE XML."""
-    from DisplayCAL.taskscheduler import Task
+    from displaycal.system.windows.taskscheduler import Task
 
     task = Task(name="Écran")
     path = tmp_path / "task.xml"
@@ -40,7 +40,7 @@ def test_setup_profile_loader_task_reports_task_creation_failure(
     debug: bool, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """setup_profile_loader_task() reports the scheduler error with and without DEBUG."""
-    from DisplayCAL import taskscheduler
+    from displaycal.system.windows import taskscheduler
 
     scheduler = mock.Mock(stdout=b"")
     scheduler.query_task.return_value = False

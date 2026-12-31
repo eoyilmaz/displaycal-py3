@@ -42,12 +42,12 @@ What DisplayCAL has today
   playback and grading, for example with madVR or DaVinci Resolve. They don't affect the
   Windows desktop.
 * **PQ and tone mapping code**, used for those 3D LUTs and for synthetic profiles:
-  `DisplayCAL/colormath.py`, `DisplayCAL/icc_profile/synthetic.py`,
-  `DisplayCAL/icc_profile/tonemap.py` and `DisplayCAL/icc_profile/tags/curve.py`.
+  `src/displaycal/color/colormath.py`, `src/displaycal/icc_profile/synthetic.py`,
+  `src/displaycal/icc_profile/tonemap.py` and `src/displaycal/icc_profile/tags/curve.py`.
 * **HDR mode detection on Windows:** `get_advanced_color_state()` in
-  `DisplayCAL/util_win.py`.
-* **Advanced Color profile association on Windows:** `DisplayCAL/mscms.py` and
-  `DisplayCAL/mscms_wrapper.py`
+  `src/displaycal/system/windows/util.py`.
+* **Advanced Color profile association on Windows:** `src/displaycal/system/windows/mscms.py` and
+  `src/displaycal/system/windows/mscms_wrapper.py`
   ([#1153](https://github.com/eoyilmaz/displaycal-py3/pull/1153),
   [#1204](https://github.com/eoyilmaz/displaycal-py3/pull/1204)). This decides which
   profile is assigned in HDR mode, it doesn't measure or create one.
@@ -138,7 +138,7 @@ What is missing
 
 1. **A calibration loop for HDR.** It would find the real peak and black level, correct the
    grey balance and the PQ tracking with a roll-off near the peak, and fit the matrix.
-2. **Reading and writing the `MHC2` tag** in `DisplayCAL/icc_profile/tags`.
+2. **Reading and writing the `MHC2` tag** in `src/displaycal/icc_profile/tags`.
 3. **HDR patch sets.** They need PQ spacing, small windows, and pauses or black frames,
    because OLED and local dimming displays change their brightness with patch size and
    temperature.

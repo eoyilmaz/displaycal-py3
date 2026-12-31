@@ -1,4 +1,4 @@
-"""Tests for the Qt splash screen ``DisplayCAL.ui.startup`` (Stage 6).
+"""Tests for the Qt splash screen ``displaycal.ui.startup`` (Stage 6).
 
 ``welcome_message`` / ``should_enumerate_ports`` / ``zoom_scales`` are pure
 marshalling helpers lifted out of ``display_cal.StartupFrame``, tested without
@@ -6,7 +6,7 @@ a display. ``_SplashAnimator`` and ``StartupController`` are exercised
 headless via the shared offscreen ``QApplication``, with a fake worker (no
 Argyll / hardware needed) and short-circuited frame lists/sound so the tests
 don't wait on real animation timing or touch the audio subsystem. See
-``DisplayCAL/ui/MAINFRAME_PORT_PLAN.md`` (Stage 6).
+``displaycal/ui/MAINFRAME_PORT_PLAN.md`` (Stage 6).
 """
 
 import os
@@ -21,10 +21,10 @@ os.environ.setdefault("QT_API", "pyside6")
 
 pytest.importorskip("qtpy")
 
-from DisplayCAL import config  # noqa: E402
-from DisplayCAL import localization as lang  # noqa: E402
-from DisplayCAL.config import setcfg  # noqa: E402
-from DisplayCAL.ui import startup  # noqa: E402
+from displaycal import config  # noqa: E402
+from displaycal import localization as lang  # noqa: E402
+from displaycal.config import setcfg  # noqa: E402
+from displaycal.ui import startup  # noqa: E402
 
 
 @pytest.fixture(scope="session")

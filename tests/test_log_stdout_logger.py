@@ -1,4 +1,4 @@
-"""Tests for DisplayCAL.log.StdoutLogger (issue #986).
+"""Tests for displaycal.log.StdoutLogger (issue #986).
 
 print() output has to reach the log file even when sys.stdout is discarded,
 like it is in a frozen windowed executable.
@@ -11,7 +11,7 @@ import threading
 
 import pytest
 
-from DisplayCAL import log
+from displaycal import log
 
 
 @pytest.fixture

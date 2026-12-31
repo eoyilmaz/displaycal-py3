@@ -1,7 +1,7 @@
 """Tests for the Qt port of the apply-profiles hot-plug monitoring thread (issue #891).
 
 ``QtProfileLoader`` inherits
-:meth:`DisplayCAL.profile_loader.ProfileLoader._check_display_conf` (the
+:meth:`displaycal.profile_loader.ProfileLoader._check_display_conf` (the
 Windows display/process hot-plug poller) unchanged; only the toolkit hooks it
 calls to touch UI state from its background thread
 (``_post_to_gui_thread``/``_post_to_gui_thread_delayed``,
@@ -21,7 +21,7 @@ from unittest import mock
 
 import pytest
 
-from DisplayCAL import config
+from displaycal import config
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QT_API", "pyside6")
@@ -30,12 +30,12 @@ pytest.importorskip("qtpy")
 
 from qtpy.QtWidgets import QDialog, QWidget  # noqa: E402
 
-from DisplayCAL.ui.tools import display_change_window  # noqa: E402
-from DisplayCAL.ui.tools.apply_profiles import (  # noqa: E402
+from displaycal.ui.tools import display_change_window  # noqa: E402
+from displaycal.ui.tools.apply_profiles import (  # noqa: E402
     QtProfileLoader,
     _CallBridge,
 )
-from DisplayCAL.ui.tools.display_change_window import (  # noqa: E402
+from displaycal.ui.tools.display_change_window import (  # noqa: E402
     WM_DISPLAYCHANGE,
     DisplayChangeWindow,
 )
@@ -81,7 +81,7 @@ def _stub_windows_setup(pl, monkeypatch):
 
 def test_enumerate_own_top_level_windows_ignores_qt_widgets(qapp, monkeypatch):
     """Qt widgets come and go with menus and popups, they mustn't count (#1016)."""
-    monkeypatch.setattr("DisplayCAL.ui.tools.apply_profiles.sys.platform", "win32")
+    monkeypatch.setattr("displaycal.ui.tools.apply_profiles.sys.platform", "win32")
     pl = _make_pl(monkeypatch)
     pl._tid = 1234
     monkeypatch.setattr(
@@ -99,7 +99,7 @@ def test_enumerate_own_top_level_windows_ignores_qt_widgets(qapp, monkeypatch):
 
 
 def test_enumerate_own_top_level_windows_is_empty_off_windows(qapp, monkeypatch):
-    monkeypatch.setattr("DisplayCAL.ui.tools.apply_profiles.sys.platform", "darwin")
+    monkeypatch.setattr("displaycal.ui.tools.apply_profiles.sys.platform", "darwin")
     pl = _make_pl(monkeypatch)
     pl._tid = 1234
     native = mock.Mock()
@@ -113,7 +113,7 @@ def test_check_keep_running_survives_menu_churn(qapp, monkeypatch):
     """Rebuilding the tray menu doesn't look like an external close (#1016)."""
     from qtpy.QtWidgets import QMenu
 
-    monkeypatch.setattr("DisplayCAL.ui.tools.apply_profiles.sys.platform", "win32")
+    monkeypatch.setattr("displaycal.ui.tools.apply_profiles.sys.platform", "win32")
     pl = _make_pl(monkeypatch)
     pl._tid = 1234
     pl.numwindows = 0
@@ -129,7 +129,7 @@ def test_check_keep_running_survives_menu_churn(qapp, monkeypatch):
 
 def test_check_keep_running_stops_when_the_tray_window_is_closed(qapp, monkeypatch):
     """``taskkill /im`` destroys the tray's message window, so exit."""
-    monkeypatch.setattr("DisplayCAL.ui.tools.apply_profiles.sys.platform", "win32")
+    monkeypatch.setattr("displaycal.ui.tools.apply_profiles.sys.platform", "win32")
     pl = _make_pl(monkeypatch)
     pl._tid = 1234
     pl.numwindows = 0
@@ -157,7 +157,7 @@ def test_enumerate_own_windows_callback_counts_the_qt_tray_window(
     win32gui = types.SimpleNamespace(GetClassName=lambda hwnd: cls)
     monkeypatch.setitem(sys.modules, "win32gui", win32gui)
     monkeypatch.setattr(
-        "DisplayCAL.profile_loader.win32gui", win32gui, raising=False
+        "displaycal.profile_loader.win32gui", win32gui, raising=False
     )
     pl = _make_pl(monkeypatch)
     windows = []
@@ -185,7 +185,7 @@ def test_post_to_gui_thread_delayed_schedules_with_qtimer(qapp, monkeypatch):
     pl._call_bridge.requested.connect(pl._dispatch_call)
 
     with mock.patch(
-        "DisplayCAL.ui.tools.apply_profiles.QTimer.singleShot"
+        "displaycal.ui.tools.apply_profiles.QTimer.singleShot"
     ) as single_shot:
         pl._post_to_gui_thread_delayed(1000, lambda: None)
     assert single_shot.call_count == 1
@@ -209,7 +209,7 @@ def test_request_forced_shutdown_quits_without_confirmation(qapp, monkeypatch):
     pl = _make_pl(monkeypatch)
     fake_app = _FakeApp()
     monkeypatch.setattr(
-        "DisplayCAL.ui.tools.apply_profiles.QApplication.instance",
+        "displaycal.ui.tools.apply_profiles.QApplication.instance",
         staticmethod(lambda: fake_app),
     )
     pl._request_forced_shutdown()
@@ -221,16 +221,16 @@ def test_exit_with_no_event_skips_confirmation(qapp, monkeypatch):
     pl = _make_pl(monkeypatch)
     fake_app = _FakeApp()
     monkeypatch.setattr(
-        "DisplayCAL.ui.tools.apply_profiles.calibration_management_isenabled",
+        "displaycal.ui.tools.apply_profiles.calibration_management_isenabled",
         lambda: False,
     )
     monkeypatch.setattr(
-        "DisplayCAL.ui.tools.apply_profiles.QApplication.instance",
+        "displaycal.ui.tools.apply_profiles.QApplication.instance",
         staticmethod(lambda: fake_app),
     )
     question = mock.Mock(side_effect=AssertionError("should not prompt"))
     monkeypatch.setattr(
-        "DisplayCAL.ui.tools.apply_profiles.QMessageBox.question", question
+        "displaycal.ui.tools.apply_profiles.QMessageBox.question", question
     )
 
     pl.exit()
@@ -245,15 +245,15 @@ def test_exit_from_tray_menu_confirms_and_quits_on_yes(qapp, monkeypatch):
     pl = _make_pl(monkeypatch)
     fake_app = _FakeApp()
     monkeypatch.setattr(
-        "DisplayCAL.ui.tools.apply_profiles.calibration_management_isenabled",
+        "displaycal.ui.tools.apply_profiles.calibration_management_isenabled",
         lambda: False,
     )
     monkeypatch.setattr(
-        "DisplayCAL.ui.tools.apply_profiles.QApplication.instance",
+        "displaycal.ui.tools.apply_profiles.QApplication.instance",
         staticmethod(lambda: fake_app),
     )
     monkeypatch.setattr(
-        "DisplayCAL.ui.tools.apply_profiles.QMessageBox.question",
+        "displaycal.ui.tools.apply_profiles.QMessageBox.question",
         lambda *a, **k: QMessageBox.StandardButton.Yes,
     )
 
@@ -269,15 +269,15 @@ def test_exit_from_tray_menu_cancelled_does_not_quit(qapp, monkeypatch):
     pl = _make_pl(monkeypatch)
     fake_app = _FakeApp()
     monkeypatch.setattr(
-        "DisplayCAL.ui.tools.apply_profiles.calibration_management_isenabled",
+        "displaycal.ui.tools.apply_profiles.calibration_management_isenabled",
         lambda: False,
     )
     monkeypatch.setattr(
-        "DisplayCAL.ui.tools.apply_profiles.QApplication.instance",
+        "displaycal.ui.tools.apply_profiles.QApplication.instance",
         staticmethod(lambda: fake_app),
     )
     monkeypatch.setattr(
-        "DisplayCAL.ui.tools.apply_profiles.QMessageBox.question",
+        "displaycal.ui.tools.apply_profiles.QMessageBox.question",
         lambda *a, **k: QMessageBox.StandardButton.No,
     )
 
@@ -287,13 +287,13 @@ def test_exit_from_tray_menu_cancelled_does_not_quit(qapp, monkeypatch):
 
 
 def test_setup_ui_starts_hotplug_thread_on_windows(qapp, monkeypatch):
-    monkeypatch.setattr("DisplayCAL.ui.tools.apply_profiles.sys.platform", "win32")
+    monkeypatch.setattr("displaycal.ui.tools.apply_profiles.sys.platform", "win32")
     monkeypatch.setattr(
-        "DisplayCAL.ui.tools.apply_profiles.QSystemTrayIcon.isSystemTrayAvailable",
+        "displaycal.ui.tools.apply_profiles.QSystemTrayIcon.isSystemTrayAvailable",
         staticmethod(lambda: False),
     )
     monkeypatch.setattr(
-        "DisplayCAL.ui.tools.apply_profiles._ScriptingHost",
+        "displaycal.ui.tools.apply_profiles._ScriptingHost",
         lambda pl: mock.Mock(),
     )
     started = {}
@@ -307,11 +307,11 @@ def test_setup_ui_starts_hotplug_thread_on_windows(qapp, monkeypatch):
             started["started"] = True
 
     monkeypatch.setattr(
-        "DisplayCAL.ui.tools.apply_profiles.threading.Thread", _FakeThread
+        "displaycal.ui.tools.apply_profiles.threading.Thread", _FakeThread
     )
     windll = mock.Mock()
     monkeypatch.setattr(
-        "DisplayCAL.profile_loader.ctypes.windll", windll, raising=False
+        "displaycal.profile_loader.ctypes.windll", windll, raising=False
     )
 
     pl = _make_pl(monkeypatch)
@@ -337,17 +337,17 @@ def test_setup_ui_starts_hotplug_thread_on_windows(qapp, monkeypatch):
 
 
 def test_setup_ui_notifies_when_gdi32_fails_to_load(qapp, monkeypatch):
-    monkeypatch.setattr("DisplayCAL.ui.tools.apply_profiles.sys.platform", "win32")
+    monkeypatch.setattr("displaycal.ui.tools.apply_profiles.sys.platform", "win32")
     monkeypatch.setattr(
-        "DisplayCAL.ui.tools.apply_profiles.QSystemTrayIcon.isSystemTrayAvailable",
+        "displaycal.ui.tools.apply_profiles.QSystemTrayIcon.isSystemTrayAvailable",
         staticmethod(lambda: False),
     )
     monkeypatch.setattr(
-        "DisplayCAL.ui.tools.apply_profiles._ScriptingHost",
+        "displaycal.ui.tools.apply_profiles._ScriptingHost",
         lambda pl: mock.Mock(),
     )
     monkeypatch.setattr(
-        "DisplayCAL.ui.tools.apply_profiles.threading.Thread",
+        "displaycal.ui.tools.apply_profiles.threading.Thread",
         lambda *a, **k: mock.Mock(),
     )
 
@@ -357,7 +357,7 @@ def test_setup_ui_notifies_when_gdi32_fails_to_load(qapp, monkeypatch):
             raise OSError("gdi32 not found")
 
     monkeypatch.setattr(
-        "DisplayCAL.profile_loader.ctypes.windll", _BrokenWindll(), raising=False
+        "displaycal.profile_loader.ctypes.windll", _BrokenWindll(), raising=False
     )
 
     pl = _make_pl(monkeypatch)
@@ -372,18 +372,18 @@ def test_setup_ui_notifies_when_gdi32_fails_to_load(qapp, monkeypatch):
 
 
 def test_setup_ui_does_not_start_hotplug_thread_off_windows(qapp, monkeypatch):
-    monkeypatch.setattr("DisplayCAL.ui.tools.apply_profiles.sys.platform", "linux")
+    monkeypatch.setattr("displaycal.ui.tools.apply_profiles.sys.platform", "linux")
     monkeypatch.setattr(
-        "DisplayCAL.ui.tools.apply_profiles.QSystemTrayIcon.isSystemTrayAvailable",
+        "displaycal.ui.tools.apply_profiles.QSystemTrayIcon.isSystemTrayAvailable",
         staticmethod(lambda: False),
     )
     monkeypatch.setattr(
-        "DisplayCAL.ui.tools.apply_profiles._ScriptingHost",
+        "displaycal.ui.tools.apply_profiles._ScriptingHost",
         lambda pl: mock.Mock(),
     )
     threads = []
     monkeypatch.setattr(
-        "DisplayCAL.ui.tools.apply_profiles.threading.Thread",
+        "displaycal.ui.tools.apply_profiles.threading.Thread",
         lambda *a, **k: threads.append((a, k)) or mock.Mock(),
     )
 
@@ -493,7 +493,7 @@ def test_display_change_makes_the_monitoring_thread_check_again(
     qapp, win32gui, monkeypatch
 ):
     """The message sets the flag ``_check_display_changed()`` waits for (#1271)."""
-    monkeypatch.setattr("DisplayCAL.profile_loader.time.sleep", lambda _secs: None)
+    monkeypatch.setattr("displaycal.profile_loader.time.sleep", lambda _secs: None)
     pl = _make_pl(monkeypatch)
     pl.tray = None
     pl.lock = threading.Lock()
@@ -518,7 +518,7 @@ def test_display_change_makes_the_monitoring_thread_check_again(
 
 def test_listen_for_display_changes_failure_is_not_fatal(qapp, monkeypatch):
     monkeypatch.setattr(
-        "DisplayCAL.ui.tools.apply_profiles.DisplayChangeWindow",
+        "displaycal.ui.tools.apply_profiles.DisplayChangeWindow",
         mock.Mock(side_effect=OSError("no window")),
     )
     pl = _make_pl(monkeypatch)

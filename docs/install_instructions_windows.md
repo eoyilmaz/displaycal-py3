@@ -188,11 +188,11 @@ To build the installer for your own use you can follow these steps:
    [Build From Source](#build-from-source) to build DisplayCAL from
    its source.
 
-2- Use the `DisplayCAL\freeze.py` script to generate the frozen executables. Under the
+2- Use the `_native_build\freeze.py` script to generate the frozen executables. Under the
    `displaycal-py3` folder run the following:
 
    ```shell
-   python DisplayCAL\freeze.py
+   python _native_build\freeze.py
    ```
 
    This should generate a folder under the `dist` folder with a name similar to

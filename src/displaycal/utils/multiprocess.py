@@ -193,7 +193,7 @@ def determine_worker_count(
             - The number of batches to split the work into.
             - The size of each chunk to process.
     """
-    from DisplayCAL.config import getcfg
+    from displaycal.config import getcfg
 
     num_workers = cpu_count() if num_workers is None else min(num_workers, MAX_CPUS)
     num_workers = max(min(int(num_workers), len(data_in)), 1)

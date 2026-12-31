@@ -13,9 +13,9 @@ import time
 import zlib
 from typing import BinaryIO
 
-from DisplayCAL.meta import NAME as APPNAME
-from DisplayCAL.meta import VERSION_STRING
-from DisplayCAL.util_str import safe_str
+from displaycal.meta import NAME as APPNAME
+from displaycal.meta import VERSION_STRING
+from displaycal.utils.strings import safe_str
 
 TIFF_TAG_TYPE_BYTE = 1
 TIFF_TAG_TYPE_ASCII = 2

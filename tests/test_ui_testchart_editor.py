@@ -3,7 +3,7 @@
 The wx testchart editor (``wx_testchart_editor.tc_key_handler``) supports
 deleting selected patch rows with Delete/Backspace, saving with Ctrl+S, and
 inserting a white patch row by double-clicking a row label. None of this was
-wired up in the Qt port (``DisplayCAL.ui.tools.testchart_editor``) - these
+wired up in the Qt port (``displaycal.ui.tools.testchart_editor``) - these
 tests exercise the ported behavior directly against
 ``TestchartEditorWindow``.
 """
@@ -12,8 +12,8 @@ import os
 
 import pytest
 
-from DisplayCAL import config
-from DisplayCAL import localization as lang
+from displaycal import config
+from displaycal import localization as lang
 
 # Run headless: pick the offscreen platform before any Qt import.
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -24,8 +24,8 @@ pytest.importorskip("qtpy")
 from qtpy.QtCore import QItemSelectionModel, Qt  # noqa: E402
 from qtpy.QtGui import QKeyEvent  # noqa: E402
 
-from DisplayCAL.cgats import CGATS  # noqa: E402
-from DisplayCAL.ui.tools import testchart_editor as te  # noqa: E402
+from displaycal.color.cgats import CGATS  # noqa: E402
+from displaycal.ui.tools import testchart_editor as te  # noqa: E402
 
 _TI1 = b"""CTI1
 

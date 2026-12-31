@@ -1,11 +1,11 @@
 """Headless tests for the Qt colorimeter-correction web-check/import/upload flows.
 
-Exercises ``DisplayCAL.ui.colorimeter_correction_io`` (Stage 5+, the final
+Exercises ``displaycal.ui.colorimeter_correction_io`` (Stage 5+, the final
 colorimeter-correction slice): the web-check chooser dialog and its
 ``WebCheckController``, the import options dialog and ``ImportController``,
 and ``UploadController``. Network calls (``http_request``) and Argyll-backed
 worker methods are stubbed/monkeypatched so no network or Argyll install is
-needed. See ``DisplayCAL/ui/MAINFRAME_PORT_PLAN.md``.
+needed. See ``displaycal/ui/MAINFRAME_PORT_PLAN.md``.
 """
 
 import os
@@ -19,11 +19,11 @@ os.environ.setdefault("QT_API", "pyside6")
 
 pytest.importorskip("qtpy")
 
-from DisplayCAL import config  # noqa: E402
-from DisplayCAL import localization as lang  # noqa: E402
-from DisplayCAL.ui import colorimeter_correction_io as ccio  # noqa: E402
-from DisplayCAL.ui import file_dialog  # noqa: E402
-from DisplayCAL.worker import Worker  # noqa: E402
+from displaycal import config  # noqa: E402
+from displaycal import localization as lang  # noqa: E402
+from displaycal.ui import colorimeter_correction_io as ccio  # noqa: E402
+from displaycal.ui import file_dialog  # noqa: E402
+from displaycal.worker import Worker  # noqa: E402
 
 
 @pytest.fixture(scope="session")

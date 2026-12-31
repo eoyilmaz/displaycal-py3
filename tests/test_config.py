@@ -5,12 +5,12 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from DisplayCAL import config
+from displaycal import config
 
 
 def test_default_values_1():
     """Test default values of module level variables."""
-    from DisplayCAL import config
+    from displaycal import config
 
     config.initcfg()
 
@@ -47,7 +47,7 @@ def test_default_values_1():
         "/var/lib",
     ] == config.XDG_DATA_DIRS
 
-    from DisplayCAL.meta import VERSION_STRING
+    from displaycal.meta import VERSION_STRING
 
     expected_data_dirs = [
         os.path.expanduser("~/.local/share/DisplayCAL"),
@@ -743,3 +743,52 @@ def test_video_lut_turned_off_by_the_user_is_kept(monkeypatch, tmp_path):
     cfg, _ini = _load_ini(monkeypatch, tmp_path, "calibration.use_video_lut = 0")
 
     assert _options(cfg)["calibration.use_video_lut"] == "0"
+
+
+# Saved paths of the bundled files, these moved in 4.0.0 (#1121)
+
+
+BUNDLED = "ref/ACES.icm"
+
+
+@pytest.mark.parametrize("option", ["3dlut.input.profile", "calibration.file"])
+@pytest.mark.parametrize(
+    "saved",
+    [
+        "/opt/displaycal/venv/lib/python3.13/site-packages/DisplayCAL/ref/ACES.icm",
+        "/tmp/.mount_abc/site-packages/displaycal/data/ref/ACES.icm",
+        BUNDLED,
+    ],
+)
+def test_bundled_path_of_another_install_is_resolved(
+    monkeypatch, tmp_path, option, saved
+):
+    """A bundled file is found even if another version or package saved it."""
+    cfg, _ini = _load_ini(monkeypatch, tmp_path, f"{option} = {saved}")
+    assert config.getcfg(option, cfg=cfg) == config.get_data_path(BUNDLED)
+
+
+def test_bundled_path_is_saved_relative_to_the_data_folder(monkeypatch, tmp_path):
+    """The file has the relative path, the running application the absolute one."""
+    path = config.get_data_path(BUNDLED)
+    cfg, ini = _load_ini(monkeypatch, tmp_path, "3dlut.input.profile = ")
+    config.setcfg("3dlut.input.profile", path, cfg=cfg)
+    assert config.writecfg(cfg=cfg)
+    assert f"3dlut.input.profile = {BUNDLED}" in ini.read_text().splitlines()
+    assert config.getcfg("3dlut.input.profile", cfg=cfg) == path
+
+
+def test_user_files_in_a_ref_folder_keep_their_path(monkeypatch, tmp_path):
+    """Only our own files are saved with a relative path."""
+    user_file = tmp_path / "ref" / "ACES.icm"
+    user_file.parent.mkdir()
+    user_file.touch()
+    line = f"3dlut.input.profile = {user_file}"
+    cfg, ini = _load_ini(monkeypatch, tmp_path, line)
+    assert config.writecfg(cfg=cfg)
+    assert line in ini.read_text().splitlines()
+
+    # Not one of ours, so a bundled file with the same name isn't used instead
+    user_file.unlink()
+    cfg, _ini = _load_ini(monkeypatch, tmp_path, line)
+    assert config.getcfg("3dlut.input.profile", cfg=cfg) == str(user_file)

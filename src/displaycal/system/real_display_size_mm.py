@@ -11,10 +11,10 @@ import re
 import subprocess
 import sys
 
-from DisplayCAL import argyll
-from DisplayCAL import localization as lang
-from DisplayCAL.util_dbus import BUSTYPE_SESSION, DBusException, DBusObject
-from DisplayCAL.util_x import get_display as _get_x_display
+from displaycal import localization as lang
+from displaycal.argyll import tools as argyll
+from displaycal.system.linux.dbus_util import BUSTYPE_SESSION, DBusException, DBusObject
+from displaycal.system.linux.x11 import get_display as _get_x_display
 
 _displays = None
 
@@ -272,7 +272,7 @@ def get_display(display_no: int = 0) -> None | dict:
 
     # Translate from Argyll display index to enumerated display index using the
     # coordinates and dimensions
-    from DisplayCAL.config import getcfg, is_virtual_display
+    from displaycal.config import getcfg, is_virtual_display
 
     if is_virtual_display(display_no):
         return None
@@ -391,7 +391,7 @@ def get_x_screen_size() -> tuple[int, int, int, int] | None:
     if sys.platform in ("darwin", "win32") or not os.getenv("DISPLAY"):
         return None
     try:
-        from DisplayCAL import xrandr
+        from displaycal.system.linux import xrandr
 
         with xrandr.XDisplay() as x_display:
             return x_display.screen_size(_get_x_display()[2])

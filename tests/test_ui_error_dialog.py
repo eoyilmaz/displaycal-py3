@@ -16,10 +16,10 @@ pytest.importorskip("qtpy")
 from qtpy.QtCore import QEventLoop, Qt, QTimer  # noqa: E402
 from qtpy.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
-from DisplayCAL import debughelpers  # noqa: E402
-from DisplayCAL import worker as worker_module  # noqa: E402
-from DisplayCAL.ui import error_dialog, message_box  # noqa: E402
-from DisplayCAL.ui.application import Application  # noqa: E402
+from displaycal import worker as worker_module  # noqa: E402
+from displaycal.ui import error_dialog, message_box  # noqa: E402
+from displaycal.ui.application import Application  # noqa: E402
+from displaycal.utils import debughelpers  # noqa: E402
 
 # Uncaught errors in a slot, a Python thread and a QThread, with no other
 # window open. The app has to survive closing the boxes.
@@ -28,8 +28,8 @@ import sys, threading
 
 from qtpy.QtCore import QThread, QTimer
 from qtpy.QtWidgets import QMessageBox
-from DisplayCAL import main
-from DisplayCAL.ui.application import Application
+from displaycal import main
+from displaycal.ui.application import Application
 
 app = Application([], install_sigint=False)
 shown = []
@@ -83,9 +83,9 @@ import os, sys
 
 from qtpy.QtCore import QTimer
 from qtpy.QtWidgets import QApplication
-from DisplayCAL import localization, main
-from DisplayCAL.ui import message_box
-from DisplayCAL.ui.tools import log_window
+from displaycal import localization, main
+from displaycal.ui import message_box
+from displaycal.ui.tools import log_window
 
 shown = []
 def exec_box(box):
@@ -96,7 +96,7 @@ message_box.exec_box = exec_box
 
 assert QApplication.instance() is None
 if sys.argv[1] == "data_dir":
-    main.DATA_HOME = os.path.join(__import__("DisplayCAL").__file__, "data")
+    main.DATA_HOME = os.path.join(__import__("displaycal").__file__, "data")
     main.create_main_data_dir()
     assert len(shown) == 1, shown
     assert QApplication.instance() is not None
@@ -177,7 +177,7 @@ def test_qt_application_is_created(no_app):
 
 
 def test_no_qt_application_if_qt_cannot_be_imported(no_app, monkeypatch):
-    monkeypatch.setitem(sys.modules, "DisplayCAL.ui.application", None)
+    monkeypatch.setitem(sys.modules, "displaycal.ui.application", None)
     assert not debughelpers._start_qt_application()
     assert no_app == []
 

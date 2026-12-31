@@ -15,9 +15,9 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from DisplayCAL import colorimeter_correction as cc
-from DisplayCAL import config
-from DisplayCAL.cgats import CGATS
+from displaycal import config
+from displaycal.color import colorimeter_correction as cc
+from displaycal.color.cgats import CGATS
 
 # A CCSS fixture whose DISPLAY field ("DELL UP2516D") matches a display's
 # *generic* name, never a machine-specific model id - used to prove Auto
@@ -155,7 +155,7 @@ class TestParseWebCheckEntries:
         row = cc.parse_web_check_entries([entry])[0]
         assert row["fit_method"] == "N/A" or row["fit_method"]
         # Not-applicable fields must not read the CCMX-only FIT_* keywords.
-        from DisplayCAL import localization as lang
+        from displaycal import localization as lang
 
         assert row["fit_method"] == lang.getstr("not_applicable")
         assert row["fit_avg_de00"] == lang.getstr("not_applicable")
@@ -179,7 +179,7 @@ class TestParseWebCheckEntries:
     def test_missing_observer_label_falls_back_to_unknown(self):
         entry = {"cgats": CCMX_TEXT, "type": "ccmx"}
         row = cc.parse_web_check_entries([entry])[0]
-        from DisplayCAL import localization as lang
+        from displaycal import localization as lang
 
         assert row["observer"] == lang.getstr("unknown")
 
@@ -339,7 +339,7 @@ class TestBuildUploadParams:
         assert b"DISPLAY" in params["cgats"]
 
     def test_attaches_reference_cgats_when_hash_matches(self, tmp_path):
-        from DisplayCAL.cgats import CGATS
+        from displaycal.color.cgats import CGATS
 
         measurement = b'CTI3\n\nDESCRIPTOR "ref"\n'
         ref_path = tmp_path / "reference.ti3"
@@ -383,7 +383,7 @@ class TestGetArgyllDataFiles:
         assert result == []
 
     def test_include_lastmod_pairs_path_with_mtime(self, tmp_path, monkeypatch):
-        from DisplayCAL import config as cfg
+        from displaycal import config as cfg
 
         # Put the file under both branches' "u"-scope lookup dirs so the test
         # doesn't depend on which platform it runs under.
@@ -452,7 +452,7 @@ class TestDetectImportKind:
         result, _i1d3, _spyd4, _icd = cc.detect_import_kind(
             worker, None, False, False, False, False, False, None, str(path), False
         )
-        from DisplayCAL.debughelpers import Error
+        from displaycal.utils.debughelpers import Error
 
         assert isinstance(result, Error)
 
@@ -461,7 +461,7 @@ class TestDetectImportKind:
         path.write_text("dummy")
         worker = MagicMock()
         worker.wrapup.return_value = None
-        from DisplayCAL import ccmx as ccmx_module
+        from displaycal.color import ccmx as ccmx_module
 
         original = ccmx_module.convert_devicecorrections_to_ccmx
         ccmx_module.convert_devicecorrections_to_ccmx = lambda p, d: (1, 0)
@@ -498,9 +498,9 @@ class TestDetectImportKind:
         assert os.listdir(ccmx_dir) == ["i1 Display 2 _ Monitor Y.ccmx"]
 
     def test_txt_parse_error_is_reported_as_file_invalid(self, tmp_path, monkeypatch):
-        from DisplayCAL import ccmx as ccmx_module
-        from DisplayCAL import localization as lang
-        from DisplayCAL.debughelpers import Error
+        from displaycal import localization as lang
+        from displaycal.color import ccmx as ccmx_module
+        from displaycal.utils.debughelpers import Error
 
         path = tmp_path / "DeviceCorrections.txt"
         path.write_text("not a DeviceCorrections file\n", encoding="utf-8")
@@ -516,8 +516,8 @@ class TestDetectImportKind:
     def test_txt_internal_value_error_is_not_reported_as_file_invalid(
         self, tmp_path, monkeypatch
     ):
-        from DisplayCAL import ccmx as ccmx_module
-        from DisplayCAL.debughelpers import Error
+        from displaycal.color import ccmx as ccmx_module
+        from displaycal.utils.debughelpers import Error
 
         path = tmp_path / "DeviceCorrections.txt"
         path.write_text("dummy", encoding="utf-8")

@@ -13,11 +13,11 @@ os.environ.setdefault("QT_API", "pyside6")
 
 pytest.importorskip("qtpy")
 
-from DisplayCAL import config  # noqa: E402
-from DisplayCAL import localization as lang  # noqa: E402
-from DisplayCAL.ui import message_box  # noqa: E402
-from DisplayCAL.ui.tools import lut3d  # noqa: E402
-from DisplayCAL.worker import Worker  # noqa: E402
+from displaycal import config  # noqa: E402
+from displaycal import localization as lang  # noqa: E402
+from displaycal.ui import message_box  # noqa: E402
+from displaycal.ui.tools import lut3d  # noqa: E402
+from displaycal.worker import Worker  # noqa: E402
 
 ICC_DIR = os.path.join(os.path.dirname(__file__), "data", "icc")
 INPUT_PROFILE = os.path.join(ICC_DIR, "vcgt_cm_test_blueish_yellowish.icc")
@@ -130,7 +130,7 @@ def test_closing_aborts_a_running_creation(
 
     monkeypatch.setattr(window, "create_3dlut", create_3dlut)
     # Get past the checks of the handler
-    monkeypatch.setattr("DisplayCAL.argyll.check_set_argyll_bin", lambda: True)
+    monkeypatch.setattr("displaycal.argyll.tools.check_set_argyll_bin", lambda: True)
     profiles = {"input": SimpleNamespace(profileClass="link")}
     monkeypatch.setattr(window, "set_profile", profiles.get)
     monkeypatch.setattr(config, "writecfg", lambda *args, **kwargs: True)

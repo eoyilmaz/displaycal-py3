@@ -1,8 +1,8 @@
-"""Tests for the ICC v2 text description tag (DisplayCAL.icc_profile.tags.text)."""
+"""Tests for the ICC v2 text description tag (displaycal.icc_profile.tags.text)."""
 
 import pytest
 
-from DisplayCAL.icc_profile import (
+from displaycal.icc_profile import (
     ICCProfile,
     TextDescriptionType,
     uInt32Number_tohex,

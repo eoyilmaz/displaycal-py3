@@ -1,13 +1,13 @@
 """Qt "ArgyllCMS not found" prompt, also shown if the found version is too old.
 
-Qt port of :func:`DisplayCAL.argyll.set_argyll_bin`, the wx chooser that
+Qt port of :func:`displaycal.argyll.tools.set_argyll_bin`, the wx chooser that
 offers to download ArgyllCMS, browse for it or use the Homebrew or MacPorts
 install, plus its directory picker.
-:class:`~DisplayCAL.ui.main_window.MainWindow` builds its own prompt from
+:class:`~displaycal.ui.main_window.MainWindow` builds its own prompt from
 :func:`ask_missing_argyll_action` and :func:`choose_argyll_bin_dir` (its
 "Download" runs the in-app download);
 :func:`prompt_missing_argyll` is what
-:func:`~DisplayCAL.argyll.check_set_argyll_bin` shows when no main window is
+:func:`~displaycal.argyll.tools.check_set_argyll_bin` shows when no main window is
 running, for example in a standalone tool.
 """
 
@@ -28,8 +28,11 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
-from DisplayCAL import localization as lang
-from DisplayCAL.argyll import (
+from displaycal import localization as lang
+from displaycal.argyll.names import ALTNAMES as ARGYLL_ALTNAMES
+from displaycal.argyll.names import NAMES as ARGYLL_NAMES
+from displaycal.argyll.names import OPTIONAL as ARGYLL_OPTIONAL
+from displaycal.argyll.tools import (
     MIN_ARGYLL_VERSION,
     check_argyll_bin,
     get_argyll_util,
@@ -37,13 +40,10 @@ from DisplayCAL.argyll import (
     get_macports_argyll_bin,
     get_outdated_argyll_version,
 )
-from DisplayCAL.argyll_names import ALTNAMES as ARGYLL_ALTNAMES
-from DisplayCAL.argyll_names import NAMES as ARGYLL_NAMES
-from DisplayCAL.argyll_names import OPTIONAL as ARGYLL_OPTIONAL
-from DisplayCAL.config import EXE_EXT, get_verified_path, getcfg, setcfg, writecfg
-from DisplayCAL.meta import NAME as APPNAME
-from DisplayCAL.ui import file_dialog, message_box
-from DisplayCAL.ui.assets import get_theme_pixmap
+from displaycal.config import EXE_EXT, get_verified_path, getcfg, setcfg, writecfg
+from displaycal.meta import NAME as APPNAME
+from displaycal.ui import file_dialog, message_box
+from displaycal.ui.assets import get_theme_pixmap
 
 DOWNLOAD = "download"
 BROWSE = "browse"
@@ -151,7 +151,7 @@ def choose_argyll_bin_dir(parent: QWidget | None) -> bool:
     """Let the user pick the ArgyllCMS executables directory.
 
     Qt port of the directory-picker half of
-    :func:`DisplayCAL.argyll.set_argyll_bin`: an invalid choice shows the
+    :func:`displaycal.argyll.tools.set_argyll_bin`: an invalid choice shows the
     missing executables, or the version if it's too old, and asks again.
 
     Args:
@@ -199,8 +199,8 @@ def choose_argyll_bin_dir(parent: QWidget | None) -> bool:
 def prompt_missing_argyll() -> None:
     """Show the "ArgyllCMS not found" prompt without a main window.
 
-    Used by :func:`~DisplayCAL.argyll.check_set_argyll_bin` when no
-    :class:`~DisplayCAL.ui.main_window.MainWindow` registered its own prompt.
+    Used by :func:`~displaycal.argyll.tools.check_set_argyll_bin` when no
+    :class:`~displaycal.ui.main_window.MainWindow` registered its own prompt.
     The in-app download needs the main window's worker and progress
     handling, so "Download" opens the ArgyllCMS releases page in the browser
     instead.

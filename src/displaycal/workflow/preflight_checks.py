@@ -22,11 +22,11 @@ import platform
 import sys
 from dataclasses import dataclass
 
-from DisplayCAL import config
-from DisplayCAL.config import get_data_path, getcfg
-from DisplayCAL.icc_profile import ICCProfile, ICCProfileInvalidError
-from DisplayCAL.util_list import intlist
-from DisplayCAL.worker import Worker, get_options_from_profile
+from displaycal import config
+from displaycal.config import get_data_path, getcfg
+from displaycal.icc_profile import ICCProfile, ICCProfileInvalidError
+from displaycal.utils.lists import intlist
+from displaycal.worker import Worker, get_options_from_profile
 
 
 def resolve_overwrite_path(ext: str = "", filename: str | None = None) -> str:

@@ -9,7 +9,8 @@ calibration wait 12 s before connecting to the i1Display3 instead of 1.1.
 
 import pytest
 
-from DisplayCAL import main, util_mac
+from displaycal import main
+from displaycal.system.macos import util as util_mac
 
 
 def test_the_bluetooth_incoming_port_is_left_out_of_the_scan():

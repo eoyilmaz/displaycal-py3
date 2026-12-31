@@ -9,7 +9,7 @@ command: displaycal
 
 # Argyll CMS is not bundled here: DisplayCAL already offers to download and
 # install matching Argyll binaries into its per-user config dir on first run
-# (see DisplayCAL/worker.py process_argyll_download), so `--share=network`
+# (see src/displaycal/worker.py process_argyll_download), so `--share=network`
 # and a writable config dir (both granted by default under the app's own
 # `~/.var/app/net.displaycal.DisplayCAL` home) are enough to get there.
 finish-args:
@@ -48,7 +48,7 @@ modules:
       - python3 -m build --wheel --no-isolation --outdir dist .
       - pip3 install --prefix=/app --no-build-isolation dist/displaycal-*.whl
       # displaycal-apply-profiles has no pip console-script entry point (it's
-      # dispatched via argv[0] sniffing in DisplayCAL/main.py), so it's
+      # dispatched via argv[0] sniffing in src/displaycal/main.py), so it's
       # skipped here rather than shipping a desktop entry with a dangling
       # Exec=. Likewise, eeColor-to-madVR-converter has no misc/*.desktop file
       # at all, so there's nothing under /app/share/applications to rename for

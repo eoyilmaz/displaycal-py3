@@ -11,7 +11,7 @@ import warnings
 from typing import TYPE_CHECKING
 
 try:
-    from DisplayCAL import colord
+    from displaycal.system.linux import colord
 except ImportError:
 
     class Colord:
@@ -46,19 +46,19 @@ except ImportError:
     colord = Colord()
 
 if sys.platform not in ("darwin", "win32"):
-    from DisplayCAL.defaultpaths import XDG_CONFIG_DIRS, XDG_CONFIG_HOME
-from DisplayCAL.edid import get_edid
-from DisplayCAL.icc_profile.constants import DEBUG
-from DisplayCAL.util_os import dlopen, which
-from DisplayCAL.util_x import get_display
+    from displaycal.defaultpaths import XDG_CONFIG_DIRS, XDG_CONFIG_HOME
+from displaycal.icc_profile.constants import DEBUG
+from displaycal.system.edid import get_edid
+from displaycal.system.linux.x11 import get_display
+from displaycal.utils.os_util import dlopen, which
 
 try:
-    from DisplayCAL import xrandr
+    from displaycal.system.linux import xrandr
 except ImportError:
     xrandr = None
 
 if TYPE_CHECKING:
-    from DisplayCAL.icc_profile import ICCProfile
+    from displaycal.icc_profile import ICCProfile
 
 
 def _colord_get_display_profile(
@@ -76,7 +76,7 @@ def _colord_get_display_profile(
         None | str | ICCProfile: The display profile path as a string or
             an ICCProfile object, or None if no profile is found.
     """
-    from DisplayCAL.icc_profile import ICCProfile
+    from displaycal.icc_profile import ICCProfile
 
     edid_ = get_edid(display_no)
     device_ids = []
@@ -106,7 +106,7 @@ def _colord_get_display_profile(
     else:
         # Fall back to XrandR name
         try:
-            from DisplayCAL import real_display_size_mm
+            from displaycal.system import real_display_size_mm
         except ImportError as exception:
             warnings.warn(str(exception), Warning, stacklevel=2)
             return None
@@ -175,7 +175,7 @@ def _ucmm_get_display_profile(
         None | str | ICCProfile: The display profile path as a string or
             an ICCProfile object, or None if no profile is found.
     """
-    from DisplayCAL.icc_profile import ICCProfile
+    from displaycal.icc_profile import ICCProfile
 
     search = []
     edid = get_edid(display_no)
@@ -235,11 +235,11 @@ def get_display_profile_linux(
         None | str | ICCProfile: The display profile path as a string or
             an ICCProfile object, or None if no profile is found.
     """
-    from DisplayCAL.icc_profile import ICCProfile
+    from displaycal.icc_profile import ICCProfile
 
     options = ["_ICC_PROFILE"]
     try:
-        from DisplayCAL import real_display_size_mm
+        from displaycal.system import real_display_size_mm
     except ImportError as exception:
         warnings.warn(str(exception), Warning, stacklevel=2)
         display = get_display()

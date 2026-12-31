@@ -1,6 +1,6 @@
 """Tests for the Qt profile-loader exceptions dialog (issue #890).
 
-Drives ``DisplayCAL.ui.tools.profile_loader_exceptions.ProfileLoaderExceptionsDialog``
+Drives ``displaycal.ui.tools.profile_loader_exceptions.ProfileLoaderExceptionsDialog``
 headless via the shared offscreen ``QApplication`` fixture, the same pattern
 as ``tests/test_ui_fix_profile_associations.py``.
 
@@ -16,15 +16,15 @@ import os
 
 import pytest
 
-from DisplayCAL import config
+from displaycal import config
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QT_API", "pyside6")
 
 pytest.importorskip("qtpy")
 
-from DisplayCAL.ui import file_dialog  # noqa: E402
-from DisplayCAL.ui.tools import profile_loader_exceptions as ple  # noqa: E402
+from displaycal.ui import file_dialog  # noqa: E402
+from displaycal.ui.tools import profile_loader_exceptions as ple  # noqa: E402
 
 BAR_PATH = os.path.join("apps", "bar", "bar.exe")
 BAR_DIR = os.path.dirname(BAR_PATH)

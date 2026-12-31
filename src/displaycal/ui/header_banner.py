@@ -1,7 +1,7 @@
 """Shared "DisplayCAL" wordmark banner.
 
 Used by :class:`MainWindow`'s header bar and
-:class:`~DisplayCAL.ui.about_window.AboutWindow`'s banner. Extracted from
+:class:`~displaycal.ui.about_window.AboutWindow`'s banner. Extracted from
 ``main_window.py`` (where it was first built for the settings-
 tab header bar) so the About dialog can reuse the exact same artwork/gradient
 instead of re-deriving it.
@@ -13,7 +13,7 @@ from qtpy.QtCore import QEvent, QRect, QSize, Qt
 from qtpy.QtGui import QColor, QPainter, QPaintEvent, QPixmap, QResizeEvent
 from qtpy.QtWidgets import QSizePolicy, QWidget
 
-from DisplayCAL import config
+from displaycal import config
 
 #: Logical size (pt) of the wx ``get_header()`` wordmark bitmap.
 HEADER_BANNER_SIZE = (222, 64)

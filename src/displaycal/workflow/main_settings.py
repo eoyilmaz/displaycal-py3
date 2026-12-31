@@ -2,9 +2,9 @@
 
 This module holds the pure ``option string -> config`` logic that used to live
 as methods on the former wxPython ``MainFrame``. None of it touches a GUI toolkit: it
-only reads/writes :mod:`DisplayCAL.config` and calls binding-agnostic helpers,
+only reads/writes :mod:`displaycal.config` and calls binding-agnostic helpers,
 so both the legacy wx ``MainFrame`` (which delegates here) and the forthcoming
-Qt main window can share it. See ``DisplayCAL/ui/MAINFRAME_PORT_PLAN.md``
+Qt main window can share it. See ``displaycal/ui/MAINFRAME_PORT_PLAN.md``
 (Stage 0).
 
 The function names mirror the original ``MainFrame`` method names one-to-one so
@@ -17,10 +17,10 @@ remain on ``MainFrame``.
 import os
 import sys
 
-from DisplayCAL.colormath import CIEDCCT2xyY, planckianCT2xyY
-from DisplayCAL.config import getcfg, setcfg
-from DisplayCAL.util_decimal import stripzeros
-from DisplayCAL.util_os import safe_glob
+from displaycal.color.colormath import CIEDCCT2xyY, planckianCT2xyY
+from displaycal.config import getcfg, setcfg
+from displaycal.utils.decimals import stripzeros
+from displaycal.utils.os_util import safe_glob
 
 
 def update_whitepoint_config_from_temperature() -> None:

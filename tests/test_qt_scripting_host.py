@@ -10,8 +10,8 @@ os.environ.setdefault("QT_API", "pyside6")
 
 pytest.importorskip("qtpy")
 
-from DisplayCAL.ui import scripting  # noqa: E402
-from DisplayCAL.ui.scripting import ScriptingHostMixin, responseformats  # noqa: E402
+from displaycal.ui import scripting  # noqa: E402
+from displaycal.ui.scripting import ScriptingHostMixin, responseformats  # noqa: E402
 
 
 class _Host(ScriptingHostMixin):

@@ -7,10 +7,10 @@ from pathlib import Path
 
 import pytest
 
-from DisplayCAL import config
-from DisplayCAL import localization as lang
-from DisplayCAL.debughelpers import Error
-from DisplayCAL.worker import Worker
+from displaycal import config
+from displaycal import localization as lang
+from displaycal.utils.debughelpers import Error
+from displaycal.worker import Worker
 
 MINIMAL_TI3 = (
     b"CTI3   \n"
@@ -80,7 +80,7 @@ def prepared_worker(tmp_path, monkeypatch):
     monkeypatch.setattr(worker, "create_tempdir", lambda: str(work_dir))
     monkeypatch.setattr(worker, "get_instrument_features", lambda: {})
     monkeypatch.setattr(
-        "DisplayCAL.worker.get_argyll_util",
+        "displaycal.worker.get_argyll_util",
         lambda name: f"/fake/bin/{name}",
     )
     monkeypatch.setattr(
@@ -104,7 +104,7 @@ def test_prepare_dispread_writes_ti1_from_icc_profile(
     profile_file.write_bytes(b"fake icc")
     config.setcfg("testchart.file", str(profile_file))
     monkeypatch.setattr(
-        "DisplayCAL.worker.ICCProfile",
+        "displaycal.worker.ICCProfile",
         lambda _path: _FakeProfile({tag_name: MINIMAL_TI3}),
     )
 
@@ -127,7 +127,7 @@ def test_prepare_dispread_rejects_icc_profile_without_cti3(
     profile_file.write_bytes(b"fake icc")
     config.setcfg("testchart.file", str(profile_file))
     monkeypatch.setattr(
-        "DisplayCAL.worker.ICCProfile",
+        "displaycal.worker.ICCProfile",
         lambda _path: _FakeProfile({}),
     )
 

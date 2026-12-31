@@ -7,7 +7,7 @@ import sys
 
 import pytest
 
-from DisplayCAL import audio
+from displaycal.utils import audio
 
 pytest.importorskip("pyglet")
 

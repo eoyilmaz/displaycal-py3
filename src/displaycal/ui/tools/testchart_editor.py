@@ -7,16 +7,16 @@ single-channel / gray / multi-dimensional / full-spread patch counts, the
 point-distribution algorithm and its adaption / angle / gamma / neutral-axis and
 dark-region emphasis).
 
-Generation runs Argyll ``targen`` via :meth:`DisplayCAL.worker.Worker.prepare_targen`
+Generation runs Argyll ``targen`` via :meth:`displaycal.worker.Worker.prepare_targen`
 (entirely config-driven and binding-agnostic) on a :class:`QThread`, reading the
-resulting ``temp.ti1`` back as a :class:`~DisplayCAL.cgats.CGATS` object. Loading
+resulting ``temp.ti1`` back as a :class:`~displaycal.color.cgats.CGATS` object. Loading
 reads a ``.ti1`` / ``.ti3`` / ``.cgats`` / ``.txt`` (or an ICC's embedded chart)
 and reconstructs the control values from the chart's keywords, on a background
 thread. Charts save as ``.ti1`` (``bytes(cgats)``).
 
 **Stage 2** adds the self-contained output paths: **CSV export** (0..100 /
 0..255 / 0..1023 device-value scaling) and the **3D view / export** (VRML / X3D /
-HTML via :meth:`DisplayCAL.cgats.CGATS.export_3d`, with the device / CIE
+HTML via :meth:`displaycal.color.cgats.CGATS.export_3d`, with the device / CIE
 colorspace selection, black-point offset, D50 normalization and gzip
 compression). Both run off a :class:`QThread` behind an indeterminate progress
 dialog.
@@ -31,7 +31,7 @@ TI1 and loads it. The lookups run off a :class:`QThread` behind a progress
 dialog.
 
 The 23-way **patch reordering** ("change patch order" combo + apply button) is
-also ported, reusing :class:`DisplayCAL.cgats.CGATS`'s existing sort/checkerboard
+also ported, reusing :class:`displaycal.color.cgats.CGATS`'s existing sort/checkerboard
 methods.
 
 Still deferred to later stages (and to the not-yet-ported main window for its
@@ -72,11 +72,13 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
-from DisplayCAL import argyll_rgb2xyz, colormath, config
-from DisplayCAL import localization as lang
-from DisplayCAL.argyll import check_set_argyll_bin, get_argyll_util
-from DisplayCAL.argyll_cgats import ti3_to_ti1, verify_cgats
-from DisplayCAL.cgats import (
+from displaycal import config
+from displaycal import localization as lang
+from displaycal.argyll import rgb2xyz as argyll_rgb2xyz
+from displaycal.argyll.cgats import ti3_to_ti1, verify_cgats
+from displaycal.argyll.tools import check_set_argyll_bin, get_argyll_util
+from displaycal.color import colormath
+from displaycal.color.cgats import (
     CGATS,
     CGATSError,
     CGATSKeyError,
@@ -85,7 +87,7 @@ from DisplayCAL.cgats import (
     sort_by_rgb_sum,
     stable_sort_by_l,
 )
-from DisplayCAL.config import (
+from displaycal.config import (
     DEFAULTS,
     VALID_VALUES,
     get_data_path,
@@ -94,19 +96,19 @@ from DisplayCAL.config import (
     getcfg,
     setcfg,
 )
-from DisplayCAL.icc_profile import (
+from displaycal.icc_profile import (
     ICCProfile,
     ICCProfileInvalidError,
     NamedColor2Type,
 )
-from DisplayCAL.meta import NAME as APPNAME
-from DisplayCAL.ui import file_dialog, message_box
-from DisplayCAL.ui.application import Application
-from DisplayCAL.ui.base_window import BaseWindow
-from DisplayCAL.ui.file_drop import FileDropTarget
-from DisplayCAL.util_dict import swap_dict_keys_values
-from DisplayCAL.util_os import launch_file, waccess
-from DisplayCAL.worker import (
+from displaycal.meta import NAME as APPNAME
+from displaycal.ui import file_dialog, message_box
+from displaycal.ui.application import Application
+from displaycal.ui.base_window import BaseWindow
+from displaycal.ui.file_drop import FileDropTarget
+from displaycal.utils.dicts import swap_dict_keys_values
+from displaycal.utils.os_util import launch_file, waccess
+from displaycal.worker import (
     Error,
     Worker,
     check_file_isfile,
@@ -389,7 +391,7 @@ class TestchartEditorWindow(BaseWindow):
                 matches ``cfg``, mirroring wx's
                 ``parent_set_chart_methodname`` -- lets the caller (e.g.
                 :meth:`ReportPanel.mr_set_testchart
-                <DisplayCAL.ui.measurement_report.ReportPanel.mr_set_testchart>`)
+                <displaycal.ui.measurement_report.ReportPanel.mr_set_testchart>`)
                 react to the newly selected chart.
         """
         super().__init__(
@@ -1635,7 +1637,7 @@ class TestchartEditorWindow(BaseWindow):
 
         Ports ``wx_testchart_editor.tc_sort_handler``'s 23 modes (gray/white/
         primary-to-top, hue-space sorts, and checkerboard interleave patterns)
-        onto the same :class:`DisplayCAL.cgats.CGATS` sort/checkerboard methods.
+        onto the same :class:`displaycal.color.cgats.CGATS` sort/checkerboard methods.
         """
         if self.ti1 is None:
             return

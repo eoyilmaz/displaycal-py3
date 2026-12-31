@@ -1,9 +1,9 @@
 """Fix-profile-associations dialog -- Qt port.
 
 Qt counterpart of
-:class:`DisplayCAL.profile_loader.FixProfileAssociationsDialog`: shown before
+:class:`displaycal.profile_loader.FixProfileAssociationsDialog`: shown before
 enabling "Automatically fix profile associations", it lists the
-display -> profile associations :class:`~DisplayCAL.profile_loader.ProfileLoader`
+display -> profile associations :class:`~displaycal.profile_loader.ProfileLoader`
 would take over (a workaround for a Windows ``GetICMProfile`` bug that always
 returns the first child device's profile regardless of which one is active),
 so the user can double check the current associations before confirming.
@@ -12,9 +12,9 @@ Windows-only, like its wx counterpart: the underlying enumeration
 (``ProfileLoader._set_display_profiles``/``_can_fix_profile_associations``)
 only ever produces data on ``sys.platform == "win32"`` --
 ``ProfileLoader.monitors`` (which it reads) is itself win32-only. See
-:mod:`DisplayCAL.ui.tools.apply_profiles` for where the tray's "Fix profile
+:mod:`displaycal.ui.tools.apply_profiles` for where the tray's "Fix profile
 associations" menu item wires this dialog up, and
-:mod:`DisplayCAL.ui.tools.profile_associations` for the sibling checkbox that
+:mod:`displaycal.ui.tools.profile_associations` for the sibling checkbox that
 does the same.
 """
 
@@ -37,13 +37,13 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
-from DisplayCAL import localization as lang
-from DisplayCAL.colord import device_id_from_edid
-from DisplayCAL.icc_profile import DictType, ICCProfile, ICCProfileInvalidError
-from DisplayCAL.ui.assets import get_theme_pixmap
+from displaycal import localization as lang
+from displaycal.icc_profile import DictType, ICCProfile, ICCProfileInvalidError
+from displaycal.system.linux.colord import device_id_from_edid
+from displaycal.ui.assets import get_theme_pixmap
 
 if TYPE_CHECKING:
-    from DisplayCAL.ui.tools.apply_profiles import QtProfileLoader
+    from displaycal.ui.tools.apply_profiles import QtProfileLoader
 
 #: Text colour used (matching wx's ``SetItemTextColour``) for a row whose
 #: profile's ``MAPPING_device_id`` meta tag doesn't match the display it is

@@ -1,6 +1,6 @@
 SHELL:=bash
 NUM_CPUS = $(shell nproc ||  grep -c '^processor' /proc/cpuinfo)
-VERSION_FILE=$(CURDIR)/DisplayCAL/VERSION
+VERSION_FILE=$(CURDIR)/src/displaycal/VERSION
 VERSION := $(shell cat $(VERSION_FILE))
 VIRTUALENV_DIR:=.venv
 SYSTEM_PYTHON?=python3
@@ -133,7 +133,7 @@ tests:
 	@printf "\n\033[36m--- $@: Using virtualenv at '$(VIRTUALENV_DIR)' ---\033[0m"; \
 	source ./$(VIRTUALENV_DIR)/bin/activate; \
 	printf "\n\033[36m--- $@: Using python interpreter '`which python`' ---\033[0m\n"; \
-	pytest -n auto -W ignore --color=yes --cov-report term --cov-report html --cov=DisplayCAL --durations=50;
+	pytest -n auto -W ignore --color=yes --cov-report term --cov-report html --cov=displaycal --durations=50;
 
 # https://www.gnu.org/software/make/manual/html_node/Force-Targets.html
 FORCE:

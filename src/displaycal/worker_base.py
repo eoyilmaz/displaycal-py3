@@ -29,28 +29,31 @@ if sys.platform == "win32":
     import win32api
 
 
-from DisplayCAL import (
-    colormath,
-    config,
-)
-from DisplayCAL import (
-    localization as lang,
-)
-from DisplayCAL.argyll import get_argyll_util
-from DisplayCAL.cgats import CGATS
-from DisplayCAL.colormath import (
+from displaycal import config
+from displaycal import localization as lang
+from displaycal.argyll.tools import get_argyll_util
+from displaycal.color import colormath
+from displaycal.color.cgats import CGATS
+from displaycal.color.colormath import (
     VidRGB_to_cLUT65,
     VidRGB_to_eeColor,
     eeColor_to_VidRGB,
 )
-from DisplayCAL.config import (
+from displaycal.config import (
     # exe_ext,
     # fs_enc,
     # get_data_path,
     # getcfg,
     PROFILE_EXT,
 )
-from DisplayCAL.debughelpers import (
+from displaycal.icc_profile import (
+    ICCProfile,
+    LUT16Type,
+)
+from displaycal.log import LogFile
+from displaycal.meta import NAME as APPNAME
+from displaycal.options import DEBUG, VERBOSE
+from displaycal.utils.debughelpers import (
     Error,
     Info,
     # UnloggedError,
@@ -58,16 +61,9 @@ from DisplayCAL.debughelpers import (
     # UnloggedWarning,
     # Warn,
 )
-from DisplayCAL.icc_profile import (
-    ICCProfile,
-    LUT16Type,
-)
-from DisplayCAL.log import LogFile
-from DisplayCAL.meta import NAME as APPNAME
-from DisplayCAL.multiprocess import MAX_CPUS, mp, pool_slice
-from DisplayCAL.options import DEBUG, VERBOSE
-from DisplayCAL.util_os import quote_args
-from DisplayCAL.util_str import make_filename_safe, safe_basestring, safe_str
+from displaycal.utils.multiprocess import MAX_CPUS, mp, pool_slice
+from displaycal.utils.os_util import quote_args
+from displaycal.utils.strings import make_filename_safe, safe_basestring, safe_str
 
 
 def _xicclu_mp(

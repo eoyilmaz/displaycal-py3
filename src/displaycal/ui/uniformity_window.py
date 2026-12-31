@@ -8,15 +8,15 @@ pressing any key while it is focused) drives ``spotread`` through four
 brightness levels (white, 75%, 50%, 25% grey), recording a result at each
 level, then marks the swatch done with a checkmark. Once every swatch in the
 grid has been measured, the window prompts for a save location and writes an
-HTML uniformity report (see :mod:`DisplayCAL.report`).
+HTML uniformity report (see :mod:`displaycal.workflow.report`).
 
 As with the other interactive ports (see
-``DisplayCAL/ui/untethered_window.py``), the window is toolkit- and
+``displaycal/ui/untethered_window.py``), the window is toolkit- and
 worker-agnostic: instead of calling ``worker.safe_send`` directly it emits the
 key to send on :attr:`UniformityWindow.send_requested`. Wiring that to a
 running interactive ``spotread`` (with a thread-safe proxy of this window as
 the worker's ``terminal``/``progress_wnd``) is
-:class:`DisplayCAL.ui.worker_runner.UniformityController`.
+:class:`displaycal.ui.worker_runner.UniformityController`.
 """
 
 from __future__ import annotations
@@ -37,21 +37,21 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
-from DisplayCAL import localization as lang
-from DisplayCAL import report
-from DisplayCAL.config import (
+from displaycal import localization as lang
+from displaycal.config import (
     get_argyll_display_number,
     get_verified_path,
     getcfg,
     setcfg,
 )
-from DisplayCAL.log import get_file_logger
-from DisplayCAL.meta import NAME as APPNAME
-from DisplayCAL.meta import VERSION_STRING as APPVERSION
-from DisplayCAL.ui import file_dialog, message_box
-from DisplayCAL.ui.assets import get_theme_pixmap
-from DisplayCAL.ui.base_window import BaseWindow
-from DisplayCAL.util_os import launch_file, waccess
+from displaycal.log import get_file_logger
+from displaycal.meta import NAME as APPNAME
+from displaycal.meta import VERSION_STRING as APPVERSION
+from displaycal.ui import file_dialog, message_box
+from displaycal.ui.assets import get_theme_pixmap
+from displaycal.ui.base_window import BaseWindow
+from displaycal.utils.os_util import launch_file, waccess
+from displaycal.workflow import report
 
 if TYPE_CHECKING:
     from qtpy.QtGui import QCloseEvent, QKeyEvent, QScreen

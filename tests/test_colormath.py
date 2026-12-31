@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from DisplayCAL.colormath import (
+from displaycal.color.colormath import (
     CIEDCCT2XYZ,
     LSTAR_K,
     REC709_P,

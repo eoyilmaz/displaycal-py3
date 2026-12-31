@@ -9,7 +9,7 @@ Binding-agnostic counterpart to the curve-building parts of
 
 It also bridges profile sources that aren't ``.icc``/``.icm`` files: loading a
 ``.cal`` calibration file and reading the live video-card LUT, both via
-:func:`DisplayCAL.argyll_cgats.cal_to_fake_profile`.
+:func:`displaycal.argyll.cgats.cal_to_fake_profile`.
 """
 
 from __future__ import annotations
@@ -20,13 +20,13 @@ from typing import TYPE_CHECKING
 
 import numpy
 
-from DisplayCAL import colormath
-from DisplayCAL.config import getcfg
-from DisplayCAL.icc_profile import CurveType, LUT16Type
+from displaycal.color import colormath
+from displaycal.config import getcfg
+from displaycal.icc_profile import CurveType, LUT16Type
 
 if TYPE_CHECKING:
-    from DisplayCAL.icc_profile import ICCProfile, VideoCardGammaType
-    from DisplayCAL.worker import Worker
+    from displaycal.icc_profile import ICCProfile, VideoCardGammaType
+    from displaycal.worker import Worker
 
 #: Plot mode -> human label key (for UI). Order is the preferred default order.
 #: Mode key -> lang key. "vcgt"/"trc" reuse wx_lut_viewer's own labels
@@ -123,7 +123,7 @@ def measured_tone_response(
 
     Args:
         profile (ICCProfile): An RGB profile to measure.
-        worker (Worker): A :class:`DisplayCAL.worker.Worker` driving ``xicclu``.
+        worker (Worker): A :class:`displaycal.worker.Worker` driving ``xicclu``.
         intent (str): Rendering intent (``a``/``r``/``p``/``s``).
         use_clut (bool): Use the cLUT path when the profile has one.
         direction (str): ``f``/``if``/``b``/``ib`` (see above).
@@ -444,7 +444,7 @@ def load_profile_or_cal(path: str) -> ICCProfile | None:
     """Load ``path`` as an ICC profile, or a ``.cal`` calibration file.
 
     ``.cal`` files are wrapped in a fake profile (vcgt only) via
-    :func:`DisplayCAL.argyll_cgats.cal_to_fake_profile`, mirroring the wx LUT
+    :func:`displaycal.argyll.cgats.cal_to_fake_profile`, mirroring the wx LUT
     viewer's drag-and-drop handling.
 
     Args:
@@ -455,10 +455,10 @@ def load_profile_or_cal(path: str) -> ICCProfile | None:
         read.
     """
     if os.path.splitext(path)[1].lower() == ".cal":
-        from DisplayCAL.argyll_cgats import cal_to_fake_profile
+        from displaycal.argyll.cgats import cal_to_fake_profile
 
         return cal_to_fake_profile(path)
-    from DisplayCAL.icc_profile import ICCProfile
+    from displaycal.icc_profile import ICCProfile
 
     return ICCProfile(path)
 
@@ -471,7 +471,7 @@ def read_current_lut(worker: Worker, display_no: int = 1) -> ICCProfile:
     equivalent of the wx "show actual LUT" option.
 
     Args:
-        worker (Worker): A :class:`DisplayCAL.worker.Worker` to drive
+        worker (Worker): A :class:`displaycal.worker.Worker` to drive
             ``dispwin``.
         display_no (int): Argyll display index (1-based).
 
@@ -481,7 +481,7 @@ def read_current_lut(worker: Worker, display_no: int = 1) -> ICCProfile:
     Raises:
         Exception: If the LUT could not be read or converted.
     """
-    from DisplayCAL.argyll_cgats import cal_to_fake_profile
+    from displaycal.argyll.cgats import cal_to_fake_profile
 
     tmp = worker.create_tempdir()
     if isinstance(tmp, Exception):
@@ -650,7 +650,7 @@ def apply_bpc(profile: ICCProfile) -> ICCProfile:
         Exception: If the profile has no vcgt, or the fake profile could not
             be built.
     """
-    from DisplayCAL.argyll_cgats import cal_to_fake_profile, vcgt_to_cal
+    from displaycal.argyll.cgats import cal_to_fake_profile, vcgt_to_cal
 
     cal = vcgt_to_cal(profile)
     cal.filename = profile.filename or ""
@@ -668,15 +668,15 @@ def install_vcgt(profile: ICCProfile, worker: Worker) -> None:
 
     Args:
         profile (ICCProfile): The profile whose vcgt to install.
-        worker (Worker): A :class:`DisplayCAL.worker.Worker` driving
+        worker (Worker): A :class:`displaycal.worker.Worker` driving
             ``dispwin``.
 
     Raises:
         Exception: If a temporary directory, the ``dispwin`` command line, or
             the installation itself failed.
     """
-    from DisplayCAL.argyll import make_argyll_compatible_path
-    from DisplayCAL.argyll_cgats import vcgt_to_cal
+    from displaycal.argyll.cgats import vcgt_to_cal
+    from displaycal.argyll.tools import make_argyll_compatible_path
 
     cwd = worker.create_tempdir()
     if isinstance(cwd, Exception):
@@ -709,7 +709,7 @@ def reload_display_vcgt(worker: Worker) -> ICCProfile:
     Mirrors ``LUTFrame.reload_vcgt_handler``.
 
     Args:
-        worker (Worker): A :class:`DisplayCAL.worker.Worker` driving
+        worker (Worker): A :class:`displaycal.worker.Worker` driving
             ``dispwin``.
 
     Returns:
@@ -719,7 +719,7 @@ def reload_display_vcgt(worker: Worker) -> ICCProfile:
         Exception: If the ``dispwin`` command line or the reload itself
             failed, or if there is no display profile to read back.
     """
-    from DisplayCAL.config import get_display_profile
+    from displaycal.config import get_display_profile
 
     cmd, args = worker.prepare_dispwin(True)
     if isinstance(cmd, Exception):

@@ -3,11 +3,11 @@ from typing import Union
 import pytest
 from _pytest.fixtures import SubRequest
 
-from DisplayCAL.argyll_instruments import (
+from displaycal.argyll.instruments import (
     get_canonical_instrument_name,
     remove_vendor_names,
 )
-from DisplayCAL.cgats import CGATS
+from displaycal.color.cgats import CGATS
 
 INSTR_STR = "i1 DisplayPro, ColorMunki Display"
 INSTR_STR_INVERSE = "eye-one displayPro, ColorMunki Display"

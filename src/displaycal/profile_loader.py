@@ -16,10 +16,10 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 # Local Imports
-from DisplayCAL import config, madvr
-from DisplayCAL import localization as lang
-from DisplayCAL.colormath import smooth_avg
-from DisplayCAL.config import (
+from displaycal import config
+from displaycal import localization as lang
+from displaycal.color.colormath import smooth_avg
+from displaycal.config import (
     APPBASENAME,
     CONFIG_HOME,
     EXE,
@@ -29,9 +29,7 @@ from DisplayCAL.config import (
     getcfg,
     setcfg,
 )
-from DisplayCAL.debughelpers import handle_error
-from DisplayCAL.edid import get_edid
-from DisplayCAL.icc_profile import (
+from displaycal.icc_profile import (
     ADict,
     ICCProfile,
     VideoCardGammaFormulaType,
@@ -41,20 +39,23 @@ from DisplayCAL.icc_profile import (
     set_display_profile,
     unset_display_profile,
 )
-from DisplayCAL.meta import (
+from displaycal.meta import (
     NAME as APPNAME,
 )
-from DisplayCAL.meta import (
+from displaycal.meta import (
     VERSION_STRING,
 )
-from DisplayCAL.options import DEBUG, VERBOSE
-from DisplayCAL.util_mac import osascript
-from DisplayCAL.util_os import (
+from displaycal.options import DEBUG, VERBOSE
+from displaycal.pattern_generators import madvr
+from displaycal.system.edid import get_edid
+from displaycal.system.macos.util import osascript
+from displaycal.utils.debughelpers import handle_error
+from displaycal.utils.os_util import (
     is_superuser,
     islink,
     readlink,
 )
-from DisplayCAL.util_str import safe_asciize
+from displaycal.utils.strings import safe_asciize
 
 if sys.platform == "win32":
     import errno
@@ -66,11 +67,11 @@ if sys.platform == "win32":
     import win32ts
     import winerror
 
-    from DisplayCAL.icc_profile.display_profile.windows import (
+    from displaycal.icc_profile.display_profile.windows import (
         get_last_display_profile_selection,
         uses_advanced_color_associations,
     )
-    from DisplayCAL.util_win import (
+    from displaycal.system.windows.util import (
         DISPLAY_DEVICE_ACTIVE,
         MONITORINFOF_PRIMARY,
         calibration_management_isenabled,
@@ -104,8 +105,8 @@ else:
 if TYPE_CHECKING:
     from _win32typing import PyDISPLAY_DEVICE
 
-    from DisplayCAL.colord import Device
-    from DisplayCAL.worker import Worker
+    from displaycal.system.linux.colord import Device
+    from displaycal.worker import Worker
 
 
 def debug_print(*args, **kwargs) -> None:
@@ -118,7 +119,7 @@ class ProfileLoader:
     """The UI independent part of the profile loader.
 
     The UI is added by
-    :class:`DisplayCAL.ui.tools.apply_profiles.QtProfileLoader`, which implements
+    :class:`displaycal.ui.tools.apply_profiles.QtProfileLoader`, which implements
     the methods that raise ``NotImplementedError`` here.
     """
 
@@ -286,9 +287,12 @@ class ProfileLoader:
         Returns:
             None | list[str]: A list of errors if any, None otherwise.
         """
-        from DisplayCAL.argyll import MIN_ARGYLL_VERSION, get_outdated_argyll_version
-        from DisplayCAL.util_os import dlopen, which
-        from DisplayCAL.worker import Worker, get_argyll_util
+        from displaycal.argyll.tools import (
+            MIN_ARGYLL_VERSION,
+            get_outdated_argyll_version,
+        )
+        from displaycal.utils.os_util import dlopen, which
+        from displaycal.worker import Worker, get_argyll_util
 
         if self._tray_active:
             self.lock.acquire()
@@ -499,7 +503,7 @@ class ProfileLoader:
         display's VideoLUT (issue #824), since Argyll's dispwin always
         restores its own captured baseline gamma table on exit, and it is
         that restore-then-exit sequence that the OS mishandles. See
-        :func:`DisplayCAL.worker.get_macos_videolut_maxima`.
+        :func:`displaycal.worker.get_macos_videolut_maxima`.
 
         Args:
             worker (Worker): Worker with an up-to-date ``displays`` list.
@@ -509,7 +513,7 @@ class ProfileLoader:
         Returns:
             list[int]: Zero-based indices of clobbered displays.
         """
-        from DisplayCAL.worker import get_macos_videolut_maxima
+        from displaycal.worker import get_macos_videolut_maxima
 
         threshold = float(
             config.getcfg("profile_loader.macos_videolut_black_threshold")
@@ -536,7 +540,7 @@ class ProfileLoader:
         """Reload calibration for every clobbered display, all in one process.
 
         Re-loads every clobbered display's calibration
-        (see :func:`DisplayCAL.worker.reload_macos_calibration`),
+        (see :func:`displaycal.worker.reload_macos_calibration`),
         back-to-back from this single still-running process. Re-loading one
         display's calibration by running (and exiting) a dispwin process is
         exactly the event that triggers macOS to clobber a *different*
@@ -562,7 +566,7 @@ class ProfileLoader:
                 ran out, False if some display was still clobbered when it
                 gave up.
         """
-        from DisplayCAL.worker import reload_macos_calibration
+        from displaycal.worker import reload_macos_calibration
 
         if max_passes is None:
             max_passes = int(
@@ -631,7 +635,7 @@ class ProfileLoader:
 
         This blocks until ``self._shutdown`` is set, keeping the process alive.
         """
-        from DisplayCAL.worker import Worker, get_argyll_util
+        from displaycal.worker import Worker, get_argyll_util
 
         dispwin = get_argyll_util("dispwin")
         if not dispwin:

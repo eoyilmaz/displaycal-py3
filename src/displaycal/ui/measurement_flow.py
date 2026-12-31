@@ -12,7 +12,7 @@ The load-bearing part of that cluster is toolkit-neutral: it is decision logic
 over ``config`` / platform / instrument facts, subprocess plumbing and a small
 pending-function state machine. This module extracts exactly that part so both
 the still-shipping wx ``MainFrame`` and the forthcoming Qt main window can drive
-the same engine. See ``DisplayCAL/ui/MAINFRAME_PORT_PLAN.md`` (Stage 2).
+the same engine. See ``displaycal/ui/MAINFRAME_PORT_PLAN.md`` (Stage 2).
 
 What is intentionally *not* here: the wx pattern-generator setup **dialogs**
 (the Prisma host prompt, the madTPG / Resolve / Chromecast wait dialogs). Those
@@ -31,17 +31,17 @@ import sys
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from DisplayCAL import config
-from DisplayCAL import localization as lang
-from DisplayCAL.config import EXE, ISEXE, PYDIR, getcfg
-from DisplayCAL.util_str import safe_str
+from displaycal import config
+from displaycal import localization as lang
+from displaycal.config import EXE, ISEXE, PYDIR, getcfg
+from displaycal.utils.strings import safe_str
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
 
 # Exit codes the measure-frame subprocess reports back to the parent. They are
-# the contract with :func:`DisplayCAL.ui.measure_frame.main`.
+# the contract with :func:`displaycal.ui.measure_frame.main`.
 MEASUREFRAME_EXITCODE_MEASURE = 255  # user pressed Measure -> run pending flow
 MEASUREFRAME_EXITCODE_OK = 0  # frame closed/cancelled cleanly
 MEASUREFRAME_EXITCODE_FAILED = -1  # subprocess never ran (spawn failure)
@@ -141,8 +141,8 @@ def build_measureframe_command(exe: str = EXE, pydir: str = PYDIR) -> list[str]:
     """Build the command that runs the Qt measure frame as a subprocess.
 
     Mirrors ``MainFrame.start_measureframe_subprocess``'s script, but launches
-    the Qt :mod:`DisplayCAL.ui.measure_frame` rather than the wx one. The child
-    exits with :attr:`DisplayCAL.ui.measure_frame.MeasureFrame.exitcode`.
+    the Qt :mod:`displaycal.ui.measure_frame` rather than the wx one. The child
+    exits with :attr:`displaycal.ui.measure_frame.MeasureFrame.exitcode`.
 
     Args:
         exe (str): The Python executable to run.
@@ -154,7 +154,7 @@ def build_measureframe_command(exe: str = EXE, pydir: str = PYDIR) -> list[str]:
     script = (
         "import sys;"
         f"sys.path.insert(0, {pydir!r});"
-        "from DisplayCAL.ui import measure_frame;"
+        "from displaycal.ui import measure_frame;"
         "sys.exit(measure_frame.main())"
     )
     return [exe, "-c", script]

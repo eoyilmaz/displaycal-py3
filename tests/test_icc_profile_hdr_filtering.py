@@ -11,7 +11,7 @@ from unittest import mock
 
 import pytest
 
-from DisplayCAL.icc_profile.display_profile import windows as _icc
+from displaycal.icc_profile.display_profile import windows as _icc
 
 # ---------------------------------------------------------------------------
 # Helpers

@@ -11,9 +11,9 @@ import threading
 import traceback
 from typing import TYPE_CHECKING
 
-from DisplayCAL.options import DEBUG
-from DisplayCAL.util_qt import running_qt_application
-from DisplayCAL.util_str import box
+from displaycal.options import DEBUG
+from displaycal.utils.qt import running_qt_application
+from displaycal.utils.strings import box
 
 if TYPE_CHECKING:
     from types import TracebackType
@@ -104,7 +104,7 @@ def _start_qt_application() -> bool:
         # The thread that creates the application becomes the GUI thread
         return False
     try:
-        from DisplayCAL.ui.application import Application
+        from displaycal.ui.application import Application
     except ImportError as exception:
         print("Warning - could not import Qt, no error dialog:", exception)
         return False
@@ -122,7 +122,7 @@ def show_error_dialog(error: Exception, msg: str, parent: object = None) -> None
     """
     if running_qt_application() is None and not _start_qt_application():
         return
-    from DisplayCAL.ui.error_dialog import show_error_dialog as show_qt_dialog
+    from displaycal.ui.error_dialog import show_error_dialog as show_qt_dialog
 
     show_qt_dialog(error, msg, parent)
 

@@ -1,6 +1,6 @@
-"""Tests for the Qt progress dialog throbber assets, ``DisplayCAL.ui.progress_widgets``.
+"""Tests for the Qt progress dialog throbber assets, ``displaycal.ui.progress_widgets``.
 
-See ``DisplayCAL/ui/MAINFRAME_PORT_PLAN.md`` (Stage 5 -- worker execution
+See ``displaycal/ui/MAINFRAME_PORT_PLAN.md`` (Stage 5 -- worker execution
 layer). progress_type 0 ("processing") is regression-covered explicitly: its
 frame count depends on a hardcoded sanity check
 (``DisplayCAL.wx_windows.ProgressDialog.get_bitmaps``) that silently started
@@ -17,7 +17,7 @@ os.environ.setdefault("QT_API", "pyside6")
 
 pytest.importorskip("qtpy")
 
-from DisplayCAL.ui import progress_widgets as pw  # noqa: E402
+from displaycal.ui import progress_widgets as pw  # noqa: E402
 
 
 @pytest.fixture(scope="session")

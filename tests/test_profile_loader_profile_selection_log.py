@@ -1,7 +1,7 @@
 """Tests for issue #1149: log the Advanced Color state and association slot."""
 
-from DisplayCAL import profile_loader
-from DisplayCAL.icc_profile.display_profile.windows import DisplayProfileSelection
+from displaycal import profile_loader
+from displaycal.icc_profile.display_profile.windows import DisplayProfileSelection
 
 
 def make_loader():

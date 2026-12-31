@@ -6,10 +6,11 @@ import json
 
 import pytest
 
-from DisplayCAL import config, real_display_size_mm
-from DisplayCAL.config import getcfg
-from DisplayCAL.dev.mocks import check_call
-from DisplayCAL.edid import (
+from displaycal import config
+from displaycal.config import getcfg
+from displaycal.dev.mocks import check_call
+from displaycal.system import real_display_size_mm
+from displaycal.system.edid import (
     get_display_name_from_system_profiler,
     get_edid,
     get_edid_darwin,
@@ -24,11 +25,11 @@ from tests.data.display_data import DisplayData
 #     platform.system() == "Darwin", reason="Not working as expected on MacOS"
 # )
 def test_get_edid_1(clear_displays, monkeypatch, patch_subprocess, data_files):
-    """Testing DisplayCAL.colord.device_id_from_edid() function."""
+    """Testing displaycal.system.linux.colord.device_id_from_edid() function."""
     # patch xrandr
-    monkeypatch.setattr("DisplayCAL.edid.subprocess", patch_subprocess)
-    monkeypatch.setattr("DisplayCAL.edid.sys.platform", "linux")
-    monkeypatch.setattr("DisplayCAL.edid.which", lambda x: "xrandr")
+    monkeypatch.setattr("displaycal.system.edid.subprocess", patch_subprocess)
+    monkeypatch.setattr("displaycal.system.edid.sys.platform", "linux")
+    monkeypatch.setattr("displaycal.system.edid.which", lambda x: "xrandr")
     xrandr_data_file_name = "xrandr_output_4.txt"
     with open(data_files[xrandr_data_file_name], "rb") as xrandr_data_file:
         xrandr_data = xrandr_data_file.read()
@@ -106,7 +107,7 @@ def test_get_edid_1(clear_displays, monkeypatch, patch_subprocess, data_files):
 
 
 # def test_get_edid_3(clear_displays):
-#     """Testing DisplayCAL.colord.device_id_from_edid() function."""
+#     """Testing displaycal.system.linux.colord.device_id_from_edid() function."""
 #     config.initcfg()
 #     display = RDSMM.get_display(0)
 #     edid = display.get("edid")
@@ -332,12 +333,12 @@ def test_get_edid_4(
     display_no,
     expected_result,
 ):
-    """DisplayCAL.edid.get_edid() gets the EDID data from xrandr --verbose command."""
-    monkeypatch.setattr("DisplayCAL.edid.subprocess", patch_subprocess)
-    monkeypatch.setattr("DisplayCAL.real_display_size_mm.subprocess", patch_subprocess)
-    monkeypatch.setattr("DisplayCAL.real_display_size_mm.sys.platform", "linux")
-    monkeypatch.setattr("DisplayCAL.edid.sys.platform", "linux")
-    monkeypatch.setattr("DisplayCAL.edid.which", lambda x: "xrandr")
+    """displaycal.system.edid.get_edid() gets the EDID data from xrandr --verbose command."""
+    monkeypatch.setattr("displaycal.system.edid.subprocess", patch_subprocess)
+    monkeypatch.setattr("displaycal.system.real_display_size_mm.subprocess", patch_subprocess)
+    monkeypatch.setattr("displaycal.system.real_display_size_mm.sys.platform", "linux")
+    monkeypatch.setattr("displaycal.system.edid.sys.platform", "linux")
+    monkeypatch.setattr("displaycal.system.edid.which", lambda x: "xrandr")
 
     # patch xrandr
     with open(data_files[xrandr_data_file_name], "rb") as xrandr_data_file:
@@ -363,14 +364,14 @@ def test_get_edid_4(
             ]
         return orig_getcfg(config_value)
 
-    monkeypatch.setattr("DisplayCAL.config.getcfg", patched_getcfg)
+    monkeypatch.setattr("displaycal.config.getcfg", patched_getcfg)
 
     result = get_edid(display_no=display_no)
     assert result == expected_result
 
 
 def test_parse_edid_1():
-    """Testing DisplayCAL.edid.parse_edid() function."""
+    """Testing displaycal.system.edid.parse_edid() function."""
     raw_edid = (
         b"\x00\xff\xff\xff\xff\xff\xff\x00\x10\xac\xe0@L405\x05\x1b\x01\x04\xb57\x1fx:U"
         b"\xc5\xafO3\xb8%\x0bPT\xa5K\x00qO\xa9@\x81\x80\xd1\xc0\x01\x01\x01\x01\x01\x01"
@@ -429,7 +430,7 @@ def test_parse_edid_1():
 
 
 def test_parse_edid_2():
-    """Testing DisplayCAL.edid.parse_edid() function. for #50."""
+    """Testing displaycal.system.edid.parse_edid() function. for #50."""
     xrandr_edid_data = """
                 00ffffffffffff0004725805436e6072
                 1a1b0103805e35782aa191a9544d9c26
@@ -494,7 +495,7 @@ def test_parse_edid_2():
 
 
 def test_parse_edid_3():
-    """Testing DisplayCAL.edid.parse_edid() function. for #119."""
+    """Testing displaycal.system.edid.parse_edid() function. for #119."""
     xrandr_edid_data = """
         00ffffffffffff0009e5120800000000
         1f1c0104a5221378030980955c5a9129
@@ -559,7 +560,7 @@ def test_parse_edid_3():
 
 
 def test_parse_edid_4():
-    """Testing DisplayCAL.edid.parse_edid() function. for #119."""
+    """Testing displaycal.system.edid.parse_edid() function. for #119."""
     raw_edid = (
         b"\x00\xc3\xbf\xc3\xbf\xc3\xbf\xc3\xbf\xc3\xbf\xc3\xbf\x00\x10\xc2"
         b"\xac\xc3\xa0@L405\x05\x1b\x01\x04\xc2\xb57\x1fx:U\xc3\x85\xc2\xafO3\xc2\xb8%"
@@ -623,7 +624,7 @@ def test_parse_edid_4():
 
 
 def test_parse_edid_5():
-    """Testing DisplayCAL.edid.parse_edid() function with a 384 byte EDID."""
+    """Testing displaycal.system.edid.parse_edid() function with a 384 byte EDID."""
     xrandr_edid_data = """
                 00ffffffffffff004c2d5c10564a5843
                 0c1f0104b53c22783a2eb5ae4f46a626
@@ -726,7 +727,7 @@ def test_get_edid_windows_wmi_returns_bytes():
     leaving the monitor with its generic 'Plug and play' device string instead
     of the real EDID monitor name.
     """
-    from DisplayCAL.edid import get_edid_windows_wmi
+    from displaycal.system.edid import get_edid_windows_wmi
 
     raw_edid = (
         b"\x00\xff\xff\xff\xff\xff\xff\x00\x10\xac\xe0@L405\x05\x1b\x01\x04\xb57\x1fx:U"
@@ -773,7 +774,7 @@ def _make_ioreg_output(*edid_hex_list):
 
 def test_get_edid_darwin_name_match(monkeypatch, patch_subprocess):
     """get_edid_darwin() returns the EDID whose monitor_name matches display_name."""
-    monkeypatch.setattr("DisplayCAL.edid.subprocess", patch_subprocess)
+    monkeypatch.setattr("displaycal.system.edid.subprocess", patch_subprocess)
     patch_subprocess.output["ioreg-cIODisplay-S-w0"] = _make_ioreg_output(_VP2768A_HEX)
 
     result = get_edid_darwin("VP2768a", display_no=0)
@@ -787,7 +788,7 @@ def test_get_edid_darwin_index_fallback(monkeypatch, patch_subprocess):
     Covers the case where ArgyllCMS returns a generic name such as "Display #1"
     on macOS Tahoe / Apple Silicon (issue #773).
     """
-    monkeypatch.setattr("DisplayCAL.edid.subprocess", patch_subprocess)
+    monkeypatch.setattr("displaycal.system.edid.subprocess", patch_subprocess)
     patch_subprocess.output["ioreg-cIODisplay-S-w0"] = _make_ioreg_output(_VP2768A_HEX)
 
     result = get_edid_darwin("Display #1", display_no=0)
@@ -799,7 +800,7 @@ def test_get_edid_darwin_index_fallback(monkeypatch, patch_subprocess):
 
 def test_get_edid_darwin_index_out_of_range(monkeypatch, patch_subprocess):
     """get_edid_darwin() returns None when display_no exceeds available EDIDs."""
-    monkeypatch.setattr("DisplayCAL.edid.subprocess", patch_subprocess)
+    monkeypatch.setattr("displaycal.system.edid.subprocess", patch_subprocess)
     patch_subprocess.output["ioreg-cIODisplay-S-w0"] = _make_ioreg_output(_VP2768A_HEX)
 
     result = get_edid_darwin("Display #2", display_no=1)
@@ -809,7 +810,7 @@ def test_get_edid_darwin_index_out_of_range(monkeypatch, patch_subprocess):
 
 def test_get_edid_darwin_multi_display_index_fallback(monkeypatch, patch_subprocess):
     """get_edid_darwin() selects the correct EDID by index for multi-display setups."""
-    monkeypatch.setattr("DisplayCAL.edid.subprocess", patch_subprocess)
+    monkeypatch.setattr("displaycal.system.edid.subprocess", patch_subprocess)
     patch_subprocess.output["ioreg-cIODisplay-S-w0"] = _make_ioreg_output(
         _VP2768A_HEX, _U28E590_HEX
     )
@@ -832,7 +833,7 @@ def _edid_identity(edid, serial=None):
 
 def test_edid_identity_matches_parse_edid():
     """The identity helpers agree with parse_edid()'s fields."""
-    from DisplayCAL.edid import _edid_serial, _edid_vendor_product
+    from displaycal.system.edid import _edid_serial, _edid_vendor_product
 
     parsed = parse_edid(_U28E590_EDID)
     vendor_id, product_id = _edid_vendor_product(_U28E590_EDID)
@@ -847,7 +848,7 @@ def test_edid_identity_matches_parse_edid():
 
 def test_get_edid_darwin_identity_match_out_of_order(monkeypatch, patch_subprocess):
     """get_edid_darwin() matches by identity, not by the ioreg order."""
-    monkeypatch.setattr("DisplayCAL.edid.subprocess", patch_subprocess)
+    monkeypatch.setattr("displaycal.system.edid.subprocess", patch_subprocess)
     patch_subprocess.output["ioreg-cIODisplay-S-w0"] = _make_ioreg_output(
         _U28E590_HEX, _VP2768A_HEX
     )
@@ -866,7 +867,7 @@ def test_get_edid_darwin_identity_without_ioreg_edid(monkeypatch, patch_subproce
     displays in dispwin order Dell, built-in, AOC the index fallback picked the
     AOC's EDID for the built-in display.
     """
-    monkeypatch.setattr("DisplayCAL.edid.subprocess", patch_subprocess)
+    monkeypatch.setattr("displaycal.system.edid.subprocess", patch_subprocess)
     patch_subprocess.output["ioreg-cIODisplay-S-w0"] = _make_ioreg_output(
         _VP2768A_HEX, _U28E590_HEX
     )
@@ -883,7 +884,7 @@ def test_get_edid_darwin_identity_serial_match(monkeypatch, patch_subprocess):
     other = bytearray(_U28E590_EDID)
     other[12:16] = (4242).to_bytes(4, "little")
     other = bytes(other)
-    monkeypatch.setattr("DisplayCAL.edid.subprocess", patch_subprocess)
+    monkeypatch.setattr("displaycal.system.edid.subprocess", patch_subprocess)
     patch_subprocess.output["ioreg-cIODisplay-S-w0"] = _make_ioreg_output(
         _U28E590_HEX, other.hex()
     )
@@ -899,7 +900,7 @@ def test_get_edid_darwin_identity_same_model_unknown_serial(
     monkeypatch, patch_subprocess
 ):
     """A vendor/product match is used when the serial number doesn't match."""
-    monkeypatch.setattr("DisplayCAL.edid.subprocess", patch_subprocess)
+    monkeypatch.setattr("displaycal.system.edid.subprocess", patch_subprocess)
     patch_subprocess.output["ioreg-cIODisplay-S-w0"] = _make_ioreg_output(
         _VP2768A_HEX, _U28E590_HEX
     )
@@ -918,8 +919,8 @@ def test_get_edid_passes_identity_on_darwin(monkeypatch):
     def fake_get_edid_darwin(display_name, display_no, identity):
         calls.append((display_name, display_no, identity))
 
-    monkeypatch.setattr("DisplayCAL.edid.sys.platform", "darwin")
-    monkeypatch.setattr("DisplayCAL.edid.get_edid_darwin", fake_get_edid_darwin)
+    monkeypatch.setattr("displaycal.system.edid.sys.platform", "darwin")
+    monkeypatch.setattr("displaycal.system.edid.get_edid_darwin", fake_get_edid_darwin)
 
     assert get_edid(1, "Name", identity=(1, 2, 3)) == {}
     assert calls == [("Name", 1, (1, 2, 3))]
@@ -954,14 +955,14 @@ def test_get_edid_from_xrandr_prefers_xrandr_name_and_avoids_prefix_collision(
     monkeypatch, patch_subprocess
 ):
     """get_edid_from_xrandr() matches xrandr_name in Pass 1 even out of order."""
-    monkeypatch.setattr("DisplayCAL.edid.subprocess", patch_subprocess)
-    monkeypatch.setattr("DisplayCAL.edid.which", lambda x: "xrandr")
+    monkeypatch.setattr("displaycal.system.edid.subprocess", patch_subprocess)
+    monkeypatch.setattr("displaycal.system.edid.which", lambda x: "xrandr")
     displays = {
         0: {"name": b"Monitor 1, Output DP-1", "xrandr_name": b"DP-1"},
         1: {"name": b"Monitor 2, Output DP-1-1", "xrandr_name": b"DP-1-1"},
     }
     monkeypatch.setattr(
-        "DisplayCAL.edid.real_display_size_mm.get_display",
+        "displaycal.system.edid.real_display_size_mm.get_display",
         lambda n: displays.get(n),
     )
     # xrandr lists eDP-1 and DP-1-1 before DP-1; index fallback would pick the
@@ -980,14 +981,14 @@ def test_get_edid_from_xrandr_stops_pass1_at_next_output_without_edid(
     monkeypatch, patch_subprocess
 ):
     """Output without EDID in Pass 1 must not consume the following output's EDID."""
-    monkeypatch.setattr("DisplayCAL.edid.subprocess", patch_subprocess)
-    monkeypatch.setattr("DisplayCAL.edid.which", lambda x: "xrandr")
+    monkeypatch.setattr("displaycal.system.edid.subprocess", patch_subprocess)
+    monkeypatch.setattr("displaycal.system.edid.which", lambda x: "xrandr")
     displays = {
         0: {"name": b"Monitor 1, Output DP-1", "xrandr_name": b"DP-1"},
         1: {"name": b"Monitor 2, Output DP-2", "xrandr_name": b"DP-2"},
     }
     monkeypatch.setattr(
-        "DisplayCAL.edid.real_display_size_mm.get_display",
+        "displaycal.system.edid.real_display_size_mm.get_display",
         lambda n: displays.get(n),
     )
     # Display 0 (DP-1) has no EDID, while DP-2 below it has U28E590.
@@ -1015,10 +1016,10 @@ def test_get_edid_from_xrandr_index_fallback_no_display(monkeypatch, patch_subpr
     This covers the case where the geometry-based display lookup fails
     (e.g. stale getcfg('displays') on first run).
     """
-    monkeypatch.setattr("DisplayCAL.edid.subprocess", patch_subprocess)
-    monkeypatch.setattr("DisplayCAL.edid.which", lambda x: "xrandr")
+    monkeypatch.setattr("displaycal.system.edid.subprocess", patch_subprocess)
+    monkeypatch.setattr("displaycal.system.edid.which", lambda x: "xrandr")
     monkeypatch.setattr(
-        "DisplayCAL.edid.real_display_size_mm.get_display", lambda n: None
+        "displaycal.system.edid.real_display_size_mm.get_display", lambda n: None
     )
     patch_subprocess.output["xrandr--verbose"] = _make_xrandr_output(
         ("DP-4", _VP2768A_HEX)
@@ -1039,10 +1040,10 @@ def test_get_edid_from_xrandr_index_fallback_name_mismatch(
     This covers the case where ArgyllCMS provides a generic name (e.g. "Monitor 1")
     that does not appear in xrandr output as an output name (issue #773 on Linux).
     """
-    monkeypatch.setattr("DisplayCAL.edid.subprocess", patch_subprocess)
-    monkeypatch.setattr("DisplayCAL.edid.which", lambda x: "xrandr")
+    monkeypatch.setattr("displaycal.system.edid.subprocess", patch_subprocess)
+    monkeypatch.setattr("displaycal.system.edid.which", lambda x: "xrandr")
     monkeypatch.setattr(
-        "DisplayCAL.edid.real_display_size_mm.get_display",
+        "displaycal.system.edid.real_display_size_mm.get_display",
         lambda n: {"name": b"Monitor 1", "description": b"Monitor 1 @ 0, 0, 2560x1440"},
     )
     patch_subprocess.output["xrandr--verbose"] = _make_xrandr_output(
@@ -1060,10 +1061,10 @@ def test_get_edid_from_xrandr_index_fallback_multi_display(
     monkeypatch, patch_subprocess
 ):
     """get_edid_from_xrandr() fallback selects the Nth EDID for multi-display setups."""
-    monkeypatch.setattr("DisplayCAL.edid.subprocess", patch_subprocess)
-    monkeypatch.setattr("DisplayCAL.edid.which", lambda x: "xrandr")
+    monkeypatch.setattr("displaycal.system.edid.subprocess", patch_subprocess)
+    monkeypatch.setattr("displaycal.system.edid.which", lambda x: "xrandr")
     monkeypatch.setattr(
-        "DisplayCAL.edid.real_display_size_mm.get_display", lambda n: None
+        "displaycal.system.edid.real_display_size_mm.get_display", lambda n: None
     )
     patch_subprocess.output["xrandr--verbose"] = _make_xrandr_output(
         ("DP-4", _VP2768A_HEX),
@@ -1079,10 +1080,10 @@ def test_get_edid_from_xrandr_index_fallback_multi_display(
 
 def test_get_edid_from_xrandr_index_out_of_range(monkeypatch, patch_subprocess):
     """get_edid_from_xrandr() returns None when display_no exceeds available EDIDs."""
-    monkeypatch.setattr("DisplayCAL.edid.subprocess", patch_subprocess)
-    monkeypatch.setattr("DisplayCAL.edid.which", lambda x: "xrandr")
+    monkeypatch.setattr("displaycal.system.edid.subprocess", patch_subprocess)
+    monkeypatch.setattr("displaycal.system.edid.which", lambda x: "xrandr")
     monkeypatch.setattr(
-        "DisplayCAL.edid.real_display_size_mm.get_display", lambda n: None
+        "displaycal.system.edid.real_display_size_mm.get_display", lambda n: None
     )
     patch_subprocess.output["xrandr--verbose"] = _make_xrandr_output(
         ("DP-4", _VP2768A_HEX)
@@ -1141,7 +1142,7 @@ _SYSTEM_PROFILER_JSON_TAHOE = json.dumps(
 
 def test_get_display_name_from_system_profiler_match(monkeypatch, patch_subprocess):
     """get_display_name_from_system_profiler() returns name matched by resolution."""
-    monkeypatch.setattr("DisplayCAL.edid.subprocess", patch_subprocess)
+    monkeypatch.setattr("displaycal.system.edid.subprocess", patch_subprocess)
     patch_subprocess.output["system_profilerSPDisplaysDataType-json"] = (
         _SYSTEM_PROFILER_JSON
     )
@@ -1153,7 +1154,7 @@ def test_get_display_name_from_system_profiler_match(monkeypatch, patch_subproce
 
 def test_get_display_name_from_system_profiler_builtin(monkeypatch, patch_subprocess):
     """get_display_name_from_system_profiler() matches built-in display by resolution."""
-    monkeypatch.setattr("DisplayCAL.edid.subprocess", patch_subprocess)
+    monkeypatch.setattr("displaycal.system.edid.subprocess", patch_subprocess)
     patch_subprocess.output["system_profilerSPDisplaysDataType-json"] = (
         _SYSTEM_PROFILER_JSON
     )
@@ -1165,7 +1166,7 @@ def test_get_display_name_from_system_profiler_builtin(monkeypatch, patch_subpro
 
 def test_get_display_name_from_system_profiler_no_match(monkeypatch, patch_subprocess):
     """get_display_name_from_system_profiler() returns None when resolution not found."""
-    monkeypatch.setattr("DisplayCAL.edid.subprocess", patch_subprocess)
+    monkeypatch.setattr("displaycal.system.edid.subprocess", patch_subprocess)
     patch_subprocess.output["system_profilerSPDisplaysDataType-json"] = (
         _SYSTEM_PROFILER_JSON
     )
@@ -1194,7 +1195,7 @@ def test_get_display_name_from_system_profiler_hidpi_physical(
             ]
         }
     ).encode()
-    monkeypatch.setattr("DisplayCAL.edid.subprocess", patch_subprocess)
+    monkeypatch.setattr("displaycal.system.edid.subprocess", patch_subprocess)
     patch_subprocess.output["system_profilerSPDisplaysDataType-json"] = data
 
     assert get_display_name_from_system_profiler(3840, 2160) == "LG UltraFine 5K"
@@ -1219,7 +1220,7 @@ def test_get_display_name_from_system_profiler_hidpi_logical(
             ]
         }
     ).encode()
-    monkeypatch.setattr("DisplayCAL.edid.subprocess", patch_subprocess)
+    monkeypatch.setattr("displaycal.system.edid.subprocess", patch_subprocess)
     patch_subprocess.output["system_profilerSPDisplaysDataType-json"] = data
 
     assert get_display_name_from_system_profiler(2560, 1440) == "LG UltraFine 5K"
@@ -1244,7 +1245,7 @@ def test_get_display_name_from_system_profiler_pixelresolution_key(
             ]
         }
     ).encode()
-    monkeypatch.setattr("DisplayCAL.edid.subprocess", patch_subprocess)
+    monkeypatch.setattr("displaycal.system.edid.subprocess", patch_subprocess)
     patch_subprocess.output["system_profilerSPDisplaysDataType-json"] = data
 
     assert get_display_name_from_system_profiler(3840, 2160) == "ASUS ProArt PA329CV"
@@ -1269,7 +1270,7 @@ def test_get_display_name_from_system_profiler_native_resolution_key(
             ]
         }
     ).encode()
-    monkeypatch.setattr("DisplayCAL.edid.subprocess", patch_subprocess)
+    monkeypatch.setattr("displaycal.system.edid.subprocess", patch_subprocess)
     patch_subprocess.output["system_profilerSPDisplaysDataType-json"] = data
 
     assert get_display_name_from_system_profiler(3840, 2160) == "Dell U2723QE"
@@ -1279,7 +1280,7 @@ def test_get_display_name_from_system_profiler_tahoe_underscore_resolution(
     monkeypatch, patch_subprocess
 ):
     """MacOS Tahoe uses _spdisplays_resolution (underscore prefix) for the resolution key."""
-    monkeypatch.setattr("DisplayCAL.edid.subprocess", patch_subprocess)
+    monkeypatch.setattr("displaycal.system.edid.subprocess", patch_subprocess)
     patch_subprocess.output["system_profilerSPDisplaysDataType-json"] = (
         _SYSTEM_PROFILER_JSON_TAHOE
     )
@@ -1294,7 +1295,7 @@ def test_get_display_name_from_system_profiler_tahoe_no_match(
     monkeypatch, patch_subprocess
 ):
     """_spdisplays_pixels (physical 2x) does not match Argyll logical resolution."""
-    monkeypatch.setattr("DisplayCAL.edid.subprocess", patch_subprocess)
+    monkeypatch.setattr("displaycal.system.edid.subprocess", patch_subprocess)
     patch_subprocess.output["system_profilerSPDisplaysDataType-json"] = (
         _SYSTEM_PROFILER_JSON_TAHOE
     )
@@ -1354,7 +1355,7 @@ def test_get_display_name_from_system_profiler_same_resolution(
     monkeypatch, patch_subprocess, identity, expected
 ):
     """Displays sharing a resolution are told apart by id/vendor/product (#991)."""
-    monkeypatch.setattr("DisplayCAL.edid.subprocess", patch_subprocess)
+    monkeypatch.setattr("displaycal.system.edid.subprocess", patch_subprocess)
     patch_subprocess.output["system_profilerSPDisplaysDataType-json"] = (
         _SYSTEM_PROFILER_JSON_SAME_RESOLUTION
     )
@@ -1364,10 +1365,10 @@ def test_get_display_name_from_system_profiler_same_resolution(
 
 def test_get_edid_from_xrandr_reads_edid_data_property(monkeypatch, patch_subprocess):
     """Drivers that name the property ``EDID_DATA`` still have their EDID read."""
-    monkeypatch.setattr("DisplayCAL.edid.subprocess", patch_subprocess)
-    monkeypatch.setattr("DisplayCAL.edid.which", lambda x: "xrandr")
+    monkeypatch.setattr("displaycal.system.edid.subprocess", patch_subprocess)
+    monkeypatch.setattr("displaycal.system.edid.which", lambda x: "xrandr")
     monkeypatch.setattr(
-        "DisplayCAL.edid.real_display_size_mm.get_display",
+        "displaycal.system.edid.real_display_size_mm.get_display",
         lambda n: {"name": b"Monitor 1, Output DP-1", "xrandr_name": b"DP-1"},
     )
     patch_subprocess.output["xrandr--verbose"] = _make_xrandr_output(

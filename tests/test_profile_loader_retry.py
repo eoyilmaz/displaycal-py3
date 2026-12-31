@@ -5,9 +5,9 @@ from unittest import mock
 
 import pytest
 
-from DisplayCAL import localization, profile_loader
-from DisplayCAL.colormath import get_rgb_space
-from DisplayCAL.icc_profile import ICCProfile, VideoCardGammaFormulaType
+from displaycal import localization, profile_loader
+from displaycal.color.colormath import get_rgb_space
+from displaycal.icc_profile import ICCProfile, VideoCardGammaFormulaType
 
 
 @pytest.fixture(autouse=True)

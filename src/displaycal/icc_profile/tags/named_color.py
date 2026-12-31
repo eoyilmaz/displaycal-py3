@@ -5,14 +5,14 @@ from __future__ import annotations
 from copy import copy
 from typing import Any
 
-from DisplayCAL.icc_profile.codecs import (
+from displaycal.icc_profile.codecs import (
     uInt16Number,
     uInt16Number_tohex,
     uInt32Number,
     uInt32Number_tohex,
 )
-from DisplayCAL.icc_profile.structures import AODict
-from DisplayCAL.icc_profile.tags.base import ICCProfileTag, Text
+from displaycal.icc_profile.structures import AODict
+from displaycal.icc_profile.tags.base import ICCProfileTag, Text
 
 
 class NamedColor2Value:
@@ -297,9 +297,9 @@ class NamedColor2Type(ICCProfileTag, AODict):
                 exists.
         """
         # Deferred import: ICCProfileInvalidError still lives in
-        # DisplayCAL.icc_profile pending its extraction into profile.py
+        # displaycal.icc_profile pending its extraction into profile.py
         # (item 10), which itself imports this module.
-        from DisplayCAL.icc_profile import ICCProfileInvalidError
+        from displaycal.icc_profile import ICCProfileInvalidError
 
         if self._pcsname == "Lab":
             keys = ["L", "a", "b"]

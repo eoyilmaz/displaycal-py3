@@ -4,7 +4,7 @@ Qt port of the update-check portion of ``display_cal.py``'s
 ``app_update_check`` / ``app_update_confirm`` / ``app_up_to_date`` chain (the
 instrument-setup / donation-nag half that wx chains into afterwards is a
 separate concern, ported directly on ``MainWindow``, see its module
-docstring). Reuses the toolkit-neutral :mod:`DisplayCAL.update_check` for the
+docstring). Reuses the toolkit-neutral :mod:`displaycal.utils.update_check` for the
 network calls; this module only builds and shows the dialogs.
 
 :class:`UpdateCheckController` checks both the DisplayCAL and ArgyllCMS
@@ -16,7 +16,7 @@ check that finds nothing emits :attr:`UpdateCheckController.finished` with
 ``False`` so the caller can chain into the instrument-setup / donation-nag
 check, matching wx's ``app_update_check`` -> ``check_instrument_setup`` chain.
 
-Simplified versus the wx dialog (documented in :mod:`DisplayCAL.update_check`
+Simplified versus the wx dialog (documented in :mod:`displaycal.utils.update_check`
 too): a single "Download" / "Go to website" button opens the resolved URL in
 the system browser rather than reproducing wx's in-app auto-download-and-run
 flow; the snapshot/beta channel and wx's self-chained "check the other
@@ -40,16 +40,16 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
-from DisplayCAL import localization as lang
-from DisplayCAL import update_check as uc
-from DisplayCAL.config import getcfg, setcfg
-from DisplayCAL.meta import NAME as APPNAME
-from DisplayCAL.ui import message_box
-from DisplayCAL.ui.call_thread import CallThread
-from DisplayCAL.util_os import launch_file
+from displaycal import localization as lang
+from displaycal.config import getcfg, setcfg
+from displaycal.meta import NAME as APPNAME
+from displaycal.ui import message_box
+from displaycal.ui.call_thread import CallThread
+from displaycal.utils import update_check as uc
+from displaycal.utils.os_util import launch_file
 
 if TYPE_CHECKING:
-    from DisplayCAL.worker import Worker
+    from displaycal.worker import Worker
 
 
 class _UpdateAvailableDialog(QDialog):

@@ -6,7 +6,7 @@ from ``wx.lib.agw.cubecolourdialog``). It lets you pick a neutral white
 surrounding background) feed a large colour patch you judge by eye, with RGB /
 HSV spin boxes for fine tuning. A "measurement area" section sizes and positions
 that patch on the screen. The chosen RGB, background brightness and patch
-geometry persist to :mod:`DisplayCAL.config` (the same
+geometry persist to :mod:`displaycal.config` (the same
 ``whitepoint.visual_editor.*`` / ``dimensions.measureframe.whitepoint.visual_editor``
 keys the wx tool used).
 
@@ -18,14 +18,14 @@ from the display profile's ``vcgt``. This is inert when no Argyll displays are
 enumerated (e.g. headless).
 
 The embedded **Measure** button emits :attr:`VisualWhitepointEditorWindow
-.measure_requested`, driven by :class:`DisplayCAL.ui.main_window.MainWindow`
+.measure_requested`, driven by :class:`displaycal.ui.main_window.MainWindow`
 (see ``_visual_whitepoint_editor_measure_handler``), mirroring how wx's button
 called back into the parent's ``ambient_measure_handler``.
 
 When a network **pattern generator** (madVR, Prisma, Resolve, Web @
 localhost, Chromecast) is configured, :meth:`VisualWhitepointEditorWindow
-.set_patterngenerator` is called by :class:`~DisplayCAL.ui.main_window
-.MainWindow` after connecting (see :mod:`DisplayCAL.ui.patterngenerator_setup`).
+.set_patterngenerator` is called by :class:`~displaycal.ui.main_window
+.MainWindow` after connecting (see :mod:`displaycal.ui.patterngenerator_setup`).
 The local background/patch area is then hidden and :class:`_PatternGeneratorStreamer`
 streams the current colour and measurement-area geometry to it on a
 background thread, debounced with a ``threading.Event`` -- a direct port of
@@ -67,9 +67,9 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
-from DisplayCAL import config
-from DisplayCAL import localization as lang
-from DisplayCAL.config import (
+from displaycal import config
+from displaycal import localization as lang
+from displaycal.config import (
     DEFAULTS,
     FS_ENC,
     PROFILE_EXT,
@@ -79,20 +79,20 @@ from DisplayCAL.config import (
     getcfg,
     setcfg,
 )
-from DisplayCAL.icc_profile import (
+from displaycal.icc_profile import (
     ICCProfile,
     ICCProfileInvalidError,
     VideoCardGammaType,
     WcsProfilesTagType,
     get_display_profile,
 )
-from DisplayCAL.meta import NAME as APPNAME
-from DisplayCAL.patterngenerators import PrismaPatternGeneratorClient
-from DisplayCAL.ui.application import Application
-from DisplayCAL.ui.assets import get_theme_pixmap
-from DisplayCAL.ui.base_window import BaseWindow
-from DisplayCAL.util_str import safe_asciize
-from DisplayCAL.worker import Worker, get_argyll_util
+from displaycal.meta import NAME as APPNAME
+from displaycal.pattern_generators.patterngenerators import PrismaPatternGeneratorClient
+from displaycal.ui.application import Application
+from displaycal.ui.assets import get_theme_pixmap
+from displaycal.ui.base_window import BaseWindow
+from displaycal.utils.strings import safe_asciize
+from displaycal.worker import Worker, get_argyll_util
 
 if TYPE_CHECKING:
     from qtpy.QtGui import (
@@ -107,12 +107,12 @@ if TYPE_CHECKING:
     )
 
 try:
-    from DisplayCAL import real_display_size_mm
+    from displaycal.system import real_display_size_mm
 except ImportError:  # pragma: no cover - optional native helper
     real_display_size_mm = None
 
 try:
-    from DisplayCAL.chromecast_pattern_generator import ChromeCastPatternGenerator
+    from displaycal.pattern_generators.chromecast import ChromeCastPatternGenerator
 except ImportError:  # pragma: no cover - optional dependency
     ChromeCastPatternGenerator = None
 
@@ -526,8 +526,8 @@ def get_theme_pixmap_data(name: str) -> QPixmap:
     """Return a theme bitmap stored directly under ``theme/`` (not ``icons``).
 
     The colour wheel lives at ``theme/colorwheel.png`` rather than under the
-    sized ``theme/icons`` tree that :func:`DisplayCAL.ui.assets.get_theme_pixmap`
-    serves, so it is resolved here via :func:`DisplayCAL.config.get_data_path`.
+    sized ``theme/icons`` tree that :func:`displaycal.ui.assets.get_theme_pixmap`
+    serves, so it is resolved here via :func:`displaycal.config.get_data_path`.
 
     Args:
         name (str): Bitmap base name (without extension).
@@ -1279,8 +1279,8 @@ class VisualWhitepointEditorWindow(BaseWindow):
         hidden (mirrors wx's ``self.bgPanel.Show(not patterngenerator)``) and
         the current colour + measurement-area geometry stream to the
         generator via :class:`_PatternGeneratorStreamer`. Called by
-        :class:`DisplayCAL.ui.main_window.MainWindow` after connecting (see
-        :mod:`DisplayCAL.ui.patterngenerator_setup`) since, unlike wx, this
+        :class:`displaycal.ui.main_window.MainWindow` after connecting (see
+        :mod:`displaycal.ui.patterngenerator_setup`) since, unlike wx, this
         window is a reused singleton rather than constructed fresh per open.
 
         Args:

@@ -7,13 +7,14 @@ import os
 from enum import Enum
 from typing import TYPE_CHECKING
 
-from DisplayCAL import colormath, x3dom
-from DisplayCAL.util_io import GzipFileProper
+from displaycal.color import colormath
+from displaycal.utils.streams import GzipFileProper
+from displaycal.vrml import x3dom
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from DisplayCAL.cgats import CGATS
+    from displaycal.color.cgats import CGATS
 
 
 class CAT(Enum):
@@ -434,7 +435,7 @@ Transform {{
         Args:
             data (list): The color data to be set.
         """
-        from DisplayCAL.cgats import CGATS
+        from displaycal.color.cgats import CGATS
 
         if not isinstance(data, (dict, CGATS)):
             raise TypeError(

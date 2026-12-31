@@ -13,7 +13,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from DisplayCAL import colormath
+from displaycal.color import colormath
 
 
 @dataclass(frozen=True)

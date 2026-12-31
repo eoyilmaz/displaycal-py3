@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from DisplayCAL import _setup
-from DisplayCAL._setup import (
+from _native_build import setuptools_build as _setup
+from _native_build.setuptools_build import (
     _build_base_attrs,
     _collect_data_files,
     get_data,
@@ -19,7 +19,7 @@ from DisplayCAL._setup import (
     [["DisplayCAL", "doc", None, ["LICENSE.txt"]]],
 )
 def test_get_data_returns_relative_paths(tgt_dir, key, pkgname, excludes):
-    """DisplayCAL._setup.get_data() returns relative paths."""
+    """_native_build.setuptools_build.get_data() returns relative paths."""
     result = get_data(tgt_dir, key, pkgname, excludes)
     all_paths = []
     for r in result:
@@ -72,7 +72,7 @@ def test_linux_app_data_is_only_installed_in_the_package(
     }
     assert in_share == set()
     # `native_build.py manifest` picks the app data up from here
-    assert "lang/*.yaml" in package_data["DisplayCAL"]
+    assert "data/lang/*.yaml" in package_data["displaycal"]
     # The files which do belong in share/ are still installed
     targets = {target for target, files in data_files if files}
     assert os.path.join("share", "applications") in targets

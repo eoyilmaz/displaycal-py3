@@ -53,7 +53,7 @@ elif sys.platform == "win32":
             return buffer.value
 
 
-from DisplayCAL.util_os import expanduseru, expandvarsu, getenvu
+from displaycal.utils.os_util import expanduseru, expandvarsu, getenvu
 
 HOME = expanduseru("~")
 if sys.platform == "win32":

@@ -10,10 +10,11 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from DisplayCAL import config, madvr
-from DisplayCAL import worker as worker_module
-from DisplayCAL.debughelpers import UnloggedInfo
-from DisplayCAL.worker import Worker
+from displaycal import config
+from displaycal import worker as worker_module
+from displaycal.pattern_generators import madvr
+from displaycal.utils.debughelpers import UnloggedInfo
+from displaycal.worker import Worker
 
 _PROTOCOL = json.loads(
     (Path(__file__).parent / "data" / "madvr-protocol.json").read_text(encoding="utf-8")

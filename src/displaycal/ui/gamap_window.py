@@ -8,12 +8,12 @@ rendering intent) and B2A ("PCS-to-device" table) profile quality (low-quality
 vs. hi-res tables, hi-res size, smoothing).
 
 The load-bearing, toolkit-neutral item lists and enable/disable predicates
-this window shares with :class:`~DisplayCAL.ui.main_window.MainWindow` (which
+this window shares with :class:`~displaycal.ui.main_window.MainWindow` (which
 needs the same profile-type/B2A predicate for its black-point-compensation
 checkbox and 3D LUT gamut-mapping radios) live in the Qt-free
-:mod:`DisplayCAL.gamap_settings`.
+:mod:`displaycal.workflow.gamap_settings`.
 
-Reuses :class:`DisplayCAL.ui.measurement_report._FileBrowse` for the source
+Reuses :class:`displaycal.ui.measurement_report._FileBrowse` for the source
 profile field, the same editable-combo + browse-button stand-in for wx's
 ``FileBrowseButtonWithHistory`` the Qt 3D LUT / measurement-report windows use.
 
@@ -59,16 +59,17 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
-from DisplayCAL import config, gamap_settings
-from DisplayCAL import localization as lang
-from DisplayCAL.config import DEFAULTS, get_data_path, getcfg, setcfg
-from DisplayCAL.icc_profile import ICCProfile, ICCProfileInvalidError
-from DisplayCAL.meta import NAME as APPNAME
-from DisplayCAL.ui import message_box
-from DisplayCAL.ui.base_window import BaseWindow
-from DisplayCAL.ui.file_drop import FileDropTarget
-from DisplayCAL.ui.measurement_report import _FileBrowse
-from DisplayCAL.util_list import natsort_key_factory
+from displaycal import config
+from displaycal import localization as lang
+from displaycal.config import DEFAULTS, get_data_path, getcfg, setcfg
+from displaycal.icc_profile import ICCProfile, ICCProfileInvalidError
+from displaycal.meta import NAME as APPNAME
+from displaycal.ui import message_box
+from displaycal.ui.base_window import BaseWindow
+from displaycal.ui.file_drop import FileDropTarget
+from displaycal.ui.measurement_report import _FileBrowse
+from displaycal.utils.lists import natsort_key_factory
+from displaycal.workflow import gamap_settings
 
 
 def _profile_history() -> list[str]:
@@ -575,7 +576,7 @@ class GamapWindow(BaseWindow):
 class _GuardContext:
     """Suppress re-entrant control-change handlers while active.
 
-    See :mod:`DisplayCAL.ui.measurement_report`'s identical helper for why
+    See :mod:`displaycal.ui.measurement_report`'s identical helper for why
     this is needed (Qt fires change signals from programmatic ``setValue`` /
     ``setChecked``, wx does not).
 
@@ -596,7 +597,7 @@ class _GuardContext:
 
 def main() -> None:
     """Show the gamut-mapping options window standalone, for manual testing."""
-    from DisplayCAL.ui.application import Application
+    from displaycal.ui.application import Application
 
     app = Application([])
     window = GamapWindow()

@@ -1,8 +1,8 @@
-"""Tests for DisplayCAL/meta.py."""
+"""Tests for displaycal/meta.py."""
 
 import pytest
 
-from DisplayCAL.meta import parse_version
+from displaycal.meta import parse_version
 
 
 @pytest.mark.parametrize(

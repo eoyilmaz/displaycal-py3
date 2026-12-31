@@ -3,7 +3,7 @@
 Qt port of the three remaining pieces of
 :meth:`DisplayCAL.display_cal.MainFrame.create_colorimeter_correction_handler`'s
 sibling handlers named in the plan's Stage 5+ item (see
-``DisplayCAL/ui/MAINFRAME_PORT_PLAN.md``): checking the online colorimeter-
+``displaycal/ui/MAINFRAME_PORT_PLAN.md``): checking the online colorimeter-
 correction database (``colorimeter_correction_web_handler`` /
 ``colorimeter_correction_web_check_choose``), importing OEM-exported
 corrections (``import_colorimeter_corrections_handler`` and its
@@ -14,24 +14,24 @@ producer/consumer), and uploading a correction to the online database
 Each flow is a :class:`~qtpy.QtCore.QObject` controller (``WebCheckController``
 / ``ImportController`` / ``UploadController``) that owns a background
 :class:`~qtpy.QtCore.QThread` plus an indeterminate progress dialog, mirroring
-the ``_CreateThread`` pattern in :mod:`DisplayCAL.ui.colorimeter_correction_window`
-and the ``WorkerRunController`` pattern in :mod:`DisplayCAL.ui.worker_runner`.
+the ``_CreateThread`` pattern in :mod:`displaycal.ui.colorimeter_correction_window`
+and the ``WorkerRunController`` pattern in :mod:`displaycal.ui.worker_runner`.
 All three reuse the toolkit-neutral helpers added to
-:mod:`DisplayCAL.colorimeter_correction` for this slice (``parse_web_check_
+:mod:`displaycal.color.colorimeter_correction` for this slice (``parse_web_check_
 entries``, ``build_web_check_params``, ``build_upload_params``,
 ``validate_upload_originator``, ``detect_import_kind``,
 ``discover_auto_import_paths``).
 
 Choosing the system-wide import-scope radio button authenticates via
 ``Worker.authenticate()``, whose sudo password prompt is serviced by a
-:class:`~DisplayCAL.ui.worker_runner.PasswordPromptAdapter` (wired onto the
-shared ``Worker`` the same way as ``DisplayCAL/ui/profile_install_window.py``).
+:class:`~displaycal.ui.worker_runner.PasswordPromptAdapter` (wired onto the
+shared ``Worker`` the same way as ``displaycal/ui/profile_install_window.py``).
 
 Deliberately dropped / simplified versus the wx handlers:
 
 * The "info" button that plots the spectral/matrix data (``CCXXPlot``) is not
   reproduced anywhere here, matching the drop already made in
-  :mod:`DisplayCAL.ui.colorimeter_correction_window` (the wx-only ``CCXXPlot``
+  :mod:`displaycal.ui.colorimeter_correction_window` (the wx-only ``CCXXPlot``
   visualization remains a future slice).
 * These flows run standalone (their own ``Worker``, own progress dialogs) and
   are not yet wired to a live main window, so the post-import ``update_
@@ -65,18 +65,18 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
-from DisplayCAL import colorimeter_correction as ccxx_helpers
-from DisplayCAL import localization as lang
-from DisplayCAL.argyll import get_argyll_util
-from DisplayCAL.config import get_argyll_data_dir, get_verified_path, getcfg, setcfg
-from DisplayCAL.meta import DOMAIN
-from DisplayCAL.meta import NAME as APPNAME
-from DisplayCAL.ui import file_dialog, message_box
-from DisplayCAL.ui.base_window import BaseWindow
-from DisplayCAL.ui.call_thread import CallThread
-from DisplayCAL.ui.measurement_flow import observer_items
-from DisplayCAL.ui.worker_runner import PasswordPromptAdapter
-from DisplayCAL.worker import Worker, check_create_dir, http_request
+from displaycal import localization as lang
+from displaycal.argyll.tools import get_argyll_util
+from displaycal.color import colorimeter_correction as ccxx_helpers
+from displaycal.config import get_argyll_data_dir, get_verified_path, getcfg, setcfg
+from displaycal.meta import DOMAIN
+from displaycal.meta import NAME as APPNAME
+from displaycal.ui import file_dialog, message_box
+from displaycal.ui.base_window import BaseWindow
+from displaycal.ui.call_thread import CallThread
+from displaycal.ui.measurement_flow import observer_items
+from displaycal.ui.worker_runner import PasswordPromptAdapter
+from displaycal.worker import Worker, check_create_dir, http_request
 
 if TYPE_CHECKING:
     from qtpy.QtGui import QCloseEvent
@@ -735,14 +735,14 @@ class ColorimeterCorrectionIOWindow(BaseWindow):
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802 (Qt override)
         """Persist config on close, matching the other ported windows."""
         super().closeEvent(event)
-        from DisplayCAL import config
+        from displaycal import config
 
         config.writecfg()
 
 
 def main() -> None:
     """Run the colorimeter-correction web-check/import/upload launcher standalone."""
-    from DisplayCAL.ui.application import Application
+    from displaycal.ui.application import Application
 
     app = Application([])
     window = ColorimeterCorrectionIOWindow()

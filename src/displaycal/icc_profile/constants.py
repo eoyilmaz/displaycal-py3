@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from DisplayCAL.encoding import get_encodings
+from displaycal.utils.encoding import get_encodings
 
 # Gamut volumes in cubic colorspace units (L*a*b*) as reported by Argyll's
 # iccgamut

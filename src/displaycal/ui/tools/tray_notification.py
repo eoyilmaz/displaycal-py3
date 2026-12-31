@@ -30,7 +30,7 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
-from DisplayCAL import config
+from displaycal import config
 
 #: How long the popup stays up, in milliseconds (same as wx)
 TIMEOUT_MS = 6250

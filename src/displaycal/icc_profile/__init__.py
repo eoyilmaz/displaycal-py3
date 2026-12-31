@@ -7,7 +7,7 @@ validating, and manipulating ICC profile data.
 
 from __future__ import annotations
 
-from DisplayCAL.icc_profile.codecs import (
+from displaycal.icc_profile.codecs import (
     dateTimeNumber,
     dateTimeNumber_tohex,
     hexrepr,
@@ -19,7 +19,7 @@ from DisplayCAL.icc_profile.codecs import (
     uInt32Number,
     uInt32Number_tohex,
 )
-from DisplayCAL.icc_profile.constants import (
+from displaycal.icc_profile.constants import (
     CIIS,
     CMMS,
     DEBUG,
@@ -36,7 +36,7 @@ from DisplayCAL.icc_profile.constants import (
     TAGS,
     TECH,
 )
-from DisplayCAL.icc_profile.display_profile import (
+from displaycal.icc_profile.display_profile import (
     _winreg_get_display_profiles,
     get_display_profile,
     get_display_profile_linux,
@@ -45,22 +45,22 @@ from DisplayCAL.icc_profile.display_profile import (
     set_display_profile,
     unset_display_profile,
 )
-from DisplayCAL.icc_profile.profile import ICCProfile, ICCProfileInvalidError
-from DisplayCAL.icc_profile.structures import (
+from displaycal.icc_profile.profile import ICCProfile, ICCProfileInvalidError
+from displaycal.icc_profile.structures import (
     ADict,
     AODict,
     CRInterpolation,
     DictList,
     DictListItem,
 )
-from DisplayCAL.icc_profile.synthetic import (
+from displaycal.icc_profile.synthetic import (
     create_RGB_A2B_XYZ,
     create_synthetic_clut_profile,
     create_synthetic_hdr_clut_profile,
     create_synthetic_hlg_clut_profile,
     create_synthetic_smpte2084_clut_profile,
 )
-from DisplayCAL.icc_profile.tags import (
+from displaycal.icc_profile.tags import (
     TAG_SIGNATURE_TO_TAG,
     TYPE_SIGNATURE_TO_TYPE,
     ChromaticAdaptionTag,
@@ -99,7 +99,7 @@ from DisplayCAL.icc_profile.tags import (
     XYZNumber,
     XYZType,
 )
-from DisplayCAL.icc_profile.tonemap import _mp_apply
+from displaycal.icc_profile.tonemap import _mp_apply
 
 __all__ = [
     "CIIS",

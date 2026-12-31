@@ -1,10 +1,10 @@
 """Qt worker execution layer (Stage 5, worker execution).
 
-Home of the Qt-side driver that runs :class:`DisplayCAL.worker.Worker`
+Home of the Qt-side driver that runs :class:`displaycal.worker.Worker`
 operations for the Qt main window, replacing the wx-event-loop-bound
 ``Worker.start()`` path (``delayedresult`` threading, ``wx.CallAfter``, the wx
 ``ProgressDialog`` and its ``wx.Timer``-driven ``progress_handler``). See
-``DisplayCAL/ui/MAINFRAME_PORT_PLAN.md`` (Stage 5).
+``displaycal/ui/MAINFRAME_PORT_PLAN.md`` (Stage 5).
 
 This first piece is the toolkit-neutral progress parser lifted out of
 ``Worker.progress_handler`` (worker.py:15022). The wx handler cannot be reused
@@ -26,17 +26,17 @@ from typing import TYPE_CHECKING
 
 from qtpy.QtCore import QObject, QThread, QTimer, Signal
 
-from DisplayCAL import localization as lang
-from DisplayCAL.argyll import get_argyll_utilname
-from DisplayCAL.meta import NAME as APPNAME
-from DisplayCAL.ui import message_box
-from DisplayCAL.ui.background_thread import BackgroundThread
-from DisplayCAL.ui.progress_dialog import ProgressDialog
+from displaycal import localization as lang
+from displaycal.argyll.tools import get_argyll_utilname
+from displaycal.meta import NAME as APPNAME
+from displaycal.ui import message_box
+from displaycal.ui.background_thread import BackgroundThread
+from displaycal.ui.progress_dialog import ProgressDialog
 
 if TYPE_CHECKING:
     from qtpy.QtWidgets import QWidget
 
-    from DisplayCAL.worker import Worker
+    from displaycal.worker import Worker
 
 # How often (ms) the GUI-thread poll reads the worker output buffers. Matches
 # the ~75 ms cadence of the wx ProgressDialog timer that drove progress_handler.
@@ -66,7 +66,7 @@ def _resolve_progress_type(worker: Worker, pauseable: bool) -> int:  # noqa: FBT
     Returns:
         int: 0 (processing), 1 (measuring) or 2 (generating test patches),
         forwarded to
-        :meth:`DisplayCAL.ui.progress_dialog.ProgressDialog.set_progress_type`.
+        :meth:`displaycal.ui.progress_dialog.ProgressDialog.set_progress_type`.
     """
     if pauseable or getattr(worker, "interactive_frame", "") in (
         "ambient",
@@ -136,7 +136,7 @@ class _ConfirmRequest:
     the GUI thread shows the dialog, writes :attr:`result` and sets the event,
     releasing the worker thread. This is how the Qt adapter reproduces the
     blocking ``ConfirmDialog.ShowModal()`` the worker previously called inline
-    (see ``DisplayCAL/ui/MAINFRAME_PORT_PLAN.md``, Stage 5, sub-slice 5b-iii).
+    (see ``displaycal/ui/MAINFRAME_PORT_PLAN.md``, Stage 5, sub-slice 5b-iii).
     """
 
     __slots__ = ("cancel", "event", "icon", "msg", "ok", "result")
@@ -189,7 +189,7 @@ class _PasswordRequest:
 class PasswordPromptAdapter(QObject):
     """Thread-safe stand-in for the wx sudo-password ``ConfirmDialog``.
 
-    ``Sudo.authenticate`` (``DisplayCAL/worker.py``) calls this in place of
+    ``Sudo.authenticate`` (``displaycal/worker.py``) calls this in place of
     building its wx password dialog inline when ``Worker.password_prompt`` is
     set, reproducing the blocking ``ShowModal()`` round-trip: the request is
     marshalled to the GUI thread (which owns the dialog) and the calling
@@ -336,7 +336,7 @@ class _ProducerThread(BackgroundThread):
 class _AnimBmpProxy:
     """Thread-safe stand-in for ``ProgressDialog.animbmp.frame`` assignment.
 
-    ``Worker.audio_visual_feedback`` (``DisplayCAL/worker.py``) is
+    ``Worker.audio_visual_feedback`` (``displaycal/worker.py``) is
     toolkit-neutral and, when there is no wx ``App`` running, is called
     directly on the measurement thread (see ``FilteredStream._write``). On
     every "Patch N of M" line it does ``self.progress_wnd.animbmp.frame = 0``
@@ -628,11 +628,11 @@ class ProgressAdapter(QObject):
 
 
 class WorkerRunController(QObject):
-    """Drive a :class:`DisplayCAL.worker.Worker` operation under Qt.
+    """Drive a :class:`displaycal.worker.Worker` operation under Qt.
 
     The Qt replacement for ``Worker.start()``'s non-interactive path: it runs a
     producer on a :class:`_ProducerThread`, shows the Qt
-    :class:`~DisplayCAL.ui.progress_dialog.ProgressDialog`, polls the worker's
+    :class:`~displaycal.ui.progress_dialog.ProgressDialog`, polls the worker's
     output buffers on the GUI thread (via :func:`parse_progress`) to advance the
     bar, and calls the consumer on the GUI thread when the producer finishes.
     The interactive-calibration path (``DisplayAdjustmentFrame``) is sub-slice
@@ -742,7 +742,7 @@ class WorkerRunController(QObject):
 
     def _on_poll(self) -> None:
         """Read the worker buffers and advance the dialog (GUI thread)."""
-        from DisplayCAL.worker import FilteredStream
+        from displaycal.worker import FilteredStream
 
         self._dialog.set_progress_type(
             _resolve_progress_type(self._worker, self._pauseable)
@@ -1058,7 +1058,7 @@ class AdjustmentController(QObject):
 
     The interactive counterpart to :class:`WorkerRunController`: it runs the
     ``dispcal`` calibration producer on a :class:`_ProducerThread` with the Qt
-    :class:`~DisplayCAL.ui.display_adjustment_window.DisplayAdjustmentWindow` as
+    :class:`~displaycal.ui.display_adjustment_window.DisplayAdjustmentWindow` as
     the worker's ``terminal`` / ``progress_wnd`` (through the thread-safe
     :class:`_AdjustmentTerminal`), and wires the window's ``send_requested``
     keys back to ``worker.safe_send``. This is the Qt replacement for the
@@ -1165,7 +1165,7 @@ class AdjustmentController(QObject):
         recovers once ``dispcal``'s interactive menu re-shows the adjustment
         window on top of it (issue #967).
         """
-        from DisplayCAL.worker import FilteredStream
+        from displaycal.worker import FilteredStream
 
         # See WorkerRunController._on_poll: this is what actually applies the
         # dialog's pause button state to the running subprocess. A no-op
@@ -1282,7 +1282,7 @@ class _UntetheredTerminal(QObject):
     ``worker.terminal`` and touching ``worker.progress_wnd`` (status pulses,
     the instrument-placement confirmation) from the producer thread. Both
     roles are the one wx ``UntetheredFrame``; under Qt the
-    :class:`~DisplayCAL.ui.untethered_window.UntetheredWindow` widget must only
+    :class:`~displaycal.ui.untethered_window.UntetheredWindow` widget must only
     be touched on the GUI thread, so this proxy stands in for both and
     marshals every call onto the GUI thread through queued signals. It must be
     created on the GUI thread so those deliveries queue.
@@ -1550,7 +1550,7 @@ class UntetheredController(QObject):
     both of which run ``spotread`` interactively when the configured display is
     "Untethered" -- see ``config.is_untethered_display``) on a
     :class:`_ProducerThread` with the Qt
-    :class:`~DisplayCAL.ui.untethered_window.UntetheredWindow` as the worker's
+    :class:`~displaycal.ui.untethered_window.UntetheredWindow` as the worker's
     ``terminal`` / ``progress_wnd`` (through the thread-safe
     :class:`_UntetheredTerminal`), and wires the window's ``send_requested``
     keys back to ``worker.safe_send`` and its ``abort_requested`` to
@@ -1684,7 +1684,7 @@ class _UniformityTerminal(QObject):
     prompt to ``worker.terminal`` and touching ``worker.progress_wnd`` (the
     instrument-placement confirmation) from the producer thread. Both roles
     are the one wx ``DisplayUniformityFrame``; under Qt the
-    :class:`~DisplayCAL.ui.uniformity_window.UniformityWindow` widget must
+    :class:`~displaycal.ui.uniformity_window.UniformityWindow` widget must
     only be touched on the GUI thread, so this proxy stands in for both and
     marshals every call onto the GUI thread through queued signals. It must
     be created on the GUI thread so those deliveries queue.
@@ -1929,7 +1929,7 @@ class UniformityController(QObject):
     The uniformity counterpart to :class:`UntetheredController`: it runs
     ``worker.measure_uniformity_producer`` (``spotread``) on a
     :class:`_ProducerThread` with the Qt
-    :class:`~DisplayCAL.ui.uniformity_window.UniformityWindow` as the worker's
+    :class:`~displaycal.ui.uniformity_window.UniformityWindow` as the worker's
     ``terminal`` / ``progress_wnd`` (through the thread-safe
     :class:`_UniformityTerminal`), and wires the window's ``send_requested``
     keys back to ``worker.safe_send`` and its ``abort_requested`` to

@@ -3,7 +3,7 @@
 Qt counterpart of :class:`DisplayCAL.wx_scripting_client.ScriptingClientFrame`:
 the interactive terminal a user launches (``displaycal-scripting-client``) to
 type commands and see responses from another running DisplayCAL window's
-scripting/IPC socket (:class:`DisplayCAL.ui.scripting.ScriptingHostMixin`).
+scripting/IPC socket (:class:`displaycal.ui.scripting.ScriptingHostMixin`).
 
 Structurally this diverges from the wx version's single caret-restricted
 ``wx.TextCtrl`` (prompt and input share one widget): here a read-only output
@@ -12,7 +12,7 @@ idiomatic Qt shape for a console and avoids reimplementing wx's manual
 cursor/selection bookkeeping. The wire protocol, local command set (``clear``,
 ``connect``, ``disconnect``, ``getscriptinghosts``), command history file, and
 auto-connect-to-first-detected-host startup behavior all match wx. Like wx,
-this window also mixes in :class:`~DisplayCAL.ui.scripting.ScriptingHostMixin`
+this window also mixes in :class:`~displaycal.ui.scripting.ScriptingHostMixin`
 so it can itself be driven remotely.
 """
 
@@ -26,13 +26,13 @@ from qtpy.QtCore import QObject, Qt, QThread, Signal
 from qtpy.QtGui import QColor, QFont, QTextCharFormat, QTextCursor
 from qtpy.QtWidgets import QLineEdit, QPlainTextEdit, QVBoxLayout, QWidget
 
-from DisplayCAL import config
-from DisplayCAL import localization as lang
-from DisplayCAL.config import CONFIG_HOME, getcfg
-from DisplayCAL.meta import NAME as APPNAME
-from DisplayCAL.ui.application import Application
-from DisplayCAL.ui.base_window import BaseWindow
-from DisplayCAL.util_str import split_command_line
+from displaycal import config
+from displaycal import localization as lang
+from displaycal.config import CONFIG_HOME, getcfg
+from displaycal.meta import NAME as APPNAME
+from displaycal.ui.application import Application
+from displaycal.ui.base_window import BaseWindow
+from displaycal.utils.strings import split_command_line
 
 ERRORCOLOR = "#FF3300"
 RESPONSECOLOR = "#CCCCCC"

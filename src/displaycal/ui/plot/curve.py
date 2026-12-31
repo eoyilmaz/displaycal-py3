@@ -2,11 +2,11 @@
 
 Draws per-channel input→output curves (calibration vcgt or tone-response) in the
 unit square, over a faint grid box and an optional linear reference diagonal.
-The point extraction lives in :mod:`DisplayCAL.ui.plot.curve_data`; this widget
+The point extraction lives in :mod:`displaycal.ui.plot.curve_data`; this widget
 only renders.
 
 Background / grid / axis colours follow the OS light/dark theme (see
-:mod:`DisplayCAL.ui.theme`); the per-channel pen colours are data colours and
+:mod:`displaycal.ui.theme`); the per-channel pen colours are data colours and
 stay constant.
 """
 
@@ -18,7 +18,7 @@ import pyqtgraph as pg
 from qtpy.QtCore import Qt
 from qtpy.QtGui import QColor
 
-from DisplayCAL.ui.theme import CHANNEL_COLORS, plot_colors
+from displaycal.ui.theme import CHANNEL_COLORS, plot_colors
 
 if TYPE_CHECKING:
     from qtpy.QtCore import QEvent

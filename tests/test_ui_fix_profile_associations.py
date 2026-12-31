@@ -1,6 +1,6 @@
 """Tests for the Qt fix-profile-associations dialog (issue #889).
 
-Drives ``DisplayCAL.ui.tools.fix_profile_associations.FixProfileAssociationsDialog``
+Drives ``displaycal.ui.tools.fix_profile_associations.FixProfileAssociationsDialog``
 headless via the shared offscreen ``QApplication`` fixture, the same pattern
 as ``tests/test_ui_profile_associations.py``. The dialog's real data comes
 from ``ProfileLoader.devices2profiles``, itself only ever populated by the
@@ -12,14 +12,14 @@ import os
 
 import pytest
 
-from DisplayCAL import config
+from displaycal import config
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QT_API", "pyside6")
 
 pytest.importorskip("qtpy")
 
-from DisplayCAL.ui.tools import fix_profile_associations as fpa  # noqa: E402
+from displaycal.ui.tools import fix_profile_associations as fpa  # noqa: E402
 
 
 @pytest.fixture(scope="session")
@@ -115,7 +115,7 @@ def test_close_stops_refresh_timer(qapp):
 def test_ok_cancel_buttons_present(qapp):
     from qtpy.QtWidgets import QDialogButtonBox
 
-    from DisplayCAL import localization as lang
+    from displaycal import localization as lang
 
     dialog = _make_dialog(qapp)
     try:

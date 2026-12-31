@@ -6,8 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from DisplayCAL.icc_profile import ICCProfile
-from DisplayCAL.icc_profile.display_profile import linux
+from displaycal.icc_profile import ICCProfile
+from displaycal.icc_profile.display_profile import linux
 
 
 @pytest.mark.parametrize("xrandr_name", [b"DP-1", "DP-1"], ids=["bytes", "str"])
@@ -26,7 +26,7 @@ def test_colord_xrandr_name_fallback_accepts_bytes_and_str(
 
     monkeypatch.setattr(linux, "get_edid", lambda display_no: {})
     monkeypatch.setattr(
-        "DisplayCAL.real_display_size_mm.get_display",
+        "displaycal.system.real_display_size_mm.get_display",
         lambda display_no: {"xrandr_name": xrandr_name},
     )
     monkeypatch.setattr(linux.colord, "get_default_profile", get_default_profile)
@@ -72,7 +72,7 @@ def test_x_root_window_profile_uses_display_env(
     monkeypatch.setenv("DISPLAY", ":1.0")
     monkeypatch.setattr(linux.colord, "which", lambda executable: None)
     monkeypatch.setattr(
-        "DisplayCAL.real_display_size_mm.get_display",
+        "displaycal.system.real_display_size_mm.get_display",
         lambda display_no: {"name": b"Monitor 1, Output DP-2"},
     )
     monkeypatch.setattr(linux, "xrandr", SimpleNamespace(XDisplay=FakeXDisplay))

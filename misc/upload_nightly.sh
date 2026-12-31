@@ -24,7 +24,7 @@ suffix="$2"
 tag="nightly"
 export GH_REPO="${GH_REPO:-$GITHUB_REPOSITORY}"
 
-version="$(tr -d '[:space:]' < "$(dirname "$0")/../DisplayCAL/VERSION")"
+version="$(tr -d '[:space:]' < "$(dirname "$0")/../src/displaycal/VERSION")"
 major="${version%%.*}"
 asset="DisplayCAL-${version}-nightly-${suffix}"
 

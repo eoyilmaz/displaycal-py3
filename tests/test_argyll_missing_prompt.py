@@ -12,9 +12,10 @@ os.environ.setdefault("QT_API", "pyside6")
 
 pytest.importorskip("qtpy")
 
-from DisplayCAL import argyll, config  # noqa: E402
-from DisplayCAL import localization as lang  # noqa: E402
-from DisplayCAL.ui import argyll_prompt  # noqa: E402
+from displaycal import config  # noqa: E402
+from displaycal import localization as lang  # noqa: E402
+from displaycal.argyll import tools as argyll  # noqa: E402
+from displaycal.ui import argyll_prompt  # noqa: E402
 
 
 @pytest.fixture(scope="session")
@@ -226,7 +227,7 @@ def test_choose_argyll_bin_dir_cancelled(qapp, monkeypatch):
 
 # --- ArgyllCMS is too old ----------------------------------------------------
 
-LANGUAGES = sorted(path.stem for path in Path(lang.__file__).parent.glob("lang/*.yaml"))
+LANGUAGES = sorted(path.stem for path in Path(lang.__file__).parent.glob("data/lang/*.yaml"))
 
 
 @pytest.fixture

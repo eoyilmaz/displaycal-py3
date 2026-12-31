@@ -2,13 +2,17 @@
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(
+    0,
+    os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"),
+)
 
-from DisplayCAL import argyll_cgats, config
-from DisplayCAL import colormath as cm
-from DisplayCAL.cgats import CGATS
-from DisplayCAL.icc_profile import ICCProfile
-from DisplayCAL.worker import Worker, Xicclu, _applycal_bug_workaround, get_argyll_util
+from displaycal import config
+from displaycal.argyll import cgats as argyll_cgats
+from displaycal.color import colormath as cm
+from displaycal.color.cgats import CGATS
+from displaycal.icc_profile import ICCProfile
+from displaycal.worker import Worker, Xicclu, _applycal_bug_workaround, get_argyll_util
 
 cgats_header = """CAL
 ORIGINATOR "Argyll dispcal"

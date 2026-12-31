@@ -4,7 +4,7 @@ import os
 import pkgutil
 from inspect import isclass, isfunction, ismethod
 
-import DisplayCAL
+import displaycal
 
 
 def main():

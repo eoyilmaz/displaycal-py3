@@ -56,7 +56,7 @@ from typing import (
 
 import psutil
 
-from DisplayCAL.mscms_types import (
+from displaycal.system.windows.mscms_types import (
     COLORPROFILESUBTYPE,
     COLORPROFILETYPE,
     WCS_PROF_SCOPE,
@@ -64,7 +64,7 @@ from DisplayCAL.mscms_types import (
 )
 
 if sys.platform == "win32":
-    from DisplayCAL.mscms_wrapper import WCS
+    from displaycal.system.windows.mscms_wrapper import WCS
 else:
 
     class WCS:

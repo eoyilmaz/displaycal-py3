@@ -2,10 +2,10 @@
 import sys
 
 if "--help" in sys.argv[1:] or "--no-gui" in sys.argv[1:]:
-    from DisplayCAL.vrml_to_x3d import main
+    from displaycal.vrml.vrml_to_x3d import main
 
     main()
 else:
-    from DisplayCAL.main import main
+    from displaycal.main import main
 
     main("VRML-to-X3D-converter")

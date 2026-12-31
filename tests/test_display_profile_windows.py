@@ -6,9 +6,9 @@ from unittest import mock
 
 import pytest
 
-from DisplayCAL.icc_profile.constants import WCS_PROFILE_MANAGEMENT_SCOPE
-from DisplayCAL.icc_profile.display_profile import windows as _icc
-from DisplayCAL.mscms_types import COLORPROFILESUBTYPE, COLORPROFILETYPE
+from displaycal.icc_profile.constants import WCS_PROFILE_MANAGEMENT_SCOPE
+from displaycal.icc_profile.display_profile import windows as _icc
+from displaycal.system.windows.mscms_types import COLORPROFILESUBTYPE, COLORPROFILETYPE
 
 DEVICEKEY = (
     "\\Registry\\Machine\\System\\CurrentControlSet\\Control\\Class\\"

@@ -4,7 +4,7 @@ The background daemon that loads calibration/profiles on login, normally
 registered as a startup task (``displaycal-apply-profiles``).
 
 :class:`QtProfileLoader` adds the UI to
-:class:`DisplayCAL.profile_loader.ProfileLoader` by implementing its small set of
+:class:`displaycal.profile_loader.ProfileLoader` by implementing its small set of
 hook methods (``_setup_ui``, ``_teardown_ui``, ``_refresh_visual_state``,
 ``notify``, ``apply_profiles_and_warn_on_error``,
 ``_toggle_fix_profile_associations``, ``exit``, ...); everything else (state
@@ -24,7 +24,7 @@ through the hooks ``ProfileLoader`` has for that
 ``_enumerate_own_top_level_windows``, ``_animate_busy_icon``,
 ``_request_forced_shutdown``). That thread only looks for changed displays
 after ``ProfileLoader._display_changed`` was called, which a
-:class:`~DisplayCAL.ui.tools.display_change_window.DisplayChangeWindow` does
+:class:`~displaycal.ui.tools.display_change_window.DisplayChangeWindow` does
 here. The
 ``apply-profiles``/``reset-vcgt`` IPC commands and a tray double-click still
 also call ``QtProfileLoader.trigger_reapply()`` for an immediate
@@ -32,8 +32,8 @@ also call ``QtProfileLoader.trigger_reapply()`` for an immediate
 harmless on Windows (the two simply race on ``self.lock``) and still the only
 route to a reapply on the platforms where the poller doesn't run. Profile
 Associations and Fix Profile Associations (see
-:mod:`DisplayCAL.ui.tools.profile_associations` and
-:mod:`DisplayCAL.ui.tools.fix_profile_associations`) are both ported, but
+:mod:`displaycal.ui.tools.profile_associations` and
+:mod:`displaycal.ui.tools.fix_profile_associations`) are both ported, but
 wired up on Windows only -- the WCS/registry APIs and device enumeration they
 drive (and ``ProfileLoader.monitors``, the display list they read) have no
 cross-platform equivalent.
@@ -60,20 +60,20 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
-from DisplayCAL import config, profile_loader
-from DisplayCAL import localization as lang
-from DisplayCAL.config import getcfg, setcfg
-from DisplayCAL.meta import NAME as APPNAME
-from DisplayCAL.profile_loader import calibration_management_isenabled
-from DisplayCAL.ui.application import Application
-from DisplayCAL.ui.assets import get_theme_pixmap, pil_to_qpixmap, rotate_hue
-from DisplayCAL.ui.scripting import ScriptingHostMixin
-from DisplayCAL.ui.tools.display_change_window import DisplayChangeWindow
-from DisplayCAL.ui.tools.tray_notification import TrayNotification
+from displaycal import config, profile_loader
+from displaycal import localization as lang
+from displaycal.config import getcfg, setcfg
+from displaycal.meta import NAME as APPNAME
+from displaycal.profile_loader import calibration_management_isenabled
+from displaycal.ui.application import Application
+from displaycal.ui.assets import get_theme_pixmap, pil_to_qpixmap, rotate_hue
+from displaycal.ui.scripting import ScriptingHostMixin
+from displaycal.ui.tools.display_change_window import DisplayChangeWindow
+from displaycal.ui.tools.tray_notification import TrayNotification
 
 if TYPE_CHECKING:
-    from DisplayCAL.ui.tools.profile_associations import ProfileAssociationsDialog
-    from DisplayCAL.ui.tools.profile_info import ProfileInfoWindow
+    from displaycal.ui.tools.profile_associations import ProfileAssociationsDialog
+    from displaycal.ui.tools.profile_info import ProfileInfoWindow
 
 _BITDEPTHS = (8, 10, 12, 14, 16)
 
@@ -100,7 +100,7 @@ class _CallBridge(QObject):
     Backs :meth:`QtProfileLoader._post_to_gui_thread`/
     :meth:`~QtProfileLoader._post_to_gui_thread_delayed`, the toolkit hooks
     the inherited hot-plug monitoring thread
-    (:meth:`~DisplayCAL.profile_loader.ProfileLoader._check_display_conf`,
+    (:meth:`~displaycal.profile_loader.ProfileLoader._check_display_conf`,
     running on a background thread) uses instead of calling ``wx.CallAfter``
     directly. A plain ``QTimer.singleShot`` from that background thread would
     not work: the timer would be constructed there and never fire, since that
@@ -115,7 +115,7 @@ class _ScriptingHost(ScriptingHostMixin, QWidget):
     """Hidden widget exposing the daemon's IPC command surface.
 
     A never-shown ``QWidget`` (rather than a bare ``QObject``): several
-    :class:`~DisplayCAL.ui.scripting.ScriptingHostMixin` methods
+    :class:`~displaycal.ui.scripting.ScriptingHostMixin` methods
     (``activate_self``, ``get_top_window``'s ``self`` fallback) assume
     ``QWidget``-shaped methods. Mirrors wx's ``PLFrame``.
 
@@ -133,7 +133,7 @@ class _ScriptingHost(ScriptingHostMixin, QWidget):
         """Quit the application unconditionally.
 
         The generic ``exit`` IPC command
-        (:meth:`~DisplayCAL.ui.scripting.ScriptingHostMixin.close_all`) closes
+        (:meth:`~displaycal.ui.scripting.ScriptingHostMixin.close_all`) closes
         every top-level widget, which is this method for the never-shown IPC
         host -- there is no visible window whose closing would otherwise tell
         Qt to quit. Unlike the tray menu's Quit action
@@ -166,7 +166,7 @@ class _ScriptingHost(ScriptingHostMixin, QWidget):
     def process_data(self, data: list) -> str:  # noqa: C901
         """Handle the apply-profiles specific IPC commands.
 
-        Mirrors :meth:`DisplayCAL.profile_loader.PLFrame.process_data`.
+        Mirrors :meth:`displaycal.profile_loader.PLFrame.process_data`.
 
         Args:
             data (list): The split command line.
@@ -224,7 +224,7 @@ class _ScriptingHost(ScriptingHostMixin, QWidget):
 class ApplyProfilesTrayIcon(QSystemTrayIcon):
     """Qt tray icon for the apply-profiles daemon.
 
-    Qt counterpart of :class:`DisplayCAL.profile_loader.TaskBarIcon`,
+    Qt counterpart of :class:`displaycal.profile_loader.TaskBarIcon`,
     including its frame-by-frame busy animation (see :meth:`animate`).
 
     Args:
@@ -378,7 +378,7 @@ class ApplyProfilesTrayIcon(QSystemTrayIcon):
             associations_action.triggered.connect(pl._set_profile_associations)
         else:
             # ProfileAssociationsDialog drives Windows-only WCS/registry APIs
-            # (see DisplayCAL.ui.tools.profile_associations); the feature has
+            # (see displaycal.ui.tools.profile_associations); the feature has
             # no cross-platform equivalent to fall back to.
             associations_action.setEnabled(False)
             associations_action.setToolTip(_NOT_AVAILABLE_TOOLTIP)
@@ -432,7 +432,7 @@ class ApplyProfilesTrayIcon(QSystemTrayIcon):
         Args:
             checked (bool): The new checked state requested by the user.
         """
-        from DisplayCAL.ui.tools.profile_associations import _CheckedEvent
+        from displaycal.ui.tools.profile_associations import _CheckedEvent
 
         self.pl._toggle_fix_profile_associations(_CheckedEvent(checked))
 
@@ -593,7 +593,7 @@ class ApplyProfilesTrayIcon(QSystemTrayIcon):
 
 
 class QtProfileLoader(profile_loader.ProfileLoader):
-    """:class:`~DisplayCAL.profile_loader.ProfileLoader` with a Qt UI.
+    """:class:`~displaycal.profile_loader.ProfileLoader` with a Qt UI.
 
     Implements the UI hooks, the actual calibration-loading logic is inherited.
     """
@@ -694,7 +694,7 @@ class QtProfileLoader(profile_loader.ProfileLoader):
     def _post_to_gui_thread(self, func: Callable, *args: object) -> None:
         """Qt override: marshal ``func(*args)`` onto the GUI thread.
 
-        See :meth:`DisplayCAL.profile_loader.ProfileLoader._post_to_gui_thread`.
+        See :meth:`displaycal.profile_loader.ProfileLoader._post_to_gui_thread`.
         """
         self._call_bridge.requested.emit(func, args, 0)
 
@@ -704,7 +704,7 @@ class QtProfileLoader(profile_loader.ProfileLoader):
         """Qt override: marshal a delayed ``func(*args)`` call onto the GUI thread.
 
         See
-        :meth:`DisplayCAL.profile_loader.ProfileLoader._post_to_gui_thread_delayed`.
+        :meth:`displaycal.profile_loader.ProfileLoader._post_to_gui_thread_delayed`.
         """
         self._call_bridge.requested.emit(func, args, delay_ms)
 
@@ -712,7 +712,7 @@ class QtProfileLoader(profile_loader.ProfileLoader):
         """Qt override: step the tray icon's busy-animation frame.
 
         See :meth:`ApplyProfilesTrayIcon.animate` and
-        :meth:`DisplayCAL.profile_loader.ProfileLoader._animate_busy_icon`.
+        :meth:`displaycal.profile_loader.ProfileLoader._animate_busy_icon`.
         """
         if self.tray is not None:
             self.tray.animate()
@@ -721,7 +721,7 @@ class QtProfileLoader(profile_loader.ProfileLoader):
         """Qt override: list the native windows whose loss means "exit".
 
         Called every 0.25 s from the hot-plug monitoring thread by the
-        inherited :meth:`~DisplayCAL.profile_loader.ProfileLoader._check_keep_running`,
+        inherited :meth:`~displaycal.profile_loader.ProfileLoader._check_keep_running`,
         which shuts the daemon down when the count drops. That happens when
         something sends us ``WM_CLOSE``, e.g. the uninstaller's
         ``taskkill /im DisplayCAL-apply-profiles.exe``: Windows then destroys
@@ -778,7 +778,7 @@ class QtProfileLoader(profile_loader.ProfileLoader):
         """Qt override: quit immediately, without the confirmation prompt.
 
         See
-        :meth:`DisplayCAL.profile_loader.ProfileLoader._request_forced_shutdown`.
+        :meth:`displaycal.profile_loader.ProfileLoader._request_forced_shutdown`.
         """
         app = QApplication.instance()
         if app is not None:
@@ -906,7 +906,7 @@ class QtProfileLoader(profile_loader.ProfileLoader):
             event: Unused; kept for interface parity with the wx override.
         """
         print("Set profile associations")
-        from DisplayCAL.ui.tools.profile_associations import ProfileAssociationsDialog
+        from displaycal.ui.tools.profile_associations import ProfileAssociationsDialog
 
         dlg = self.profile_associations_dlg
         if dlg is None:
@@ -965,7 +965,7 @@ class QtProfileLoader(profile_loader.ProfileLoader):
             event: Unused; kept for interface parity with the wx override.
         """
         print("Menu command: Set exceptions")
-        from DisplayCAL.ui.tools.profile_loader_exceptions import (
+        from displaycal.ui.tools.profile_loader_exceptions import (
             ProfileLoaderExceptionsDialog,
         )
 
@@ -996,16 +996,16 @@ class QtProfileLoader(profile_loader.ProfileLoader):
         """Toggle the fix profile associations setting (Qt override).
 
         Overrides the inherited wx
-        :meth:`~DisplayCAL.profile_loader.ProfileLoader._toggle_fix_profile_associations`
+        :meth:`~displaycal.profile_loader.ProfileLoader._toggle_fix_profile_associations`
         to show
-        :class:`~DisplayCAL.ui.tools.fix_profile_associations.FixProfileAssociationsDialog`
+        :class:`~displaycal.ui.tools.fix_profile_associations.FixProfileAssociationsDialog`
         instead of the wx dialog; the confirm/apply logic below (setcfg,
         ``_set_display_profiles``/``_reset_display_profile_associations``,
         ``writecfg``) is otherwise identical to the inherited wx version.
 
         Args:
             event: An object with an ``IsChecked()`` method -- see
-                :class:`DisplayCAL.ui.tools.profile_associations._CheckedEvent`
+                :class:`displaycal.ui.tools.profile_associations._CheckedEvent`
                 for the duck-typed adapter callers use when there's no real
                 Qt event.
             parent (QWidget | None): Optional parent widget for the
@@ -1016,7 +1016,7 @@ class QtProfileLoader(profile_loader.ProfileLoader):
         """
         print("Toggle fix profile associations", event.IsChecked())
         if event.IsChecked():
-            from DisplayCAL.ui.tools.fix_profile_associations import (
+            from displaycal.ui.tools.fix_profile_associations import (
                 FixProfileAssociationsDialog,
             )
 
@@ -1085,7 +1085,7 @@ def main() -> int:
         profile_loader.display_help_message()
         return 0
     if "-V" in sys.argv[1:] or "--version" in sys.argv[1:]:
-        from DisplayCAL.meta import VERSION_STRING
+        from displaycal.meta import VERSION_STRING
 
         print(f"{sys.argv[0]} {VERSION_STRING}")
         return 0
@@ -1095,7 +1095,7 @@ def main() -> int:
         # scheduled task when running elevated (e.g. the ``--skip`` relaunch
         # with ``runas`` done by ``Worker`` for a system scope install), so
         # the loader can start elevated at login without a UAC prompt.
-        from DisplayCAL.taskscheduler import setup_profile_loader_task
+        from displaycal.system.windows.taskscheduler import setup_profile_loader_task
 
         setup_profile_loader_task(
             profile_loader.EXE, profile_loader.EXEDIR, profile_loader.PYDIR

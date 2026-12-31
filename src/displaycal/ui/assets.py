@@ -1,9 +1,9 @@
 """Bridge DisplayCAL's on-disk theme assets to Qt objects.
 
-The legacy wx code loaded icons through :mod:`DisplayCAL.config` helpers that
+The legacy wx code loaded icons through :mod:`displaycal.config` helpers that
 returned ``wx.Bitmap`` / ``wx.IconBundle`` objects. Those helpers ultimately
 resolve plain PNG files under ``theme/icons/<size>x<size>/<name>.png`` via
-:func:`DisplayCAL.config.get_data_path`. Here we reuse that same resolution and
+:func:`displaycal.config.get_data_path`. Here we reuse that same resolution and
 build Qt objects instead, so both UI layers read identical assets during the
 transition.
 """
@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 from qtpy.QtCore import Qt
 from qtpy.QtGui import QColor, QIcon, QImage, QPainter, QPixmap
 
-from DisplayCAL import config
+from displaycal import config
 
 if TYPE_CHECKING:
     from PIL.Image import Image as PILImage
@@ -158,7 +158,7 @@ def get_themed_pixmap(size: int, name: str, dark: bool) -> QPixmap:
         size (int): Square icon size (see :func:`get_theme_pixmap`).
         name (str): Icon base name without extension.
         dark (bool): Whether the active theme is dark (see
-            :func:`DisplayCAL.ui.theme.is_dark`).
+            :func:`displaycal.ui.theme.is_dark`).
 
     Returns:
         QPixmap: The (possibly recolored) pixmap, or a null ``QPixmap`` if the
@@ -207,7 +207,7 @@ def get_language_flag_pixmap(lcode: str) -> QPixmap:
 def get_theme_icon(name: str, sizes: tuple[int, ...] = THEME_ICON_SIZES) -> QIcon:
     """Return a multi-resolution ``QIcon`` for the themed icon ``name``.
 
-    Mirrors :func:`DisplayCAL.config.get_icon_bundle` but returns a ``QIcon``.
+    Mirrors :func:`displaycal.config.get_icon_bundle` but returns a ``QIcon``.
 
     Args:
         name (str): Icon base name without extension.

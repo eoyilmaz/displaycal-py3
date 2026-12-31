@@ -1,6 +1,6 @@
 """Headless tests for the Qt madVR/Prisma pattern-generator connection setup.
 
-Exercises ``DisplayCAL.ui.patterngenerator_setup``: the pure
+Exercises ``displaycal.ui.patterngenerator_setup``: the pure
 ``prisma_upload_filename`` helper, ``PrismaHostDialog``'s discovery/
 connectivity-check flow, ``connect_madvr``'s fast/slow/cancel paths,
 ``connect_patterngenerator``'s dispatch, ``connect_live_patterngenerator``'s
@@ -8,7 +8,7 @@ already-connected/wait/cancel paths (Resolve/Web @ localhost/Chromecast, used
 by the visual whitepoint editor's live patch streaming), and
 ``Lut3DAPIInstallController``. Prisma reset and upload exercise loopback HTTP
 peers. Tests stub discovery and use fakes for the other pattern generators.
-See ``DisplayCAL/ui/MAINFRAME_PORT_PLAN.md``.
+See ``displaycal/ui/MAINFRAME_PORT_PLAN.md``.
 """
 
 import os
@@ -34,14 +34,16 @@ from qtpy.QtCore import QCoreApplication, QEvent, Qt, QTimer  # noqa: E402
 from qtpy.QtTest import QTest  # noqa: E402
 from qtpy.QtWidgets import QMessageBox, QWidget  # noqa: E402
 
-from DisplayCAL import config  # noqa: E402
-from DisplayCAL import localization as lang  # noqa: E402
-from DisplayCAL import patterngenerators  # noqa: E402
-from DisplayCAL.config import getcfg, setcfg  # noqa: E402
-from DisplayCAL.debughelpers import Error, Info  # noqa: E402
-from DisplayCAL.patterngenerators import PrismaPatternGeneratorClient  # noqa: E402
-from DisplayCAL.ui import patterngenerator_setup as pgs  # noqa: E402
-from DisplayCAL.worker import Worker  # noqa: E402
+from displaycal import config  # noqa: E402
+from displaycal import localization as lang  # noqa: E402
+from displaycal.config import getcfg, setcfg  # noqa: E402
+from displaycal.pattern_generators import patterngenerators  # noqa: E402
+from displaycal.pattern_generators.patterngenerators import (
+    PrismaPatternGeneratorClient,  # noqa: E402
+)
+from displaycal.ui import patterngenerator_setup as pgs  # noqa: E402
+from displaycal.utils.debughelpers import Error, Info  # noqa: E402
+from displaycal.worker import Worker  # noqa: E402
 
 
 @pytest.fixture(scope="session")
@@ -1443,8 +1445,8 @@ from types import SimpleNamespace
 from qtpy.QtCore import QCoreApplication, QEvent
 from qtpy.QtWidgets import QApplication, QWidget
 
-from DisplayCAL.debughelpers import Info
-from DisplayCAL.ui import patterngenerator_setup as pgs
+from displaycal.utils.debughelpers import Info
+from displaycal.ui import patterngenerator_setup as pgs
 
 app = QApplication([])
 parent = QWidget()

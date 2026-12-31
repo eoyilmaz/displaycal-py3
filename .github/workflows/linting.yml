@@ -1,6 +1,6 @@
 name: Linting Check
 
-# Runs ruff on the DisplayCAL package (#1111).
+# Runs ruff on the displaycal package (#1111).
 #
 # Pull requests use `pull_request`, as the Tests workflow does, so runs on fork
 # PRs wait for the same approval. GitHub blocks `pull_request_target` on public
@@ -53,10 +53,10 @@ jobs:
 
       - name: Ruff check
         run: |
-          ruff check DisplayCAL \
+          ruff check src/displaycal \
             --output-format github \
             --extend-ignore "${RUFF_PENDING_RULES}"
 
       - name: Ruff format check
         if: ${{ !cancelled() }}
-        run: ruff format --check --diff DisplayCAL
+        run: ruff format --check --diff src/displaycal

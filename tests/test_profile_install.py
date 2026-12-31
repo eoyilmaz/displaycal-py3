@@ -2,16 +2,16 @@
 
 Covers the pure pieces extracted from ``MainFrame.install_profile_handler`` /
 ``profile_finish`` / ``profile_finish_consumer`` in
-``DisplayCAL/profile_install.py``. No display or QApplication is needed.
+``displaycal/workflow/profile_install.py``. No display or QApplication is needed.
 """
 
 import sys
 
 import pytest
 
-from DisplayCAL import localization as lang
-from DisplayCAL import profile_install as pi
-from DisplayCAL.icc_profile import ICCProfileInvalidError
+from displaycal import localization as lang
+from displaycal.icc_profile import ICCProfileInvalidError
+from displaycal.workflow import profile_install as pi
 
 
 class TestLoadInstallableProfile:

@@ -2,9 +2,9 @@ import sys
 
 import pytest
 
-from DisplayCAL import colormath
-from DisplayCAL.cgats import CGATS
-from DisplayCAL.colorspace_to_vrml import (
+from displaycal.color import colormath
+from displaycal.color.cgats import CGATS
+from displaycal.vrml.colorspace_to_vrml import (
     CAT,
     ColorSpaceToVRML,
     DIN99bToVRML,

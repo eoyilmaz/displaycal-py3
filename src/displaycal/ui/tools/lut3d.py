@@ -3,7 +3,7 @@
 Qt equivalent of :mod:`DisplayCAL.wx_lut_3d_frame` (the ``3DLUT-maker`` tool).
 It builds a 3D LUT that maps a source colorspace (input profile) through to a
 display (output profile), optionally via an abstract profile, driving Argyll
-``collink`` through :meth:`DisplayCAL.worker.Worker.create_3dlut`.
+``collink`` through :meth:`displaycal.worker.Worker.create_3dlut`.
 
 Notable differences versus the wx version:
 
@@ -11,16 +11,16 @@ Notable differences versus the wx version:
   resource. The large :class:`DisplayCAL.wx_lut_3d_frame.LUT3DMixin` is shared
   with the (still-wx) main window; rather than move it, the standalone-tool
   behaviour is reimplemented here against the binding-agnostic backend
-  (:mod:`DisplayCAL.config`, :mod:`DisplayCAL.colormath`,
-  :mod:`DisplayCAL.icc_profile`, the worker), mirroring how
-  :mod:`DisplayCAL.ui.tools.synth_profile` inlined the HDR roll-off controls.
+  (:mod:`displaycal.config`, :mod:`displaycal.color.colormath`,
+  :mod:`displaycal.icc_profile`, the worker), mirroring how
+  :mod:`displaycal.ui.tools.synth_profile` inlined the HDR roll-off controls.
 * Because this is always the standalone window (never the embedded main-window
   tab), the ``isinstance(self, LUT3DFrame)`` / ``self.Parent`` branches of the
   mixin collapse away, and the main-window-only paths of ``lut3d_create_handler``
   (copying an existing LUT, the non-linear videoLUT warning) are dropped.
 * The Argyll ``collink`` run is executed on a small :class:`QThread`
   (:class:`_CreateThread`) with an indeterminate progress dialog, instead of the
-  heavyweight :meth:`DisplayCAL.worker.Worker.start` progress machinery.
+  heavyweight :meth:`displaycal.worker.Worker.start` progress machinery.
 """
 
 from __future__ import annotations
@@ -50,11 +50,12 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
-from DisplayCAL import colormath, config
-from DisplayCAL import localization as lang
-from DisplayCAL.argyll import check_argyll_bin
-from DisplayCAL.argyll_names import VIDEO_ENCODINGS
-from DisplayCAL.config import (
+from displaycal import config
+from displaycal import localization as lang
+from displaycal.argyll.names import VIDEO_ENCODINGS
+from displaycal.argyll.tools import check_argyll_bin
+from displaycal.color import colormath
+from displaycal.config import (
     DEFAULTS,
     PROFILE_EXT,
     get_data_path,
@@ -62,7 +63,7 @@ from DisplayCAL.config import (
     getcfg,
     setcfg,
 )
-from DisplayCAL.icc_profile import (
+from displaycal.icc_profile import (
     CurveType,
     DictType,
     ICCProfile,
@@ -70,15 +71,15 @@ from DisplayCAL.icc_profile import (
     LUT16Type,
     VideoCardGammaType,
 )
-from DisplayCAL.meta import NAME as APPNAME
-from DisplayCAL.ui import file_dialog, message_box
-from DisplayCAL.ui.application import Application
-from DisplayCAL.ui.assets import get_theme_pixmap
-from DisplayCAL.ui.base_window import BaseWindow
-from DisplayCAL.ui.file_drop import FileDropTarget
-from DisplayCAL.util_decimal import stripzeros
-from DisplayCAL.util_os import waccess
-from DisplayCAL.worker import Worker, get_current_profile_path
+from displaycal.meta import NAME as APPNAME
+from displaycal.ui import file_dialog, message_box
+from displaycal.ui.application import Application
+from displaycal.ui.assets import get_theme_pixmap
+from displaycal.ui.base_window import BaseWindow
+from displaycal.ui.file_drop import FileDropTarget
+from displaycal.utils.decimals import stripzeros
+from displaycal.utils.os_util import waccess
+from displaycal.worker import Worker, get_current_profile_path
 
 #: File suffixes accepted for the profile controls / drag-and-drop.
 PROFILE_SUFFIXES = (".icc", ".icm")
@@ -2043,7 +2044,7 @@ class LUT3DWindow(BaseWindow):
 
     def lut3d_create_handler(self, _checked: bool = False) -> None:
         """Validate inputs, prompt for a path and start the LUT creation."""
-        from DisplayCAL.argyll import check_set_argyll_bin
+        from displaycal.argyll.tools import check_set_argyll_bin
 
         if not check_set_argyll_bin():
             return

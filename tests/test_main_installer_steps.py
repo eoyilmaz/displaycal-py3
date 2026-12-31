@@ -12,8 +12,8 @@ import types
 
 import pytest
 
-from DisplayCAL import main as main_module
-from DisplayCAL import util_os
+from displaycal import main as main_module
+from displaycal.utils import os_util as util_os
 
 
 @pytest.fixture
@@ -23,19 +23,19 @@ def windows(monkeypatch):
     monkeypatch.setattr(sys, "platform", "win32")
     monkeypatch.setattr(util_os, "is_superuser", lambda: True)
 
-    taskscheduler = types.ModuleType("DisplayCAL.taskscheduler")
+    taskscheduler = types.ModuleType("displaycal.system.windows.taskscheduler")
     taskscheduler.setup_profile_loader_task = lambda *args: calls.append(
         ("setup_task", args)
     )
-    monkeypatch.setitem(sys.modules, "DisplayCAL.taskscheduler", taskscheduler)
+    monkeypatch.setitem(sys.modules, "displaycal.system.windows.taskscheduler", taskscheduler)
 
-    util_win = types.ModuleType("DisplayCAL.util_win")
+    util_win = types.ModuleType("displaycal.system.windows.util")
     util_win.state = True
     util_win.calibration_management_isenabled = lambda: util_win.state
     util_win.enable_calibration_management = lambda enable=True: calls.append(
         ("enable_calibration_management", enable)
     )
-    monkeypatch.setitem(sys.modules, "DisplayCAL.util_win", util_win)
+    monkeypatch.setitem(sys.modules, "displaycal.system.windows.util", util_win)
     return types.SimpleNamespace(calls=calls, util_win=util_win)
 
 
@@ -45,7 +45,7 @@ def _argv(monkeypatch, *args):
 
 def test_setup_task_creates_the_task(windows, monkeypatch):
     """--setup-task runs setup_profile_loader_task() with the exe paths."""
-    from DisplayCAL.config import EXE, EXEDIR, PYDIR
+    from displaycal.config import EXE, EXEDIR, PYDIR
 
     _argv(monkeypatch, "--setup-task")
 
@@ -91,7 +91,7 @@ def test_failure_is_reported_not_raised(windows, monkeypatch, capsys):
     def fail(*args):
         raise RuntimeError("access denied")
 
-    sys.modules["DisplayCAL.taskscheduler"].setup_profile_loader_task = fail
+    sys.modules["displaycal.system.windows.taskscheduler"].setup_profile_loader_task = fail
     _argv(monkeypatch, "--setup-task")
 
     assert main_module.run_installer_step("apply-profiles") is True

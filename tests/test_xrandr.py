@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 try:
-    from DisplayCAL import xrandr
+    from displaycal.system.linux import xrandr
 except ImportError:
     pytest.skip("requires libX11 and libXrandr", allow_module_level=True)
 

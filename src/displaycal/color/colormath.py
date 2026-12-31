@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any, overload
 
 import numpy
 
-from DisplayCAL.debughelpers import DEBUG
+from displaycal.utils.debughelpers import DEBUG
 
 if TYPE_CHECKING:
     from typing import Self
@@ -4795,7 +4795,7 @@ def _lpt_observer_name() -> str:
     Returns:
         str: ``"CIE2012_2"`` (Argyll < 3.4.0) or ``"CIE2015_2"``.
     """
-    from DisplayCAL import argyll
+    from displaycal.argyll import tools as argyll
 
     if argyll.get_argyll_version("dispwin") < [3, 4, 0]:
         return "CIE2012_2"

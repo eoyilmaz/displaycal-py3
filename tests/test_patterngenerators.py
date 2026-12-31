@@ -13,14 +13,14 @@ from unittest.mock import Mock
 
 import pytest
 
-from DisplayCAL import patterngenerators
+from displaycal.pattern_generators import patterngenerators
 
 
 def test_prisma_subprocess_exit_sends_reset_to_silent_peer():
     with socket.create_server(("127.0.0.1", 0)) as listener:
         port = listener.getsockname()[1]
         script = f"""
-from DisplayCAL.patterngenerators import PrismaPatternGeneratorClient
+from displaycal.pattern_generators.patterngenerators import PrismaPatternGeneratorClient
 
 client = PrismaPatternGeneratorClient("127.0.0.1", port={port})
 client.conn = client.open_connection("127.0.0.1")
@@ -40,7 +40,7 @@ def test_prisma_cyclic_collection_sends_reset_while_thread_registry_is_locked():
         listener.settimeout(3)
         script = f"""
 import gc, sys, threading, weakref
-from DisplayCAL.patterngenerators import PrismaPatternGeneratorClient
+from displaycal.pattern_generators.patterngenerators import PrismaPatternGeneratorClient
 
 gc.disable()
 client = PrismaPatternGeneratorClient("127.0.0.1", port={listener.getsockname()[1]})

@@ -5,20 +5,20 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
-from DisplayCAL.icc_profile.codecs import (
+from displaycal.icc_profile.codecs import (
     u16Fixed16Number_tohex,
     uInt32Number,
     uInt32Number_tohex,
 )
-from DisplayCAL.icc_profile.structures import ADict
-from DisplayCAL.icc_profile.tags.base import ICCProfileTag
-from DisplayCAL.icc_profile.tags.video_card_gamma import (
+from displaycal.icc_profile.structures import ADict
+from displaycal.icc_profile.tags.base import ICCProfileTag
+from displaycal.icc_profile.tags.video_card_gamma import (
     VideoCardGammaFormulaType,
     VideoCardGammaType,
 )
 
 if TYPE_CHECKING:
-    from DisplayCAL.icc_profile import ICCProfile
+    from displaycal.icc_profile import ICCProfile
 
 
 class WcsProfilesTagType(ICCProfileTag, ADict):

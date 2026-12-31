@@ -1,7 +1,7 @@
 """Tests for ``QtProfileLoader._toggle_fix_profile_associations`` (issue #889).
 
 Covers the Qt override that replaces wx's ``FixProfileAssociationsDialog``
-with the Qt port (:mod:`DisplayCAL.ui.tools.fix_profile_associations`) while
+with the Qt port (:mod:`displaycal.ui.tools.fix_profile_associations`) while
 keeping the confirm/apply logic (setcfg, ``_set_display_profiles``/
 ``_reset_display_profile_associations``, ``writecfg``) identical to the
 inherited wx version. Exercises the real dialog construction (headless, via
@@ -14,15 +14,15 @@ import threading
 
 import pytest
 
-from DisplayCAL import config
+from displaycal import config
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QT_API", "pyside6")
 
 pytest.importorskip("qtpy")
 
-from DisplayCAL.ui.tools.apply_profiles import QtProfileLoader  # noqa: E402
-from DisplayCAL.ui.tools.profile_associations import _CheckedEvent  # noqa: E402
+from displaycal.ui.tools.apply_profiles import QtProfileLoader  # noqa: E402
+from displaycal.ui.tools.profile_associations import _CheckedEvent  # noqa: E402
 
 
 @pytest.fixture(scope="session")
@@ -64,11 +64,11 @@ def _make_pl(monkeypatch):
 
 def _stub_dialog_result(monkeypatch, result):
     monkeypatch.setattr(
-        "DisplayCAL.ui.tools.fix_profile_associations.FixProfileAssociationsDialog.exec",
+        "displaycal.ui.tools.fix_profile_associations.FixProfileAssociationsDialog.exec",
         lambda self: result,
     )
     monkeypatch.setattr(
-        "DisplayCAL.ui.tools.fix_profile_associations.FixProfileAssociationsDialog.close",
+        "displaycal.ui.tools.fix_profile_associations.FixProfileAssociationsDialog.close",
         lambda self: None,
     )
 

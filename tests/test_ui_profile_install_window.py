@@ -1,9 +1,9 @@
-"""Tests for the Qt profile install window ``DisplayCAL.ui.profile_install_window``.
+"""Tests for the Qt profile install window ``displaycal.ui.profile_install_window``.
 
 These drive the window headless via the shared offscreen ``QApplication``
 fixture. Display/port enumeration and the actual Argyll ``dispwin`` install are
 stubbed so the tests need no Argyll install or real display. See
-``DisplayCAL/ui/MAINFRAME_PORT_PLAN.md`` (Stage 5+).
+``displaycal/ui/MAINFRAME_PORT_PLAN.md`` (Stage 5+).
 """
 
 import os
@@ -11,9 +11,9 @@ import time
 
 import pytest
 
-from DisplayCAL import config
-from DisplayCAL import profile_install as pi
-from DisplayCAL.worker import Worker
+from displaycal import config
+from displaycal.worker import Worker
+from displaycal.workflow import profile_install as pi
 
 # Run headless: pick the offscreen platform before any Qt import.
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -21,7 +21,7 @@ os.environ.setdefault("QT_API", "pyside6")
 
 pytest.importorskip("qtpy")
 
-from DisplayCAL.ui import profile_install_window as piw  # noqa: E402
+from displaycal.ui import profile_install_window as piw  # noqa: E402
 
 _VALID_PROFILE = os.path.join(
     os.path.dirname(__file__), "data", "icc", "vcgt_cm_test_cyanish_reddish.icc"

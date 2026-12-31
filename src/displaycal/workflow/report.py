@@ -11,9 +11,9 @@ import shutil
 import sys
 from time import strftime
 
-from DisplayCAL import localization as lang
-from DisplayCAL.config import get_data_path, initcfg
-from DisplayCAL.meta import VERSION_STRING
+from displaycal import localization as lang
+from displaycal.config import get_data_path, initcfg
+from displaycal.meta import VERSION_STRING
 
 
 def create(

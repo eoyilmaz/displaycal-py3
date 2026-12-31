@@ -5,7 +5,7 @@ Binding-agnostic backend extracted from ``wx_ccxx_plot.CCXXPlot.__init__``
 either spectral power-distribution curves (CCSS) or a matrix "flower" plot of
 colorimeter-simulated vs. reference colour patches (CCMX), plus the
 correction's CIE 1931 chromaticity points. Colour resolution (XYZ -> display
-RGB) happens here so :class:`DisplayCAL.ui.plot.ccxx.CCXXPlotWidget` only
+RGB) happens here so :class:`displaycal.ui.plot.ccxx.CCXXPlotWidget` only
 needs to render already-resolved points.
 """
 
@@ -16,16 +16,17 @@ import os
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from DisplayCAL import colormath, config
-from DisplayCAL import localization as lang
-from DisplayCAL.argyll_instruments import get_canonical_instrument_name
-from DisplayCAL.cgats import CGATS
-from DisplayCAL.icc_profile import CRInterpolation
-from DisplayCAL.util_str import make_filename_safe
-from DisplayCAL.worker_base import get_argyll_util
+from displaycal import config
+from displaycal import localization as lang
+from displaycal.argyll.instruments import get_canonical_instrument_name
+from displaycal.color import colormath
+from displaycal.color.cgats import CGATS
+from displaycal.icc_profile import CRInterpolation
+from displaycal.utils.strings import make_filename_safe
+from displaycal.worker_base import get_argyll_util
 
 if TYPE_CHECKING:
-    from DisplayCAL.worker import Worker
+    from displaycal.worker import Worker
 
 #: Number of tick intervals used when rounding the CCSS y-axis max to a
 #: "nice" number (matches ``wx_ccxx_plot.NTICK``).
@@ -432,7 +433,7 @@ def comparison_gamut_triangle(rgb_space: str) -> list[tuple[float, float]]:
     """Return the closed xy triangle for one comparison RGB colorspace.
 
     Args:
-        rgb_space (str): A :mod:`DisplayCAL.colormath` RGB colorspace name.
+        rgb_space (str): A :mod:`displaycal.color.colormath` RGB colorspace name.
 
     Returns:
         list[tuple[float, float]]: The R, G, B primaries' xy coordinates,

@@ -4,7 +4,7 @@ These are the pure pieces lifted out of ``MainFrame.measurement_report_handler``
 ``MainFrame.measurement_report`` and ``MainFrame.measurement_report_consumer``
 (``display_cal.py``): chart/profile resolution, the worker-driven TI1/TI3
 staging, and the big ``placeholders2data`` assembly, none of which touch wx (or
-Qt) widgets directly -- they take a :class:`~DisplayCAL.worker.Worker` and plain
+Qt) widgets directly -- they take a :class:`~displaycal.worker.Worker` and plain
 values, matching the ``preflight_checks.py`` precedent of treating ``Worker`` as
 an already-toolkit-neutral collaborator. A plain ``DisplayCAL`` module so
 importing it never pulls in Qt, matching ``main_settings.py``. The wx frame
@@ -40,11 +40,12 @@ from io import BytesIO
 from time import strftime
 from typing import TYPE_CHECKING
 
-from DisplayCAL import colormath, config, report
-from DisplayCAL import localization as lang
-from DisplayCAL.argyll import get_argyll_util, make_argyll_compatible_path
-from DisplayCAL.argyll_cgats import extract_cal_from_profile, verify_ti1_rgb_xyz
-from DisplayCAL.cgats import (
+from displaycal import config
+from displaycal import localization as lang
+from displaycal.argyll.cgats import extract_cal_from_profile, verify_ti1_rgb_xyz
+from displaycal.argyll.tools import get_argyll_util, make_argyll_compatible_path
+from displaycal.color import colormath
+from displaycal.color.cgats import (
     CGATS,
     CGATSError,
     CGATSInvalidError,
@@ -53,9 +54,9 @@ from DisplayCAL.cgats import (
     CGATSTypeError,
     CGATSValueError,
 )
-from DisplayCAL.colormath import XYZ2Lab
-from DisplayCAL.config import DEFAULTS, get_current_profile, get_data_path, getcfg
-from DisplayCAL.icc_profile import (
+from displaycal.color.colormath import XYZ2Lab
+from displaycal.config import DEFAULTS, get_current_profile, get_data_path, getcfg
+from displaycal.icc_profile import (
     ChromaticAdaptionTag,
     ICCProfile,
     ICCProfileInvalidError,
@@ -63,10 +64,10 @@ from DisplayCAL.icc_profile import (
     VideoCardGammaType,
     XYZType,
 )
-from DisplayCAL.util_decimal import float2dec
-from DisplayCAL.util_os import launch_file
-from DisplayCAL.util_str import ellipsis_, make_filename_safe
-from DisplayCAL.worker import (
+from displaycal.utils.decimals import float2dec
+from displaycal.utils.os_util import launch_file
+from displaycal.utils.strings import ellipsis_, make_filename_safe
+from displaycal.worker import (
     _applycal_bug_workaround,
     check_ti3,
     check_ti3_criteria1,
@@ -76,9 +77,10 @@ from DisplayCAL.worker import (
     get_options_from_profile,
     parse_argument_string,
 )
+from displaycal.workflow import report
 
 if TYPE_CHECKING:
-    from DisplayCAL.worker import Worker
+    from displaycal.worker import Worker
 
 # Characters Argyll / the filesystem cannot carry in a report filename, matching
 # the sanitisation the wx handler applies to the display name.
@@ -1044,7 +1046,7 @@ def build_regenerated_profile_tag_data(ti3: CGATS) -> bytes:
 
     Returns:
         Raw ``textType`` tag data, ready for
-        ``DisplayCAL.icc_profile.TextType(data, "targ")``.
+        ``displaycal.icc_profile.TextType(data, "targ")``.
     """
     return b"text\0\0\0\0" + bytes(ti3) + b"\0"
 

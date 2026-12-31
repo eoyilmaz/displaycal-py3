@@ -2,10 +2,10 @@
 
 Qt equivalent of :mod:`DisplayCAL.wx_profile_info`. It loads an ICC profile,
 computes its gamut surface through Argyll's ``xicclu`` (off the GUI thread)
-and shows it in a :class:`~DisplayCAL.ui.plot.gamut.GamutPlot` alongside a
+and shows it in a :class:`~displaycal.ui.plot.gamut.GamutPlot` alongside a
 profile-information panel, with colorspace, white-point, rendering-intent and
 lookup-direction controls, an optional comparison-profile overlay, a
-:class:`~DisplayCAL.ui.tools.curve_viewer.CurvePanel` tone-response view, and
+:class:`~displaycal.ui.tools.curve_viewer.CurvePanel` tone-response view, and
 3D (VRML/X3D/HTML) gamut export.
 """
 
@@ -33,24 +33,29 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
-from DisplayCAL import config, x3dom
-from DisplayCAL import localization as lang
-from DisplayCAL.argyll import make_argyll_compatible_path
-from DisplayCAL.config import get_data_path, getcfg, setcfg
-from DisplayCAL.icc_profile import ICCProfile
-from DisplayCAL.meta import NAME as APPNAME
-from DisplayCAL.ui import file_dialog, message_box
-from DisplayCAL.ui.application import Application
-from DisplayCAL.ui.base_window import BaseWindow
-from DisplayCAL.ui.file_drop import FileDropTarget
-from DisplayCAL.ui.plot.colorspaces import COLORSPACES
-from DisplayCAL.ui.plot.curve_data import CURVE_MODES, available_curve_modes
-from DisplayCAL.ui.plot.gamut import GamutPlot
-from DisplayCAL.ui.plot.gamut_data import compute_profile_gamut, is_supported
-from DisplayCAL.ui.theme import label_color
-from DisplayCAL.ui.tools.curve_viewer import INTENTS, CurvePanel
-from DisplayCAL.util_os import launch_file, make_win32_compatible_long_path, waccess
-from DisplayCAL.worker import Worker
+from displaycal import config
+from displaycal import localization as lang
+from displaycal.argyll.tools import make_argyll_compatible_path
+from displaycal.config import get_data_path, getcfg, setcfg
+from displaycal.icc_profile import ICCProfile
+from displaycal.meta import NAME as APPNAME
+from displaycal.ui import file_dialog, message_box
+from displaycal.ui.application import Application
+from displaycal.ui.base_window import BaseWindow
+from displaycal.ui.file_drop import FileDropTarget
+from displaycal.ui.plot.colorspaces import COLORSPACES
+from displaycal.ui.plot.curve_data import CURVE_MODES, available_curve_modes
+from displaycal.ui.plot.gamut import GamutPlot
+from displaycal.ui.plot.gamut_data import compute_profile_gamut, is_supported
+from displaycal.ui.theme import label_color
+from displaycal.ui.tools.curve_viewer import INTENTS, CurvePanel
+from displaycal.utils.os_util import (
+    launch_file,
+    make_win32_compatible_long_path,
+    waccess,
+)
+from displaycal.vrml import x3dom
+from displaycal.worker import Worker
 
 #: Profile file suffixes accepted for opening / drag-and-drop.
 PROFILE_SUFFIXES = (".icc", ".icm")

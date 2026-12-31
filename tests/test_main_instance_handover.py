@@ -1,4 +1,4 @@
-"""Tests for handing over to an already running instance in DisplayCAL.main.
+"""Tests for handing over to an already running instance in displaycal.main.
 
 Starting ``displaycal-apply-profiles`` while another instance runs should
 close that instance and start, not refuse to start (#1166).
@@ -9,7 +9,7 @@ import types
 
 import pytest
 
-from DisplayCAL import main
+from displaycal import main
 
 
 class _FakeSocket:
@@ -86,10 +86,10 @@ def fake_win32(monkeypatch, tmp_path):
     util_win = types.SimpleNamespace(get_ancestor_pids=lambda pid=None: set())
     monkeypatch.setitem(sys.modules, "pywintypes", types.SimpleNamespace(error=OSError))
     monkeypatch.setitem(sys.modules, "win32ts", win32ts)
-    monkeypatch.setitem(sys.modules, "DisplayCAL.util_win", util_win)
-    import DisplayCAL
+    monkeypatch.setitem(sys.modules, "displaycal.system.windows.util", util_win)
+    from displaycal.system import windows
 
-    monkeypatch.setattr(DisplayCAL, "util_win", util_win, raising=False)
+    monkeypatch.setattr(windows, "util", util_win, raising=False)
     monkeypatch.setattr(main.sys, "platform", "win32")
     if not hasattr(main.sp, "STARTUPINFO"):
 

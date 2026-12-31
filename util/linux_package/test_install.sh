@@ -73,7 +73,7 @@ docker run --rm --network none \
     fi
     /opt/displaycal/venv/bin/python -c '
 import dbus
-import DisplayCAL.ui
+import displaycal.ui
 import qtpy
 from qtpy.QtWidgets import QApplication
 app = QApplication([])

@@ -14,26 +14,26 @@ from urllib.error import URLError
 
 import pytest
 
-from DisplayCAL import config
-from DisplayCAL import localization as lang
-from DisplayCAL.argyll import (
+from displaycal import config
+from displaycal import localization as lang
+from displaycal.argyll.tools import (
     get_argyll_latest_version,
     get_argyll_util,
     make_argyll_compatible_path,
 )
-from DisplayCAL.cgats import CGATS
-from DisplayCAL.config import getcfg, initcfg, setcfg
-from DisplayCAL.debughelpers import Error, Info, UnloggedError
-from DisplayCAL.dev.mocks import check_call_str
-from DisplayCAL.icc_profile import (
+from displaycal.color.cgats import CGATS
+from displaycal.config import getcfg, initcfg, setcfg
+from displaycal.dev.mocks import check_call_str
+from displaycal.icc_profile import (
     ICCProfile,
     ICCProfileTag,
     LUT16Type,
     MakeAndModelType,
 )
-from DisplayCAL.meta import DOMAIN
-from DisplayCAL.rect import Rect
-from DisplayCAL.worker import (
+from displaycal.meta import DOMAIN
+from displaycal.utils.debughelpers import Error, Info, UnloggedError
+from displaycal.utils.rect import Rect
+from displaycal.worker import (
     Sudo,
     Worker,
     add_keywords_to_cgats,
@@ -52,7 +52,7 @@ from tests.data.display_data import DisplayData
 
 
 def test_get_options_from_profile_1(data_files):
-    """Test ``DisplayCAL.worker.get_options_from_profile()`` function"""
+    """Test ``displaycal.worker.get_options_from_profile()`` function"""
     profile_path = data_files[
         "UP2516D #1 2022-03-23 16-06 D6500 2.2 F-S XYZLUT+MTX.icc"
     ].absolute()
@@ -74,7 +74,7 @@ def test_get_options_from_profile_1(data_files):
 
 
 def test_get_options_from_profile_2(data_files):
-    """Test ``DisplayCAL.worker.get_options_from_profile()`` function, for #69"""
+    """Test ``displaycal.worker.get_options_from_profile()`` function, for #69"""
     profile_path = data_files["SW271 PM PenalNative_KB1_160_2022-03-17.icc"].absolute()
     options = get_options_from_profile(profile=profile_path)
     assert options == ([], [])  # no options on that profile
@@ -167,7 +167,7 @@ def test_write_frame_insertion_logs_float_config_values(monkeypatch, tmp_path):
     }
     worker = Worker()
     monkeypatch.setattr(
-        "DisplayCAL.worker.getcfg",
+        "displaycal.worker.getcfg",
         lambda name, *args, **kwargs: (
             cfg[name] if name in cfg else getcfg(name, *args, **kwargs)
         ),
@@ -302,7 +302,7 @@ def test_add_measurement_features_measureframe(monkeypatch, native_wayland, expe
         return f"{x},{y},4.711"
 
     monkeypatch.setattr(
-        "DisplayCAL.worker.get_argyll_measureframe_dimensions", fake_convert
+        "displaycal.worker.get_argyll_measureframe_dimensions", fake_convert
     )
     measureframe = getcfg("dimensions.measureframe")
     setcfg("dimensions.measureframe", "0.1,0.9,2.5")
@@ -329,7 +329,7 @@ def test_add_measurement_features_chromecast_skips_measureframe_conversion(
         config, "get_measureframe_dimensions", lambda dimensions, percent: "0.5,0.5,2.0"
     )
     monkeypatch.setattr(
-        "DisplayCAL.worker.get_argyll_measureframe_dimensions",
+        "displaycal.worker.get_argyll_measureframe_dimensions",
         lambda dimensions: pytest.fail("Chromecast dimensions must not be converted"),
     )
     args = ["-v", "-dcc"]
@@ -354,8 +354,8 @@ def test_get_pattern_geometry_position(monkeypatch, native_wayland):
 # @pytest.mark.skip(reason="Test segfaults with python 3.12 - further investigation required.")
 def test_generate_b2a_from_inverse_table(data_files, setup_argyll):
     """Test Worker.generate_B2A_from_inverse_table() method"""
-    from DisplayCAL.argyll import ARGYLL_UTILS
-    from DisplayCAL.config import setcfg, writecfg
+    from displaycal.argyll.tools import ARGYLL_UTILS
+    from displaycal.config import setcfg, writecfg
 
     # Other tests in this module call initcfg() which re-reads DisplayCAL.ini
     # from disk. Under xdist, a concurrent worker may have overwritten that
@@ -648,7 +648,7 @@ END_DATA
 
 def test_abort_subprocess_confirm_uses_progress_wnd_confirm():
     """confirm=True asks through progress_wnd.confirm()."""
-    from DisplayCAL import localization as lang
+    from displaycal import localization as lang
 
     worker = Worker()
     seen = {}
@@ -673,7 +673,7 @@ def test_abort_subprocess_confirm_uses_progress_wnd_confirm():
 
 def test_abort_subprocess_confirm_true_proceeds_past_guard(monkeypatch):
     """Confirming via progress_wnd.confirm() proceeds to the actual abort."""
-    import DisplayCAL.worker as worker_module
+    import displaycal.worker as worker_module
 
     started = []
 
@@ -723,7 +723,7 @@ def test_worker_authenticate_threads_password_prompt(monkeypatch):
 
 def test_update_profile_1(random_icc_profile):
     """Testing Worker.update_profile() method."""
-    from DisplayCAL import worker
+    from displaycal import worker
 
     worker.dbus_session = None
     worker.dbus_system = None
@@ -732,7 +732,7 @@ def test_update_profile_1(random_icc_profile):
 
     icc_profile, icc_profile_path = random_icc_profile
     with check_call_str(
-        "DisplayCAL.worker.Worker.get_display_edid", DisplayData.DISPLAY_DATA_2
+        "displaycal.worker.Worker.get_display_edid", DisplayData.DISPLAY_DATA_2
     ):
         worker.update_profile(icc_profile_path, tags=True)
 
@@ -744,7 +744,7 @@ def test_update_profile_custom_mmod_tag_sets_device_header(random_icc_profile):
     mmod tag. Indexing the tag's 2-byte manufacturer/model values gave ints and
     crashed with "can't concat int to bytes" (issue 972).
     """
-    from DisplayCAL import worker
+    from displaycal import worker
 
     worker.dbus_session = None
     worker.dbus_system = None
@@ -837,8 +837,8 @@ class _FakeSudoProcess:
 
 def test_sudo_authenticate_uses_prompt_seam(monkeypatch):
     """Sudo.authenticate() calls a given prompt callable to ask for the password."""
-    from DisplayCAL.pipe_process import EOF
-    from DisplayCAL import worker as worker_module
+    from displaycal import worker as worker_module
+    from displaycal.utils.pipe_process import EOF
 
     sudo = Sudo()
     sudo.sudo = "/usr/bin/sudo"
@@ -871,7 +871,7 @@ def test_sudo_authenticate_uses_prompt_seam(monkeypatch):
 
 def test_sudo_authenticate_prompt_cancel_returns_false(monkeypatch):
     """Cancelling the prompt (returning None) aborts authentication."""
-    from DisplayCAL import worker as worker_module
+    from displaycal import worker as worker_module
 
     sudo = Sudo()
     sudo.sudo = "/usr/bin/sudo"
@@ -892,8 +892,8 @@ def test_sudo_authenticate_prompt_cancel_returns_false(monkeypatch):
 
 def test_sudo_authenticate_prompt_retries_on_rejected_password(monkeypatch):
     """A rejected password re-prompts with the sudo error prepended."""
-    from DisplayCAL.pipe_process import EOF
-    from DisplayCAL import worker as worker_module
+    from displaycal import worker as worker_module
+    from displaycal.utils.pipe_process import EOF
 
     sudo = Sudo()
     sudo.sudo = "/usr/bin/sudo"
@@ -1169,17 +1169,17 @@ def test_prepare_colprof_for_271(monkeypatch, data_path):
         }
         return cfg[key]
 
-    monkeypatch.setattr("DisplayCAL.worker.getcfg", patched_getcfg)
+    monkeypatch.setattr("displaycal.worker.getcfg", patched_getcfg)
 
     def patched_os_path_exists(filepath):
         return True
 
-    monkeypatch.setattr("DisplayCAL.worker.os.path.exists", patched_os_path_exists)
+    monkeypatch.setattr("displaycal.worker.os.path.exists", patched_os_path_exists)
 
     def patched_os_path_isfile(filepath):
         return True
 
-    monkeypatch.setattr("DisplayCAL.worker.os.path.isfile", patched_os_path_isfile)
+    monkeypatch.setattr("displaycal.worker.os.path.isfile", patched_os_path_isfile)
 
     worker = Worker()
     in_out_file = pathlib.Path(worker.setup_inout("test_profile")).with_suffix(".ti3")
@@ -1220,7 +1220,7 @@ def test_prepare_dispcal_1(monkeypatch: pytest.MonkeyPatch):
     # The -P scale is converted to Argyll units where there is an X screen to
     # ask; not relevant for this test, keep the pass-through behavior
     monkeypatch.setattr(
-        "DisplayCAL.worker.get_argyll_measureframe_dimensions", lambda dims: dims
+        "displaycal.worker.get_argyll_measureframe_dimensions", lambda dims: dims
     )
     try:
         worker = Worker()
@@ -1288,8 +1288,8 @@ def test_get_argyll_latest_version_returns_the_default_version_if_no_internet_co
             "<urlopen error [Errno 8] nodename nor servname provided, or not known>"
         )
 
-    monkeypatch.setattr("DisplayCAL.argyll.urllib.request.urlopen", patched_urlopen)
-    monkeypatch.setattr("DisplayCAL.argyll.time.sleep", lambda _: None)
+    monkeypatch.setattr("displaycal.argyll.tools.urllib.request.urlopen", patched_urlopen)
+    monkeypatch.setattr("displaycal.argyll.tools.time.sleep", lambda _: None)
     get_argyll_latest_version.cache_clear()
     result = get_argyll_latest_version()
     assert result == config.DEFAULTS.get("argyll.version")
@@ -1308,7 +1308,7 @@ def test_get_technology_strings_returns_dict(setup_argyll):
 
 def test_get_technology_strings_without_argyll(monkeypatch):
     """Test get_technology_strings() if ArgyllCMS isn't installed."""
-    monkeypatch.setattr("DisplayCAL.worker.get_argyll_util", lambda name: None)
+    monkeypatch.setattr("displaycal.worker.get_argyll_util", lambda name: None)
     assert Worker().get_technology_strings() == {}
 
 
@@ -1399,7 +1399,7 @@ def _build_matrix_from_primaries(RGB_XYZ, remaining, white_scale=1.0):
     white and the gray-ramp white, which is what makes the shaper curve endpoint
     drop below 1.0 (see issue #710).
     """
-    from DisplayCAL import colormath
+    from displaycal.color import colormath
 
     XYZbp = RGB_XYZ[(0, 0, 0)]
     XYZwp = RGB_XYZ[(100, 100, 100)]
@@ -1445,7 +1445,7 @@ def test_create_shaper_curves_trc_endpoint_reaches_one(data_files, white_scale):
     white, which causes a CMM to clip near-white source values to device white
     when inverting the profile at limited precision.
     """
-    from DisplayCAL import colormath
+    from displaycal.color import colormath
 
     ti3 = CGATS(
         str(data_files["UP2516D #1 2022-03-20 02-08 D6500 2.2 F-S XYZLUT+MTX.ti3"])
@@ -1481,7 +1481,7 @@ def test_create_shaper_curves_device_max_maps_to_white_point(data_files, monkeyp
     the white point whenever its normalized Y lands just below 1.0, which skews
     the curves and gets amplified by the endpoint normalization of issue #710.
     """
-    from DisplayCAL import colormath
+    from displaycal.color import colormath
 
     interp_values = []
 
@@ -1580,7 +1580,7 @@ def test_enumerate_displays_migrates_cie2012_observer_names_for_argyll_34(
     passed to dispcal/dispread, producing wrong calibration and measurement results
     (issue #623).
     """
-    from DisplayCAL import config as _config
+    from displaycal import config as _config
 
     observer_keys = [
         "observer",
@@ -1615,8 +1615,8 @@ def test_enumerate_displays_migrates_cie2012_observer_names_for_argyll_34(
         _config.CFG.set(configparser.DEFAULTSECT, key, old_value)
 
     worker = Worker()
-    monkeypatch.setattr("DisplayCAL.worker.check_argyll_bin", lambda: True)
-    monkeypatch.setattr("DisplayCAL.worker.writecfg", lambda *a, **kw: None)
+    monkeypatch.setattr("displaycal.worker.check_argyll_bin", lambda: True)
+    monkeypatch.setattr("displaycal.worker.writecfg", lambda *a, **kw: None)
 
     def fake_exec_cmd(*args, **kwargs):
         worker.output = ["dispcal  - Display calibration  Version 3.4.0"]
@@ -1922,13 +1922,13 @@ def test_get_device_id_decodes_xrandr_name_fallback(
     worker = Worker()
     worker.displays = ["Monitor 1 @ 0, 0, 1920x1080"]
     worker.display_edid = [{}]
-    monkeypatch.setattr("DisplayCAL.worker.config.is_virtual_display", lambda: False)
+    monkeypatch.setattr("displaycal.worker.config.is_virtual_display", lambda: False)
     monkeypatch.setattr(
-        "DisplayCAL.worker.getcfg", lambda key: 1 if key == "display.number" else None
+        "displaycal.worker.getcfg", lambda key: 1 if key == "display.number" else None
     )
     # worker only imports real_display_size_mm on Linux, stub it everywhere
     monkeypatch.setattr(
-        "DisplayCAL.worker.real_display_size_mm",
+        "displaycal.worker.real_display_size_mm",
         SimpleNamespace(get_display=lambda n: {"xrandr_name": xrandr_name}),
     )
 
@@ -1943,7 +1943,7 @@ def test_install_profile_gcm_logs_colord_query_errors(monkeypatch, error_name, l
     """Only a profile missing in colord is silently ignored before gcm-import."""
     from types import SimpleNamespace
 
-    from DisplayCAL import worker as worker_module
+    from displaycal import worker as worker_module
 
     error = getattr(worker_module.colord, error_name)("message")
     log = []
@@ -1972,7 +1972,7 @@ def test_install_profile_gcm_logs_colord_query_errors(monkeypatch, error_name, l
 
 def test_sudo_authenticate_without_prompt_fails(monkeypatch):
     """Sudo.authenticate() fails without starting sudo if there is no prompt."""
-    from DisplayCAL import worker as worker_module
+    from displaycal import worker as worker_module
 
     sudo = Sudo()
     monkeypatch.setattr(
@@ -2006,7 +2006,7 @@ def test_check_display_conf_oy_compat(rects, display_no, expected):
 @pytest.mark.parametrize("log_interaction", [False, True])
 def test_clear_cmd_output_interact_logger(monkeypatch, log_interaction):
     """The interaction is only logged to a file if log_interaction is set."""
-    from DisplayCAL import worker as worker_module
+    from displaycal import worker as worker_module
 
     names = []
 
@@ -2055,7 +2055,7 @@ def test_measure_ti1_does_not_quote_the_arguments(monkeypatch, tmp_path, platfor
     Quoted under Windows, dispread failed with "Unable to open file
     '"C:\\Program Files\\DisplayCAL\\linear.cal"' for reading".
     """
-    from DisplayCAL import worker as worker_module
+    from displaycal import worker as worker_module
 
     initcfg()
     worker = Worker()

@@ -5,13 +5,13 @@ cleanup of a just-exited process's transient VideoLUT claim can clobber a
 *different*, untouched display's gamma table. These helpers apply
 calibration directly via CoreGraphics from DisplayCAL's own long-lived
 process instead, avoiding that OS bug entirely (see
-DisplayCAL.worker.reload_macos_videoluts and
-DisplayCAL.profile_loader.ProfileLoader._reload_clobbered_displays).
+displaycal.worker.reload_macos_videoluts and
+displaycal.profile_loader.ProfileLoader._reload_clobbered_displays).
 """
 
 from unittest import mock
 
-from DisplayCAL.worker import (
+from displaycal.worker import (
     _get_macos_display_profile,
     get_macos_display_identity,
     reassign_macos_display_profiles,
@@ -32,13 +32,13 @@ def test_get_macos_display_profile_prefers_coregraphics_over_applescript():
     sentinel_profile = mock.Mock()
     with (
         mock.patch(
-            "DisplayCAL.worker.get_macos_display_profile_data",
+            "displaycal.worker.get_macos_display_profile_data",
             return_value=b"fake-icc-bytes",
         ),
         mock.patch(
-            "DisplayCAL.worker.ICCProfile", return_value=sentinel_profile
+            "displaycal.worker.ICCProfile", return_value=sentinel_profile
         ) as mock_icc_profile,
-        mock.patch("DisplayCAL.worker.get_display_profile") as mock_applescript,
+        mock.patch("displaycal.worker.get_display_profile") as mock_applescript,
     ):
         profile = _get_macos_display_profile(0)
     assert profile is sentinel_profile
@@ -51,10 +51,10 @@ def test_get_macos_display_profile_falls_back_when_coregraphics_has_no_data():
     sentinel_profile = mock.Mock()
     with (
         mock.patch(
-            "DisplayCAL.worker.get_macos_display_profile_data", return_value=None
+            "displaycal.worker.get_macos_display_profile_data", return_value=None
         ),
         mock.patch(
-            "DisplayCAL.worker.get_display_profile", return_value=sentinel_profile
+            "displaycal.worker.get_display_profile", return_value=sentinel_profile
         ),
     ):
         profile = _get_macos_display_profile(0)
@@ -66,14 +66,14 @@ def test_get_macos_display_profile_falls_back_on_unparseable_data():
     sentinel_profile = mock.Mock()
     with (
         mock.patch(
-            "DisplayCAL.worker.get_macos_display_profile_data",
+            "displaycal.worker.get_macos_display_profile_data",
             return_value=b"not-a-valid-icc-profile",
         ),
         mock.patch(
-            "DisplayCAL.worker.ICCProfile", side_effect=ValueError("bad profile")
+            "displaycal.worker.ICCProfile", side_effect=ValueError("bad profile")
         ),
         mock.patch(
-            "DisplayCAL.worker.get_display_profile", return_value=sentinel_profile
+            "displaycal.worker.get_display_profile", return_value=sentinel_profile
         ),
     ):
         profile = _get_macos_display_profile(0)
@@ -127,12 +127,12 @@ def test_reload_macos_videoluts_applies_profile_vcgt():
         return True
 
     with (
-        mock.patch("DisplayCAL.worker.get_macos_videolut_capacity", return_value=64),
+        mock.patch("displaycal.worker.get_macos_videolut_capacity", return_value=64),
         mock.patch(
-            "DisplayCAL.worker.get_macos_display_profile_data", return_value=None
+            "displaycal.worker.get_macos_display_profile_data", return_value=None
         ),
-        mock.patch("DisplayCAL.worker.get_display_profile", return_value=profile),
-        mock.patch("DisplayCAL.worker.set_macos_videolut", side_effect=fake_set),
+        mock.patch("displaycal.worker.get_display_profile", return_value=profile),
+        mock.patch("displaycal.worker.set_macos_videolut", side_effect=fake_set),
     ):
         reloaded = reload_macos_videoluts([0])
     assert reloaded == [0]
@@ -151,12 +151,12 @@ def test_reload_macos_videoluts_falls_back_to_linear_without_vcgt():
         return True
 
     with (
-        mock.patch("DisplayCAL.worker.get_macos_videolut_capacity", return_value=4),
+        mock.patch("displaycal.worker.get_macos_videolut_capacity", return_value=4),
         mock.patch(
-            "DisplayCAL.worker.get_macos_display_profile_data", return_value=None
+            "displaycal.worker.get_macos_display_profile_data", return_value=None
         ),
-        mock.patch("DisplayCAL.worker.get_display_profile", return_value=profile),
-        mock.patch("DisplayCAL.worker.set_macos_videolut", side_effect=fake_set),
+        mock.patch("displaycal.worker.get_display_profile", return_value=profile),
+        mock.patch("displaycal.worker.set_macos_videolut", side_effect=fake_set),
     ):
         reloaded = reload_macos_videoluts([0])
     assert reloaded == [0]
@@ -167,8 +167,8 @@ def test_reload_macos_videoluts_falls_back_to_linear_without_vcgt():
 def test_reload_macos_videoluts_skips_display_without_capacity():
     """A display whose VideoLUT capacity can't be read is left alone."""
     with (
-        mock.patch("DisplayCAL.worker.get_macos_videolut_capacity", return_value=None),
-        mock.patch("DisplayCAL.worker.set_macos_videolut") as mock_set,
+        mock.patch("displaycal.worker.get_macos_videolut_capacity", return_value=None),
+        mock.patch("displaycal.worker.set_macos_videolut") as mock_set,
     ):
         reloaded = reload_macos_videoluts([0])
     assert reloaded == []
@@ -181,12 +181,12 @@ def test_reload_macos_videoluts_reports_set_failure():
     profile.tags = {}
     logged = []
     with (
-        mock.patch("DisplayCAL.worker.get_macos_videolut_capacity", return_value=4),
+        mock.patch("displaycal.worker.get_macos_videolut_capacity", return_value=4),
         mock.patch(
-            "DisplayCAL.worker.get_macos_display_profile_data", return_value=None
+            "displaycal.worker.get_macos_display_profile_data", return_value=None
         ),
-        mock.patch("DisplayCAL.worker.get_display_profile", return_value=profile),
-        mock.patch("DisplayCAL.worker.set_macos_videolut", return_value=False),
+        mock.patch("displaycal.worker.get_display_profile", return_value=profile),
+        mock.patch("displaycal.worker.set_macos_videolut", return_value=False),
     ):
         reloaded = reload_macos_videoluts([0], log=logged.append)
     assert reloaded == []
@@ -204,12 +204,12 @@ def test_reload_macos_videoluts_applies_all_displays_in_one_call():
         return True
 
     with (
-        mock.patch("DisplayCAL.worker.get_macos_videolut_capacity", return_value=4),
+        mock.patch("displaycal.worker.get_macos_videolut_capacity", return_value=4),
         mock.patch(
-            "DisplayCAL.worker.get_macos_display_profile_data", return_value=None
+            "displaycal.worker.get_macos_display_profile_data", return_value=None
         ),
-        mock.patch("DisplayCAL.worker.get_display_profile", return_value=profile),
-        mock.patch("DisplayCAL.worker.set_macos_videolut", side_effect=fake_set),
+        mock.patch("displaycal.worker.get_display_profile", return_value=profile),
+        mock.patch("displaycal.worker.set_macos_videolut", side_effect=fake_set),
     ):
         reloaded = reload_macos_videoluts([0, 1])
     assert reloaded == [0, 1]
@@ -223,7 +223,7 @@ def test_get_macos_display_identity():
     cg.CGDisplayModelNumber.side_effect = {2: 0x8048, 3: 0x5CBB}.get
     cg.CGDisplaySerialNumber.side_effect = {2: 1234, 3: 0}.get
     with mock.patch(
-        "DisplayCAL.worker._macos_active_display_ids", return_value=(cg, [2, 3])
+        "displaycal.worker._macos_active_display_ids", return_value=(cg, [2, 3])
     ):
         assert get_macos_display_identity(0) == (2, 0x09D1, 0x8048, 1234)
         assert get_macos_display_identity(1) == (3, 0x1E6D, 0x5CBB, 0)
@@ -233,7 +233,7 @@ def test_get_macos_display_identity():
 def test_get_macos_display_identity_without_coregraphics():
     """None is returned when CoreGraphics is unavailable."""
     with mock.patch(
-        "DisplayCAL.worker._macos_active_display_ids", return_value=(None, [])
+        "displaycal.worker._macos_active_display_ids", return_value=(None, [])
     ):
         assert get_macos_display_identity(0) is None
 
@@ -251,13 +251,13 @@ def test_reassign_macos_display_profiles_reassigns_user_profile(tmp_path):
     """A profile installed for the current user is re-assigned via ColorSync."""
     path = _user_profile_path(tmp_path)
     with (
-        mock.patch("DisplayCAL.worker.os.path.expanduser", return_value=str(tmp_path)),
+        mock.patch("displaycal.worker.os.path.expanduser", return_value=str(tmp_path)),
         mock.patch(
-            "DisplayCAL.worker.get_macos_display_custom_profile_path",
+            "displaycal.worker.get_macos_display_custom_profile_path",
             return_value=path,
         ),
         mock.patch(
-            "DisplayCAL.worker.set_macos_display_profile", return_value=True
+            "displaycal.worker.set_macos_display_profile", return_value=True
         ) as mock_set,
     ):
         reassigned = reassign_macos_display_profiles([0, 1])
@@ -273,12 +273,12 @@ def test_reassign_macos_display_profiles_skips_system_wide_profile(tmp_path):
     wide installs.
     """
     with (
-        mock.patch("DisplayCAL.worker.os.path.expanduser", return_value=str(tmp_path)),
+        mock.patch("displaycal.worker.os.path.expanduser", return_value=str(tmp_path)),
         mock.patch(
-            "DisplayCAL.worker.get_macos_display_custom_profile_path",
+            "displaycal.worker.get_macos_display_custom_profile_path",
             return_value="/Library/ColorSync/Profiles/display.icc",
         ),
-        mock.patch("DisplayCAL.worker.set_macos_display_profile") as mock_set,
+        mock.patch("displaycal.worker.set_macos_display_profile") as mock_set,
     ):
         assert reassign_macos_display_profiles([0]) == []
 
@@ -289,12 +289,12 @@ def test_reassign_macos_display_profiles_skips_display_without_profile(tmp_path)
     """A display without a custom profile, or a missing file, is skipped."""
     missing = str(tmp_path / "Library" / "ColorSync" / "Profiles" / "gone.icc")
     with (
-        mock.patch("DisplayCAL.worker.os.path.expanduser", return_value=str(tmp_path)),
+        mock.patch("displaycal.worker.os.path.expanduser", return_value=str(tmp_path)),
         mock.patch(
-            "DisplayCAL.worker.get_macos_display_custom_profile_path",
+            "displaycal.worker.get_macos_display_custom_profile_path",
             side_effect=[None, missing],
         ),
-        mock.patch("DisplayCAL.worker.set_macos_display_profile") as mock_set,
+        mock.patch("displaycal.worker.set_macos_display_profile") as mock_set,
     ):
         assert reassign_macos_display_profiles([0, 1]) == []
 
@@ -306,12 +306,12 @@ def test_reassign_macos_display_profiles_reports_set_failure(tmp_path):
     path = _user_profile_path(tmp_path)
     logged = []
     with (
-        mock.patch("DisplayCAL.worker.os.path.expanduser", return_value=str(tmp_path)),
+        mock.patch("displaycal.worker.os.path.expanduser", return_value=str(tmp_path)),
         mock.patch(
-            "DisplayCAL.worker.get_macos_display_custom_profile_path",
+            "displaycal.worker.get_macos_display_custom_profile_path",
             return_value=path,
         ),
-        mock.patch("DisplayCAL.worker.set_macos_display_profile", return_value=False),
+        mock.patch("displaycal.worker.set_macos_display_profile", return_value=False),
     ):
         assert reassign_macos_display_profiles([0], log=logged.append) == []
 
@@ -322,9 +322,9 @@ def test_reload_macos_calibration_prefers_colorsync():
     """Displays re-assigned via ColorSync don't get their VideoLUT written."""
     with (
         mock.patch(
-            "DisplayCAL.worker.reassign_macos_display_profiles", return_value=[0, 1]
+            "displaycal.worker.reassign_macos_display_profiles", return_value=[0, 1]
         ),
-        mock.patch("DisplayCAL.worker.reload_macos_videoluts") as mock_videoluts,
+        mock.patch("displaycal.worker.reload_macos_videoluts") as mock_videoluts,
     ):
         assert reload_macos_calibration([0, 1]) == [0, 1]
 
@@ -335,10 +335,10 @@ def test_reload_macos_calibration_falls_back_to_videolut():
     """Displays that couldn't be re-assigned get their VideoLUT written."""
     with (
         mock.patch(
-            "DisplayCAL.worker.reassign_macos_display_profiles", return_value=[1]
+            "displaycal.worker.reassign_macos_display_profiles", return_value=[1]
         ),
         mock.patch(
-            "DisplayCAL.worker.reload_macos_videoluts", return_value=[0, 2]
+            "displaycal.worker.reload_macos_videoluts", return_value=[0, 2]
         ) as mock_videoluts,
     ):
         assert reload_macos_calibration([0, 1, 2]) == [1, 0, 2]

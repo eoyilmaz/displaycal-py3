@@ -1,7 +1,7 @@
 import pytest
 
-from DisplayCAL.icc_profile import TextDescriptionType
-from DisplayCAL.util_str import (
+from displaycal.icc_profile import TextDescriptionType
+from displaycal.utils.strings import (
     asciize,
     ellipsis_,
     make_ascii_printable,
@@ -237,7 +237,7 @@ def test_make_filename_safe_8():
 
 
 def test_make_ascii_printable_1():
-    """Test DisplayCAL.util_str.make_ascii_printable() function."""
+    """Test displaycal.utils.strings.make_ascii_printable() function."""
     test_value = b"TYPR371U504L\n"
     result = make_ascii_printable(test_value, substitute=b"\x00")
     expected_result = b"TYPR371U504L\n"
@@ -245,7 +245,7 @@ def test_make_ascii_printable_1():
 
 
 def test_make_ascii_printable_2():
-    """Test DisplayCAL.util_str.make_ascii_printable() function."""
+    """Test displaycal.utils.strings.make_ascii_printable() function."""
     test_value = b"\xcf\xff\xaf\xf0\x99\x80TYPR371U504L\n"
     result = make_ascii_printable(test_value, substitute=b"\x00")
     expected_result = b"\x00\x00\x00\x00\x00\x00TYPR371U504L\n"
@@ -253,7 +253,7 @@ def test_make_ascii_printable_2():
 
 
 def test_make_ascii_printable_3():
-    """Test DisplayCAL.util_str.make_ascii_printable() function."""
+    """Test displaycal.utils.strings.make_ascii_printable() function."""
     test_value = b"\xcf\xff\xaf\xf0\x99\x80TYPR371U504L\n"
     result = make_ascii_printable(test_value, substitute="\x00")
     expected_result = b"\x00\x00\x00\x00\x00\x00TYPR371U504L\n"
@@ -261,7 +261,7 @@ def test_make_ascii_printable_3():
 
 
 def test_make_ascii_printable_4():
-    """Test DisplayCAL.util_str.make_ascii_printable() function."""
+    """Test displaycal.utils.strings.make_ascii_printable() function."""
     test_value = "\xcf\xff\xaf\xf0\x99\x80TYPR371U504L\n"
     result = make_ascii_printable(test_value, substitute=b"\x00")
     expected_result = "\x00\x00\x00\x00\x00\x00TYPR371U504L\n"
@@ -272,7 +272,7 @@ def test_make_ascii_printable_4():
     reason="TODO: This test is moved from the module, properly implement it."
 )
 def test_from_modules():
-    from DisplayCAL.util_str import subst
+    from displaycal.utils.strings import subst
 
     for k in subst:
         v = subst[k]

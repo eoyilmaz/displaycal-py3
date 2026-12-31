@@ -6,10 +6,10 @@ resolution, calibration-file parsing, the config-restore /
 CGATS-option-to-config dispatch behind ``load_cal_handler``, the
 related-files-for-deletion scan, and session-archive file selection. The
 per-option setter functions this module dispatches to already live in
-:mod:`DisplayCAL.main_settings` (Stage 0); this module supplies the
+:mod:`displaycal.workflow.main_settings` (Stage 0); this module supplies the
 orchestration ``load_cal_handler`` used to call them. None of it touches a GUI
 toolkit, so both the still-shipping wx path and the Qt header bar
-(:mod:`DisplayCAL.ui.main_window`) can share it.
+(:mod:`displaycal.ui.main_window`) can share it.
 
 Deliberately not reproduced here (documented, not silently dropped):
 
@@ -35,11 +35,10 @@ from typing import TYPE_CHECKING
 
 from send2trash import send2trash
 
-from DisplayCAL import localization as lang
-from DisplayCAL import main_settings
-from DisplayCAL.cgats import CGATS
-from DisplayCAL.colormath import XYZ2xyY
-from DisplayCAL.config import (
+from displaycal import localization as lang
+from displaycal.color.cgats import CGATS
+from displaycal.color.colormath import XYZ2xyY
+from displaycal.config import (
     DEFAULTS,
     EXE_EXT,
     PROFILE_EXT,
@@ -49,16 +48,17 @@ from DisplayCAL.config import (
     is_virtual_display,
     setcfg,
 )
-from DisplayCAL.debughelpers import Error
-from DisplayCAL.icc_profile import ICCProfile, ICCProfileInvalidError, Text
-from DisplayCAL.util_decimal import stripzeros
-from DisplayCAL.util_io import TarFileProper
-from DisplayCAL.util_list import index_fallback_ignorecase, natsort
-from DisplayCAL.util_os import safe_glob
-from DisplayCAL.util_str import safe_str, strtr
+from displaycal.icc_profile import ICCProfile, ICCProfileInvalidError, Text
+from displaycal.utils.debughelpers import Error
+from displaycal.utils.decimals import stripzeros
+from displaycal.utils.lists import index_fallback_ignorecase, natsort
+from displaycal.utils.os_util import safe_glob
+from displaycal.utils.streams import TarFileProper
+from displaycal.utils.strings import safe_str, strtr
+from displaycal.workflow import main_settings
 
 if TYPE_CHECKING:
-    from DisplayCAL.worker import Worker
+    from displaycal.worker import Worker
 
 #: Recognized calibration/profile file extensions (mirrors ``display_cal``'s
 #: module-level constants of the same name, duplicated here to avoid pulling
@@ -71,7 +71,7 @@ class CalibrationFileError(Exception):
     """A calibration/profile file failed to validate or parse.
 
     Args:
-        lang_key: A :mod:`DisplayCAL.localization` key describing the error.
+        lang_key: A :mod:`displaycal.localization` key describing the error.
         path: The file path involved, appended to the message if given.
     """
 

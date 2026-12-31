@@ -17,17 +17,17 @@ pytest.importorskip("qtpy")
 
 from qtpy.QtWidgets import QApplication  # noqa: E402
 
-from DisplayCAL import config  # noqa: E402
-from DisplayCAL import localization as lang  # noqa: E402
-from DisplayCAL.config import setcfg  # noqa: E402
-from DisplayCAL.ui.base_window import BaseWindow  # noqa: E402
-from DisplayCAL.ui.tools.curve_viewer import CurveViewerWindow  # noqa: E402
-from DisplayCAL.ui.tools.log_window import LogWindow  # noqa: E402
-from DisplayCAL.ui.tools.lut3d import LUT3DWindow  # noqa: E402
-from DisplayCAL.ui.tools.profile_info import ProfileInfoWindow  # noqa: E402
-from DisplayCAL.ui.tools.scripting_client import ScriptingClientWindow  # noqa: E402
-from DisplayCAL.ui.tools.synth_profile import SynthICCWindow  # noqa: E402
-from DisplayCAL.ui.tools.testchart_editor import TestchartEditorWindow  # noqa: E402
+from displaycal import config  # noqa: E402
+from displaycal import localization as lang  # noqa: E402
+from displaycal.config import setcfg  # noqa: E402
+from displaycal.ui.base_window import BaseWindow  # noqa: E402
+from displaycal.ui.tools.curve_viewer import CurveViewerWindow  # noqa: E402
+from displaycal.ui.tools.log_window import LogWindow  # noqa: E402
+from displaycal.ui.tools.lut3d import LUT3DWindow  # noqa: E402
+from displaycal.ui.tools.profile_info import ProfileInfoWindow  # noqa: E402
+from displaycal.ui.tools.scripting_client import ScriptingClientWindow  # noqa: E402
+from displaycal.ui.tools.synth_profile import SynthICCWindow  # noqa: E402
+from displaycal.ui.tools.testchart_editor import TestchartEditorWindow  # noqa: E402
 
 #: Window class, config module, position prefix, width and height option
 WINDOWS = [

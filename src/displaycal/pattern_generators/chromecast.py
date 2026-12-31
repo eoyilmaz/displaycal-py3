@@ -13,7 +13,7 @@ from typing import TextIO
 from pychromecast import get_chromecasts
 from pychromecast.controllers import BaseController
 
-from DisplayCAL import localization as lang
+from displaycal import localization as lang
 
 
 class ChromeCastPatternGeneratorController(BaseController):
@@ -160,7 +160,7 @@ class ChromeCastPatternGenerator:
 
 
 if __name__ == "__main__":
-    from DisplayCAL import config
+    from displaycal import config
 
     config.initcfg()
     lang.init()

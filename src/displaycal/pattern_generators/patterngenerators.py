@@ -35,10 +35,10 @@ from threading import Lock, RLock
 from time import monotonic, sleep
 from typing import TYPE_CHECKING, Any, TextIO
 
-from DisplayCAL import localization as lang
-from DisplayCAL import webwin
-from DisplayCAL.network import get_network_addr
-from DisplayCAL.util_http import encode_multipart_formdata
+from displaycal import localization as lang
+from displaycal.pattern_generators import webwin
+from displaycal.utils.http_util import encode_multipart_formdata
+from displaycal.utils.network import get_network_addr
 
 if TYPE_CHECKING:
     from http.client import HTTPResponse

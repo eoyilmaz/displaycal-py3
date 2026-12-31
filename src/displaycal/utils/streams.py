@@ -18,7 +18,7 @@ from io import StringIO
 from time import time
 from typing import TYPE_CHECKING, Any, BinaryIO, TextIO
 
-from DisplayCAL.util_str import universal_newlines
+from displaycal.utils.strings import universal_newlines
 
 if TYPE_CHECKING:
     from collections.abc import Iterator

@@ -5,14 +5,14 @@ import tempfile
 sys.path.insert(
     1,
     os.path.join(
-        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "DisplayCAL"
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"
     ),
 )
 
 
 from winmanifest import ManifestFromXMLFile
 
-from DisplayCAL.meta import DESCRIPTION, NAME, VERSION_TUPLE
+from displaycal.meta import DESCRIPTION, NAME, VERSION_TUPLE
 
 
 def getmanifest(manifest_template_path):

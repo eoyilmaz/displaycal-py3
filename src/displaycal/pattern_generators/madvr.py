@@ -32,20 +32,21 @@ if sys.platform == "win32":
 if sys.platform == "win32":
     import win32api
 
-from DisplayCAL import colormath, worker_base
-from DisplayCAL import cubeiterator as ci
-from DisplayCAL import localization as lang
-from DisplayCAL.config import CaseSensitiveConfigParser
-from DisplayCAL.icc_profile import (
+from displaycal import localization as lang
+from displaycal import worker_base
+from displaycal.color import colormath
+from displaycal.color import cubeiterator as ci
+from displaycal.color.imfile import tiff_get_header
+from displaycal.config import CaseSensitiveConfigParser
+from displaycal.icc_profile import (
     ICCProfile,
     ICCProfileTag,
     LUT16Type,
     TextDescriptionType,
     TextType,
 )
-from DisplayCAL.imfile import tiff_get_header
-from DisplayCAL.meta import VERSION_STRING
-from DisplayCAL.network import get_network_addr
+from displaycal.meta import VERSION_STRING
+from displaycal.utils.network import get_network_addr
 
 CALLBACK = ctypes.CFUNCTYPE(
     None,
@@ -2632,7 +2633,7 @@ class MadTPGNetSender:
 
 
 if __name__ == "__main__":
-    from DisplayCAL import config
+    from displaycal import config
 
     config.initcfg()
     lang.init()

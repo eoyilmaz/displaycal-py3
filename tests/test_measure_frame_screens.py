@@ -6,7 +6,7 @@ import pytest
 
 pytest.importorskip("qtpy")
 
-from DisplayCAL.ui.measure_frame import (  # noqa: E402
+from displaycal.ui.measure_frame import (  # noqa: E402
     argyll_display_for_screen,
     screen_for_argyll_display,
 )

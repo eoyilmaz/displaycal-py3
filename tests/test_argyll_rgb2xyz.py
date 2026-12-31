@@ -1,6 +1,6 @@
 import pytest
 
-from DisplayCAL.argyll_rgb2xyz import rgb2xyz, xyz2rgb
+from displaycal.argyll.rgb2xyz import rgb2xyz, xyz2rgb
 
 
 @pytest.mark.parametrize("colorspace", ("RGB", "XYZ"))

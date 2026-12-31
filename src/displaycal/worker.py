@@ -71,19 +71,9 @@ if sys.platform == "win32":
     from win32com.shell import shell as win32com_shell
 
 # custom
-from DisplayCAL import audio, colormath, config, defaultpaths, imfile, madvr
-from DisplayCAL import localization as lang
-from DisplayCAL.argyll import (
-    check_argyll_bin,
-    check_set_argyll_bin,
-    get_argyll_instrument_config,
-    get_argyll_util,
-    get_argyll_utilname,
-    get_argyll_version_string,
-    make_argyll_compatible_path,
-    parse_argyll_version_string,
-)
-from DisplayCAL.argyll_cgats import (
+from displaycal import config, defaultpaths
+from displaycal import localization as lang
+from displaycal.argyll.cgats import (
     add_dispcal_options_to_cal,
     add_options_to_ti3,
     cal_to_fake_profile,
@@ -96,18 +86,29 @@ from DisplayCAL.argyll_cgats import (
     verify_cgats,
     verify_ti1_rgb_xyz,
 )
-from DisplayCAL.argyll_instruments import (
+from displaycal.argyll.instruments import (
     get_canonical_instrument_name,
 )
-from DisplayCAL.argyll_instruments import (
+from displaycal.argyll.instruments import (
     instruments as all_instruments,
 )
-from DisplayCAL.argyll_names import (
+from displaycal.argyll.names import (
     INTENTS,
     OBSERVERS,
     VIEWCONDS,
 )
-from DisplayCAL.cgats import (
+from displaycal.argyll.tools import (
+    check_argyll_bin,
+    check_set_argyll_bin,
+    get_argyll_instrument_config,
+    get_argyll_util,
+    get_argyll_utilname,
+    get_argyll_version_string,
+    make_argyll_compatible_path,
+    parse_argyll_version_string,
+)
+from displaycal.color import colormath, imfile
+from displaycal.color.cgats import (
     CGATS,
     CGATSError,
     CGATSInvalidError,
@@ -122,8 +123,8 @@ from DisplayCAL.cgats import (
     sort_by_rgb_sum,
     stable_sort_by_l,
 )
-from DisplayCAL.colormath import VidRGB_to_eeColor, eeColor_to_VidRGB
-from DisplayCAL.config import (
+from displaycal.color.colormath import VidRGB_to_eeColor, eeColor_to_VidRGB
+from displaycal.config import (
     APPBASENAME,
     AUTOSTART,
     AUTOSTART_HOME,
@@ -147,20 +148,7 @@ from DisplayCAL.config import (
     split_display_name,
     writecfg,
 )
-from DisplayCAL.debughelpers import (
-    DownloadError,
-    Error,
-    Info,
-    UnloggedError,
-    UnloggedInfo,
-    UnloggedWarning,
-    UntracedError,
-    Warn,
-    handle_error,
-    show_error_dialog,
-)
-from DisplayCAL.edid import WMIError, get_display_name_from_system_profiler, get_edid
-from DisplayCAL.icc_profile import (
+from displaycal.icc_profile import (
     GAMUT_VOLUME_SRGB,
     ChromaticAdaptionTag,
     ChromaticityType,
@@ -187,13 +175,10 @@ from DisplayCAL.icc_profile import (
     s15Fixed16Number_tohex,
     set_display_profile,
 )
-from DisplayCAL.log import LOG, DummyLogger, LogFile, get_file_logger
-from DisplayCAL.measure_frame_dimensions import get_argyll_measureframe_dimensions
-from DisplayCAL.meta import DOMAIN, VERSION_STRING
-from DisplayCAL.meta import NAME as APPNAME
-from DisplayCAL.multiprocess import cpu_count, pool_slice
-from DisplayCAL.network import LoggingHTTPRedirectHandler, NoHTTPRedirectHandler
-from DisplayCAL.options import (
+from displaycal.log import LOG, DummyLogger, LogFile, get_file_logger
+from displaycal.meta import DOMAIN, VERSION_STRING
+from displaycal.meta import NAME as APPNAME
+from displaycal.options import (
     ALWAYS_FAIL_DOWNLOAD,
     DEBUG,
     EECOLOR65,
@@ -203,18 +188,40 @@ from DisplayCAL.options import (
     TEST_REQUIRE_SENSOR_CAL,
     VERBOSE,
 )
-from DisplayCAL.patterngenerators import (
+from displaycal.pattern_generators import madvr
+from displaycal.pattern_generators.patterngenerators import (
     PrismaPatternGeneratorClient,
     ResolveCMPatternGeneratorServer,
     ResolveLSPatternGeneratorServer,
     WebWinHTTPPatternGeneratorServer,
 )
-from DisplayCAL.pipe_process import EOF, TIMEOUT, PipeProcess
-from DisplayCAL.rect import Rect
-from DisplayCAL.util_decimal import stripzeros
-from DisplayCAL.util_dict import dict_sort
-from DisplayCAL.util_http import encode_multipart_formdata
-from DisplayCAL.util_io import (
+from displaycal.system.edid import (
+    WMIError,
+    get_display_name_from_system_profiler,
+    get_edid,
+)
+from displaycal.utils import audio
+from displaycal.utils.debughelpers import (
+    DownloadError,
+    Error,
+    Info,
+    UnloggedError,
+    UnloggedInfo,
+    UnloggedWarning,
+    UntracedError,
+    Warn,
+    handle_error,
+    show_error_dialog,
+)
+from displaycal.utils.decimals import stripzeros
+from displaycal.utils.dicts import dict_sort
+from displaycal.utils.http_util import encode_multipart_formdata
+from displaycal.utils.lists import intlist, natsort
+from displaycal.utils.multiprocess import cpu_count, pool_slice
+from displaycal.utils.network import LoggingHTTPRedirectHandler, NoHTTPRedirectHandler
+from displaycal.utils.pipe_process import EOF, TIMEOUT, PipeProcess
+from displaycal.utils.rect import Rect
+from displaycal.utils.streams import (
     EncodedWriter,
     Files,
     GzipFileProper,
@@ -222,11 +229,13 @@ from DisplayCAL.util_io import (
     LineCache,
     TarFileProper,
 )
-from DisplayCAL.util_io import StringIOu as StringIO
-from DisplayCAL.util_list import intlist, natsort
+from displaycal.utils.streams import StringIOu as StringIO
+from displaycal.workflow.measure_frame_dimensions import (
+    get_argyll_measureframe_dimensions,
+)
 
 if sys.platform == "darwin":
-    from DisplayCAL.util_mac import (
+    from displaycal.system.macos.util import (
         get_model_id,
         mac_app_activate,
         mac_terminal_do_script,
@@ -234,8 +243,8 @@ if sys.platform == "darwin":
         osascript,
     )
 elif sys.platform == "win32":
-    from DisplayCAL import util_win
-    from DisplayCAL.util_win import run_as_admin, shell_exec, win_ver
+    from displaycal.system.windows import util as util_win
+    from displaycal.system.windows.util import run_as_admin, shell_exec, win_ver
 
     try:
         import wmi
@@ -244,10 +253,10 @@ elif sys.platform == "win32":
         wmi = None
 else:
     # Linux
-    from DisplayCAL.defaultpaths import XDG_DATA_HOME
+    from displaycal.defaultpaths import XDG_DATA_HOME
 
     try:
-        from DisplayCAL.util_dbus import (
+        from displaycal.system.linux.dbus_util import (
             BUSTYPE_SESSION,
             DBusException,
             DBusObject,
@@ -257,8 +266,8 @@ else:
     except ImportError:
         dbus_session = None
         dbus_system = None
-from DisplayCAL import colord
-from DisplayCAL.util_os import (
+from displaycal.system.linux import colord
+from displaycal.utils.os_util import (
     dlopen,
     getenvu,
     is_superuser,
@@ -270,12 +279,12 @@ from DisplayCAL.util_os import (
 )
 
 if sys.platform not in ("darwin", "win32"):
-    from DisplayCAL.util_os import getgroups
+    from displaycal.utils.os_util import getgroups
 if sys.platform == "win32" and sys.getwindowsversion() >= (6,):
-    from DisplayCAL.util_os import win64_disable_file_system_redirection
+    from displaycal.utils.os_util import win64_disable_file_system_redirection
 
-from DisplayCAL.util_qt import running_qt_application
-from DisplayCAL.util_str import (
+from displaycal.utils.qt import running_qt_application
+from displaycal.utils.strings import (
     make_filename_safe,
     safe_asciize,
     safe_basestring,
@@ -283,7 +292,7 @@ from DisplayCAL.util_str import (
     strtr,
     universal_newlines,
 )
-from DisplayCAL.worker_base import (
+from displaycal.worker_base import (
     WorkerBase,
     Xicclu,
     XiccluMP,
@@ -295,7 +304,7 @@ from DisplayCAL.worker_base import (
 real_display_size_mm = None
 if sys.platform not in ("darwin", "win32"):
     try:
-        from DisplayCAL import real_display_size_mm
+        from displaycal.system import real_display_size_mm
     except ImportError as exception:
         warnings.warn(str(exception), ImportWarning, stacklevel=2)
 
@@ -1379,11 +1388,11 @@ def get_python_and_pythonpath():
             # py2exe: Needs appropriate 'zipfile' option in setup script and
             # 'bundle_files' 3
             pythonpath.append(os.path.join(dirname, "library.zip"))
-            pythonpath.append(os.path.join(dirname, "library.zip", APPNAME))
+            pythonpath.append(os.path.join(dirname, "library.zip", "displaycal"))
             if os.path.isdir(os.path.join(dirname, "lib")):
                 dirname = os.path.join(dirname, "lib")
                 pythonpath.append(os.path.join(dirname, "library.zip"))
-                pythonpath.append(os.path.join(dirname, "library.zip", APPNAME))
+                pythonpath.append(os.path.join(dirname, "library.zip", "displaycal"))
         python = os.path.join(dirname, "python.exe")
     # Linux / Mac OS X
     elif ISAPP:
@@ -1884,7 +1893,7 @@ class Sudo:
             args (list): The command and its arguments to authenticate for.
             prompt (Callable[[str], str | None] | None): Called with the prompt
                 message, returns the entered password, or None if the user
-                cancelled (``DisplayCAL.ui.worker_runner.PasswordPromptAdapter``).
+                cancelled (``displaycal.ui.worker_runner.PasswordPromptAdapter``).
                 Without one, authentication fails.
 
         """
@@ -2281,7 +2290,7 @@ def vcgt_values_to_videolut(vcgt_values, nent):
     Args:
         vcgt_values (list[list[float, float]]): A single channel's vcgt
             points as returned by
-            :meth:`DisplayCAL.icc_profile.VideoCardGammaType.get_values`,
+            :meth:`displaycal.icc_profile.VideoCardGammaType.get_values`,
             i.e. ``[input_0_255, output_0_65535]`` pairs.
         nent (int): Target VideoLUT entry count.
 
@@ -2307,7 +2316,7 @@ def get_macos_display_profile_data(display_index, max_displays=16):
     """Return the raw ICC profile bytes CoreGraphics currently has for a display.
 
     Uses ``CGDisplayCopyColorSpace()``/``CGColorSpaceCopyICCData()`` directly,
-    rather than DisplayCAL's usual :func:`DisplayCAL.icc_profile.get_display_profile`
+    rather than DisplayCAL's usual :func:`displaycal.icc_profile.get_display_profile`
     (which queries the "Image Events" AppleScript scripting interface - this
     has been confirmed to fail outright on current macOS, e.g. Tahoe, raising
     "Can't get display profile of display N (-1728)"), and rather than
@@ -2361,7 +2370,7 @@ def _get_macos_display_profile(display_index, log=None):
     """Return an ICCProfile for a display, preferring CoreGraphics over AppleScript.
 
     See :func:`get_macos_display_profile_data` for why. Falls back to
-    :func:`DisplayCAL.icc_profile.get_display_profile` if CoreGraphics
+    :func:`displaycal.icc_profile.get_display_profile` if CoreGraphics
     doesn't yield usable profile data.
 
     Returns:
@@ -2801,7 +2810,7 @@ class Worker(WorkerBase):
         self.auth_timestamp = 0
         # Asks the user for the sudo password, see Sudo.authenticate(). Set by
         # the windows that run commands as root
-        # (DisplayCAL.ui.worker_runner.PasswordPromptAdapter)
+        # (displaycal.ui.worker_runner.PasswordPromptAdapter)
         self.password_prompt = None
         self.sessionlogfiles = {}
         self.triggers = ["Password:"]
@@ -7604,7 +7613,7 @@ BEGIN_DATA
         working_dir = working_dir if working_dir else None
         try:
             # Argyll tools read keys from stdin instead of the terminal, see
-            # DisplayCAL.pipe_process
+            # displaycal.utils.pipe_process
             os.environ["ARGYLL_NOT_INTERACTIVE"] = "1"
             if DEBUG:
                 self.log("[D] argyll_version", self.argyll_version)
@@ -9623,7 +9632,7 @@ BEGIN_DATA
         machine model id (e.g. "MacBookPro18,1") for a built-in display's
         generic monitor name (e.g. "Color LCD"), which makes it suitable for
         matching against the online colorimeter correction database (see
-        :func:`DisplayCAL.colorimeter_correction.build_web_check_params`) -
+        :func:`displaycal.color.colorimeter_correction.build_web_check_params`) -
         that database is keyed by generic monitor/model names, not by the
         machine-specific model id.
 
@@ -11240,7 +11249,7 @@ BEGIN_DATA
             # If running in a thread, need to call pythoncom.CoInitialize
             pythoncom.CoInitialize()
 
-        from DisplayCAL import taskscheduler
+        from displaycal.system.windows import taskscheduler
 
         try:
             ts = taskscheduler.TaskScheduler()
@@ -11440,13 +11449,7 @@ BEGIN_DATA
             icon = f"{APPNAME.lower()}-apply-profiles"
             if os.path.exists(pyw):
                 # Running from source
-                icon = os.path.join(
-                    PYDIR,
-                    "theme",
-                    "icons",
-                    "256x256",
-                    f"{APPNAME.lower()}-apply-profiles.png",
-                )
+                icon = get_data_path(f"theme/icons/256x256/{icon}.png")
                 executable = pyw
             else:
                 # Regular install
@@ -14111,7 +14114,7 @@ BEGIN_DATA
                 port=getcfg("webserver.portnumber"), logfile=logfile
             )
         elif pgname.startswith("Chromecast "):
-            from DisplayCAL.chromecast_pattern_generator import (
+            from displaycal.pattern_generators.chromecast import (
                 ChromeCastPatternGenerator,
             )
 
@@ -15719,7 +15722,7 @@ BEGIN_DATA
     ):
         """Reset the per-run state a worker operation needs before it starts.
 
-        Called by the controllers in ``DisplayCAL.ui.worker_runner``.
+        Called by the controllers in ``displaycal.ui.worker_runner``.
         ``Worker.__init__`` does not set most of this - it's only ever been
         initialized here - so a caller that skips this method leaves
         attributes like

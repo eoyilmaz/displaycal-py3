@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 
-from DisplayCAL.util_str import strtr
+from displaycal.utils.strings import strtr
 
 instruments = {
     # instrument names from Argyll source spectro/insttypes.c

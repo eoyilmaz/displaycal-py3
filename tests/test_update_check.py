@@ -1,4 +1,4 @@
-"""Tests for the toolkit-neutral update-check helpers (DisplayCAL/update_check.py).
+"""Tests for the toolkit-neutral update-check helpers (displaycal/utils/update_check.py).
 
 Covers the pure pieces ported from ``display_cal.py``'s ``is_new_update`` /
 ``app_update_check`` / ``app_update_confirm`` chain. No display or
@@ -10,7 +10,7 @@ from unittest.mock import MagicMock
 import pytest
 import requests
 
-from DisplayCAL import update_check as uc
+from displaycal.utils import update_check as uc
 
 
 class TestFetchLatestReleaseData:

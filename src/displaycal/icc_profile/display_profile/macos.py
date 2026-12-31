@@ -7,11 +7,11 @@ import ctypes.util
 import platform
 from typing import TYPE_CHECKING
 
-from DisplayCAL.icc_profile.constants import FS_ENC
-from DisplayCAL.util_list import intlist
+from displaycal.icc_profile.constants import FS_ENC
+from displaycal.utils.lists import intlist
 
 if TYPE_CHECKING:
-    from DisplayCAL.icc_profile import ICCProfile
+    from displaycal.icc_profile import ICCProfile
 
 
 def colorsync_profile_path(display_no: int) -> None | str:
@@ -93,8 +93,8 @@ def get_display_profile_macos(
         None | str | ICCProfile: The display profile path as a string or
             an ICCProfile object, or None if no profile is found.
     """
-    from DisplayCAL import util_mac
-    from DisplayCAL.icc_profile import ICCProfile
+    from displaycal.icc_profile import ICCProfile
+    from displaycal.system.macos import util as util_mac
 
     filename = colorsync_profile_path(display_no)
     if filename:

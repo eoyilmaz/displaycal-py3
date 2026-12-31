@@ -21,15 +21,16 @@ from typing import (
 )
 from weakref import WeakValueDictionary
 
-from DisplayCAL import colormath, edid
-from DisplayCAL.defaultpaths import ICCPROFILES, ICCPROFILES_HOME
+from displaycal.color import colormath
+from displaycal.defaultpaths import ICCPROFILES, ICCPROFILES_HOME
+from displaycal.system import edid
 
 if TYPE_CHECKING:
     import threading
     from typing import BinaryIO, Self, TextIO
 
 
-from DisplayCAL.icc_profile.codecs import (
+from displaycal.icc_profile.codecs import (
     dateTimeNumber,
     dateTimeNumber_tohex,
     hexrepr,
@@ -37,7 +38,7 @@ from DisplayCAL.icc_profile.codecs import (
     uInt32Number,
     uInt32Number_tohex,
 )
-from DisplayCAL.icc_profile.constants import (
+from displaycal.icc_profile.constants import (
     CIIS,
     CMMS,
     DEBUG,
@@ -47,11 +48,11 @@ from DisplayCAL.icc_profile.constants import (
     TAGS,
     TECH,
 )
-from DisplayCAL.icc_profile.structures import (
+from displaycal.icc_profile.structures import (
     AODict,
     DictList,
 )
-from DisplayCAL.icc_profile.tags import (
+from displaycal.icc_profile.tags import (
     ChromaticAdaptionTag,
     ChromaticityType,
     ColorantTableType,
@@ -2340,7 +2341,7 @@ class ICCProfile:
         if not isinstance(self.tags.get("targ"), Text):
             return None
 
-        from DisplayCAL.cgats import CGATS
+        from displaycal.color.cgats import CGATS
 
         ti3 = CGATS(self.tags.targ)
         if 0 not in ti3:

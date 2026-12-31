@@ -1,11 +1,11 @@
 """Headless tests for the Qt gamut-mapping options window.
 
-Exercise ``DisplayCAL.ui.gamap_window.GamapWindow`` under the shared offscreen
+Exercise ``displaycal.ui.gamap_window.GamapWindow`` under the shared offscreen
 ``QApplication``: control construction, the B2A quality checkbox cascade, the
 CIECAM02 perceptual/saturation checkbox cascade, viewing-condition persistence
 (including the latent wx bug fixed while porting — see the module docstring),
 and the signals ``MainWindow`` connects to. No display, Argyll or instrument is
-needed. See ``DisplayCAL/ui/MAINFRAME_PORT_PLAN.md`` (Stage 3+, gamap window).
+needed. See ``displaycal/ui/MAINFRAME_PORT_PLAN.md`` (Stage 3+, gamap window).
 """
 
 import os
@@ -18,9 +18,9 @@ os.environ.setdefault("QT_API", "pyside6")
 
 pytest.importorskip("qtpy")
 
-from DisplayCAL import config  # noqa: E402
-from DisplayCAL import localization as lang  # noqa: E402
-from DisplayCAL.config import getcfg, setcfg  # noqa: E402
+from displaycal import config  # noqa: E402
+from displaycal import localization as lang  # noqa: E402
+from displaycal.config import getcfg, setcfg  # noqa: E402
 
 #: A bundled reference profile that ships inside the repo (not the Argyll
 #: install), so it's always present in CI. profileClass is "mntr" (display).
@@ -52,7 +52,7 @@ def window(qapp):
     ``config.CFG``; snapshot and restore it so these tests don't leak state
     into the rest of the suite.
     """
-    from DisplayCAL.ui.gamap_window import GamapWindow
+    from displaycal.ui.gamap_window import GamapWindow
 
     saved = dict(config.CFG["Default"])
     setcfg("argyll.version", "1.9.2")
@@ -216,7 +216,7 @@ class TestViewcondPersistence:
     def test_out_viewcond_nondisplay_selection_needs_confirmation(
         self, window, monkeypatch
     ):
-        from DisplayCAL.ui import gamap_window as gw
+        from displaycal.ui import gamap_window as gw
 
         setcfg("profile.type", "l")
         setcfg("gamap_out_viewcond", None)
@@ -240,7 +240,7 @@ class TestViewcondPersistence:
         # happen (and is toolkit-independent) is that confirming doesn't
         # revert the combo back to the previous selection the way cancelling
         # does.
-        from DisplayCAL.ui import gamap_window as gw
+        from displaycal.ui import gamap_window as gw
 
         setcfg("profile.type", "l")
         setcfg("gamap_out_viewcond", None)
@@ -268,7 +268,7 @@ class TestGamapProfileAutoPreselect:
         assert getcfg("gamap_src_viewcond") == "mt"
 
     def test_invalid_profile_path_shows_error_and_clears(self, window, monkeypatch):
-        from DisplayCAL.ui import gamap_window as gw
+        from displaycal.ui import gamap_window as gw
 
         errors = []
         monkeypatch.setattr(

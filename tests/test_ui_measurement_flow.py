@@ -1,7 +1,7 @@
-"""Tests for the toolkit-neutral ``DisplayCAL.ui.measurement_flow`` engine.
+"""Tests for the toolkit-neutral ``displaycal.ui.measurement_flow`` engine.
 
 These cover the measurement-flow logic extracted from ``display_cal.MainFrame``
-(see ``DisplayCAL/ui/MAINFRAME_PORT_PLAN.md``, Stage 2): the presentation-mode
+(see ``displaycal/ui/MAINFRAME_PORT_PLAN.md``, Stage 2): the presentation-mode
 decision, the pattern-generator classification, the measure-frame subprocess
 command / result contract, the observer item derivation and the pending-function
 state machine. None of it needs a GUI toolkit or a display.
@@ -13,9 +13,9 @@ import sys
 
 import pytest
 
-from DisplayCAL import config
-from DisplayCAL.config import getcfg, setcfg
-from DisplayCAL.ui import measurement_flow as mf
+from displaycal import config
+from displaycal.config import getcfg, setcfg
+from displaycal.ui import measurement_flow as mf
 
 
 @pytest.fixture(autouse=True)
@@ -128,7 +128,7 @@ def test_build_measureframe_command_targets_qt_frame():
     assert args[0] == "/usr/bin/python3"
     assert args[1] == "-c"
     script = args[2]
-    assert "DisplayCAL.ui import measure_frame" in script
+    assert "displaycal.ui import measure_frame" in script
     assert "measure_frame.main()" in script
     assert "/pkg/parent" in script
 

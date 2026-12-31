@@ -1,4 +1,4 @@
-# DisplayCAL Qt UI (`DisplayCAL.ui`)
+# DisplayCAL Qt UI (`displaycal.ui`)
 
 This package is the user interface of DisplayCAL, built with Qt. The classic
 wxPython one was removed in 4.0.0 (#1121), the wx names below refer to it.
@@ -7,7 +7,7 @@ wxPython one was removed in 4.0.0 (#1121), the wx names below refer to it.
 
 - We use **qtpy** as the abstraction layer; **PySide6** is the default and only
   shipped/tested binding.
-- `DisplayCAL/ui/__init__.py` pins `QT_API=pyside6` *before* qtpy is imported.
+- `displaycal/ui/__init__.py` pins `QT_API=pyside6` *before* qtpy is imported.
 - Always import Qt symbols from `qtpy.*`, **never** from `PySide6.*` directly.
 
 ## Layout
@@ -69,12 +69,12 @@ module:
    result signal (see `_ConversionThread`), rather than the heavyweight
    `worker.Worker` + custom progress dialog. Reach for `worker.Worker` only when
    you genuinely need its Argyll subprocess/progress machinery.
-4. **Load assets** via `DisplayCAL.ui.assets`, not the wx `config.get_icon*`
+4. **Load assets** via `displaycal.ui.assets`, not the wx `config.get_icon*`
    helpers.
 5. **Keep the console / `--no-gui` path** delegating to the existing wx module's
    non-GUI code where one exists, so nothing regresses.
 6. **Verify headless**: `QT_QPA_PLATFORM=offscreen python -m
-   DisplayCAL.ui.tools.<name>` plus a scripted construct-and-exercise check.
+   displaycal.ui.tools.<name>` plus a scripted construct-and-exercise check.
 
 ## Ported tools
 

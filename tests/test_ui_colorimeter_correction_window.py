@@ -1,10 +1,10 @@
 """Headless tests for the Qt colorimeter-correction create window.
 
-Exercise ``DisplayCAL.ui.colorimeter_correction_window.CreateCorrectionWindow``
+Exercise ``displaycal.ui.colorimeter_correction_window.CreateCorrectionWindow``
 under the shared offscreen ``QApplication``: instrument/type wiring, the
 create-button enablement, the deferred measure signals, the CCXX-patch
 trimming, and (when a real Argyll install is available) the full
-``ccxxmake`` pipeline end to end. See ``DisplayCAL/ui/MAINFRAME_PORT_PLAN.md``
+``ccxxmake`` pipeline end to end. See ``displaycal/ui/MAINFRAME_PORT_PLAN.md``
 (Stage 5+, colorimeter-correction create window).
 """
 
@@ -18,12 +18,12 @@ os.environ.setdefault("QT_API", "pyside6")
 
 pytest.importorskip("qtpy")
 
-from DisplayCAL import config  # noqa: E402
-from DisplayCAL import localization as lang  # noqa: E402
-from DisplayCAL.argyll import get_argyll_util  # noqa: E402
-from DisplayCAL.cgats import CGATSError  # noqa: E402
-from DisplayCAL.ui import colorimeter_correction_window as ccxx_window  # noqa: E402
-from DisplayCAL.worker import Worker  # noqa: E402
+from displaycal import config  # noqa: E402
+from displaycal import localization as lang  # noqa: E402
+from displaycal.argyll.tools import get_argyll_util  # noqa: E402
+from displaycal.color.cgats import CGATSError  # noqa: E402
+from displaycal.ui import colorimeter_correction_window as ccxx_window  # noqa: E402
+from displaycal.worker import Worker  # noqa: E402
 
 REFERENCE_TI3 = """CTI3
 
@@ -144,7 +144,7 @@ def stub_worker(monkeypatch):
 @pytest.fixture
 def window(qapp, stub_worker):
     """Create a fresh CreateCorrectionWindow with config isolated per test."""
-    from DisplayCAL.ui.colorimeter_correction_window import CreateCorrectionWindow
+    from displaycal.ui.colorimeter_correction_window import CreateCorrectionWindow
 
     saved = dict(config.CFG["Default"])
     win = CreateCorrectionWindow()
@@ -283,7 +283,7 @@ class TestTi3Loading:
 
 class TestPreviewDialog:
     def test_builds_table_from_rows(self, qapp):
-        from DisplayCAL.ui.colorimeter_correction_window import _PreviewDialog
+        from displaycal.ui.colorimeter_correction_window import _PreviewDialog
 
         rows = [
             {

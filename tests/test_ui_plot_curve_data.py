@@ -10,9 +10,9 @@ import os
 
 import pytest
 
-from DisplayCAL import config
-from DisplayCAL.icc_profile import ICCProfile
-from DisplayCAL.ui.plot.curve_data import (
+from displaycal import config
+from displaycal.icc_profile import ICCProfile
+from displaycal.ui.plot.curve_data import (
     apply_bpc,
     available_shaper_modes,
     extract_shaper_curve,
@@ -20,7 +20,7 @@ from DisplayCAL.ui.plot.curve_data import (
     reload_display_vcgt,
     shaper_mode_lang_key,
 )
-from DisplayCAL.worker import Worker
+from displaycal.worker import Worker
 
 _ICC_DIR = os.path.join(os.path.dirname(__file__), "data", "icc")
 
@@ -192,7 +192,7 @@ def test_reload_display_vcgt_returns_display_profile(clut_profile, monkeypatch):
     worker = Worker()
     monkeypatch.setattr(worker, "prepare_dispwin", lambda cal: (["dispwin"], ["-d1"]))
     monkeypatch.setattr(worker, "exec_cmd", lambda *a, **k: True)
-    # get_display_profile is imported lazily from DisplayCAL.config inside the
+    # get_display_profile is imported lazily from displaycal.config inside the
     # function, so patch it at the source.
     monkeypatch.setattr(config, "get_display_profile", lambda: clut_profile)
 

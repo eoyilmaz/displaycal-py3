@@ -8,21 +8,21 @@ installed locally, or downloaded from the web) or from a user-selected
 installer file/archive.
 
 Elevated (system-wide) installs authenticate via
-:meth:`DisplayCAL.worker.Worker.authenticate`, serviced by the same
-:class:`~DisplayCAL.ui.worker_runner.PasswordPromptAdapter` /
-``worker.password_prompt`` seam as :mod:`DisplayCAL.ui.profile_install_window`
-and :mod:`DisplayCAL.ui.colorimeter_correction_io`. Unlike wx -- which
+:meth:`displaycal.worker.Worker.authenticate`, serviced by the same
+:class:`~displaycal.ui.worker_runner.PasswordPromptAdapter` /
+``worker.password_prompt`` seam as :mod:`displaycal.ui.profile_install_window`
+and :mod:`displaycal.ui.colorimeter_correction_io`. Unlike wx -- which
 authenticates synchronously on the GUI thread *before* dispatching to a
 worker thread, because wx's own ``exec_cmd`` refuses to show its password
 dialog off the main thread -- this port just lets ``Worker.exec_cmd``'s
 elevated branch authenticate directly on the background :class:`CallThread`,
 since the Qt adapter is itself thread-safe (matching the simpler pattern
-already used by :class:`DisplayCAL.ui.profile_install_window.InstallProfileWindow`).
+already used by :class:`displaycal.ui.profile_install_window.InstallProfileWindow`).
 
 The "run the correction-import check again after enabling" recursion wx does
 via ``enable_spyder2_handler``'s ``check_instrument_setup`` bool lives in the
 caller (``MainWindow._run_instrument_setup_and_donation_check``), driven by
-:data:`DisplayCAL.instrument_setup.InstrumentSetupNeeds.recheck_after_spyder2`,
+:data:`displaycal.workflow.instrument_setup.InstrumentSetupNeeds.recheck_after_spyder2`,
 not here.
 """
 
@@ -45,17 +45,17 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
-from DisplayCAL import localization as lang
-from DisplayCAL.argyll import check_set_argyll_bin, get_argyll_util
-from DisplayCAL.config import getcfg
-from DisplayCAL.meta import DOMAIN
-from DisplayCAL.ui import file_dialog, message_box
-from DisplayCAL.ui.call_thread import CallThread
-from DisplayCAL.ui.worker_runner import PasswordPromptAdapter
-from DisplayCAL.util_os import getenvu, safe_glob
+from displaycal import localization as lang
+from displaycal.argyll.tools import check_set_argyll_bin, get_argyll_util
+from displaycal.config import getcfg
+from displaycal.meta import DOMAIN
+from displaycal.ui import file_dialog, message_box
+from displaycal.ui.call_thread import CallThread
+from displaycal.ui.worker_runner import PasswordPromptAdapter
+from displaycal.utils.os_util import getenvu, safe_glob
 
 if TYPE_CHECKING:
-    from DisplayCAL.worker import Worker
+    from displaycal.worker import Worker
 
 
 def _enable_spyder2(worker: Worker, path: str | None, asroot: bool) -> bool | Exception:

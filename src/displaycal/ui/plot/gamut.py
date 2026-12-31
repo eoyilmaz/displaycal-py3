@@ -23,8 +23,8 @@ import numpy as np
 import pyqtgraph as pg
 from qtpy.QtGui import QColor, QFont
 
-from DisplayCAL import colormath
-from DisplayCAL.ui.plot.colorspaces import COLORSPACES, outline_curves
+from displaycal.color import colormath
+from displaycal.ui.plot.colorspaces import COLORSPACES, outline_curves
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -41,7 +41,7 @@ _FONTSIZE_SMALL = 10 if sys.platform == "darwin" else 8
 #: ``GamutCanvas``). Unlike the rest of the Qt UI, wx's LUT/gamut charts keep
 #: this same look in both light and dark OS themes rather than following the
 #: system palette, so this canvas does not use
-#: :func:`DisplayCAL.ui.theme.plot_colors` like the other plot widgets do.
+#: :func:`displaycal.ui.theme.plot_colors` like the other plot widgets do.
 _BGCOLOUR = QColor("#333333")
 _FGCOLOUR = QColor("#999999")
 

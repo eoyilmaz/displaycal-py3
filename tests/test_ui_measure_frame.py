@@ -1,9 +1,9 @@
-"""Tests for the toolkit-neutral geometry maths in ``DisplayCAL.ui.measure_frame``.
+"""Tests for the toolkit-neutral geometry maths in ``displaycal.ui.measure_frame``.
 
 These cover the relative<->pixel conversions extracted from the wx
 ``MeasureFrame`` (``place_n_zoom`` / ``get_dimensions`` / ``get_default_size``).
 They need no display or ``QApplication`` — the functions are pure and take the
-display geometry as plain tuples (see ``DisplayCAL/ui/MAINFRAME_PORT_PLAN.md``,
+display geometry as plain tuples (see ``displaycal/ui/MAINFRAME_PORT_PLAN.md``,
 Stage 1).
 """
 
@@ -16,7 +16,7 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QT_API", "pyside6")
 
-from DisplayCAL.ui.measure_frame import (  # noqa: E402
+from displaycal.ui.measure_frame import (  # noqa: E402
     MeasureFrame,
     compute_dimensions,
     compute_frame_geometry,
@@ -116,9 +116,9 @@ def test_compute_dimensions_detects_fullscreen():
 
 pytest.importorskip("qtpy")
 
-from DisplayCAL import config as _config  # noqa: E402
-from DisplayCAL import localization as lang  # noqa: E402
-from DisplayCAL.config import getcfg, setcfg  # noqa: E402
+from displaycal import config as _config  # noqa: E402
+from displaycal import localization as lang  # noqa: E402
+from displaycal.config import getcfg, setcfg  # noqa: E402
 
 
 @pytest.fixture(scope="session")
@@ -265,7 +265,7 @@ def test_main_writes_config_on_exit(monkeypatch):
     """
     from unittest.mock import MagicMock
 
-    from DisplayCAL.ui import measure_frame as mf
+    from displaycal.ui import measure_frame as mf
 
     writecfg = MagicMock()
     monkeypatch.setattr(mf.config, "initcfg", MagicMock())
@@ -280,7 +280,7 @@ def test_main_writes_config_on_exit(monkeypatch):
 
 def test_default_size_uses_display_physical_size(qapp, monkeypatch):
     """The 100 mm default comes from the display's own physical size."""
-    from DisplayCAL.ui import measure_frame
+    from displaycal.ui import measure_frame
 
     monkeypatch.setattr(
         measure_frame,
@@ -308,7 +308,7 @@ def test_default_measureframe_size_for_display(qapp, monkeypatch):
     """
     from qtpy.QtWidgets import QApplication
 
-    from DisplayCAL.ui import measure_frame
+    from displaycal.ui import measure_frame
 
     screen = QApplication.primaryScreen()
     geo = screen.geometry()
@@ -333,7 +333,7 @@ def test_default_measureframe_size_for_display(qapp, monkeypatch):
 
 def test_default_measureframe_size_for_screen_falls_back(monkeypatch):
     """Without a screen or a physical size the built-in default is used."""
-    from DisplayCAL.ui import measure_frame
+    from displaycal.ui import measure_frame
 
     monkeypatch.setitem(measure_frame.DEFAULTS, "size.measureframe", 300)
     assert measure_frame.default_measureframe_size_for_screen(None) == 300.0
@@ -350,7 +350,7 @@ def test_current_screen_from_the_window_handle_on_native_wayland(qapp, monkeypat
     """Wayland ignores the position Qt asks for, the screen under it is a guess."""
     from qtpy.QtWidgets import QApplication
 
-    from DisplayCAL.ui import measure_frame
+    from displaycal.ui import measure_frame
 
     monkeypatch.setattr(measure_frame.config, "is_ui_native_wayland", lambda: True)
 

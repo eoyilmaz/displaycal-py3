@@ -1,4 +1,4 @@
-from DisplayCAL.util_dict import dict_slice, dict_sort
+from displaycal.utils.dicts import dict_slice, dict_sort
 
 
 def test_dict_slice_1():

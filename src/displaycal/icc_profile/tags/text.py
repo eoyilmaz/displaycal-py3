@@ -6,16 +6,16 @@ Includes `TextDescriptionType`, `TextType`, `MultiLocalizedUnicodeType`,
 
 from __future__ import annotations
 
-from DisplayCAL.icc_profile.codecs import (
+from displaycal.icc_profile.codecs import (
     uInt8Number_tohex,
     uInt16Number,
     uInt16Number_tohex,
     uInt32Number,
     uInt32Number_tohex,
 )
-from DisplayCAL.icc_profile.constants import DEBUG, ENCODINGS
-from DisplayCAL.icc_profile.structures import ADict, AODict
-from DisplayCAL.icc_profile.tags.base import ICCProfileTag, Text
+from displaycal.icc_profile.constants import DEBUG, ENCODINGS
+from displaycal.icc_profile.structures import ADict, AODict
+from displaycal.icc_profile.tags.base import ICCProfileTag, Text
 
 
 class MakeAndModelType(ICCProfileTag, ADict):

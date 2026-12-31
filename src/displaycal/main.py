@@ -16,7 +16,7 @@ from time import sleep
 from typing import TYPE_CHECKING, Any
 
 # Python version check
-from DisplayCAL.meta import PY_MAXVERSION, PY_MINVERSION
+from displaycal.meta import PY_MAXVERSION, PY_MINVERSION
 
 PYVER = sys.version_info[:2]
 if PYVER < PY_MINVERSION or PYVER > PY_MAXVERSION:
@@ -31,8 +31,8 @@ if PYVER < PY_MINVERSION or PYVER > PY_MAXVERSION:
 if sys.platform not in ("win32", "darwin"):
     import distro
 
-from DisplayCAL import localization as lang
-from DisplayCAL.config import (
+from displaycal import localization as lang
+from displaycal.config import (
     APPBASENAME,
     CONFIG_HOME,
     DATA_HOME,
@@ -49,18 +49,18 @@ from DisplayCAL.config import (
     initcfg,
     use_xwayland_for_ui,
 )
-from DisplayCAL.debughelpers import ResourceError, handle_error
-from DisplayCAL.log import LOG
-from DisplayCAL.meta import (
+from displaycal.utils.debughelpers import ResourceError, handle_error
+from displaycal.log import LOG
+from displaycal.meta import (
     NAME as APPNAME,
 )
-from DisplayCAL.meta import VERSION_STRING
-from DisplayCAL.multiprocess import mp
-from DisplayCAL.options import VERBOSE
-from DisplayCAL.util_os import FileLock, LockingError, UnlockingError
+from displaycal.meta import VERSION_STRING
+from displaycal.utils.multiprocess import mp
+from displaycal.options import VERBOSE
+from displaycal.utils.os_util import FileLock, LockingError, UnlockingError
 
 if sys.platform == "win32":
-    from DisplayCAL.util_win import win_ver
+    from displaycal.system.windows.util import win_ver
 elif sys.platform == "darwin":
     from platform import mac_ver
 
@@ -207,7 +207,7 @@ def _get_qt_import_error_message(error: ImportError) -> str:
     """Return the message to show when the Qt bindings can't be imported.
 
     Args:
-        error (ImportError): The error raised by importing qtpy or DisplayCAL.ui.
+        error (ImportError): The error raised by importing qtpy or displaycal.ui.
 
     Returns:
         str: The real import error, followed by hints for solving it.
@@ -248,9 +248,9 @@ def _get_qt_import_error_message(error: ImportError) -> str:
 def initialize_qt_module() -> None:
     """Initialize Qt module (qtpy + PySide6)."""
     try:
-        # Import DisplayCAL.ui first: it pins QT_API=pyside6 before qtpy is
+        # Import displaycal.ui first: it pins QT_API=pyside6 before qtpy is
         # imported anywhere, guaranteeing a consistent binding process-wide.
-        import DisplayCAL.ui  # noqa: F401, I001
+        import displaycal.ui  # noqa: F401, I001
         import qtpy
         import qtpy.QtCore
     except ImportError as e:
@@ -583,7 +583,7 @@ def terminate_conflicting_instance(
     import pywintypes
     import win32ts
 
-    from DisplayCAL import util_win
+    from displaycal.system.windows import util as util_win
 
     opid = os.getpid()
     # When started through the displaycal.exe launcher pip/uv create for the
@@ -888,39 +888,39 @@ def _get_qt_main(module: str) -> Callable[[], int]:
     if not module:
         # The main application window: splash screen (Stage 6) + the Stage 3+
         # shell it hands off to once display/instrument enumeration finishes.
-        from DisplayCAL.ui.startup import main
+        from displaycal.ui.startup import main
 
         return main
     if module == "VRML-to-X3D-converter":
-        from DisplayCAL.ui.tools.vrml_to_x3d import main
+        from displaycal.ui.tools.vrml_to_x3d import main
 
         return main
     if module == "3DLUT-maker":
-        from DisplayCAL.ui.tools.lut3d import main
+        from displaycal.ui.tools.lut3d import main
 
         return main
     if module == "profile-info":
-        from DisplayCAL.ui.tools.profile_info import main
+        from displaycal.ui.tools.profile_info import main
 
         return main
     if module == "curve-viewer":
-        from DisplayCAL.ui.tools.curve_viewer import main
+        from displaycal.ui.tools.curve_viewer import main
 
         return main
     if module == "synthprofile":
-        from DisplayCAL.ui.tools.synth_profile import main
+        from displaycal.ui.tools.synth_profile import main
 
         return main
     if module == "testchart-editor":
-        from DisplayCAL.ui.tools.testchart_editor import main
+        from displaycal.ui.tools.testchart_editor import main
 
         return main
     if module == "scripting-client":
-        from DisplayCAL.ui.tools.scripting_client import main
+        from displaycal.ui.tools.scripting_client import main
 
         return main
     if module == "apply-profiles":
-        from DisplayCAL.ui.tools.apply_profiles import main
+        from displaycal.ui.tools.apply_profiles import main
 
         return main
     raise ValueError(f"Unknown module: {module!r}")
@@ -942,7 +942,7 @@ def run_app(module: str) -> None:
     initialize_qt_module()
     qt_main = _get_qt_main(module)
     if _EXIT_ARGS:
-        from DisplayCAL.ui.application import Application
+        from displaycal.ui.application import Application
 
         Application.register_exitfunc(_exit, *_EXIT_ARGS)
     # Run main after releasing lock
@@ -978,7 +978,7 @@ def run_installer_step(module: None | str) -> bool:
     if not step:
         return False
 
-    from DisplayCAL.util_os import is_superuser
+    from displaycal.utils.os_util import is_superuser
 
     if not is_superuser():
         print(f"{step} needs administrator rights, not doing anything.")
@@ -986,12 +986,12 @@ def run_installer_step(module: None | str) -> bool:
 
     try:
         if step == "--setup-task":
-            from DisplayCAL.config import EXE, EXEDIR, PYDIR
-            from DisplayCAL.taskscheduler import setup_profile_loader_task
+            from displaycal.config import EXE, EXEDIR, PYDIR
+            from displaycal.system.windows.taskscheduler import setup_profile_loader_task
 
             setup_profile_loader_task(EXE, EXEDIR, PYDIR)
         else:
-            from DisplayCAL.util_win import (
+            from displaycal.system.windows.util import (
                 calibration_management_isenabled,
                 enable_calibration_management,
             )
@@ -1016,7 +1016,7 @@ def main(module: None | str = None) -> None:
     if run_installer_step(module):
         return
     if sys.platform == "darwin":
-        from DisplayCAL import util_mac
+        from displaycal.system.macos import util as util_mac
 
         # Inherited by every ArgyllCMS run
         util_mac.skip_bluetooth_serial_scan()
@@ -1184,7 +1184,7 @@ def main_curve_viewer() -> None:
 
 def main_eecolor_to_madvr_converter() -> None:
     """Launch the eeColor to madVR 3D LUT converter (CLI tool)."""
-    from DisplayCAL.eecolor_to_madvr import main as eecolor_to_madvr_main
+    from displaycal.pattern_generators.eecolor_to_madvr import main as eecolor_to_madvr_main
 
     eecolor_to_madvr_main()
 
@@ -1215,7 +1215,7 @@ def main_vrml_to_x3d_converter() -> None:
     Uses the GUI by default; falls back to console mode for --help/--no-gui.
     """
     if "--help" in sys.argv[1:] or "--no-gui" in sys.argv[1:]:
-        from DisplayCAL.vrml_to_x3d import main as vrml_to_x3d_main
+        from displaycal.vrml.vrml_to_x3d import main as vrml_to_x3d_main
 
         vrml_to_x3d_main()
     else:
@@ -1224,7 +1224,7 @@ def main_vrml_to_x3d_converter() -> None:
 
 def main_vrml_to_x3d_converter_console() -> None:
     """Launch the VRML to X3D converter in console-only mode (no GUI)."""
-    from DisplayCAL.vrml_to_x3d import main as vrml_to_x3d_main
+    from displaycal.vrml.vrml_to_x3d import main as vrml_to_x3d_main
 
     vrml_to_x3d_main()
 

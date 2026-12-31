@@ -1,4 +1,4 @@
-"""Tests for the macOS-safe ``QMessageBox`` wrappers ``DisplayCAL.ui.message_box``.
+"""Tests for the macOS-safe ``QMessageBox`` wrappers ``displaycal.ui.message_box``.
 
 See the module docstring for why these wrappers exist: on macOS, Qt renders
 ``QMessageBox``'s static convenience methods (and any manually constructed
@@ -24,7 +24,7 @@ pytest.importorskip("qtpy")
 from qtpy.QtCore import Qt  # noqa: E402
 from qtpy.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
-from DisplayCAL.ui import message_box  # noqa: E402
+from displaycal.ui import message_box  # noqa: E402
 
 
 @pytest.fixture(scope="session")

@@ -1,4 +1,4 @@
-"""Tests for ``DisplayCAL.ui.garbage_collection`` (#1140)."""
+"""Tests for ``displaycal.ui.garbage_collection`` (#1140)."""
 
 import gc
 import os
@@ -13,16 +13,16 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from qtpy.QtWidgets import QApplication  # noqa: E402
 
-from DisplayCAL.ui import garbage_collection  # noqa: E402
-from DisplayCAL.ui.garbage_collection import GuiThreadGarbageCollector  # noqa: E402
-from DisplayCAL.ui.tools import visual_whitepoint_editor as vwe  # noqa: E402
+from displaycal.ui import garbage_collection  # noqa: E402
+from displaycal.ui.garbage_collection import GuiThreadGarbageCollector  # noqa: E402
+from displaycal.ui.tools import visual_whitepoint_editor as vwe  # noqa: E402
 
 # A window in a reference cycle must outlive any number of allocations on a
 # background thread, and be destroyed on the GUI thread afterwards.
 _SCRIPT = """
 import threading, weakref
 from qtpy.QtWidgets import QWidget
-from DisplayCAL.ui.application import Application
+from displaycal.ui.application import Application
 
 app = Application([], install_sigint=False)
 destroyed_on = []

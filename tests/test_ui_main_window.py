@@ -1,9 +1,9 @@
-"""Tests for the Qt main-window shell ``DisplayCAL.ui.main_window`` (Stage 3).
+"""Tests for the Qt main-window shell ``displaycal.ui.main_window`` (Stage 3).
 
 These exercise the toolkit-neutral marshalling helpers directly (no display) and
 drive the window itself headless via the shared offscreen ``QApplication``
 fixture. Display/port enumeration is stubbed so the tests need no Argyll install.
-See ``DisplayCAL/ui/MAINFRAME_PORT_PLAN.md`` (Stage 3).
+See ``displaycal/ui/MAINFRAME_PORT_PLAN.md`` (Stage 3).
 """
 
 import configparser
@@ -20,11 +20,14 @@ from types import SimpleNamespace
 
 import pytest
 
-from DisplayCAL import argyll, audio, config, gamap_settings, report
-from DisplayCAL import localization as lang
-from DisplayCAL import lut3d_settings as l3d
-from DisplayCAL.config import getcfg, setcfg
-from DisplayCAL.worker import Worker
+from displaycal import config
+from displaycal import localization as lang
+from displaycal.argyll import tools as argyll
+from displaycal.config import getcfg, setcfg
+from displaycal.utils import audio
+from displaycal.worker import Worker
+from displaycal.workflow import gamap_settings, report
+from displaycal.workflow import lut3d_settings as l3d
 
 # Run headless: pick the offscreen platform before any Qt import.
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -35,9 +38,9 @@ pytest.importorskip("qtpy")
 
 from qtpy.QtCore import QThread  # noqa: E402
 
-from DisplayCAL.ui import argyll_prompt, file_dialog  # noqa: E402
-from DisplayCAL.ui import main_window as mw  # noqa: E402
-from DisplayCAL.ui import measurement_flow as mf  # noqa: E402
+from displaycal.ui import argyll_prompt, file_dialog  # noqa: E402
+from displaycal.ui import main_window as mw  # noqa: E402
+from displaycal.ui import measurement_flow as mf  # noqa: E402
 
 
 @pytest.fixture(scope="session")
@@ -198,7 +201,7 @@ def stub_worker(monkeypatch):
     # config.get_display_profile() whenever "calibration.file" isn't set (the
     # default in a fresh test config). On macOS that shells out to a real
     # `osascript` call querying the "Image Events" scripting bridge for the
-    # display's ICC profile (DisplayCAL/icc_profile.py's
+    # display's ICC profile (displaycal/icc_profile.py's
     # get_display_profile_macos()), which has no real display to query on a
     # headless CI runner and can hang indefinitely rather than failing fast.
     # Confirmed via a live faulthandler thread dump of a hung CI job pointing
@@ -753,7 +756,7 @@ def test_colorimeter_correction_matrix_btn_handler_cancelled_is_noop(
 def test_colorimeter_correction_web_btn_handler_refreshes_after_finish(
     window, monkeypatch
 ):
-    from DisplayCAL.ui import colorimeter_correction_io as ccio
+    from displaycal.ui import colorimeter_correction_io as ccio
 
     def fake_run(self):
         self.finished.emit()
@@ -1374,8 +1377,8 @@ def test_prisma_reset_with_open_whitepoint_editor(
     from qtpy.QtCore import QTimer
     from qtpy.QtWidgets import QMessageBox
 
-    from DisplayCAL import patterngenerators
-    from DisplayCAL.ui import patterngenerator_setup as pgs
+    from displaycal.pattern_generators import patterngenerators
+    from displaycal.ui import patterngenerator_setup as pgs
 
     # Accepting the dialog saves the host, put the preference back afterwards.
     host_setting = "patterngenerator.prisma.host"
@@ -1910,7 +1913,7 @@ def test_set_testchart_accepts_non_normalized_path(window, tmp_path):
     # get_testchart_names() rebuilds the list with os.path.join(), so the
     # chosen path was never found in the list ("... is not in list"). A
     # doubled separator reproduces the same mismatch on any platform.
-    source = os.path.join(os.path.dirname(mw.__file__), "..", "ti1", "ccxx.ti1")
+    source = config.get_data_path("ti1/ccxx.ti1")
     shutil.copy(source, tmp_path / "custom.ti1")
     window._set_testchart(f"{tmp_path}{os.sep}{os.sep}custom.ti1")
     expected = str(tmp_path / "custom.ti1")
@@ -2183,7 +2186,7 @@ def test_open_testchart_editor_reuses_window_instance(window):
 
 
 def test_ccxx_import_action_handler_refreshes_after_finish(window, monkeypatch):
-    from DisplayCAL.ui import colorimeter_correction_io as ccio
+    from displaycal.ui import colorimeter_correction_io as ccio
 
     def fake_run(self):
         self.finished.emit()
@@ -2201,7 +2204,7 @@ def test_ccxx_import_action_handler_refreshes_after_finish(window, monkeypatch):
 
 
 def test_ccxx_upload_action_handler_clears_controller_after_finish(window, monkeypatch):
-    from DisplayCAL.ui import colorimeter_correction_io as ccio
+    from displaycal.ui import colorimeter_correction_io as ccio
 
     def fake_run(self, path=None):
         self.finished.emit()
@@ -2271,7 +2274,7 @@ def _fake_report_context(**overrides):
     ``main_window.py`` threads a context through to the right dialogs / worker
     calls, so the field values themselves mostly don't matter.
     """
-    from DisplayCAL import measurement_report as mrp
+    from displaycal.workflow import measurement_report as mrp
 
     fields = {
         "chart": object(),
@@ -2326,7 +2329,7 @@ def test_report_measure_requested_setup_error_shows_dialog(
     window, report_window, monkeypatch
 ):
     monkeypatch.setattr(mw, "check_set_argyll_bin", lambda: True)
-    from DisplayCAL import measurement_report as mrp
+    from displaycal.workflow import measurement_report as mrp
 
     def fake_resolve(*a, **k):
         raise mrp.ReportSetupError("no chart")
@@ -2650,9 +2653,7 @@ def test_testchart_btn_handler_loads_bundled_ti1(window, monkeypatch):
     # ``is_ccxx_testchart()`` result for every test that runs afterwards
     # (config.CFG isn't reset between tests, only reloaded from disk -- see
     # the test-flakiness note in MAINFRAME_PORT_PLAN.md's Stage 3 Session 8).
-    path = os.path.join(
-        os.path.dirname(config.__file__), "ti1", "d3-e4-s2-g28-m0-b0-f0.ti1"
-    )
+    path = config.get_data_path("ti1/d3-e4-s2-g28-m0-b0-f0.ti1")
     monkeypatch.setattr(
         file_dialog.QFileDialog,
         "getOpenFileName",
@@ -5343,7 +5344,7 @@ def test_header_artwork_stays_continuous_for_larger_font(window, qapp):
     """The banner and the bar below it each paint a part of the same artwork."""
     from qtpy.QtCore import QRect
 
-    from DisplayCAL.ui.header_banner import HEADER_BANNER_SIZE
+    from displaycal.ui.header_banner import HEADER_BANNER_SIZE
 
     window.show()
     qapp.processEvents()
@@ -5512,9 +5513,9 @@ def test_load_calibration_file_wires_lut3d_config_mapper(window, monkeypatch):
     """``_load_calibration_file`` must run the 3D LUT config-mapper chain.
 
     Regression test for the "header-bar deferrals" follow-up session that
-    wired :func:`~DisplayCAL.calibration_file.apply_profile_b2a_flags_from_ti3`/
-    :func:`~DisplayCAL.calibration_file.apply_lut3d_config_mapper`/
-    :func:`~DisplayCAL.calibration_file.apply_lut3d_display_overrides` into
+    wired :func:`~displaycal.workflow.calibration_file.apply_profile_b2a_flags_from_ti3`/
+    :func:`~displaycal.workflow.calibration_file.apply_lut3d_config_mapper`/
+    :func:`~displaycal.workflow.calibration_file.apply_lut3d_display_overrides` into
     the load flow -- spies on all three to pin down both that they run and
     the argument order/values threaded into them (in particular that
     ``simset``, the config-mapper's return value, is the one passed to the
@@ -8709,7 +8710,7 @@ def test_check_for_updates_action_handler_runs_non_silent_check(window, monkeypa
 
 
 def test_run_update_check_wires_controller_and_clears_on_finish(window, monkeypatch):
-    from DisplayCAL.ui import update_check_window as ucw
+    from displaycal.ui import update_check_window as ucw
 
     def fake_run(self, silent=False):
         self.finished.emit(False)
@@ -8776,7 +8777,7 @@ def test_on_update_check_finished_does_not_chain_when_not_silent(window, monkeyp
 
 
 def test_instrument_setup_spyder2_needed_runs_wizard(window, monkeypatch):
-    from DisplayCAL import instrument_setup as isetup
+    from displaycal.workflow import instrument_setup as isetup
 
     monkeypatch.setattr(
         isetup,
@@ -8798,8 +8799,8 @@ def test_instrument_setup_spyder2_needed_runs_wizard(window, monkeypatch):
 
 
 def test_instrument_setup_import_needed_runs_import_controller(window, monkeypatch):
-    from DisplayCAL import instrument_setup as isetup
-    from DisplayCAL.ui import colorimeter_correction_io as ccio
+    from displaycal.ui import colorimeter_correction_io as ccio
+    from displaycal.workflow import instrument_setup as isetup
 
     monkeypatch.setattr(
         isetup,
@@ -8834,7 +8835,7 @@ def test_instrument_setup_import_needed_runs_import_controller(window, monkeypat
 def test_instrument_setup_nothing_needed_goes_straight_to_donation_check(
     window, monkeypatch
 ):
-    from DisplayCAL import instrument_setup as isetup
+    from displaycal.workflow import instrument_setup as isetup
 
     monkeypatch.setattr(
         isetup,
@@ -9003,7 +9004,7 @@ def test_set_argyll_bin_handler_detects_devices_when_chosen(
 
 def test_instrument_setup_sees_instruments_of_the_macports_argyll(window, monkeypatch):
     """The correction import is offered at once, not on the next launch."""
-    from DisplayCAL import instrument_setup as isetup
+    from displaycal.workflow import instrument_setup as isetup
 
     monkeypatch.setattr(mw, "check_argyll_bin", lambda: False)
     monkeypatch.setattr(
@@ -9136,8 +9137,8 @@ def setup_check(window, monkeypatch):
     ArgyllCMS is missing until ``detect_displays_and_ports_btn_handler()``
     runs, which then finds the instruments in ``found``.
     """
-    from DisplayCAL import instrument_setup as isetup
-    from DisplayCAL.ui import colorimeter_correction_io as ccio
+    from displaycal.ui import colorimeter_correction_io as ccio
+    from displaycal.workflow import instrument_setup as isetup
 
     state = SimpleNamespace(events=[], found=["Spyder3"], argyll=False)
 
@@ -9317,7 +9318,7 @@ def test_argyll_download_thread_emits_error_on_empty_extraction(qapp, tmp_path):
 def test_run_instrument_setup_and_donation_check_prompts_when_argyll_missing(
     window, monkeypatch
 ):
-    from DisplayCAL import instrument_setup as isetup
+    from displaycal.workflow import instrument_setup as isetup
 
     monkeypatch.setattr(mw, "check_argyll_bin", lambda: False)
     prompt_calls = []
@@ -9345,7 +9346,7 @@ def test_run_instrument_setup_and_donation_check_prompts_when_argyll_missing(
 def test_run_instrument_setup_and_donation_check_skips_prompt_when_argyll_present(
     window, monkeypatch
 ):
-    from DisplayCAL import instrument_setup as isetup
+    from displaycal.workflow import instrument_setup as isetup
 
     monkeypatch.setattr(mw, "check_argyll_bin", lambda: True)
     prompt_calls = []
@@ -9367,7 +9368,7 @@ def test_run_instrument_setup_and_donation_check_skips_prompt_when_argyll_presen
 
 
 def test_enable_spyder2_wires_controller_and_clears_on_finish(window, monkeypatch):
-    from DisplayCAL.ui import spyder2_enable as s2
+    from displaycal.ui import spyder2_enable as s2
 
     def fake_run(self):
         self.finished.emit(True)
@@ -9420,7 +9421,7 @@ def test_spyder2_enable_finished_attempted_no_recheck_shows_donation(
 def test_spyder2_enable_finished_cancelled_and_recheck_runs_import_controller(
     window, monkeypatch
 ):
-    from DisplayCAL.ui import colorimeter_correction_io as ccio
+    from displaycal.ui import colorimeter_correction_io as ccio
 
     def fake_run(self):
         self.finished.emit()
@@ -9475,7 +9476,7 @@ def test_enable_spyder2_action_triggers_wizard_without_recheck(window, monkeypat
 
 
 def test_show_donation_message_if_needed_shows_dialog_when_flagged(window, monkeypatch):
-    from DisplayCAL import instrument_setup as isetup
+    from displaycal.workflow import instrument_setup as isetup
 
     monkeypatch.setattr(isetup, "should_show_donation_message", lambda: True)
     shown = []
@@ -9487,7 +9488,7 @@ def test_show_donation_message_if_needed_shows_dialog_when_flagged(window, monke
 def test_show_donation_message_if_needed_skips_dialog_when_not_flagged(
     window, monkeypatch
 ):
-    from DisplayCAL import instrument_setup as isetup
+    from displaycal.workflow import instrument_setup as isetup
 
     monkeypatch.setattr(isetup, "should_show_donation_message", lambda: False)
     monkeypatch.setattr(
@@ -9721,11 +9722,11 @@ class _FakeSysModule:
     dispatches its spawn path off it (spoofing "linux" while the real host
     is Windows makes ``Worker()`` -> ``ThreadAbort()`` -> ``mp.Event()``
     try to ``import _posixsubprocess``, which doesn't exist there, crashing
-    the whole worker), and ``DisplayCAL.config`` only imports
+    the whole worker), and ``displaycal.config`` only imports
     ``LIBRARY``/``LIBRARY_HOME`` at module-import time when the *real* host
     is "darwin" (spoofing "darwin" on a real Linux host then makes
     ``colorimeter_correction.py``'s data-file lookup raise
-    ``AttributeError: module 'DisplayCAL.config' has no attribute
+    ``AttributeError: module 'displaycal.config' has no attribute
     'LIBRARY'``). Both were hit for real in CI (PR #881, runs 29646328469
     and 29647026132). Replacing the *name* ``sys`` inside
     ``main_window``'s own module namespace, instead of mutating the shared

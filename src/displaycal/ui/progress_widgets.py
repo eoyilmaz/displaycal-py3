@@ -1,13 +1,13 @@
 """Qt widgets that reproduce the "fancy" chrome of the wx progress dialog.
 
-Ports the visual pieces :mod:`DisplayCAL.ui.progress_dialog` originally
+Ports the visual pieces :mod:`displaycal.ui.progress_dialog` originally
 dropped as "not load-bearing": the animated shutter/patch throbber
 (``DisplayCAL.wx_windows.AnimatedBitmap`` + ``ProgressDialog.get_bitmaps``)
 and the thin colour-cycling gauge (``DisplayCAL.wx_windows.BetterPyGauge``).
 Sound playback itself is not implemented here -- ``Worker.audio_visual_feedback``
-(``DisplayCAL/worker.py``) already plays it directly through the
-toolkit-neutral ``DisplayCAL.audio.Sound``; see
-:class:`DisplayCAL.ui.worker_runner.ProgressAdapter` for the ``animbmp`` /
+(``displaycal/worker.py``) already plays it directly through the
+toolkit-neutral ``displaycal.utils.audio.Sound``; see
+:class:`displaycal.ui.worker_runner.ProgressAdapter` for the ``animbmp`` /
 ``sound_on_off_btn`` duck-typing that lets it find this dialog. Windows
 taskbar-progress integration remains out of scope (Windows-only, not visual).
 
@@ -24,8 +24,8 @@ from qtpy.QtCore import QRectF, Qt, QTimer
 from qtpy.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPixmap
 from qtpy.QtWidgets import QWidget
 
-from DisplayCAL.config import get_data_path
-from DisplayCAL.ui.assets import pil_to_qpixmap, rotate_hue
+from displaycal.config import get_data_path
+from displaycal.ui.assets import pil_to_qpixmap, rotate_hue
 
 if TYPE_CHECKING:
     from PIL.Image import Image

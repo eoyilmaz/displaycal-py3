@@ -3,7 +3,7 @@ from enum import Enum
 
 import pytest
 
-from DisplayCAL.colorspace_to_vrml import ColorSpace
+from displaycal.vrml.colorspace_to_vrml import ColorSpace
 
 
 @pytest.mark.parametrize(

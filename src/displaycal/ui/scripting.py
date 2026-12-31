@@ -41,9 +41,9 @@ from typing import Any
 from qtpy.QtCore import QObject, Qt, Signal
 from qtpy.QtWidgets import QApplication, QWidget
 
-from DisplayCAL import config
-from DisplayCAL import localization as lang
-from DisplayCAL.config import (
+from displaycal import config
+from displaycal import localization as lang
+from displaycal.config import (
     APPBASENAME,
     CONFIG_HOME,
     DEFAULTS,
@@ -51,10 +51,10 @@ from DisplayCAL.config import (
     getcfg,
     setcfg,
 )
-from DisplayCAL.meta import NAME as APPNAME
-from DisplayCAL.network import ScriptingClientSocket, get_network_addr
-from DisplayCAL.util_str import safe_str, split_command_line
-from DisplayCAL.util_xml import dict2xml
+from displaycal.meta import NAME as APPNAME
+from displaycal.utils.network import ScriptingClientSocket, get_network_addr
+from displaycal.utils.strings import safe_str, split_command_line
+from displaycal.utils.xml_util import dict2xml
 
 #: Per-connection response format ("plain", "json[.pretty]", "xml[.pretty]").
 #: Keyed by the live socket, mirroring the wx module-level state.
@@ -190,10 +190,10 @@ def get_toplevel_window(id_name_label: str) -> QWidget | None:
 class ScriptingHostMixin:
     """Mixin adding the scripting / IPC socket server to a Qt window.
 
-    Mix into a top-level window (e.g. a :class:`~DisplayCAL.ui.base_window.BaseWindow`
+    Mix into a top-level window (e.g. a :class:`~displaycal.ui.base_window.BaseWindow`
     subclass). Call :meth:`listen` once the window exists to start serving, and
     :meth:`stop_listening` (done for you in
-    :meth:`~DisplayCAL.ui.base_window.BaseWindow.closeEvent`) to stop.
+    :meth:`~displaycal.ui.base_window.BaseWindow.closeEvent`) to stop.
     """
 
     # -- server lifecycle --------------------------------------------------
@@ -679,7 +679,7 @@ class ScriptingHostMixin:
 
         Raises the window and routes any supplied paths through its drop target;
         relative paths that do not exist are resolved via
-        :func:`DisplayCAL.config.get_data_path`. Override hook for file-opening
+        :func:`displaycal.config.get_data_path`. Override hook for file-opening
         tools whose drop target already maps suffixes to load handlers.
 
         Args:

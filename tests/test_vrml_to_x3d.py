@@ -4,7 +4,7 @@ import sys
 
 import pytest
 
-from DisplayCAL import vrml_to_x3d
+from displaycal.vrml import vrml_to_x3d
 
 
 @pytest.fixture

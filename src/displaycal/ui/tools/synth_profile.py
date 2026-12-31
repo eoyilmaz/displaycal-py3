@@ -14,11 +14,11 @@ Notable differences versus the wx version:
   than inherited from the large ``LUT3DMixin``.
 * The expensive HDR cLUT generation (SMPTE 2084 roll-off / HLG) runs on a small
   :class:`QThread` (:class:`_CreateThread`) instead of the heavyweight
-  :class:`DisplayCAL.worker.Worker` progress dialog; non-HDR profiles are built
+  :class:`displaycal.worker.Worker` progress dialog; non-HDR profiles are built
   synchronously, as in the wx version.
 * The binding-agnostic profile-building backend (:meth:`SynthICCWindow.create_profile`)
   is carried over essentially verbatim — it only touches
-  :mod:`DisplayCAL.icc_profile`, :mod:`DisplayCAL.colormath`, the worker and
+  :mod:`displaycal.icc_profile`, :mod:`displaycal.color.colormath`, the worker and
   config, none of which are wx-specific.
 """
 
@@ -51,19 +51,19 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
-from DisplayCAL import colormath, config
-from DisplayCAL import localization as lang
-from DisplayCAL.argyll_cgats import extract_device_gray_primaries
-from DisplayCAL.cgats import CGATS, CGATSInvalidError
-from DisplayCAL.config import (
+from displaycal import config
+from displaycal import localization as lang
+from displaycal.argyll.cgats import extract_device_gray_primaries
+from displaycal.color import colormath
+from displaycal.color.cgats import CGATS, CGATSInvalidError
+from displaycal.config import (
     ENC,
     PROFILE_EXT,
     get_verified_path,
     getcfg,
     setcfg,
 )
-from DisplayCAL.debughelpers import Error
-from DisplayCAL.icc_profile import (
+from displaycal.icc_profile import (
     CIIS,
     PROFILE_CLASS,
     TECH,
@@ -76,17 +76,18 @@ from DisplayCAL.icc_profile import (
     create_synthetic_hdr_clut_profile,
     s15f16_is_equal,
 )
-from DisplayCAL.log import LOG
-from DisplayCAL.meta import NAME as APPNAME
-from DisplayCAL.ui import file_dialog, message_box
-from DisplayCAL.ui.application import Application
-from DisplayCAL.ui.base_window import BaseWindow
-from DisplayCAL.ui.file_drop import FileDropTarget
-from DisplayCAL.util_decimal import stripzeros
-from DisplayCAL.util_dict import dict_sort
-from DisplayCAL.util_io import Files
-from DisplayCAL.util_os import waccess
-from DisplayCAL.worker import (
+from displaycal.log import LOG
+from displaycal.meta import NAME as APPNAME
+from displaycal.ui import file_dialog, message_box
+from displaycal.ui.application import Application
+from displaycal.ui.base_window import BaseWindow
+from displaycal.ui.file_drop import FileDropTarget
+from displaycal.utils.debughelpers import Error
+from displaycal.utils.decimals import stripzeros
+from displaycal.utils.dicts import dict_sort
+from displaycal.utils.os_util import waccess
+from displaycal.utils.streams import Files
+from displaycal.worker import (
     FilteredStream,
     LineBufferedStream,
     Worker,

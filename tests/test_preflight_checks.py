@@ -2,7 +2,7 @@
 
 Covers the pure pieces extracted from ``MainFrame.check_overwrite``,
 ``check_show_macos_bugs_warning`` and ``current_cal_choice``
-(``DisplayCAL/preflight_checks.py``). No display or QApplication is needed.
+(``displaycal/workflow/preflight_checks.py``). No display or QApplication is needed.
 """
 
 import os
@@ -10,9 +10,9 @@ import shutil
 
 import pytest
 
-from DisplayCAL import config
-from DisplayCAL import preflight_checks as pfc
-from DisplayCAL.config import getcfg, setcfg
+from displaycal import config
+from displaycal.config import getcfg, setcfg
+from displaycal.workflow import preflight_checks as pfc
 
 
 @pytest.fixture(autouse=True)

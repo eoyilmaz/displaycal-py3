@@ -4,8 +4,8 @@ import os
 
 import pytest
 
-from DisplayCAL import ccmx
-from DisplayCAL.cgats import CGATS
+from displaycal.color import ccmx
+from displaycal.color.cgats import CGATS
 
 IDENTITY = "3 3 1482250784 1.0 0.0 0.0 0.0 1.0 0.0 0.0 0.0 1.0 "
 SAMPLE_MATRIX = (

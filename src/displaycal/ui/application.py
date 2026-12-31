@@ -7,11 +7,11 @@ wx app that are genuinely useful and binding-agnostic:
   still happens on OS logout/shutdown (wx needed elaborate session-end plumbing
   for this; Qt gives us ``aboutToQuit``).
 * ``sys.argv`` file handling and macOS "open file(s) with app" support, routed
-  to the top window's :class:`~DisplayCAL.ui.file_drop.FileDropTarget`.
+  to the top window's :class:`~displaycal.ui.file_drop.FileDropTarget`.
 * A SIGINT handler so Ctrl+C closes the app cleanly from a terminal (Qt's event
   loop otherwise swallows Python signals until the next UI event).
 * Garbage collection on the GUI thread only, see
-  :mod:`DisplayCAL.ui.garbage_collection`.
+  :mod:`displaycal.ui.garbage_collection`.
 """
 
 from __future__ import annotations
@@ -26,8 +26,8 @@ from typing import ClassVar
 from qtpy.QtCore import QEvent, QTimer
 from qtpy.QtWidgets import QApplication
 
-from DisplayCAL.config import PYNAME
-from DisplayCAL.ui.garbage_collection import GuiThreadGarbageCollector
+from displaycal.config import PYNAME
+from displaycal.ui.garbage_collection import GuiThreadGarbageCollector
 
 
 class Application(QApplication):
@@ -49,7 +49,7 @@ class Application(QApplication):
         # Background threads must never destroy Qt objects (#1140).
         self._garbage_collector = GuiThreadGarbageCollector(self)
         # Install the DisplayCAL palette/font (wx-style, keyed on OS theme).
-        from DisplayCAL.ui.theme import apply_theme
+        from displaycal.ui.theme import apply_theme
 
         apply_theme(self)
         #: The primary window; set by the tool/frame that owns the app.
@@ -79,7 +79,7 @@ class Application(QApplication):
         """Return the application of this process, create it if there is none.
 
         An error dialog during startup may have created it already (see
-        :func:`DisplayCAL.debughelpers.show_error_dialog`), and Qt allows only
+        :func:`displaycal.utils.debughelpers.show_error_dialog`), and Qt allows only
         one per process.
 
         Returns:
@@ -92,9 +92,9 @@ class Application(QApplication):
 
         Args:
             _scheme (Qt.ColorScheme): The new scheme (unused; :func:`apply_theme`
-                re-detects it via :func:`~DisplayCAL.ui.theme.is_dark`).
+                re-detects it via :func:`~displaycal.ui.theme.is_dark`).
         """
-        from DisplayCAL.ui.theme import apply_theme
+        from displaycal.ui.theme import apply_theme
 
         apply_theme(self)
 

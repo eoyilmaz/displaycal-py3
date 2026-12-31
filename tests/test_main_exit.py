@@ -13,8 +13,8 @@ import pytest
 
 pytest.importorskip("qtpy")
 
-from DisplayCAL import main  # noqa: E402
-from DisplayCAL.ui.application import Application  # noqa: E402
+from displaycal import main  # noqa: E402
+from displaycal.ui.application import Application  # noqa: E402
 
 
 @pytest.fixture

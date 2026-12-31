@@ -15,7 +15,7 @@ SETUP = """
 import atexit, sys, time
 from qtpy.QtCore import QTimer
 from qtpy.QtWidgets import QApplication, QMainWindow
-from DisplayCAL.ui import call_thread, update_check_window
+from displaycal.ui import call_thread, update_check_window
 
 app = QApplication([])
 window = QMainWindow()

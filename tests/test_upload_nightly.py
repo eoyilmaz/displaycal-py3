@@ -48,8 +48,8 @@ def test_only_the_same_major_version_is_replaced(tmp_path, version, replaced):
     script = tmp_path / "misc" / SCRIPT.name
     script.parent.mkdir()
     shutil.copy(SCRIPT, script)
-    version_file = tmp_path / "DisplayCAL" / "VERSION"
-    version_file.parent.mkdir()
+    version_file = tmp_path / "src" / "displaycal" / "VERSION"
+    version_file.parent.mkdir(parents=True)
     version_file.write_text(version)
     gh = tmp_path / "bin" / "gh"
     gh.parent.mkdir()

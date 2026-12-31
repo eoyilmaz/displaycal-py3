@@ -3,7 +3,7 @@
 The wx testchart editor (``wx_testchart_editor.tc_sort_handler``) offers 23
 sort/reorder modes (gray/white/primary-to-top, hue-space sorts, and
 checkerboard interleave patterns) via a combo box + Apply button. None of
-this was wired up in the Qt port (``DisplayCAL.ui.tools.testchart_editor``) -
+this was wired up in the Qt port (``displaycal.ui.tools.testchart_editor``) -
 these tests exercise the ported ``tc_sort_handler`` directly against
 ``TestchartEditorWindow``.
 """
@@ -12,8 +12,8 @@ import os
 
 import pytest
 
-from DisplayCAL import config
-from DisplayCAL import localization as lang
+from displaycal import config
+from displaycal import localization as lang
 
 # Run headless: pick the offscreen platform before any Qt import.
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -21,14 +21,14 @@ os.environ.setdefault("QT_API", "pyside6")
 
 pytest.importorskip("qtpy")
 
-from DisplayCAL.cgats import (  # noqa: E402
+from displaycal.color.cgats import (  # noqa: E402
     CGATS,
     sort_by_rec709_luma,
     sort_by_rgb,
     sort_by_rgb_sum,
     stable_sort_by_l,
 )
-from DisplayCAL.ui.tools import testchart_editor as te  # noqa: E402
+from displaycal.ui.tools import testchart_editor as te  # noqa: E402
 
 # Red, mid-gray, blue and white patches (in that order) so gray/white/primary
 # "to-top" sorts have something distinct to reorder.

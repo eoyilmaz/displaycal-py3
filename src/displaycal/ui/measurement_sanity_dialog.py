@@ -2,11 +2,11 @@
 
 Qt equivalent of wx's ``MeasurementFileCheckSanityDialog``
 (``display_cal.py``): lets the user review, edit or discard patches
-``DisplayCAL.measurement_report.resolve_sanity_check`` flagged as suspicious
+``displaycal.workflow.measurement_report.resolve_sanity_check`` flagged as suspicious
 before a measured TI3 is used to build a profile or measurement report. All
-the delta-E math is toolkit-neutral (``DisplayCAL.worker.check_ti3_criteria1``
+the delta-E math is toolkit-neutral (``displaycal.worker.check_ti3_criteria1``
 / ``check_ti3_criteria2``, via
-``DisplayCAL.measurement_report.recompute_sanity_row``); this module only
+``displaycal.workflow.measurement_report.recompute_sanity_row``); this module only
 owns the table widget and its edit/selection interactions.
 
 Dropped versus the wx dialog: the Space-key checkbox shortcut (Qt's default
@@ -33,9 +33,12 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
-from DisplayCAL import colormath
-from DisplayCAL import localization as lang
-from DisplayCAL.measurement_report import SanityCheckContext, recompute_sanity_row
+from displaycal import localization as lang
+from displaycal.color import colormath
+from displaycal.workflow.measurement_report import (
+    SanityCheckContext,
+    recompute_sanity_row,
+)
 
 #: Grid column indexes, matching wx's ``MeasurementFileCheckSanityDialog``.
 _RGB_COLS = (1, 2, 3)
@@ -91,7 +94,7 @@ class MeasurementSanityDialog(QDialog):
         title (str): Window title (basename of the TI3 file, or a generic
             fallback -- ports the wx dialog's title derivation).
         ctx (SanityCheckContext): The context
-            :func:`~DisplayCAL.measurement_report.resolve_sanity_check`
+            :func:`~displaycal.workflow.measurement_report.resolve_sanity_check`
             resolved.
         force (bool): Mirrors wx's ``force`` parameter: when ``True``, the OK
             button stays disabled until at least one row is deselected or

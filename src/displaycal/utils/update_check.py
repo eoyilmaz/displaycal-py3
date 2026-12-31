@@ -45,9 +45,8 @@ from dataclasses import dataclass
 
 import requests
 
-from DisplayCAL.argyll import get_argyll_latest_version
-from DisplayCAL.changelog import markdown_to_html
-from DisplayCAL.meta import (
+from displaycal.argyll.tools import get_argyll_latest_version
+from displaycal.meta import (
     ARGYLL_CHANGELOG_DOMAIN,
     ARGYLL_CHANGELOG_PATH,
     DEVELOPMENT_HOME_PAGE,
@@ -57,8 +56,9 @@ from DisplayCAL.meta import (
     VERSION_STRING,
     VERSION_TUPLE,
 )
-from DisplayCAL.meta import NAME as APPNAME
-from DisplayCAL.worker import http_request
+from displaycal.meta import NAME as APPNAME
+from displaycal.utils.changelog import markdown_to_html
+from displaycal.worker import http_request
 
 #: ArgyllCMS's own project site, used as the "go to website" fallback since
 #: Argyll releases aren't hosted on the DisplayCAL GitHub repo.

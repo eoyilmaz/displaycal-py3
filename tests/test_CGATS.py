@@ -7,14 +7,14 @@ from typing import TypedDict
 import pytest
 from _pytest.fixtures import SubRequest
 
-from DisplayCAL.cgats import (
+from displaycal.color.cgats import (
     CGATS,
     CGATSValueError,
     parse_float,
     rpad,
     stable_sort_by_l,
 )
-from DisplayCAL.dev.mocks import check_call
+from displaycal.dev.mocks import check_call
 
 
 def test_cgats_with_sample_data_1(data_files):
@@ -254,7 +254,7 @@ def test_cgats_with_sample_data_1A(data_files):
 
 
 def test_cgats_with_sample_data_2(data_files):
-    """Test ``DisplayCAL.cgats.CGATS`` class with some sample data"""
+    """Test ``displaycal.color.cgats.CGATS`` class with some sample data"""
     cgats = CGATS(cgats=data_files["ccxx.ti1"].absolute())
 
     assert (
@@ -291,8 +291,8 @@ def test_cgats_with_sample_data_2(data_files):
 
 
 def test_cgats_with_sample_targ_data(data_files):
-    """Test ``DisplayCAL.cgats.CGATS`` class with data coming from the ``Text`` class"""
-    from DisplayCAL.icc_profile import Text
+    """Test ``displaycal.color.cgats.CGATS`` class with data coming from the ``Text`` class"""
+    from displaycal.icc_profile import Text
 
     with open(data_files["ccxx.ti1"].absolute(), "rb") as f:
         targ_data = f.read()
@@ -336,7 +336,7 @@ def test_cgats_with_sample_targ_data(data_files):
 
 
 def test_cgats_with_sample_ti3_data(data_files):
-    """Test ``DisplayCAL.cgats.CGATS`` class with data coming from the ti3 file"""
+    """Test ``displaycal.color.cgats.CGATS`` class with data coming from the ti3 file"""
     cgats = CGATS(cgats=data_files["0_16.ti3"].absolute())
 
     assert isinstance(cgats, CGATS)
@@ -374,7 +374,7 @@ def test_cgats_with_sample_ti3_data(data_files):
 
 
 def test_cgats_from_ti3_back_to_bytes(data_files):
-    """Test ``DisplayCAL.cgats.CGATS`` class with data coming from the ti3 file and
+    """Test ``displaycal.color.cgats.CGATS`` class with data coming from the ti3 file and
     then converted back to bytes
     """
     path = data_files["0_16_proper.ti3"].absolute()
@@ -389,7 +389,7 @@ def test_cgats_from_ti3_back_to_bytes(data_files):
 
 
 def test_cgats_get_colorants_method(data_files):
-    """Test ``DisplayCAL.cgats.CGATS`` get_colorants() method."""
+    """Test ``displaycal.color.cgats.CGATS`` get_colorants() method."""
     path = data_files["default.ti3"].absolute()
     cgats = CGATS(cgats=path)
     result = cgats.get_colorants()
@@ -402,7 +402,7 @@ def test_cgats_get_colorants_method(data_files):
 
 
 def test_cgats_get_descriptor_method(data_files):
-    """Test ``DisplayCAL.cgats.CGATS`` get_descriptor() method."""
+    """Test ``displaycal.color.cgats.CGATS`` get_descriptor() method."""
     path = data_files["default.ti3"].absolute()
     cgats = CGATS(cgats=path)
     result = cgats.get_descriptor()
@@ -411,7 +411,7 @@ def test_cgats_get_descriptor_method(data_files):
 
 
 def test_cgats_get_method(data_files):
-    """Test ``DisplayCAL.cgats.CGATS`` get() method."""
+    """Test ``displaycal.color.cgats.CGATS`` get() method."""
     path = data_files["default.ti3"].absolute()
     cgats = CGATS(cgats=path)
     result = cgats.get(0)["DESCRIPTOR"]
@@ -420,7 +420,7 @@ def test_cgats_get_method(data_files):
 
 
 def test_cgats_getitem_method_1(data_files):
-    """Test ``DisplayCAL.cgats.CGATS`` get() method."""
+    """Test ``displaycal.color.cgats.CGATS`` get() method."""
     path = data_files["default.ti3"].absolute()
     cgats = CGATS(cgats=path)
     result = cgats[0]["DESCRIPTOR"]
@@ -429,7 +429,7 @@ def test_cgats_getitem_method_1(data_files):
 
 
 def test_cgats_getitem_method_2(data_files):
-    """Test ``DisplayCAL.cgats.CGATS`` get() method."""
+    """Test ``displaycal.color.cgats.CGATS`` get() method."""
     path = data_files["default.ti3"].absolute()
     cgats = CGATS(cgats=path)
     result = cgats[-1]["DESCRIPTOR"]
@@ -438,57 +438,57 @@ def test_cgats_getitem_method_2(data_files):
 
 
 def test_cgats_fix_zero_measurements_1(data_files):
-    """Test DisplayCAL.cgats.CGATS.fix_zero_measurements() method."""
+    """Test displaycal.color.cgats.CGATS.fix_zero_measurements() method."""
     path = data_files["0_16.ti1"].absolute()
     cgats = CGATS(cgats=path)
     cgats.fix_zero_measurements()
 
 
 def test_cgats_fix_zero_measurements_2(data_files):
-    """Test DisplayCAL.cgats.CGATS.fix_zero_measurements() method."""
+    """Test displaycal.color.cgats.CGATS.fix_zero_measurements() method."""
     path = data_files["0_16.ti3"].absolute()
     cgats = CGATS(cgats=path)
     cgats.fix_zero_measurements()
 
 
 def test_cgats_fix_zero_measurements_3(data_files):
-    """Test DisplayCAL.cgats.CGATS.fix_zero_measurements() method."""
+    """Test displaycal.color.cgats.CGATS.fix_zero_measurements() method."""
     path = data_files["Monitor.cal"].absolute()
     cgats = CGATS(cgats=path)
     cgats.fix_zero_measurements()
 
 
 def test_cgats_fix_zero_measurements_4(data_files):
-    """Test DisplayCAL.cgats.CGATS.fix_zero_measurements() method."""
+    """Test displaycal.color.cgats.CGATS.fix_zero_measurements() method."""
     path = data_files["Monitor.ti1"].absolute()
     cgats = CGATS(cgats=path)
     cgats.fix_zero_measurements()
 
 
 def test_cgats_fix_zero_measurements_5(data_files):
-    """Test DisplayCAL.cgats.CGATS.fix_zero_measurements() method."""
+    """Test displaycal.color.cgats.CGATS.fix_zero_measurements() method."""
     path = data_files["Monitor.ti3"].absolute()
     cgats = CGATS(cgats=path)
     cgats.fix_zero_measurements()
 
 
 def test_cgats_fix_zero_measurements_6(data_files):
-    """Test DisplayCAL.cgats.CGATS.fix_zero_measurements() method."""
+    """Test displaycal.color.cgats.CGATS.fix_zero_measurements() method."""
     path = data_files["Monitor_ZeroValues.ti3"].absolute()
     cgats = CGATS(cgats=path)
     cgats.fix_zero_measurements()
 
 
 def test_cgats_fix_zero_measurements_7(data_files):
-    """Test DisplayCAL.cgats.CGATS.fix_zero_measurements() method."""
+    """Test displaycal.color.cgats.CGATS.fix_zero_measurements() method."""
     path = data_files["Monitor_AllBlack.ti3"].absolute()
     cgats = CGATS(cgats=path)
     cgats.fix_zero_measurements()
 
 
 def test_cgats_fix_zero_measurements_8(data_files):
-    """Test DisplayCAL.cgats.CGATS.fix_zero_measurements() method. For #68."""
-    from DisplayCAL.worker import Worker
+    """Test displaycal.color.cgats.CGATS.fix_zero_measurements() method. For #68."""
+    from displaycal.worker import Worker
 
     worker = Worker()
     worker.get_logfiles(False)
@@ -499,7 +499,7 @@ def test_cgats_fix_zero_measurements_8(data_files):
 
 
 def test_export_3d_1(data_files):
-    """Test DisplayCAL.cgats.CGATS.export_3d() method."""
+    """Test displaycal.color.cgats.CGATS.export_3d() method."""
     import pathlib
     import tempfile
 
@@ -687,7 +687,7 @@ def test_export_3d_1(data_files):
     ],
 )
 def test_cgats_sorting_1(data_files, function: str, result: list[list[float]]) -> None:
-    """Test ``DisplayCAL.cgats.CGATS`` sorting methods except sort_RGB_to_top."""
+    """Test ``displaycal.color.cgats.CGATS`` sorting methods except sort_RGB_to_top."""
     path = data_files["0_16_for_sorting.ti1"].absolute()
     cgats = CGATS(cgats=path)
     with check_call(CGATS, "set_rgb_xyz_values") as calls:
@@ -847,7 +847,7 @@ def fixture_color_combination(request: SubRequest) -> ColorCombination:
 
 
 def test_cgats_sorting_2(data_files, color_combination: ColorCombination) -> None:
-    """Test ``DisplayCAL.cgats.CGATS`` sorting method sort_RGB_to_top."""
+    """Test ``displaycal.color.cgats.CGATS`` sorting method sort_RGB_to_top."""
     path = data_files["0_16_for_sorting.ti1"].absolute()
     cgats = CGATS(cgats=path)
     if not color_combination["result"]:
@@ -944,7 +944,7 @@ def test_cgats_sorting_2(data_files, color_combination: ColorCombination) -> Non
 def test_cgats_checkerboard(
     data_files, split_grays: bool, shift: bool, result: list[list[float]]
 ) -> None:
-    """Test ``DisplayCAL.cgats.CGATS`` checkerboard method."""
+    """Test ``displaycal.color.cgats.CGATS`` checkerboard method."""
     path = data_files["0_16_for_sorting.ti1"].absolute()
     cgats = CGATS(cgats=path)
     with check_call(CGATS, "set_rgb_xyz_values") as calls:
@@ -989,7 +989,7 @@ def test_cgats_apply_bpc(
     weight: bool,
     file: str,
 ) -> None:
-    """Test ``DisplayCAL.cgats.CGATS`` black point compensation method."""
+    """Test ``displaycal.color.cgats.CGATS`` black point compensation method."""
     path = data_files[file].absolute()
     cgats = CGATS(cgats=path)
     assert cgats[0].apply_bpc(weight=weight) == 1
@@ -1016,7 +1016,7 @@ def test_cgats_apply_bpc(
 def test_cgats_get_cie_data_format(
     data_files, profile: str, result: dict[int, bytes] | None
 ) -> None:
-    """Test ``DisplayCAL.cgats.CGATS`` get_cie_data_format."""
+    """Test ``displaycal.color.cgats.CGATS`` get_cie_data_format."""
     path = data_files[profile].absolute()
     cgats = CGATS(cgats=path)
     assert cgats.get_cie_data_format() == result
@@ -1039,7 +1039,7 @@ def test_cgats_get_cie_data_format(
 def test_cgats_get_white_cie(
     data_files, profile: str, result: dict[float] | None
 ) -> None:
-    """Test ``DisplayCAL.cgats.CGATS`` get_white_cie."""
+    """Test ``displaycal.color.cgats.CGATS`` get_white_cie."""
     path = data_files[profile].absolute()
     cgats = CGATS(cgats=path)
     assert cgats.get_white_cie() == result
@@ -1055,14 +1055,14 @@ def test_cgats_get_white_cie(
     ),
 )
 def test_cgats_adapt(data_files, profile: str, result: int) -> None:
-    """Test ``DisplayCAL.cgats.CGATS`` adapt method."""
+    """Test ``displaycal.color.cgats.CGATS`` adapt method."""
     path = data_files[profile].absolute()
     cgats = CGATS(cgats=path)
     assert cgats.adapt() == result
 
 
 def test_cgats_convert_XYZ_to_Lab(data_files) -> None:
-    """Test ``DisplayCAL.cgats.CGATS`` convert_XYZ_to_Lab method."""
+    """Test ``displaycal.color.cgats.CGATS`` convert_XYZ_to_Lab method."""
     path = data_files["0_16_proper.ti3"].absolute()
     cgats = CGATS(cgats=path)
     cgats.convert_xyz_to_lab()
@@ -1125,7 +1125,7 @@ def test_fix_zero_measurements(
     result: dict[str, int | float],
     warn: bool,
 ) -> None:
-    """Test ``DisplayCAL.cgats.CGATS`` fix_zero_measurements method."""
+    """Test ``displaycal.color.cgats.CGATS`` fix_zero_measurements method."""
     path = data_files[profile].absolute()
     cgats = CGATS(cgats=path)
     cgats.fix_zero_measurements(warn_only=warn)

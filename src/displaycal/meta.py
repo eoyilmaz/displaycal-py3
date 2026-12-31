@@ -18,10 +18,6 @@ else:
     base_path = os.path.dirname(__file__)
 VERSION_FILE = os.path.join(base_path, "VERSION")
 
-# If it's not in the root, check the DisplayCAL subfolder just in case
-if not os.path.isfile(VERSION_FILE):
-    VERSION_FILE = os.path.join(base_path, "DisplayCAL", "VERSION")
-
 if os.path.isfile(VERSION_FILE):
     with open(VERSION_FILE, encoding="utf-8") as f:
         VERSION_STRING = f.read().strip()

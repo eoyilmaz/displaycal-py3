@@ -9,11 +9,11 @@ from __future__ import annotations
 import os
 import re
 
-from DisplayCAL.config import DATA_DIRS, DEFAULTS, STORAGE, getcfg
-from DisplayCAL.debughelpers import handle_error
-from DisplayCAL.lazydict import LazyDictYAMLUltraLite
-from DisplayCAL.options import DEBUG_LOCALIZATION as DEBUG
-from DisplayCAL.util_os import expanduseru
+from displaycal.config import DATA_DIRS, DEFAULTS, STORAGE, getcfg
+from displaycal.options import DEBUG_LOCALIZATION as DEBUG
+from displaycal.utils.debughelpers import handle_error
+from displaycal.utils.lazydict import LazyDictYAMLUltraLite
+from displaycal.utils.os_util import expanduseru
 
 
 def init() -> None:
@@ -164,7 +164,7 @@ if DEBUG:
     import atexit
     import json
 
-    from DisplayCAL.config import CONFIG_HOME
+    from displaycal.config import CONFIG_HOME
 
     usage_path = os.path.join(CONFIG_HOME, "localization_usage.json")
     usage = {}

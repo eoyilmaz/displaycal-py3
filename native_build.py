@@ -13,7 +13,7 @@ from pathlib import Path
 pypath = Path(__file__).resolve()
 pydir = pypath.parent
 
-sys.path.insert(0, "DisplayCAL")
+sys.path.insert(0, str(pydir / "src"))
 sys.path.insert(1, str(pydir))
 
 from _native_build.cli import setup  # noqa: E402

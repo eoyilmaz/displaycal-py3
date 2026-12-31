@@ -6,7 +6,7 @@ from collections.abc import Callable
 
 from qtpy.QtCore import QObject, Signal, Slot
 
-from DisplayCAL.ui.background_thread import BackgroundThread
+from displaycal.ui.background_thread import BackgroundThread
 
 
 class CallThread(BackgroundThread):

@@ -14,7 +14,7 @@ __pycache__/
 /.venv/
 /*.egg-info/
 /build/
-/DisplayCAL/ref/*.log
+/src/displaycal/data/ref/*.log
 /dist/
 /INSTALLED_FILES
 /tests/data/icc/Monitor 1 #1 2022-03-09 16-13 D6500 2.2 F-S XYZLUT+MTX.B2A1.post.CLUT.png

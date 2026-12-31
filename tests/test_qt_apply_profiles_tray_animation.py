@@ -1,7 +1,7 @@
 """Tests for the Qt apply-profiles tray icon's busy animation (issue #892).
 
 wx's ``TaskBarIcon`` animates its tray icon while applying profiles
-(``animate()``/``set_icons()`` in ``DisplayCAL/profile_loader.py``): 1/4/8
+(``animate()``/``set_icons()`` in ``displaycal/profile_loader.py``): 1/4/8
 hue-rotated frames depending on ``profile_loader.tray_icon_animation_quality``,
 stepped through on a timer. These tests exercise the Qt port's equivalent
 (``ApplyProfilesTrayIcon._build_active_icons``/``animate``) directly, without
@@ -13,15 +13,15 @@ from unittest import mock
 
 import pytest
 
-from DisplayCAL import config
+from displaycal import config
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QT_API", "pyside6")
 
 pytest.importorskip("qtpy")
 
-from DisplayCAL.ui.assets import pil_to_qpixmap, rotate_hue  # noqa: E402
-from DisplayCAL.ui.tools.apply_profiles import ApplyProfilesTrayIcon  # noqa: E402
+from displaycal.ui.assets import pil_to_qpixmap, rotate_hue  # noqa: E402
+from displaycal.ui.tools.apply_profiles import ApplyProfilesTrayIcon  # noqa: E402
 
 
 @pytest.fixture(scope="session")
@@ -85,7 +85,7 @@ def test_animate_steps_through_frames_and_resets(qapp, monkeypatch):
     assert len(tray._active_icons) == 4
 
     with mock.patch(
-        "DisplayCAL.ui.tools.apply_profiles.QTimer.singleShot"
+        "displaycal.ui.tools.apply_profiles.QTimer.singleShot"
     ) as single_shot:
         tray.animate()
         assert tray._icon_index == 1
@@ -105,7 +105,7 @@ def test_animate_is_a_noop_when_not_monitoring(qapp, monkeypatch):
     tray = _make_tray(qapp, monkeypatch)
     tray.pl.monitoring = False
     with mock.patch(
-        "DisplayCAL.ui.tools.apply_profiles.QTimer.singleShot"
+        "displaycal.ui.tools.apply_profiles.QTimer.singleShot"
     ) as single_shot:
         tray.animate()
     assert tray._icon_index == 0
@@ -116,7 +116,7 @@ def test_set_visual_state_uses_current_animation_frame(qapp, monkeypatch):
     config.setcfg("profile_loader.tray_icon_animation_quality", 1)
     tray = _make_tray(qapp, monkeypatch)
 
-    with mock.patch("DisplayCAL.ui.tools.apply_profiles.QTimer.singleShot"):
+    with mock.patch("displaycal.ui.tools.apply_profiles.QTimer.singleShot"):
         tray.animate()
 
     tray.set_visual_state()

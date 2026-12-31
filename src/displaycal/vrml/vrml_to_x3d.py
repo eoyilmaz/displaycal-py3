@@ -1,6 +1,6 @@
 """Convert VRML files to X3D from the command line.
 
-The converter window is in :mod:`DisplayCAL.ui.tools.vrml_to_x3d`.
+The converter window is in :mod:`displaycal.ui.tools.vrml_to_x3d`.
 """
 
 from __future__ import annotations
@@ -8,8 +8,12 @@ from __future__ import annotations
 import os
 import sys
 
-from DisplayCAL import x3dom
-from DisplayCAL.util_os import launch_file, make_win32_compatible_long_path, waccess
+from displaycal.utils.os_util import (
+    launch_file,
+    make_win32_compatible_long_path,
+    waccess,
+)
+from displaycal.vrml import x3dom
 
 
 def main() -> None:

@@ -1,4 +1,4 @@
-"""Tests for `DisplayCAL.report`."""
+"""Tests for `displaycal.workflow.report`."""
 
 from __future__ import annotations
 
@@ -6,8 +6,8 @@ import re
 
 import pytest
 
-from DisplayCAL import report
-from DisplayCAL.config import get_data_path
+from displaycal.config import get_data_path
+from displaycal.workflow import report
 
 # Placeholders which can't have an arbitrary text as their value
 VALUES = {

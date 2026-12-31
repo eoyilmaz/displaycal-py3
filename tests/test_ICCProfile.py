@@ -1,4 +1,4 @@
-"""Tests for the DisplayCAL.icc_profile module."""
+"""Tests for the displaycal.icc_profile module."""
 
 # Standard library imports
 import binascii
@@ -11,8 +11,8 @@ from time import strftime
 import pytest
 
 # Local Imports
-from DisplayCAL import colormath
-from DisplayCAL.icc_profile import (
+from displaycal.color import colormath
+from displaycal.icc_profile import (
     CMMS,
     GAMUT_VOLUME_ADOBERGB,
     GAMUT_VOLUME_SMPTE431_P3,
@@ -31,7 +31,7 @@ from DisplayCAL.icc_profile import (
     uInt16Number_tohex,
     uInt32Number_tohex,
 )
-from DisplayCAL.util_os import which
+from displaycal.utils.os_util import which
 
 
 def test_iccprofile_from_rgb_space():
@@ -315,7 +315,7 @@ def test_iccprofile_missing_relative_path_searches_by_basename(monkeypatch, tmp_
     letter) it's not, so the search branch was entered there and passed
     the full path straight through as a glob pattern.
     """
-    from DisplayCAL.icc_profile import profile as icc_profile_module
+    from displaycal.icc_profile import profile as icc_profile_module
 
     search_dir = tmp_path / "profiles"
     search_dir.mkdir()
@@ -486,7 +486,7 @@ def test_sample_icc_file_1(data_files):
 
 
 def test_hexrepr_is_with_mapping_supplied():
-    """Testing DisplayCAL.icc_profile.hexrepr with a mapping is supplied."""
+    """Testing displaycal.icc_profile.hexrepr with a mapping is supplied."""
     test_bytes_string = b"ADBE"
     expected_result = "0x41444245 'ADBE' Adobe"
     result = hexrepr(test_bytes_string, mapping=CMMS)
@@ -494,7 +494,7 @@ def test_hexrepr_is_with_mapping_supplied():
 
 
 def test_hexrepr_is_without_mapping_supplied():
-    """Testing DisplayCAL.icc_profile.hexrepr with no mapping is supplied."""
+    """Testing displaycal.icc_profile.hexrepr with no mapping is supplied."""
     test_bytes_string = b"ADBE"
     expected_result = "0x41444245 'ADBE'"
     result = hexrepr(test_bytes_string)
@@ -502,7 +502,7 @@ def test_hexrepr_is_without_mapping_supplied():
 
 
 def test_date_time_number_is_working_properly():
-    """Testing if DisplayCAL.icc_profile.dataTimeNumber function is working properly."""
+    """Testing if displaycal.icc_profile.dataTimeNumber function is working properly."""
     test_value = b"\x07\xe6\x00\x02\x00\x13\x00\x12\x00*\x002"
     expected_result = datetime.datetime(2022, 2, 19, 18, 42, 50)
     result = dateTimeNumber(test_value)
@@ -904,7 +904,7 @@ def test_MultiLocalizedUnicodeType_tag_data_with_several_strings():
 def test_get_info_manufacturer(monkeypatch, signature, expected):
     """Signatures are shown as text and EDID IDs as a name, see #1134."""
     monkeypatch.setattr(
-        "DisplayCAL.edid.get_manufacturer_name", {"DEL": "Dell Inc."}.get
+        "displaycal.system.edid.get_manufacturer_name", {"DEL": "Dell Inc."}.get
     )
     profile = ICCProfile()
     profile.device["manufacturer"] = signature

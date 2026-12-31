@@ -1,4 +1,4 @@
-"""Headless tests for the Qt log window ``DisplayCAL.ui.tools.log_window``.
+"""Headless tests for the Qt log window ``displaycal.ui.tools.log_window``.
 
 Exercises ``LogWindow`` under the shared offscreen ``QApplication``:
 construction, appending text, and position/size persistence round-trips.
@@ -15,10 +15,10 @@ pytest.importorskip("qtpy")
 
 from qtpy.QtGui import QFont, QFontDatabase, QFontInfo  # noqa: E402
 
-from DisplayCAL import config  # noqa: E402
-from DisplayCAL import localization as lang  # noqa: E402
-from DisplayCAL.config import getcfg, setcfg  # noqa: E402
-from DisplayCAL.ui.tools import log_window as lw  # noqa: E402
+from displaycal import config  # noqa: E402
+from displaycal import localization as lang  # noqa: E402
+from displaycal.config import getcfg, setcfg  # noqa: E402
+from displaycal.ui.tools import log_window as lw  # noqa: E402
 
 
 @pytest.fixture(scope="session")

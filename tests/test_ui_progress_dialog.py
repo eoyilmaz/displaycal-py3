@@ -1,15 +1,15 @@
-"""Tests for the Qt progress dialog ``DisplayCAL.ui.progress_dialog`` (Stage 5).
+"""Tests for the Qt progress dialog ``displaycal.ui.progress_dialog`` (Stage 5).
 
 These cover the toolkit-neutral time maths directly (no display) and drive the
 dialog itself headless via the shared offscreen ``QApplication`` fixture. See
-``DisplayCAL/ui/MAINFRAME_PORT_PLAN.md`` (Stage 5 -- worker execution layer).
+``displaycal/ui/MAINFRAME_PORT_PLAN.md`` (Stage 5 -- worker execution layer).
 """
 
 import os
 
 import pytest
 
-from DisplayCAL import config
+from displaycal import config
 
 # Run headless: pick the offscreen platform before any Qt import.
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -18,7 +18,7 @@ os.environ.setdefault("QT_API", "pyside6")
 # Skip the whole module cleanly if Qt is unavailable in the environment.
 pytest.importorskip("qtpy")
 
-from DisplayCAL.ui import progress_dialog as pd  # noqa: E402
+from displaycal.ui import progress_dialog as pd  # noqa: E402
 
 
 @pytest.fixture(scope="session")

@@ -3,14 +3,14 @@ from types import SimpleNamespace
 
 import pytest
 
-from DisplayCAL import colord
-from DisplayCAL.colord import device_id_from_edid
+from displaycal.system.linux import colord
+from displaycal.system.linux.colord import device_id_from_edid
 
 PROFILE_FILENAME = "/home/user/.local/share/icc/test.icc"
 
 
 def test_device_id_from_edid_1():
-    """Testing DisplayCAL.colord.device_id_from_edid() function."""
+    """Testing displaycal.system.linux.colord.device_id_from_edid() function."""
     edid = {
         "edid": b"00ffffffffffff005a633a7a0f010101311e0104b53c22783bb091ab524ea0260f505"
             b"4bfef80e1c0d100d1c0b300a9408180810081c0565e00a0a0a02950302035005550210000"
@@ -232,7 +232,8 @@ def test_query_colord_gi_for_newly_added_profile_timeout_reports_error(
 def test_device_id_from_edid_hash_ignores_not_found_silently(monkeypatch):
     """Unknown `OutputEdidMd5` in colord falls back silently, without a warning."""
     import warnings
-    from DisplayCAL import util_dbus
+
+    from displaycal.system.linux import dbus_util as util_dbus
 
     class FakeColord(util_dbus.DBusObject):
         def __init__(self):
@@ -264,7 +265,7 @@ def gio_error(request, monkeypatch):
     PyGObject isn't available everywhere (e.g. on CI), the stand-ins make sure
     the Gio code path is always tested.
     """
-    from DisplayCAL import util_dbus
+    from displaycal.system.linux import dbus_util as util_dbus
 
     if request.param == "gi":
         pytest.importorskip("gi")
@@ -308,7 +309,7 @@ def gio_error(request, monkeypatch):
 )
 def test_find_classifies_gio_errors(monkeypatch, gio_error, dbus_name, expected):
     """`find()` classifies the errors raised by Gio by their D-Bus name."""
-    from DisplayCAL import util_dbus
+    from displaycal.system.linux import dbus_util as util_dbus
 
     error = gio_error(dbus_name)
     # Gio errors don't have the dbus-python API

@@ -7,8 +7,9 @@ from unittest import mock
 
 import pytest
 
-from DisplayCAL import measure_frame_dimensions, real_display_size_mm
-from DisplayCAL.measure_frame_dimensions import (
+from displaycal.system import real_display_size_mm
+from displaycal.workflow import measure_frame_dimensions
+from displaycal.workflow.measure_frame_dimensions import (
     get_argyll_measureframe_dimensions,
     get_ui_to_x_scale_factor,
 )
@@ -130,7 +131,7 @@ def test_get_measureframe_base_size_qt_computes_per_screen(
     On Linux the Qt measure frame runs as a subprocess, the
     ``size.measureframe`` it sets never reaches this process.
     """
-    from DisplayCAL.ui import measure_frame as qt_measure_frame
+    from displaycal.ui import measure_frame as qt_measure_frame
 
     monkeypatch.setattr(measure_frame_dimensions, "_get_qt_app", lambda: object())
     monkeypatch.setitem(measure_frame_dimensions.DEFAULTS, "size.measureframe", 300)

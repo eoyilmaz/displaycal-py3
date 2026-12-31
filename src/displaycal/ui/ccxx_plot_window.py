@@ -2,16 +2,16 @@
 
 Shows a colorimeter-correction's spectral power-distribution curves (CCSS) or
 matrix "flower" plot (CCMX), computed by
-:func:`DisplayCAL.ui.plot.ccxx_data.compute_ccxx_plot_data` and rendered by
-:class:`DisplayCAL.ui.plot.ccxx.CCXXPlotWidget`. CCSS corrections additionally
+:func:`displaycal.ui.plot.ccxx_data.compute_ccxx_plot_data` and rendered by
+:class:`displaycal.ui.plot.ccxx.CCXXPlotWidget`. CCSS corrections additionally
 get a toggle button switching to a CIE 1931 xy chromaticity view, matching the
 wx original's ``toggle_btn``.
 
 Deliberately dropped versus the wx original: the hand-rolled mouse-wheel/
 +/- key zoom handlers (pyqtgraph's own wheel-zoom/drag-pan already cover this,
-see :mod:`DisplayCAL.ui.plot.ccxx`) and the forced near-black canvas colours
+see :mod:`displaycal.ui.plot.ccxx`) and the forced near-black canvas colours
 (the plot instead follows the OS light/dark theme, matching every other
-:mod:`DisplayCAL.ui.plot` widget).
+:mod:`displaycal.ui.plot` widget).
 """
 
 from __future__ import annotations
@@ -21,15 +21,15 @@ from typing import TYPE_CHECKING
 from qtpy.QtCore import Qt
 from qtpy.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
 
-from DisplayCAL import localization as lang
-from DisplayCAL.meta import NAME as APPNAME
-from DisplayCAL.ui.base_window import BaseWindow
-from DisplayCAL.ui.plot.ccxx import CCXXPlotWidget
-from DisplayCAL.ui.plot.ccxx_data import compute_ccxx_plot_data
+from displaycal import localization as lang
+from displaycal.meta import NAME as APPNAME
+from displaycal.ui.base_window import BaseWindow
+from displaycal.ui.plot.ccxx import CCXXPlotWidget
+from displaycal.ui.plot.ccxx_data import compute_ccxx_plot_data
 
 if TYPE_CHECKING:
-    from DisplayCAL.cgats import CGATS
-    from DisplayCAL.worker import Worker
+    from displaycal.color.cgats import CGATS
+    from displaycal.worker import Worker
 
 
 class CCXXPlotWindow(BaseWindow):

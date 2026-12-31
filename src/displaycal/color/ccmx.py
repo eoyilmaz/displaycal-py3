@@ -10,7 +10,7 @@ import re
 import sys
 import time
 
-from DisplayCAL.util_str import make_filename_safe
+from displaycal.utils.strings import make_filename_safe
 
 CCMX_TEMPLATE = """CCMX
 

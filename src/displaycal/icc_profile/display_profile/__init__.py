@@ -11,9 +11,9 @@ from __future__ import annotations
 import sys
 from typing import TYPE_CHECKING
 
-from DisplayCAL.icc_profile.display_profile.linux import get_display_profile_linux
-from DisplayCAL.icc_profile.display_profile.macos import get_display_profile_macos
-from DisplayCAL.icc_profile.display_profile.windows import (
+from displaycal.icc_profile.display_profile.linux import get_display_profile_linux
+from displaycal.icc_profile.display_profile.macos import get_display_profile_macos
+from displaycal.icc_profile.display_profile.windows import (
     _winreg_get_display_profiles,
     get_display_profile_windows,
     set_display_profile,
@@ -21,7 +21,7 @@ from DisplayCAL.icc_profile.display_profile.windows import (
 )
 
 if TYPE_CHECKING:
-    from DisplayCAL.icc_profile import ICCProfile
+    from displaycal.icc_profile import ICCProfile
 
 __all__ = [
     "_winreg_get_display_profiles",

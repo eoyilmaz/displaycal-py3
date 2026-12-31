@@ -3,8 +3,8 @@
 import http.server
 from urllib.parse import unquote
 
-from DisplayCAL.meta import NAME as APPNAME
-from DisplayCAL.meta import VERSION_STRING as APPVERSION
+from displaycal.meta import NAME as APPNAME
+from displaycal.meta import VERSION_STRING as APPVERSION
 
 WEBDISP_HTML = rf"""<!DOCTYPE html>
 <html>

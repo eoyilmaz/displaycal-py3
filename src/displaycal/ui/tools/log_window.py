@@ -3,11 +3,11 @@
 Qt equivalent of :class:`DisplayCAL.wx_windows.LogWindow`: a read-only
 scrollback view for plain-text log output. Used two ways, matching wx:
 
-* a persistent singleton (:class:`~DisplayCAL.ui.main_window.MainWindow`'s
+* a persistent singleton (:class:`~displaycal.ui.main_window.MainWindow`'s
   ``_log_window``) toggled by the Tools menu's "Show log window" action,
-  fed from the global :data:`DisplayCAL.log.LOGBUFFER`,
+  fed from the global :data:`displaycal.log.LOGBUFFER`,
 * fresh, disposable instances for one-off report/verify output
-  (:meth:`~DisplayCAL.ui.main_window.MainWindow._on_report_finished`),
+  (:meth:`~displaycal.ui.main_window.MainWindow._on_report_finished`),
   mirroring wx's ``show_additional_infoframe``.
 
 Deliberately narrower than wx's version: no save-as/archive/clear toolbar
@@ -23,10 +23,10 @@ import sys
 from qtpy.QtGui import QFontDatabase
 from qtpy.QtWidgets import QPlainTextEdit
 
-from DisplayCAL import config
-from DisplayCAL import localization as lang
-from DisplayCAL.ui.application import Application
-from DisplayCAL.ui.base_window import BaseWindow
+from displaycal import config
+from displaycal import localization as lang
+from displaycal.ui.application import Application
+from displaycal.ui.base_window import BaseWindow
 
 
 class LogWindow(BaseWindow):

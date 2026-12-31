@@ -1,7 +1,7 @@
 """Qt port of the splash screen (``display_cal.StartupFrame``, Stage 6).
 
 The wx ``StartupFrame`` shows an animated splash screen while
-:meth:`~DisplayCAL.worker.Worker.enumerate_displays_and_ports` runs on a
+:meth:`~displaycal.worker.Worker.enumerate_displays_and_ports` runs on a
 background thread (via ``delayedresult``), then builds ``MainFrame`` around
 the now-populated worker. This module is the Qt equivalent:
 :class:`StartupController` shows a :class:`QSplashScreen` and drives it with
@@ -9,7 +9,7 @@ the now-populated worker. This module is the Qt equivalent:
 composed frame by frame onto the splash pixmap) while :class:`_EnumerateThread`
 runs the same enumeration on a background ``QThread``. The two run
 concurrently rather than the wx serial animation-then-enumerate order; the
-populated :class:`~DisplayCAL.worker.Worker` is handed to a callback (see
+populated :class:`~displaycal.worker.Worker` is handed to a callback (see
 :func:`main`) once *both* finish, so the splash is never up for less time than
 the animation takes even when enumeration is near-instant.
 
@@ -21,8 +21,8 @@ and reapplying the base bitmap's alpha channel / blurring after each zoom
 frame (Qt's ``QImage`` keeps alpha through scaling natively; the blur radius
 in the wx version was sub-pixel anyway).
 
-Once :class:`~DisplayCAL.ui.main_window.MainWindow` is shown, :func:`main`
-calls its :meth:`~DisplayCAL.ui.main_window.MainWindow.run_post_launch_checks`
+Once :class:`~displaycal.ui.main_window.MainWindow` is shown, :func:`main`
+calls its :meth:`~displaycal.ui.main_window.MainWindow.run_post_launch_checks`
 (deferred one event-loop turn via ``QTimer.singleShot(0, ...)``, mirroring
 wx's ``wx.CallAfter`` in ``StartupFrame.setup_frame_finish`` so the window
 gains focus first) -- the update-check prompt and the instrument-setup/
@@ -40,13 +40,15 @@ from qtpy.QtCore import QCoreApplication, QObject, QRect, Qt, QTimer, Signal
 from qtpy.QtGui import QColor, QPainter, QPixmap
 from qtpy.QtWidgets import QApplication, QSplashScreen
 
-from DisplayCAL import audio, colormath, config
-from DisplayCAL import localization as lang
-from DisplayCAL.config import getcfg, is_first_run
-from DisplayCAL.meta import VERSION_STRING
-from DisplayCAL.options import FORCE_SKIP_INITIAL_INSTRUMENT_DETECTION
-from DisplayCAL.ui.background_thread import BackgroundThread
-from DisplayCAL.worker import Worker
+from displaycal import config
+from displaycal import localization as lang
+from displaycal.color import colormath
+from displaycal.config import getcfg, is_first_run
+from displaycal.meta import VERSION_STRING
+from displaycal.options import FORCE_SKIP_INITIAL_INSTRUMENT_DETECTION
+from displaycal.ui.background_thread import BackgroundThread
+from displaycal.utils import audio
+from displaycal.worker import Worker
 
 #: Fade steps for the version-number overlay (``StartupFrame``'s
 #: ``splash_version_anim``): builds to full opacity, then settles slightly.
@@ -182,7 +184,7 @@ def zoom_scales() -> list[float]:
     """Return the "zoom in" scale-per-frame curve (``splash.zoom`` option).
 
     Mirrors ``StartupFrame.__init__``'s ``zoom_scales`` (a 15-step ease-out
-    curve via :func:`~DisplayCAL.colormath.special_pow`, then a small 1.02
+    curve via :func:`~displaycal.color.colormath.special_pow`, then a small 1.02
     overshoot settling back to 1.0), minus the wx ``minv`` floor (at most a
     sub-pixel offset for realistic splash sizes, so dropping it is invisible).
 
@@ -524,7 +526,7 @@ def main() -> int:
     Returns:
         int: The Qt application exit code.
     """
-    from DisplayCAL.ui.application import Application
+    from displaycal.ui.application import Application
 
     config.initcfg()
     # Before loading the language files, so that errors get a Qt dialog (#1144)
@@ -532,7 +534,7 @@ def main() -> int:
     lang.init()
     lang.update_defaults()
 
-    from DisplayCAL.ui.main_window import MainWindow
+    from displaycal.ui.main_window import MainWindow
 
     def _on_ready(worker: Worker) -> None:
         window = MainWindow(worker=worker)

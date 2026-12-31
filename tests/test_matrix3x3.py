@@ -1,6 +1,6 @@
 import pytest
 
-from DisplayCAL.colormath import Matrix3x3
+from displaycal.color.colormath import Matrix3x3
 
 
 def test_matrix3x3_does_not_initialize_as_identity_matrix():

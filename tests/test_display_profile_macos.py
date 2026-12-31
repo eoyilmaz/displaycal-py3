@@ -4,14 +4,14 @@ import sys
 
 import pytest
 
-from DisplayCAL.icc_profile.display_profile import macos
+from displaycal.icc_profile.display_profile import macos
 
 
 def test_colorsync_path_comes_first(monkeypatch, data_path):
     path = str(data_path / "icc" / "BenQ SW271 #1 2021-11-17 14-21 2.2 F-S 1xCurve+MTX.icc")
     monkeypatch.setattr(macos, "colorsync_profile_path", lambda display_no: path)
     monkeypatch.setattr(
-        "DisplayCAL.util_mac.osascript", lambda script: pytest.fail("no AppleScript")
+        "displaycal.system.macos.util.osascript", lambda script: pytest.fail("no AppleScript")
     )
 
     assert macos.get_display_profile_macos(0, path_only=True) == path
@@ -23,7 +23,7 @@ def test_applescript_when_colorsync_has_no_file(monkeypatch):
     monkeypatch.setattr(macos, "colorsync_profile_path", lambda display_no: None)
     scripts = []
     monkeypatch.setattr(
-        "DisplayCAL.util_mac.osascript",
+        "displaycal.system.macos.util.osascript",
         lambda script: scripts.append(script) or (0, b"/Library/x.icc\n", b""),
     )
 
@@ -33,7 +33,7 @@ def test_applescript_when_colorsync_has_no_file(monkeypatch):
 
 def test_no_profile_anywhere_is_none(monkeypatch):
     monkeypatch.setattr(macos, "colorsync_profile_path", lambda display_no: None)
-    monkeypatch.setattr("DisplayCAL.util_mac.osascript", lambda script: (0, b"", b""))
+    monkeypatch.setattr("displaycal.system.macos.util.osascript", lambda script: (0, b"", b""))
 
     assert macos.get_display_profile_macos(0) is None
 

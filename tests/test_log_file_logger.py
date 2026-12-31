@@ -13,7 +13,7 @@ import sys
 
 import pytest
 
-from DisplayCAL import log
+from displaycal import log
 
 APP = "DisplayCAL-apply-profiles"
 

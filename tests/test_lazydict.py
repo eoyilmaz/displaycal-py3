@@ -4,7 +4,7 @@ from io import StringIO
 import pytest
 import yaml
 
-from DisplayCAL.lazydict import LazyDictYAMLLite, LazyDictYAMLUltraLite
+from displaycal.utils.lazydict import LazyDictYAMLLite, LazyDictYAMLUltraLite
 
 
 @pytest.mark.parametrize(

@@ -14,10 +14,13 @@ from collections.abc import Callable, Mapping, MutableMapping
 from pathlib import Path
 from typing import Any, BinaryIO, TextIO
 
-from DisplayCAL import colormath
-from DisplayCAL.colorspace_to_vrml import COLORSPACE_NAME_TO_VRML_MAP, ColorSpaceToVRML
-from DisplayCAL.icc_profile import ICCProfileTag
-from DisplayCAL.options import DEBUG
+from displaycal.color import colormath
+from displaycal.icc_profile import ICCProfileTag
+from displaycal.options import DEBUG
+from displaycal.vrml.colorspace_to_vrml import (
+    COLORSPACE_NAME_TO_VRML_MAP,
+    ColorSpaceToVRML,
+)
 
 
 def debug_print(*args, other_conditions: bool = True) -> None:
@@ -929,7 +932,7 @@ class CGATS(MutableMapping):
                     else:
                         display = self.queryv1("DISPLAY")
                     if localized:
-                        from DisplayCAL import localization as lang
+                        from displaycal import localization as lang
 
                         tech = tech.decode()
                         tech = lang.getstr(f"display.tech.{tech}", default=tech)

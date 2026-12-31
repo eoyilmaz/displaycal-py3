@@ -1,4 +1,4 @@
-"""Tests for the toolkit-neutral ``DisplayCAL/lut3d_settings.py`` helpers.
+"""Tests for the toolkit-neutral ``displaycal/workflow/lut3d_settings.py`` helpers.
 
 Covers the pieces ported from wx's ``LUT3DMixin`` (``wx_lut_3d_frame.py``)
 for the 3D LUT tab embedded in ``MainFrame``. No display or QApplication is
@@ -9,8 +9,9 @@ import os
 
 import pytest
 
-from DisplayCAL import lut3d_settings as l3d
-from DisplayCAL.config import PROFILE_EXT
+from displaycal import config
+from displaycal.config import PROFILE_EXT
+from displaycal.workflow import lut3d_settings as l3d
 
 # -- TRC combo selection -----------------------------------------------------
 
@@ -906,7 +907,7 @@ def test_videolut_nonlinear_reads_real_cal_file(
     monkeypatch, tmp_path, cal_name, expected
 ):
     """The real ``cal_to_fake_profile()`` and ``vcgt.is_linear()`` path."""
-    source = os.path.join(os.path.dirname(l3d.__file__), cal_name)
+    source = config.get_data_path(cal_name)
     monkeypatch.setattr(l3d.config, "is_virtual_display", lambda i: False)
 
     class _Worker:

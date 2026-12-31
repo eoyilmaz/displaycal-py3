@@ -17,8 +17,8 @@ os.environ.setdefault("QT_API", "pyside6")
 
 pytest.importorskip("qtpy")
 
-from DisplayCAL import profile_loader  # noqa: E402
-from DisplayCAL.ui.tools import apply_profiles  # noqa: E402
+from displaycal import profile_loader  # noqa: E402
+from displaycal.ui.tools import apply_profiles  # noqa: E402
 
 
 @pytest.fixture
@@ -28,11 +28,11 @@ def patched_main(monkeypatch):
     monkeypatch.setattr(sys, "argv", ["DisplayCAL-apply-profiles", "--force"])
     # ``taskscheduler`` needs pywin32, so it can't be imported off Windows,
     # stand in a module that records the call instead.
-    fake_taskscheduler = types.ModuleType("DisplayCAL.taskscheduler")
+    fake_taskscheduler = types.ModuleType("displaycal.system.windows.taskscheduler")
     fake_taskscheduler.setup_profile_loader_task = lambda *args: calls.append(
         ("setup_task", args)
     )
-    monkeypatch.setitem(sys.modules, "DisplayCAL.taskscheduler", fake_taskscheduler)
+    monkeypatch.setitem(sys.modules, "displaycal.system.windows.taskscheduler", fake_taskscheduler)
     monkeypatch.setattr(
         apply_profiles.config,
         "initcfg",

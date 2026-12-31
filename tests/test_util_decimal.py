@@ -1,4 +1,4 @@
-"""Tests for DisplayCAL.util_decimal module."""
+"""Tests for displaycal.utils.decimals module."""
 
 # Standard library imports
 import decimal
@@ -7,7 +7,7 @@ import decimal
 import pytest
 
 # Local Imports
-from DisplayCAL.util_decimal import float2dec, stripzeros
+from displaycal.utils.decimals import float2dec, stripzeros
 
 
 @pytest.mark.parametrize(

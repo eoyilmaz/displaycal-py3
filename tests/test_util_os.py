@@ -1,4 +1,4 @@
-"""Tests for DisplayCAL.util_os."""
+"""Tests for displaycal.utils.os_util."""
 
 import os
 import pathlib
@@ -8,8 +8,8 @@ import threading
 
 import pytest
 
-from DisplayCAL import util_os
-from DisplayCAL.util_os import make_win32_compatible_long_path, waccess
+from displaycal.utils import os_util as util_os
+from displaycal.utils.os_util import make_win32_compatible_long_path, waccess
 
 PREFIX = "\\\\?\\"
 UNC_PREFIX = "\\\\?\\UNC\\"

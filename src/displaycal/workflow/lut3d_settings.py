@@ -24,7 +24,7 @@ detection + shader patching. The madVR/Prisma **API** install path
 (``Worker.install_3dlut``) is not wrapped here since it needs a live
 ``madtpg``/pattern-generator connection and the (still unported)
 ``setup_patterngenerator`` Prisma-host-prompt / madTPG-connect-wait dialogs;
-:mod:`DisplayCAL.ui.main_window` shows a not-yet-available notice for that
+:mod:`displaycal.ui.main_window` shows a not-yet-available notice for that
 branch instead, matching the CCXX-info-button precedent.
 
 Also includes :func:`videolut_nonlinear_for_profile`, the check behind the
@@ -49,17 +49,18 @@ import shutil
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from DisplayCAL import colormath, config
-from DisplayCAL.argyll_cgats import cal_to_fake_profile
-from DisplayCAL.argyll_names import VIDEO_ENCODINGS
-from DisplayCAL.config import PROFILE_EXT, get_data_path
-from DisplayCAL.meta import NAME as APPNAME
-from DisplayCAL.meta import VERSION_STRING
-from DisplayCAL.util_os import islink, readlink
-from DisplayCAL.util_str import strtr
+from displaycal import config
+from displaycal.argyll.cgats import cal_to_fake_profile
+from displaycal.argyll.names import VIDEO_ENCODINGS
+from displaycal.color import colormath
+from displaycal.config import PROFILE_EXT, get_data_path
+from displaycal.meta import NAME as APPNAME
+from displaycal.meta import VERSION_STRING
+from displaycal.utils.os_util import islink, readlink
+from displaycal.utils.strings import strtr
 
 if TYPE_CHECKING:
-    from DisplayCAL.worker import Worker
+    from displaycal.worker import Worker
 
 #: 3D LUT tone curve combo rows, in UI order (``lut3d_trc_ctrl``'s ``main.xrc``
 #: population order, distinct from ``config.VALID_VALUES["3dlut.trc"]``'s

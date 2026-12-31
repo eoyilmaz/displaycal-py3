@@ -6,8 +6,8 @@ import math
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, TextIO
 
-from DisplayCAL import colormath
-from DisplayCAL.icc_profile.codecs import (
+from displaycal.color import colormath
+from displaycal.icc_profile.codecs import (
     s15Fixed16Number,
     u8Fixed8Number,
     u8Fixed8Number_tohex,
@@ -16,13 +16,13 @@ from DisplayCAL.icc_profile.codecs import (
     uInt32Number,
     uInt32Number_tohex,
 )
-from DisplayCAL.icc_profile.tags.base import ICCProfileTag, XYZType
+from displaycal.icc_profile.tags.base import ICCProfileTag, XYZType
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
     from typing import Self
 
-    from DisplayCAL.icc_profile import ICCProfile
+    from displaycal.icc_profile import ICCProfile
 
 
 class CurveType(ICCProfileTag, list):

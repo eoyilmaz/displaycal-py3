@@ -5,8 +5,8 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 
-from DisplayCAL import colormath
-from DisplayCAL.icc_profile.codecs import (
+from displaycal.color import colormath
+from displaycal.icc_profile.codecs import (
     u16Fixed16Number,
     u16Fixed16Number_tohex,
     uInt8Number,
@@ -18,8 +18,8 @@ from DisplayCAL.icc_profile.codecs import (
     uInt64Number,
     uInt64Number_tohex,
 )
-from DisplayCAL.icc_profile.structures import ADict, AODict, CRInterpolation
-from DisplayCAL.icc_profile.tags.base import ICCProfileTag
+from displaycal.icc_profile.structures import ADict, AODict, CRInterpolation
+from displaycal.icc_profile.tags.base import ICCProfileTag
 
 
 class VideoCardGammaType(ICCProfileTag, ADict):

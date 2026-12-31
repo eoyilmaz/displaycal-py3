@@ -12,8 +12,8 @@ import urllib.error
 import urllib.request
 from typing import TYPE_CHECKING, BinaryIO
 
-from DisplayCAL import localization as lang
-from DisplayCAL.util_str import safe_str
+from displaycal import localization as lang
+from displaycal.utils.strings import safe_str
 
 if TYPE_CHECKING:
     from types import TracebackType

@@ -2,20 +2,20 @@
 
 The wx main window is ``display_cal.MainFrame``: ~19,700 lines and 352 methods
 driving the whole application. Porting it happens in vertical, independently
-shippable slices (see ``DisplayCAL/ui/MAINFRAME_PORT_PLAN.md``, Stage 3+). This
+shippable slices (see ``displaycal/ui/MAINFRAME_PORT_PLAN.md``, Stage 3+). This
 module is the **shell** those slices grow into plus the four settings tabs:
 
 * the top-level ``MainWindow(BaseWindow)`` window, its menubar and geometry
-  persistence (inherited from :class:`~DisplayCAL.ui.base_window.BaseWindow`),
+  persistence (inherited from :class:`~displaycal.ui.base_window.BaseWindow`),
 * a tab bar of exclusive toggle buttons switching a :class:`QStackedWidget` of
   settings panels (the wx custom ``TabButton`` / show-hide-panel mechanism),
 * the **Display & Instrument** tab, wired to ``config`` and the binding-agnostic
-  :class:`~DisplayCAL.worker.Worker` display/port enumeration,
+  :class:`~displaycal.worker.Worker` display/port enumeration,
 * the **Calibration**, **Profiling** and **3D LUT** tabs, whose config-backed
   settings controls are wired to ``config`` through an ``_updating`` re-entrancy
   guard (so repopulation never clobbers the stored selection),
 * the calibrate / calibrate&profile / profile action-button bar, wired against
-  the Stage-2 :mod:`DisplayCAL.ui.measurement_flow` engine: each button stages a
+  the Stage-2 :mod:`displaycal.ui.measurement_flow` engine: each button stages a
   :class:`MeasurementAction` and presents the measurement area (call-pending /
   in-process measure frame / measure-frame subprocess on a :class:`QThread`),
   emitting :attr:`MainWindow.measurement_requested` once the user commits.
@@ -33,8 +33,8 @@ the black-point-rate advanced control. Actually creating a 3D LUT
 (:meth:`MainWindow.lut3d_create_btn_handler`, hidden behind the calibrate/
 profile buttons whenever the 3D LUT tab is active with manual creation) now
 runs ``worker.create_3dlut`` through the same
-:class:`~DisplayCAL.ui.worker_runner.WorkerRunController` the other action
-buttons use; see :mod:`DisplayCAL.lut3d_settings`'s module docstring for what
+:class:`~displaycal.ui.worker_runner.WorkerRunController` the other action
+buttons use; see :mod:`displaycal.workflow.lut3d_settings`'s module docstring for what
 isn't reproduced there. On success (:meth:`MainWindow._on_lut3d_create_finished`)
 it now also offers to install/copy the result
 (:meth:`MainWindow._offer_install_3dlut` / :meth:`_install_3dlut`, a port of
@@ -49,19 +49,19 @@ still isn't reproduced -- it needs the unported ``setup_patterngenerator``
 connection dialogs -- so it shows a not-yet-available notice; only the
 generic copy-to-path and ReShade-folder-detection destinations actually
 install. The measurement-report settings live in the embedded **Verification**
-tab (:class:`~DisplayCAL.ui.measurement_report.ReportPanel`, matching wx's
+tab (:class:`~displaycal.ui.measurement_report.ReportPanel`, matching wx's
 5th tab, ``display_cal.py:2450-2458``), whose "edit chart" button reuses the
-already-ported :mod:`DisplayCAL.ui.tools.testchart_editor`; the shared
+already-ported :mod:`displaycal.ui.tools.testchart_editor`; the shared
 action-bar Measure button (:meth:`MainWindow.measurement_report_btn_handler`,
 matching wx's ``buttonpanel``-level ``measurement_report_btn`` rather than a
 per-tab one) runs the full chart/profile resolution, worker-driven
 measurement and HTML report generation via
-:mod:`DisplayCAL.measurement_report` (:meth:`MainWindow._on_report_measure_requested`
-onward).
+:mod:`displaycal.workflow.measurement_report`
+(:meth:`MainWindow._on_report_measure_requested` onward).
 The pre-flight confirmation / overwrite dialogs (:meth:`MainWindow._check_overwrite`
 / :meth:`MainWindow._check_show_macos_bugs_warning` / :meth:`MainWindow
 ._current_cal_choice` / :meth:`MainWindow._fast_matrix_shaper_choice`, backed by
-:mod:`DisplayCAL.preflight_checks`) now run ahead of every action button; not
+:mod:`displaycal.workflow.preflight_checks`) now run ahead of every action button; not
 reproduced there: the ``silent=True`` auto-retry call path (no auto-retry flow
 exists in this port yet).
 ``show_advanced_options`` itself is wired (an Options-menu checkbox gating every
@@ -71,15 +71,15 @@ colour-temperature-locus row (Calibration tab, via
 button, and the testchart-patch-sequence row), see
 :meth:`MainWindow._update_advanced_options_visibility`. Profile-name token
 expansion and the testchart chooser / patch-count / estimated-measurement-time
-controls are wired via the toolkit-neutral :mod:`DisplayCAL.profile_name`
+controls are wired via the toolkit-neutral :mod:`displaycal.workflow.profile_name`
 helpers, and the 3D LUT tab's TRC/HDR/content-colorspace/gamut-mapping/encoding
-controls via :mod:`DisplayCAL.lut3d_settings`. The Tools menu carries the
+controls via :mod:`displaycal.workflow.lut3d_settings`. The Tools menu carries the
 colorimeter-correction import/upload actions
-(:mod:`DisplayCAL.ui.colorimeter_correction_io`'s ``ImportController`` /
+(:mod:`displaycal.ui.colorimeter_correction_io`'s ``ImportController`` /
 ``UploadController``); the rest of wx's larger ``menu.tools`` isn't reproduced.
 
 The Profiling tab's "Advanced..." (gamap) button opens the ported
-:class:`~DisplayCAL.ui.gamap_window.GamapWindow` (:meth:`MainWindow
+:class:`~displaycal.ui.gamap_window.GamapWindow` (:meth:`MainWindow
 ._gamap_btn_handler`), a singleton reused across opens. Its
 ``profile_settings_changed`` / ``b2a_quality_changed`` signals drive :meth:`MainWindow
 ._mark_profile_settings_changed` and :meth:`MainWindow._update_bpc` /
@@ -93,16 +93,16 @@ session, since Stage 3 never wired it at all.
 The Help menu (:meth:`MainWindow._build_help_menu`) mirrors wx's
 ``menu.help`` in full: readme/license, website/support/bug-report, the
 "check for updates" pair, and an About dialog
-(:class:`DisplayCAL.ui.about_window.AboutWindow`).
+(:class:`displaycal.ui.about_window.AboutWindow`).
 :meth:`MainWindow.run_post_launch_checks` (called
-by :mod:`DisplayCAL.ui.startup` once the window is shown) is the Qt port of
+by :mod:`displaycal.ui.startup` once the window is shown) is the Qt port of
 wx's ``StartupFrame.setup_frame_finish`` tail: a silent update check
-(:mod:`DisplayCAL.ui.update_check_window`) chaining into the instrument-setup
-/ donation-nag check (:mod:`DisplayCAL.instrument_setup`) when nothing needs
+(:mod:`displaycal.ui.update_check_window`) chaining into the instrument-setup
+/ donation-nag check (:mod:`displaycal.workflow.instrument_setup`) when nothing needs
 updating. The colorimeter-correction import prompt reuses the same
 ``ImportController`` the Tools menu does; the Spyder2 firmware-enable wizard
-(:mod:`DisplayCAL.ui.spyder2_enable`'s ``Spyder2EnableController``) runs when
-:mod:`DisplayCAL.instrument_setup` detects a Spyder2 that needs its firmware
+(:mod:`displaycal.ui.spyder2_enable`'s ``Spyder2EnableController``) runs when
+:mod:`displaycal.workflow.instrument_setup` detects a Spyder2 that needs its firmware
 enabled, and :meth:`MainWindow._on_spyder2_enable_finished` re-runs the whole
 instrument-setup check afterward when
 ``InstrumentSetupNeeds.recheck_after_spyder2`` says other imports are still
@@ -155,22 +155,10 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
-from DisplayCAL import (
-    calibration_file,
-    colorimeter_correction,
-    config,
-    create_profile,
-    gamap_settings,
-    instrument_setup,
-    lut3d_settings,
-    preflight_checks,
-    profile_finish,
-    report,
-)
-from DisplayCAL import localization as lang
-from DisplayCAL import measurement_report as measurement_report_pipeline
-from DisplayCAL import profile_name as profile_name_mod
-from DisplayCAL.argyll import (
+from displaycal import config
+from displaycal import localization as lang
+from displaycal.argyll.instruments import get_canonical_instrument_name
+from displaycal.argyll.tools import (
     check_argyll_bin,
     check_set_argyll_bin,
     get_argyll_instrument_config,
@@ -179,10 +167,10 @@ from DisplayCAL.argyll import (
     make_argyll_compatible_path,
     set_missing_argyll_prompt,
 )
-from DisplayCAL.argyll_instruments import get_canonical_instrument_name
-from DisplayCAL.cgats import CGATS, CGATSError
-from DisplayCAL.colorimeter_correction import ColorimeterCorrectionCatalog
-from DisplayCAL.config import (
+from displaycal.color import colorimeter_correction
+from displaycal.color.cgats import CGATS, CGATSError
+from displaycal.color.colorimeter_correction import ColorimeterCorrectionCatalog
+from displaycal.config import (
     DEFAULTS,
     PROFILE_EXT,
     get_data_path,
@@ -193,7 +181,7 @@ from DisplayCAL.config import (
     setcfg_cond,
     writecfg,
 )
-from DisplayCAL.icc_profile import (
+from displaycal.icc_profile import (
     CurveType,
     ICCProfile,
     ICCProfileInvalidError,
@@ -201,43 +189,43 @@ from DisplayCAL.icc_profile import (
     TextType,
     VideoCardGammaType,
 )
-from DisplayCAL.log import LOGBUFFER
-from DisplayCAL.meta import DEVELOPMENT_HOME_PAGE, DOMAIN, VERSION_STRING
-from DisplayCAL.meta import NAME as APPNAME
-from DisplayCAL.options import TEST
-from DisplayCAL.ui import argyll_prompt, file_dialog, message_box
-from DisplayCAL.ui.about_window import AboutWindow
-from DisplayCAL.ui.application import Application
-from DisplayCAL.ui.assets import (
+from displaycal.log import LOGBUFFER
+from displaycal.meta import DEVELOPMENT_HOME_PAGE, DOMAIN, VERSION_STRING
+from displaycal.meta import NAME as APPNAME
+from displaycal.options import TEST
+from displaycal.ui import argyll_prompt, file_dialog, message_box
+from displaycal.ui.about_window import AboutWindow
+from displaycal.ui.application import Application
+from displaycal.ui.assets import (
     get_header_icon_pixmap,
     get_language_flag_pixmap,
     get_theme_pixmap,
     get_themed_pixmap,
 )
-from DisplayCAL.ui.background_thread import BackgroundThread
-from DisplayCAL.ui.base_window import BaseWindow
-from DisplayCAL.ui.ccxx_plot_window import CCXXPlotWindow
-from DisplayCAL.ui.colorimeter_correction_io import (
+from displaycal.ui.background_thread import BackgroundThread
+from displaycal.ui.base_window import BaseWindow
+from displaycal.ui.ccxx_plot_window import CCXXPlotWindow
+from displaycal.ui.colorimeter_correction_io import (
     ImportController,
     UploadController,
     WebCheckController,
 )
-from DisplayCAL.ui.colorimeter_correction_window import CreateCorrectionWindow
-from DisplayCAL.ui.display_adjustment_window import DisplayAdjustmentWindow
-from DisplayCAL.ui.gamap_window import GamapWindow
-from DisplayCAL.ui.header_banner import (
+from displaycal.ui.colorimeter_correction_window import CreateCorrectionWindow
+from displaycal.ui.display_adjustment_window import DisplayAdjustmentWindow
+from displaycal.ui.gamap_window import GamapWindow
+from displaycal.ui.header_banner import (
     HEADER_BANNER_SIZE,
     HeaderBanner,
     header_banner_pixmap,
     header_continuation_pixmap,
 )
-from DisplayCAL.ui.measure_frame import (
+from displaycal.ui.measure_frame import (
     MeasureFrame,
     default_measureframe_size,
     resolve_screen_size_mm,
     screen_for_argyll_display,
 )
-from DisplayCAL.ui.measurement_flow import (
+from displaycal.ui.measurement_flow import (
     MeasurementFlow,
     PresentationMode,
     build_measureframe_command,
@@ -245,44 +233,44 @@ from DisplayCAL.ui.measurement_flow import (
     observer_items,
     run_measureframe_subprocess,
 )
-from DisplayCAL.ui.measurement_report import ReportPanel
-from DisplayCAL.ui.measurement_sanity_dialog import MeasurementSanityDialog
-from DisplayCAL.ui.patterngenerator_setup import (
+from displaycal.ui.measurement_report import ReportPanel
+from displaycal.ui.measurement_sanity_dialog import MeasurementSanityDialog
+from displaycal.ui.patterngenerator_setup import (
     Lut3DAPIInstallController,
     connect_live_patterngenerator,
     connect_patterngenerator,
 )
-from DisplayCAL.ui.profile_finish_dialog import ProfileFinishDialog
-from DisplayCAL.ui.profile_install_window import (
+from displaycal.ui.profile_finish_dialog import ProfileFinishDialog
+from displaycal.ui.profile_install_window import (
     InstallProfileWindow,
     show_install_summary,
 )
-from DisplayCAL.ui.progress_dialog import ProgressDialog
-from DisplayCAL.ui.spyder2_enable import Spyder2EnableController
-from DisplayCAL.ui.theme import is_dark
-from DisplayCAL.ui.tools.curve_viewer import CurveViewerWindow
-from DisplayCAL.ui.tools.log_window import LogWindow
-from DisplayCAL.ui.tools.lut3d import LUT3DWindow
-from DisplayCAL.ui.tools.profile_info import ProfileInfoWindow
-from DisplayCAL.ui.tools.synth_profile import SynthICCWindow
-from DisplayCAL.ui.tools.testchart_editor import TestchartEditorWindow
-from DisplayCAL.ui.tools.visual_whitepoint_editor import VisualWhitepointEditorWindow
-from DisplayCAL.ui.tooltip_window import TooltipWindow, info_text_html
-from DisplayCAL.ui.uniformity_window import UniformityWindow
-from DisplayCAL.ui.untethered_window import UntetheredWindow
-from DisplayCAL.ui.update_check_window import UpdateCheckController
-from DisplayCAL.ui.worker_runner import (
+from displaycal.ui.progress_dialog import ProgressDialog
+from displaycal.ui.spyder2_enable import Spyder2EnableController
+from displaycal.ui.theme import is_dark
+from displaycal.ui.tools.curve_viewer import CurveViewerWindow
+from displaycal.ui.tools.log_window import LogWindow
+from displaycal.ui.tools.lut3d import LUT3DWindow
+from displaycal.ui.tools.profile_info import ProfileInfoWindow
+from displaycal.ui.tools.synth_profile import SynthICCWindow
+from displaycal.ui.tools.testchart_editor import TestchartEditorWindow
+from displaycal.ui.tools.visual_whitepoint_editor import VisualWhitepointEditorWindow
+from displaycal.ui.tooltip_window import TooltipWindow, info_text_html
+from displaycal.ui.uniformity_window import UniformityWindow
+from displaycal.ui.untethered_window import UntetheredWindow
+from displaycal.ui.update_check_window import UpdateCheckController
+from displaycal.ui.worker_runner import (
     AdjustmentController,
     PasswordPromptAdapter,
     UniformityController,
     UntetheredController,
     WorkerRunController,
 )
-from DisplayCAL.update_check import resolve_argyll_download_url
-from DisplayCAL.util_decimal import stripzeros
-from DisplayCAL.util_dict import dict_sort
-from DisplayCAL.util_os import get_program_file, launch_file, waccess, which
-from DisplayCAL.worker import (
+from displaycal.utils.decimals import stripzeros
+from displaycal.utils.dicts import dict_sort
+from displaycal.utils.os_util import get_program_file, launch_file, waccess, which
+from displaycal.utils.update_check import resolve_argyll_download_url
+from displaycal.worker import (
     FilteredStream,
     Worker,
     check_file_isfile,
@@ -290,6 +278,18 @@ from DisplayCAL.worker import (
     get_options_from_profile,
     parse_argument_string,
 )
+from displaycal.workflow import (
+    calibration_file,
+    create_profile,
+    gamap_settings,
+    instrument_setup,
+    lut3d_settings,
+    preflight_checks,
+    profile_finish,
+    report,
+)
+from displaycal.workflow import measurement_report as measurement_report_pipeline
+from displaycal.workflow import profile_name as profile_name_mod
 
 if TYPE_CHECKING:
     from qtpy.QtGui import QCloseEvent, QPaintEvent, QScreen, QShowEvent
@@ -326,7 +326,7 @@ _PROFILE_QUALITY_LABELS = {"l": "low", "m": "medium", "h": "high", "u": "ultra"}
 
 #: ``(config value, label key)`` pairs for the ``profile_type_ctrl`` combo, in
 #: wx's ``update_profile_type_ctrl_items`` order. ``ProfileType`` (see
-#: :mod:`DisplayCAL.profile_name`) is the source of truth; re-exported here
+#: :mod:`displaycal.workflow.profile_name`) is the source of truth; re-exported here
 #: under its established name for this module's combo-building code and
 #: ``tests/test_ui_main_window.py``.
 PROFILE_TYPES = profile_name_mod.PROFILE_TYPES
@@ -401,7 +401,7 @@ class _MeasureframeSubprocessThread(BackgroundThread):
 
     The Qt equivalent of the wx ``delayedresult`` producer around
     ``MainFrame.measureframe_subprocess``: it blocks in
-    :func:`~DisplayCAL.ui.measurement_flow.run_measureframe_subprocess` on a
+    :func:`~displaycal.ui.measurement_flow.run_measureframe_subprocess` on a
     worker thread and reports the ``(returncode, stderr)`` back to the window via
     :attr:`finished_with_result`.
     """
@@ -431,10 +431,10 @@ class _MeasureframeSubprocessThread(BackgroundThread):
 class _ProfileInstallThread(BackgroundThread):
     """Run :meth:`Worker.install_profile` off the GUI thread.
 
-    Backs :class:`~DisplayCAL.ui.profile_finish_dialog.ProfileFinishDialog`'s
+    Backs :class:`~displaycal.ui.profile_finish_dialog.ProfileFinishDialog`'s
     accept path in :meth:`MainWindow._install_profile_direct`: the same
     one-shot-behind-an-indeterminate-progress-dialog pattern as
-    :class:`~DisplayCAL.ui.profile_install_window._InstallThread`, just driven
+    :class:`~displaycal.ui.profile_install_window._InstallThread`, just driven
     by the main window's own worker instead of a standalone install window.
     """
 
@@ -460,11 +460,11 @@ class _ProfileInstallThread(BackgroundThread):
 
 
 class _SessionArchiveThread(BackgroundThread):
-    """Run :func:`~DisplayCAL.calibration_file.create_session_archive` off-thread.
+    """Run ``create_session_archive`` off-thread.
 
     The Qt equivalent of wx's ``worker.start(create_session_archive_consumer,
     create_session_archive_producer, ...)`` pair (same one-shot-behind-a-
-    progress-dialog pattern as :class:`~DisplayCAL.ui.profile_install_window
+    progress-dialog pattern as :class:`~displaycal.ui.profile_install_window
     ._InstallThread`).
     """
 
@@ -487,7 +487,7 @@ class _SessionArchiveThread(BackgroundThread):
 
 
 class _SessionArchiveImportThread(BackgroundThread):
-    """Run :func:`~DisplayCAL.calibration_file.import_session_archive` off-thread.
+    """Run ``import_session_archive`` off-thread.
 
     The Qt equivalent of wx's ``worker.start(import_session_archive_consumer,
     import_session_archive_producer, ...)`` pair.
@@ -567,9 +567,9 @@ class _CalChoiceDialog(QDialog):
     """Qt port of the checkbox dialog ``MainFrame.current_cal_choice`` builds.
 
     Presents the "embed calibration" / "use linear instead" checkboxes
-    described by a :class:`~DisplayCAL.preflight_checks.CalChoiceInfo`, mirroring
-    wx's ``embed_cal_ctrl_handler`` (the reset checkbox is only enabled -- and
-    forced back on when disabled -- while embed is checked).
+    described by a :class:`~displaycal.workflow.preflight_checks.CalChoiceInfo`,
+    mirroring wx's ``embed_cal_ctrl_handler`` (the reset checkbox is only enabled
+    -- and forced back on when disabled -- while embed is checked).
     """
 
     def __init__(
@@ -913,7 +913,7 @@ class _LuminancePatchWindow(QWidget):
     builds: a plain full-colour panel with a "Measure" button the user
     positions over the instrument. Kept as its own lightweight floating
     tool window (no menu bar, no geometry persistence) rather than reusing
-    :class:`~DisplayCAL.ui.measure_frame.MeasureFrame`, which is wired to
+    :class:`~displaycal.ui.measure_frame.MeasureFrame`, which is wired to
     the dispcal/dispread subprocess flow instead of a one-shot ``spotread``
     reading. Pattern-generator support (wx's ``setup_patterngenerator``)
     isn't reproduced, matching the rest of this port's ambient/whitepoint
@@ -942,7 +942,7 @@ class _LuminancePatchWindow(QWidget):
         """100 mm square in pixels, matching wx's ad-hoc frame sizing.
 
         Mirrors ``wx_measure_frame.get_default_size()`` via the same
-        physical-size resolution :class:`~DisplayCAL.ui.measure_frame
+        physical-size resolution :class:`~displaycal.ui.measure_frame
         .MeasureFrame` uses, so the patch opens at a sensible on-screen size
         instead of an arbitrary small default.
         """
@@ -1141,7 +1141,7 @@ class _HeaderPanelBar(QWidget):
     Painting it here, before the base ``paintEvent`` draws the stylesheet
     background over the remainder and the ``QHBoxLayout`` children paint on
     top, mirrors the same "paint explicitly, don't rely on sibling stacking"
-    approach already used by :class:`~DisplayCAL.ui.header_banner.HeaderBanner`.
+    approach already used by :class:`~displaycal.ui.header_banner.HeaderBanner`.
     """
 
     def __init__(self, banner: HeaderBanner, parent: QWidget | None = None) -> None:
@@ -1248,7 +1248,7 @@ class MainWindow(BaseWindow):
     #: Emitted (with a :class:`MeasurementAction`) once the user has committed to
     #: a run and the measurement area has been presented. Connected internally to
     #: :meth:`_on_measurement_requested`, which drives the Argyll worker through a
-    #: :class:`~DisplayCAL.ui.worker_runner.WorkerRunController`; the signal stays
+    #: :class:`~displaycal.ui.worker_runner.WorkerRunController`; the signal stays
     #: public so other layers (and tests) can observe committed runs.
     measurement_requested = Signal(object)
 
@@ -1265,7 +1265,7 @@ class MainWindow(BaseWindow):
 
         Args:
             worker (Worker | None): A pre-enumerated worker to adopt (e.g. from
-                :class:`~DisplayCAL.ui.startup.StartupController`), skipping the
+                :class:`~displaycal.ui.startup.StartupController`), skipping the
                 synchronous ``enumerate_displays_and_ports`` call below. When
                 omitted, a fresh ``Worker`` is created and enumerated in place
                 (used by tests and standalone ``main()``).
@@ -1358,7 +1358,7 @@ class MainWindow(BaseWindow):
         self._archive_thread: _SessionArchiveThread | None = None
         self._archive_progress: QProgressDialog | None = None
         #: Background install driven directly by the post-profiling completion
-        #: dialog (:class:`~DisplayCAL.ui.profile_finish_dialog.ProfileFinishDialog`),
+        #: dialog (:class:`~displaycal.ui.profile_finish_dialog.ProfileFinishDialog`),
         #: as opposed to :attr:`_install_profile_window`'s standalone flow.
         self._profile_install_thread: _ProfileInstallThread | None = None
         # check_set_argyll_bin() (used all over the Qt UI) would otherwise
@@ -1554,7 +1554,7 @@ class MainWindow(BaseWindow):
         """Fill in the rest of the shared File menu (``mainmenu.xrc``'s ``menu.file``).
 
         The base File menu (just "Quit") is built by
-        :meth:`~DisplayCAL.ui.base_window.BaseWindow.init_menubar`. This adds
+        :meth:`~displaycal.ui.base_window.BaseWindow.init_menubar`. This adds
         every other item in xrc order, ahead of :attr:`_file_menu_end_separator`:
         ``calibration.load``, ``testchart.set``, ``testchart.edit``,
         ``profile.set_save_path``, a separator, ``create_profile``,
@@ -1669,11 +1669,11 @@ class MainWindow(BaseWindow):
         """Build a profile from one or more measurement files.
 
         Qt port of the bulk of ``create_profile_handler``: collects/validates
-        every source file via :mod:`DisplayCAL.create_profile`, averages more
+        every source file via :mod:`displaycal.workflow.create_profile`, averages more
         than one into a single chart, resolves the dispcal/targen options and
         display name/manufacturer the ``colprof`` run needs, then runs
         ``worker.create_profile`` through the same
-        :class:`~DisplayCAL.ui.worker_runner.WorkerRunController` /
+        :class:`~displaycal.ui.worker_runner.WorkerRunController` /
         :meth:`_on_profile_build_finished` pair
         :meth:`_build_profile_from_measurement` uses -- matching wx's own
         reuse of a single shared ``profile_finish`` consumer for both flows.
@@ -1825,7 +1825,7 @@ class MainWindow(BaseWindow):
         Qt port of the second ``ConfirmDialog`` in ``create_profile_handler``,
         shown only when the save dialog's own overwrite prompt couldn't have
         caught it (the user-typed path had no ``.icc``/``.icm`` extension, so
-        :data:`~DisplayCAL.config.PROFILE_EXT` was appended afterwards).
+        :data:`~displaycal.config.PROFILE_EXT` was appended afterwards).
         """
         box = QMessageBox(self)
         box.setWindowTitle(APPNAME)
@@ -1958,8 +1958,8 @@ class MainWindow(BaseWindow):
         ``argyll.set_argyll_bin()``, shown from
         ``_run_instrument_setup_and_donation_check`` when
         ``check_argyll_bin()`` fails, and registered with
-        :func:`~DisplayCAL.argyll.set_missing_argyll_prompt` so
-        :func:`~DisplayCAL.argyll.check_set_argyll_bin` shows it too.
+        :func:`~displaycal.argyll.tools.set_missing_argyll_prompt` so
+        :func:`~displaycal.argyll.tools.check_set_argyll_bin` shows it too.
         "Download" drives a real in-app download + extract (see
         :meth:`_download_and_install_argyll`), matching wx; cancelling just
         dismisses the prompt (Argyll stays unconfigured until the user acts
@@ -2104,7 +2104,7 @@ class MainWindow(BaseWindow):
         translucent windows natively (no desktop screenshot involved), so
         there's nothing here for a fallback to guard against; the
         illustrated splash is used unconditionally (see
-        :func:`~DisplayCAL.ui.startup.splash_pixmap`).
+        :func:`~displaycal.ui.startup.splash_pixmap`).
         """
         options_menu = self.menuBar().addMenu(f"&{lang.getstr('menu.options')}")
 
@@ -2335,7 +2335,7 @@ class MainWindow(BaseWindow):
 
         Qt port of the menu-triggered path of ``restore_defaults_handler``:
         confirms, resets config via
-        :func:`~DisplayCAL.calibration_file.restore_defaults`, then
+        :func:`~displaycal.workflow.calibration_file.restore_defaults`, then
         repopulates every control.
         """
         answer = message_box.question(
@@ -2385,7 +2385,7 @@ class MainWindow(BaseWindow):
 
         Of wx's ``instrument`` submenu, "enable_spyder2"
         (:meth:`_enable_spyder2`, backed by
-        :mod:`DisplayCAL.ui.spyder2_enable`) and "calibrate_instrument"
+        :mod:`displaycal.ui.spyder2_enable`) and "calibrate_instrument"
         (:meth:`_calibrate_instrument_action_handler`, running
         ``Worker.calibrate_instrument_producer`` through the shared
         :class:`WorkerRunController`) are reproduced. The four
@@ -2416,7 +2416,7 @@ class MainWindow(BaseWindow):
         run) is reproduced too, reusing the already-ported :meth:`_load_cal`
         / :meth:`_reset_video_lut`. "calibration.show_lut" (the LUT
         curve-viewer toggle) cross-links the already-complete
-        :class:`~DisplayCAL.ui.tools.curve_viewer.CurveViewerWindow`.
+        :class:`~displaycal.ui.tools.curve_viewer.CurveViewerWindow`.
 
         The ``menu.tools.report`` submenu ("report") is reproduced:
         "measurement_report" reuses the shared action-bar
@@ -2430,20 +2430,20 @@ class MainWindow(BaseWindow):
         (``DisplayUniformityFrame``) isn't ported, only the measurement
         itself and its post-run warnings, "measurement_report.update" is a
         direct port of ``update_measurement_report`` (pick an existing HTML
-        report, regenerate it via :func:`DisplayCAL.report.update`), and
+        report, regenerate it via :func:`displaycal.workflow.report.update`), and
         "report.uncalibrated"/"report.calibrated"/"calibration.verify" run
         ``Worker.report``/``Worker.verify_calibration`` through the shared
         :class:`WorkerRunController`. Their result text (``self.worker
         .output``) is shown via a fresh, disposable
-        :class:`~DisplayCAL.ui.tools.log_window.LogWindow` instance, matching
+        :class:`~displaycal.ui.tools.log_window.LogWindow` instance, matching
         wx's own ``result_consumer``/``show_additional_infoframe`` pair.
 
         ``infoframe.toggle`` / ``log.autoshow`` are reproduced too, backed by
-        the same :class:`~DisplayCAL.ui.tools.log_window.LogWindow`, but as a
+        the same :class:`~displaycal.ui.tools.log_window.LogWindow`, but as a
         persistent singleton (:attr:`_log_window`, constructed up front in
         :meth:`__init__`, matching wx's unconditionally constructed ``self
         .infoframe``): toggling "Show log window" on drains
-        :data:`DisplayCAL.log.LOGBUFFER` into it (matching wx's ``self
+        :data:`displaycal.log.LOGBUFFER` into it (matching wx's ``self
         .log()``/``infoframe_toggle_handler`` pair), toggling it off discards
         the buffer. Unlike wx, there's no live tee of new log calls while the
         window stays open (wx's own ``wx.CallAfter(wx_log, ...)`` hook) --
@@ -2803,7 +2803,7 @@ class MainWindow(BaseWindow):
         """Open the calibration curve viewer (Tools menu).
 
         Qt port of ``show_lut_handler``/``init_lut_viewer``: reuses a single
-        :class:`~DisplayCAL.ui.tools.curve_viewer.CurveViewerWindow` instance
+        :class:`~displaycal.ui.tools.curve_viewer.CurveViewerWindow` instance
         across opens (matching wx's ``self.lut_viewer`` singleton), seeded
         with the current calibration file the same way wx's
         ``init_lut_viewer`` resolves its default profile/``.cal`` argument.
@@ -2823,7 +2823,7 @@ class MainWindow(BaseWindow):
         """Regenerate an existing HTML measurement report (Tools > Report menu).
 
         Direct port of ``update_measurement_report``: pick an existing HTML
-        report file, regenerate it via :func:`DisplayCAL.report.update`, then
+        report file, regenerate it via :func:`displaycal.workflow.report.update`, then
         open it.
         """
         default_dir, default_file = get_verified_path("last_filedialog_path")
@@ -2849,8 +2849,8 @@ class MainWindow(BaseWindow):
         Port of ``measure_uniformity_handler``: confirms the patch layout via
         :class:`_UniformityLayoutDialog`, then drives
         ``Worker.measure_uniformity_producer`` through the interactive
-        :class:`~DisplayCAL.ui.worker_runner.UniformityController` and its
-        :class:`~DisplayCAL.ui.uniformity_window.UniformityWindow` grid (the
+        :class:`~displaycal.ui.worker_runner.UniformityController` and its
+        :class:`~displaycal.ui.uniformity_window.UniformityWindow` grid (the
         Qt port of wx's ``DisplayUniformityFrame``).
         """
         dialog = _UniformityLayoutDialog(self)
@@ -2927,7 +2927,7 @@ class MainWindow(BaseWindow):
 
         Direct port of wx's ``result_consumer``: shows an error dialog on
         failure, otherwise opens a fresh, disposable
-        :class:`~DisplayCAL.ui.tools.log_window.LogWindow` instance with the
+        :class:`~displaycal.ui.tools.log_window.LogWindow` instance with the
         captured ``self.worker.output`` text, matching wx's own
         ``show_additional_infoframe`` (a new instance per call, not the
         persistent :attr:`_log_window` singleton).
@@ -2956,7 +2956,7 @@ class MainWindow(BaseWindow):
         """Show/hide the persistent log window (Tools menu).
 
         Direct port of wx's ``infoframe_toggle_handler``: drains
-        :data:`DisplayCAL.log.LOGBUFFER` into :attr:`_log_window` before
+        :data:`displaycal.log.LOGBUFFER` into :attr:`_log_window` before
         showing it, or discards the buffer when hiding it. Disables "Show
         log window automatically" while shown, matching wx.
         """
@@ -2974,7 +2974,7 @@ class MainWindow(BaseWindow):
         """Drain the global log buffer into the persistent log window.
 
         Toolkit-neutral port of wx's ``MainFrame.log()``: the root logger
-        writes to :data:`DisplayCAL.log.LOGBUFFER` regardless of UI toolkit.
+        writes to :data:`displaycal.log.LOGBUFFER` regardless of UI toolkit.
         """
         LOGBUFFER.seek(0)
         msg = "".join(line.decode("UTF-8", "replace") for line in LOGBUFFER).rstrip()
@@ -3017,7 +3017,7 @@ class MainWindow(BaseWindow):
         ``__init__``, iterating ``lang.LDICT``): one checkable action per
         available language, added to a :class:`QActionGroup` for mutual
         exclusivity (Qt's analogue of wx's ``wx.ITEM_RADIO`` menu items),
-        checked to match :func:`~DisplayCAL.localization.getcode`. Unlike wx
+        checked to match :func:`~displaycal.localization.getcode`. Unlike wx
         (which retranslates the running window live via ``set_language
         _handler``), switching here is restart-to-apply --
         ``MainWindow.setup_language`` is a no-op (see its docstring), so there is no
@@ -3025,7 +3025,7 @@ class MainWindow(BaseWindow):
 
         wx additionally shows a per-language country-flag icon (a hardcoded
         language-code -> ISO-3166 map plus bitmaps); reproduced here via
-        :func:`~DisplayCAL.ui.assets.get_language_flag_pixmap`, using PNGs
+        :func:`~displaycal.ui.assets.get_language_flag_pixmap`, using PNGs
         extracted from wx's ``flagart`` catalog rather than a runtime ``wx``
         import.
         """
@@ -3167,7 +3167,7 @@ class MainWindow(BaseWindow):
         (chaining into the instrument-setup / donation check when it finds
         nothing) or go straight to the instrument-setup / donation check,
         depending on the persisted ``update_check`` setting. Called by
-        :mod:`DisplayCAL.ui.startup` once :class:`MainWindow` is shown; not
+        :mod:`displaycal.ui.startup` once :class:`MainWindow` is shown; not
         called by this module's own standalone ``main()`` so that manually
         exercising the window during development doesn't nag about updates.
         """
@@ -3698,7 +3698,7 @@ class MainWindow(BaseWindow):
     def _info_text_html(label_key: str) -> str:
         """Convert a wx ``StaticFancyText`` markup string to Qt rich text.
 
-        See :func:`DisplayCAL.ui.tooltip_window.info_text_html`.
+        See :func:`displaycal.ui.tooltip_window.info_text_html`.
         """
         return info_text_html(label_key)
 
@@ -4549,13 +4549,13 @@ class MainWindow(BaseWindow):
         """Build the 3D LUT settings panel.
 
         Follows ``main.xrc``'s ``lut3d_settings_panel`` control set/order (see
-        ``DisplayCAL/lut3d_settings.py``'s module docstring for what's
+        ``displaycal/workflow/lut3d_settings.py``'s module docstring for what's
         deliberately not reproduced). Units that wx renders as a trailing
         ``cd/m²``/``%`` static text next to a numeric field are folded into
         that field's ``QDoubleSpinBox``/``QSpinBox`` suffix instead (matching
         this port's existing Calibration-tab luminance fields), so most rows
         map one-to-one to a single visibility flag from
-        :func:`DisplayCAL.lut3d_settings.compute_trc_visibility`.
+        :func:`displaycal.workflow.lut3d_settings.compute_trc_visibility`.
         """
         panel = QWidget()
         outer = QVBoxLayout(panel)
@@ -4895,7 +4895,7 @@ class MainWindow(BaseWindow):
     def _build_verification_tab(self) -> QWidget:
         """Build the Verification (measurement-report settings) tab.
 
-        Embeds :class:`~DisplayCAL.ui.measurement_report.ReportPanel` directly,
+        Embeds :class:`~displaycal.ui.measurement_report.ReportPanel` directly,
         matching wx's 5th tab (``display_cal.py:2450-2458``, the same
         ``report.xrc`` panel ``MainFrame`` loads as ``mr_settings_panel``) --
         found missing entirely in the 2026-07-11 live wx-vs-Qt comparison
@@ -5409,7 +5409,7 @@ class MainWindow(BaseWindow):
 
         Toolkit-neutral port of ``MainFrame.lut3d_update_controls`` +
         ``LUT3DMixin.lut3d_update_shared_controls`` / ``lut3d_update_trc_controls``,
-        specialized for this Qt port (see ``DisplayCAL/lut3d_settings.py``'s
+        specialized for this Qt port (see ``displaycal/workflow/lut3d_settings.py``'s
         module docstring for what's deliberately not reproduced). Wrapped in
         its own re-entrancy guard (mirroring
         :meth:`update_colorimeter_correction_matrix_ctrl_items`) so any 3D LUT
@@ -5691,7 +5691,7 @@ class MainWindow(BaseWindow):
 
         Mirrors ``LUT3DMixin.lut3d_show_trc_controls`` and
         ``MainFrame.lut3d_show_controls``, via
-        :func:`DisplayCAL.lut3d_settings.compute_trc_visibility`.
+        :func:`displaycal.workflow.lut3d_settings.compute_trc_visibility`.
         """
         cc_is_custom = self.lut3d_content_colorspace_ctrl.currentIndex() == len(
             lut3d_settings.CONTENT_COLORSPACE_NAMES
@@ -6928,7 +6928,7 @@ class MainWindow(BaseWindow):
         window. Unlike wx (which constructs a fresh frame per open with the
         pattern generator baked in), the connection is (re-)established here
         on every open and pushed into the existing window via
-        :meth:`~DisplayCAL.ui.tools.visual_whitepoint_editor
+        :meth:`~displaycal.ui.tools.visual_whitepoint_editor
         .VisualWhitepointEditorWindow.set_patterngenerator`, since the
         configured display (and thus destination) can change between opens.
         """
@@ -7584,7 +7584,7 @@ class MainWindow(BaseWindow):
         instance dedicated to ``measurement_report.chart``, distinct from
         :meth:`_open_testchart_editor`'s Profiling-tab singleton, so saving
         a chart here can only ever retarget the report's chart (via
-        :meth:`~DisplayCAL.ui.measurement_report.ReportPanel.mr_set_testchart`),
+        :meth:`~displaycal.ui.measurement_report.ReportPanel.mr_set_testchart`),
         never ``testchart.file``.
         """
         path = getcfg("measurement_report.chart")
@@ -7623,7 +7623,7 @@ class MainWindow(BaseWindow):
         """Sync the action-bar Measure button with the Verification tab's state.
 
         Qt equivalent of the standalone ``ReportPanel``'s own button tracking
-        :meth:`~DisplayCAL.ui.measurement_report.ReportPanel.can_measure`;
+        :meth:`~displaycal.ui.measurement_report.ReportPanel.can_measure`;
         the embedded tab has no button of its own to enable/disable (see
         :meth:`_build_verification_tab`), so the shared action-bar one does.
         """
@@ -7644,7 +7644,7 @@ class MainWindow(BaseWindow):
 
         Qt port of ``MainFrame.measurement_report_handler``: resolves the
         chart/profile/simulation setup via
-        :func:`~DisplayCAL.measurement_report.resolve_report_context`, refuses
+        :func:`~displaycal.workflow.measurement_report.resolve_report_context`, refuses
         to proceed (offering to regenerate instead) if the resolved profile's
         B2A table is low-resolution, asks where to save the report, confirms
         overwrite, then either looks the chart up directly through the
@@ -7806,7 +7806,7 @@ class MainWindow(BaseWindow):
         """Open the synthetic ICC creator (Tools > Advanced menu).
 
         Qt port of ``synthicc_create_handler``: reuses a single
-        :class:`~DisplayCAL.ui.tools.synth_profile.SynthICCWindow` instance
+        :class:`~displaycal.ui.tools.synth_profile.SynthICCWindow` instance
         across opens, matching wx's ``self.synthiccframe`` singleton.
         """
         window = self._synthicc_window
@@ -7824,7 +7824,7 @@ class MainWindow(BaseWindow):
         this -- ``LUT3DFrame`` was only ever reachable as its own console-
         script application (``displaycal-3dlut-maker``). This is a new
         cross-link (not a port) to the already-complete standalone
-        :class:`~DisplayCAL.ui.tools.lut3d.LUT3DWindow`, following the same
+        :class:`~displaycal.ui.tools.lut3d.LUT3DWindow`, following the same
         singleton pattern as :meth:`_synthicc_create_action_handler`.
         """
         window = self._lut3d_window
@@ -8340,8 +8340,8 @@ class MainWindow(BaseWindow):
         """Review/apply suspicious-patch edits before a TI3 is used further.
 
         Qt port of ``measurement_file_check_confirm``: shows
-        :class:`~DisplayCAL.ui.measurement_sanity_dialog.MeasurementSanityDialog`
-        only when :func:`~DisplayCAL.measurement_report.resolve_sanity_check`
+        :class:`~displaycal.ui.measurement_sanity_dialog.MeasurementSanityDialog`
+        only when :func:`~displaycal.workflow.measurement_report.resolve_sanity_check`
         finds something suspicious, applies the user's edits/removals, and
         writes the (possibly modified) TI3 back to disk.
 
@@ -8385,7 +8385,7 @@ class MainWindow(BaseWindow):
         Qt port of ``measurement_report_handler``'s ``self_check_report and
         oprof`` branch: no instrument is involved, so this runs synchronously
         (no progress dialog / worker thread) via
-        :func:`~DisplayCAL.measurement_report.perform_self_check_lookup`, then
+        :func:`~displaycal.workflow.measurement_report.perform_self_check_lookup`, then
         feeds the result into :meth:`_on_report_measurement_finished` exactly
         like a real measurement would.
         """
@@ -8475,7 +8475,7 @@ class MainWindow(BaseWindow):
         Qt port of ``MainFrame.measurement_report_consumer``: the sanity-check
         review (see :meth:`_check_measurement_sanity`) runs first, then the
         numeric TI3 processing and ``placeholders2data`` assembly, which live
-        in :func:`~DisplayCAL.measurement_report.finalize_measurement_report`.
+        in :func:`~displaycal.workflow.measurement_report.finalize_measurement_report`.
 
         Args:
             result (object): ``True`` on success, ``False`` / ``None`` when
@@ -8806,7 +8806,7 @@ class MainWindow(BaseWindow):
 
         Faithful port of ``MainFrame.update_profile_name`` /
         ``create_profile_name``, built on the toolkit-neutral
-        :mod:`DisplayCAL.profile_name` helpers.
+        :mod:`displaycal.workflow.profile_name` helpers.
         """
         if not hasattr(self, "profile_name_label"):
             return
@@ -8987,7 +8987,8 @@ class MainWindow(BaseWindow):
         """Qt port of the 3-button ``ConfirmDialog`` in ``calibrate_btn_handler``.
 
         Args:
-            info: The :class:`~DisplayCAL.preflight_checks.FastMatrixShaperChoiceInfo`
+            info: The
+                :class:`~displaycal.workflow.preflight_checks.FastMatrixShaperChoiceInfo`
                 describing which message/button labels to show.
 
         Returns:
@@ -9066,12 +9067,12 @@ class MainWindow(BaseWindow):
         ``3dlut.input.profile`` and the output profile is the current
         calibration/profile selection (:func:`config.get_current_profile`) --
         this port has no abstract-profile picker or standalone input/output
-        combos like the standalone 3D LUT maker (:mod:`DisplayCAL.ui.tools.lut3d`)
+        combos like the standalone 3D LUT maker (:mod:`displaycal.ui.tools.lut3d`)
         does. wx never shows a save dialog for this button (only the standalone
         maker does): the path comes from ``Worker.lut3d_get_filename`` and any
         existing file at that path is confirmed via the same overwrite dialog
         the other action buttons use. Runs ``worker.create_3dlut`` through the
-        shared :class:`~DisplayCAL.ui.worker_runner.WorkerRunController`. On
+        shared :class:`~displaycal.ui.worker_runner.WorkerRunController`. On
         success, :meth:`_on_lut3d_create_finished` offers to install the
         result, mirroring wx's success path chaining into ``profile_finish``.
         """
@@ -9321,8 +9322,8 @@ class MainWindow(BaseWindow):
         (its HTTP REST API) both install through ``Worker.install_3dlut``,
         which is already toolkit-neutral; reaching that point needs the
         madVR/Prisma connection dialogs ported in
-        :mod:`DisplayCAL.ui.patterngenerator_setup`
-        (:class:`~DisplayCAL.ui.patterngenerator_setup.Lut3DAPIInstallController`).
+        :mod:`displaycal.ui.patterngenerator_setup`
+        (:class:`~displaycal.ui.patterngenerator_setup.Lut3DAPIInstallController`).
         Every other format copies the file to a user-chosen location
         (:meth:`lut3d_settings.install_via_copy`, which also detects and
         patches a ReShade install).
@@ -9767,7 +9768,7 @@ class MainWindow(BaseWindow):
 
         Matched by the display's top-left corner, which display scaling
         doesn't move (Qt sees a 3840x2160 display at 150 % as 2560x1440),
-        see :func:`~DisplayCAL.ui.measure_frame.screen_for_argyll_display`.
+        see :func:`~displaycal.ui.measure_frame.screen_for_argyll_display`.
 
         Args:
             display_index (int): The index into Argyll's display list.
@@ -9887,9 +9888,9 @@ class MainWindow(BaseWindow):
         """Drive the Argyll worker for a committed measurement ``action``.
 
         The characterization (profile) path runs non-interactively through the
-        Qt :class:`~DisplayCAL.ui.worker_runner.WorkerRunController`. The
+        Qt :class:`~displaycal.ui.worker_runner.WorkerRunController`. The
         calibration paths run ``dispcal`` through the interactive
-        :class:`~DisplayCAL.ui.worker_runner.AdjustmentController` (or the
+        :class:`~displaycal.ui.worker_runner.AdjustmentController` (or the
         non-interactive progress dialog when interactive adjustment is off).
 
         Args:
@@ -9959,7 +9960,7 @@ class MainWindow(BaseWindow):
         patch-navigation UI at all, so when there is no video signal to
         synchronize a patch generator against (the "Untethered" pseudo-display)
         the measurement instead runs through :class:`UntetheredController`
-        and its interactive :class:`~DisplayCAL.ui.untethered_window.UntetheredWindow`
+        and its interactive :class:`~displaycal.ui.untethered_window.UntetheredWindow`
         (issue #841). Every non-interactive-adjustment caller of
         ``worker.measure`` / ``worker.measure_ti1`` that sets
         ``worker.interactive = config.get_display_name() == "Untethered"``
@@ -10086,8 +10087,8 @@ class MainWindow(BaseWindow):
     def _on_profile_build_finished(self, result: object, success_msg: str = "") -> None:
         """Report the outcome of the ``colprof`` run and offer to install it.
 
-        Ports ``profile_finish`` in full via :mod:`DisplayCAL.profile_finish`
-        and :class:`~DisplayCAL.ui.profile_finish_dialog.ProfileFinishDialog`:
+        Ports ``profile_finish`` in full via :mod:`displaycal.workflow.profile_finish`
+        and :class:`~displaycal.ui.profile_finish_dialog.ProfileFinishDialog`:
         the bold-labelled gamut coverage/volume grid, the calibration-preview
         and show-profile-info checkboxes, and the profile-load-on-login
         checkbox(es) / install-scope radio buttons. Accepting installs the
@@ -10290,12 +10291,12 @@ class MainWindow(BaseWindow):
         """Refresh ``self.lut3d_path`` and its dependent measurement-report profiles.
 
         Qt port of ``MainFrame.lut3d_set_path`` via
-        :func:`~DisplayCAL.lut3d_settings.resolve_lut3d_path_info`: derives
+        :func:`~displaycal.workflow.lut3d_settings.resolve_lut3d_path_info`: derives
         the 3D LUT's own path plus the devicelink/simulation profiles the
         Verification tab defaults to, applying any changes via ``setcfg`` and
         refreshing that tab's controls (wx's ``self.mr_update_controls()``,
         reachable directly since ``MainFrame`` itself inherits ``ReportFrame``;
-        this port's :class:`~DisplayCAL.ui.measurement_report.ReportPanel` is
+        this port's :class:`~displaycal.ui.measurement_report.ReportPanel` is
         composed instead of inherited, so it's called on :attr:`_report_panel`).
         """
         info = lut3d_settings.resolve_lut3d_path_info(
@@ -10356,7 +10357,7 @@ class MainWindow(BaseWindow):
         ``calibrate_and_profile`` do before ``worker.start_calibration``: when
         interactive display adjustment is enabled (and this is not a calibration
         update) the run drives the interactive
-        :class:`~DisplayCAL.ui.display_adjustment_window.DisplayAdjustmentWindow`;
+        :class:`~displaycal.ui.display_adjustment_window.DisplayAdjustmentWindow`;
         otherwise it runs non-interactively over the progress dialog. On a
         successful calibration the characterization measurement is chained; for
         ``CALIBRATE_AND_PROFILE`` that in turn builds the profile (the
@@ -10610,13 +10611,13 @@ class MainWindow(BaseWindow):
         Faithful port of the "modern" branch of wx's ``load_cal_handler``
         (files with ``ARGYLL_DISPCAL_ARGS`` / ``ARGYLL_COLPROF_ARGS``
         sections, i.e. anything DisplayCAL itself wrote) via
-        :mod:`DisplayCAL.calibration_file`. Compressed session archives
+        :mod:`displaycal.workflow.calibration_file`. Compressed session archives
         (``.7z``/``.zip``/``.tgz``/``.tar.gz``) are extracted first via
         :meth:`_import_session_archive`, which recurses back into this
         method with the extracted file's path. Loading an ICC profile also
         tries to auto-match its embedded EDID/instrument metadata against the
         currently enumerated displays/instruments
-        (:func:`~DisplayCAL.calibration_file.match_display_and_instrument`);
+        (:func:`~displaycal.workflow.calibration_file.match_display_and_instrument`);
         unlike wx's immediate ``get_set_display()``/``update_comports()``
         calls, the match is just applied via ``setcfg`` here since
         :meth:`update_controls` (called below regardless) already
@@ -10624,7 +10625,7 @@ class MainWindow(BaseWindow):
         ``ARGYLL_DISPCAL_ARGS`` section (an Argyll release old enough to
         predate it) falls back to :meth:`_load_legacy_cal`. If it has no
         settings at all and its session profile sits next to it
-        (:func:`~DisplayCAL.calibration_file.find_settings_profile_for_cal`),
+        (:func:`~displaycal.workflow.calibration_file.find_settings_profile_for_cal`),
         the user is first asked whether to load that profile instead. Right
         after the
         config-mapper block, :meth:`_apply_lut3d_path` refreshes
@@ -10744,7 +10745,7 @@ class MainWindow(BaseWindow):
         """Load a pre-``ARGYLL_DISPCAL_ARGS`` ``.cal`` file (old Argyll releases).
 
         Faithful port of the tail of wx's ``load_cal_handler`` via
-        :func:`~DisplayCAL.calibration_file.parse_legacy_cal`; see that
+        :func:`~displaycal.workflow.calibration_file.parse_legacy_cal`; see that
         function's docstring for the latent bytes/str bug it fixes along the
         way. Applying the video LUT (:meth:`_apply_vcgt`) always runs on
         success, matching wx's unconditional ``load_cal(silent=True)`` (this
@@ -10819,7 +10820,7 @@ class MainWindow(BaseWindow):
         """Extract a compressed session archive and load the file inside it.
 
         Faithful port of ``import_session_archive`` via
-        :mod:`DisplayCAL.calibration_file`, running the extraction on a
+        :mod:`displaycal.workflow.calibration_file`, running the extraction on a
         background thread behind an indeterminate progress dialog (the same
         pattern as :meth:`create_session_archive_handler`).
         """
@@ -10895,9 +10896,9 @@ class MainWindow(BaseWindow):
         """Archive the current calibration/profile session to a 7z/zip/tgz file.
 
         Faithful port of ``create_session_archive_handler`` via
-        :mod:`DisplayCAL.calibration_file`, running the archive creation on a
+        :mod:`displaycal.workflow.calibration_file`, running the archive creation on a
         background thread behind an indeterminate progress dialog (the same
-        pattern as :class:`~DisplayCAL.ui.profile_install_window.InstallProfileWindow`).
+        pattern as :class:`~displaycal.ui.profile_install_window.InstallProfileWindow`).
         """
         cal = getcfg("calibration.file", False)
         if not cal:
@@ -10988,7 +10989,7 @@ class MainWindow(BaseWindow):
         """Delete the current calibration/profile and its related files.
 
         Faithful port of ``delete_calibration_handler`` via
-        :mod:`DisplayCAL.calibration_file`, including wx's
+        :mod:`displaycal.workflow.calibration_file`, including wx's
         individually-toggleable per-file checkbox list
         (:class:`_DeleteConfirmationDialog`, the Qt stand-in for
         ``display_delete_confirmation``/``delete_calibration_related_handler``).

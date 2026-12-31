@@ -21,7 +21,7 @@ Parent integration is exposed as the :attr:`MeasureFrame.measure_requested`
 signal rather than the wx tool's direct ``self.Parent.call_pending_function()``
 call, so the not-yet-ported Qt main window can wire the Measure button to its
 measurement flow later; run standalone (``python -m
-DisplayCAL.ui.measure_frame``) the signal just closes the window. The wx-only
+displaycal.ui.measure_frame``) the signal just closes the window. The wx-only
 DPI-correction hack (``_last_set_size``) and the multi-X-screen / TwinView
 display heuristics in ``get_display`` are dropped, matching the simplifications
 the other ported tools made (Qt handles high-DPI in logical coordinates).
@@ -49,26 +49,26 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
-from DisplayCAL import config
-from DisplayCAL import localization as lang
-from DisplayCAL.config import (
+from displaycal import config
+from displaycal import localization as lang
+from displaycal.config import (
     DEFAULTS,
     SCALE_ADJUSTMENT_FACTOR,
     get_argyll_display_number,
     getcfg,
     setcfg,
 )
-from DisplayCAL.meta import NAME as APPNAME
-from DisplayCAL.ui import message_box
-from DisplayCAL.ui.application import Application
-from DisplayCAL.ui.assets import get_themed_pixmap
-from DisplayCAL.ui.base_window import BaseWindow
-from DisplayCAL.ui.theme import is_dark
-from DisplayCAL.util_list import strlist
-from DisplayCAL.worker import Worker
+from displaycal.meta import NAME as APPNAME
+from displaycal.ui import message_box
+from displaycal.ui.application import Application
+from displaycal.ui.assets import get_themed_pixmap
+from displaycal.ui.base_window import BaseWindow
+from displaycal.ui.theme import is_dark
+from displaycal.utils.lists import strlist
+from displaycal.worker import Worker
 
 try:
-    from DisplayCAL import real_display_size_mm
+    from displaycal.system import real_display_size_mm
 except ImportError:
     real_display_size_mm = None
 
@@ -147,7 +147,7 @@ def argyll_display_for_screen(
 
     The reverse of :func:`screen_for_argyll_display`, so a scaled display
     is found too (an exact geometry match, as
-    :func:`~DisplayCAL.config.get_argyll_display_number` does, misses it).
+    :func:`~displaycal.config.get_argyll_display_number` does, misses it).
 
     Args:
         screen (QScreen | None): The Qt screen.
@@ -193,7 +193,7 @@ def resolve_screen_size_mm(
     """Resolve a screen's physical size in millimetres, or ``None`` if unknown.
 
     Shared by :class:`MeasureFrame` and other windows that need a
-    physically-sized default (e.g. :class:`~DisplayCAL.ui.main_window
+    physically-sized default (e.g. :class:`~displaycal.ui.main_window
     ._LuminancePatchWindow`). Tries Argyll's ``real_display_size_mm`` first,
     falling back to Qt's own per-screen physical-size query -- the
     equivalent of wx's ``wx.DisplaySizeMM()`` fallback in
@@ -1041,7 +1041,7 @@ def main() -> int:
     """Run the standalone Qt measurement-area frame.
 
     This is the entry point the measurement-flow subprocess drives (see
-    :mod:`DisplayCAL.ui.measurement_flow`). The exit code is the contract with
+    :mod:`displaycal.ui.measurement_flow`). The exit code is the contract with
     the parent process: ``255`` means the user pressed **Measure** (proceed to
     the pending measurement), ``0`` means the frame was closed/cancelled
     cleanly. That's what the wx measure frame did, too.

@@ -1,6 +1,6 @@
 """Qt error dialog, the counterpart of the wx one in ``debughelpers``.
 
-:func:`~DisplayCAL.debughelpers.show_error_dialog` uses it whenever a
+:func:`~displaycal.utils.debughelpers.show_error_dialog` uses it whenever a
 ``QApplication`` is running, and creates one if the Qt UI is still starting: a
 ``wx.App`` in the same process can crash Qt on Windows (#1141, #1144).
 """
@@ -10,10 +10,10 @@ from __future__ import annotations
 from qtpy.QtCore import QObject, Qt, QTimer, Signal
 from qtpy.QtWidgets import QApplication, QMessageBox, QWidget
 
-from DisplayCAL.debughelpers import Info
-from DisplayCAL.meta import NAME as APPNAME
-from DisplayCAL.ui import message_box
-from DisplayCAL.util_qt import is_gui_thread
+from displaycal.meta import NAME as APPNAME
+from displaycal.ui import message_box
+from displaycal.utils.debughelpers import Info
+from displaycal.utils.qt import is_gui_thread
 
 #: Messages of the dialogs that are open right now
 _open_messages: set[str] = set()

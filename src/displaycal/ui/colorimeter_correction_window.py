@@ -8,12 +8,12 @@ optional four-color-matrix method), reference and colorimeter
 instrument/measurement-mode/observer/TI3 selection, the auto-derived
 description/display/manufacturer/technology metadata, and — unlike the other
 ported settings windows — the actual Argyll run (``spec2cie`` / ``ccxxmake`` /
-:meth:`DisplayCAL.worker.Worker.create_ccxx`), because producing a correction
+:meth:`displaycal.worker.Worker.create_ccxx`), because producing a correction
 file needs only the worker and TI3 files already on disk, not a live display
-(the same reasoning that let :mod:`DisplayCAL.ui.tools.lut3d` run
+(the same reasoning that let :mod:`displaycal.ui.tools.lut3d` run
 ``collink`` standalone).
 
-Reuses the toolkit-neutral :mod:`DisplayCAL.colorimeter_correction` helpers
+Reuses the toolkit-neutral :mod:`displaycal.color.colorimeter_correction` helpers
 (``inject_ccxx_metadata``, ``get_cgats_path``) shared with the still-shipping
 wx path.
 
@@ -21,15 +21,15 @@ Deliberately dropped / simplified versus the wx handler:
 
 * The "Measure reference" / "Measure colorimeter" buttons need to switch the
   live instrument/display and drive the full measurement flow (main-window
-  territory), so — matching the deferral :class:`DisplayCAL.ui.measure_frame
-  .MeasureFrame` and :class:`DisplayCAL.ui.measurement_report.ReportWindow`
+  territory), so — matching the deferral :class:`displaycal.ui.measure_frame
+  .MeasureFrame` and :class:`displaycal.ui.measurement_report.ReportWindow`
   made for their own Measure buttons — they only emit
   :attr:`CreateCorrectionWindow.measure_reference_requested` /
   :attr:`.measure_colorimeter_requested` here; the actual instrument switch
-  and measurement run live in :meth:`DisplayCAL.ui.main_window.MainWindow
+  and measurement run live in :meth:`displaycal.ui.main_window.MainWindow
   ._ccxx_measure_requested`, which reuses the same "characterize only, no
   colprof" pipeline as the standalone "Measure testchart..." tool
-  (:meth:`~DisplayCAL.ui.main_window.MainWindow
+  (:meth:`~displaycal.ui.main_window.MainWindow
   ._measure_testchart_action_handler`).
 * TI3 controls only accept ``.ti3`` files (the wx path also accepted
   ``.icc``/``.icm`` and derived a synthetic EDID-based measurement via
@@ -79,22 +79,24 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
-from DisplayCAL import argyll_instruments, colord, colormath
-from DisplayCAL import colorimeter_correction as ccxx_helpers
-from DisplayCAL import localization as lang
-from DisplayCAL.argyll_instruments import get_canonical_instrument_name
-from DisplayCAL.cgats import CGATS, CGATSError
-from DisplayCAL.config import DEFAULTS, get_argyll_data_dir, getcfg, setcfg
-from DisplayCAL.edid import PNP_ID_CACHE, get_manufacturer_name
-from DisplayCAL.meta import NAME as APPNAME
-from DisplayCAL.ui import file_dialog, message_box
-from DisplayCAL.ui.assets import get_theme_pixmap
-from DisplayCAL.ui.base_window import BaseWindow
-from DisplayCAL.ui.file_drop import FileDropTarget
-from DisplayCAL.ui.measurement_flow import observer_items
-from DisplayCAL.ui.tooltip_window import TooltipWindow, info_text_html
-from DisplayCAL.util_str import safe_str
-from DisplayCAL.worker import Worker, check_create_dir, get_options_from_ti3
+from displaycal import localization as lang
+from displaycal.argyll import instruments as argyll_instruments
+from displaycal.argyll.instruments import get_canonical_instrument_name
+from displaycal.color import colorimeter_correction as ccxx_helpers
+from displaycal.color import colormath
+from displaycal.color.cgats import CGATS, CGATSError
+from displaycal.config import DEFAULTS, get_argyll_data_dir, getcfg, setcfg
+from displaycal.meta import NAME as APPNAME
+from displaycal.system.edid import PNP_ID_CACHE, get_manufacturer_name
+from displaycal.system.linux import colord
+from displaycal.ui import file_dialog, message_box
+from displaycal.ui.assets import get_theme_pixmap
+from displaycal.ui.base_window import BaseWindow
+from displaycal.ui.file_drop import FileDropTarget
+from displaycal.ui.measurement_flow import observer_items
+from displaycal.ui.tooltip_window import TooltipWindow, info_text_html
+from displaycal.utils.strings import safe_str
+from displaycal.worker import Worker, check_create_dir, get_options_from_ti3
 
 if TYPE_CHECKING:
     from qtpy.QtGui import QCloseEvent
@@ -630,7 +632,7 @@ class CreateCorrectionWindow(BaseWindow):
     ) -> tuple[str, str | None, str | None] | None:
         """Return ``(instrument, mode_key, observer_key)`` for a Measure click.
 
-        Read by :meth:`DisplayCAL.ui.main_window.MainWindow
+        Read by :meth:`displaycal.ui.main_window.MainWindow
         ._ccxx_measure_requested`, the Qt port of wx's
         ``id_measure_reference``/``id_measure_colorimeter`` branch, to know
         which live instrument/mode/observer to switch the main window to
@@ -940,9 +942,9 @@ class CreateCorrectionWindow(BaseWindow):
         Matches wx's ``display_tech_info_show_handler``, reused here from
         the same button placed next to the Technology combo; shares its
         popup content/markup translation with
-        :meth:`DisplayCAL.ui.main_window.MainWindow
+        :meth:`displaycal.ui.main_window.MainWindow
         ._display_tech_info_show_btn_handler` via
-        :func:`DisplayCAL.ui.tooltip_window.info_text_html`.
+        :func:`displaycal.ui.tooltip_window.info_text_html`.
         """
         if getattr(self, "_display_tech_info_window", None) is None:
             self._display_tech_info_window = TooltipWindow(
@@ -1194,14 +1196,14 @@ class CreateCorrectionWindow(BaseWindow):
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802 (Qt override)
         """Persist config on close, matching the other ported windows."""
         super().closeEvent(event)
-        from DisplayCAL import config
+        from displaycal import config
 
         config.writecfg()
 
 
 def main() -> None:
     """Run the colorimeter-correction create window standalone."""
-    from DisplayCAL.ui.application import Application
+    from displaycal.ui.application import Application
 
     app = Application([])
     window = CreateCorrectionWindow()

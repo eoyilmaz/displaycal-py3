@@ -1,6 +1,6 @@
 """Tests for the Qt curve-viewer action buttons added for issue #849.
 
-Exercises ``DisplayCAL.ui.tools.curve_viewer.CurvePanel``/``CurveViewerWindow``
+Exercises ``displaycal.ui.tools.curve_viewer.CurvePanel``/``CurveViewerWindow``
 under the shared offscreen ``QApplication``: the vcgt-only action toolbar
 (reload / BPC / install / save-CAL), saving the plot as an image, showing
 advanced per-tag shaper curves, and the standalone window's per-monitor
@@ -20,13 +20,13 @@ os.environ.setdefault("QT_API", "pyside6")
 
 pytest.importorskip("qtpy")
 
-from DisplayCAL import config  # noqa: E402
-from DisplayCAL import localization as lang  # noqa: E402
-from DisplayCAL.config import setcfg  # noqa: E402
-from DisplayCAL.icc_profile import ICCProfile  # noqa: E402
-from DisplayCAL.ui import file_dialog  # noqa: E402
-from DisplayCAL.ui.tools import curve_viewer as cv  # noqa: E402
-from DisplayCAL.worker import Worker  # noqa: E402
+from displaycal import config  # noqa: E402
+from displaycal import localization as lang  # noqa: E402
+from displaycal.config import setcfg  # noqa: E402
+from displaycal.icc_profile import ICCProfile  # noqa: E402
+from displaycal.ui import file_dialog  # noqa: E402
+from displaycal.ui.tools import curve_viewer as cv  # noqa: E402
+from displaycal.worker import Worker  # noqa: E402
 
 _ICC_DIR = os.path.join(os.path.dirname(__file__), "data", "icc")
 

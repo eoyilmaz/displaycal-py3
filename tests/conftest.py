@@ -8,7 +8,7 @@ import tempfile
 # suite never reads from or writes to the developer's real config (e.g.
 # ~/Library/Preferences/DisplayCAL/DisplayCAL.ini on macOS, ~/.config/DisplayCAL
 # on Linux). DisplayCAL computes these paths from $HOME (and the XDG_* /
-# Windows equivalents) at *import time* (see DisplayCAL/defaultpaths.py), so
+# Windows equivalents) at *import time* (see displaycal/defaultpaths.py), so
 # this must run before the first import of any DisplayCAL module — hence it
 # sits at the very top of this file, ahead of every other import.
 _TEST_HOME = tempfile.mkdtemp(prefix="displaycal-test-home-")
@@ -26,6 +26,17 @@ if sys.platform == "win32":
     os.environ["USERPROFILE"] = _TEST_HOME
     os.environ.setdefault("APPDATA", os.path.join(_TEST_HOME, "AppData", "Roaming"))
     os.environ.setdefault("LOCALAPPDATA", os.path.join(_TEST_HOME, "AppData", "Local"))
+
+# The tests also start other Python processes, `pythonpath` in pyproject.toml is
+# only for pytest itself.
+os.environ["PYTHONPATH"] = os.pathsep.join(
+    path
+    for path in (
+        os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"),
+        os.environ.get("PYTHONPATH"),
+    )
+    if path
+)
 
 import faulthandler
 import gc
@@ -69,7 +80,7 @@ def pytest_sessionfinish(session, exitstatus):
     # actual (conditional) os._exit() happens later, not in this hook.
     global _pytest_exitstatus
     _pytest_exitstatus = exitstatus
-    background_thread = sys.modules.get("DisplayCAL.ui.background_thread")
+    background_thread = sys.modules.get("displaycal.ui.background_thread")
     if exitstatus and background_thread:
         # It would end the process with exit code 0 if a test left a thread running
         atexit.unregister(background_thread.exit_if_threads_are_running)
@@ -114,19 +125,24 @@ from urllib.error import URLError
 import pytest
 from requests import HTTPError
 
-import DisplayCAL
-from DisplayCAL import audio, config, real_display_size_mm, util_os
-from DisplayCAL.argyll import (
+import displaycal
+from displaycal import config
+from displaycal.argyll.tools import (
     get_argyll_latest_version,
     get_argyll_version_string,
     parse_argyll_version_string,
 )
-from DisplayCAL.colormath import get_rgb_space
-from DisplayCAL.config import setcfg, writecfg
-from DisplayCAL.debughelpers import DownloadError
-from DisplayCAL.icc_profile import ICCProfile
-from DisplayCAL.util_os import which
-from DisplayCAL.worker import Worker
+from displaycal.color.colormath import get_rgb_space
+from displaycal.config import setcfg, writecfg
+from displaycal.icc_profile import ICCProfile
+from displaycal.system import real_display_size_mm
+from displaycal.utils import audio
+from displaycal.utils import os_util as util_os
+from displaycal.utils.debughelpers import DownloadError
+from displaycal.utils.os_util import which
+from displaycal.worker import Worker
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 # Never let a test pop a real browser tab or hand a URL/file to the OS's
 # default-app opener. Help-menu / update-check / donate handlers across both
@@ -134,7 +150,7 @@ from DisplayCAL.worker import Worker
 # ``open``) or ``webbrowser.open`` directly, and several of those handlers
 # aren't mocked by the tests that exercise them. Patching ``util_os`` here,
 # before any other DisplayCAL module has a chance to do
-# ``from DisplayCAL.util_os import launch_file`` (which binds a separate name
+# ``from displaycal.utils.os_util import launch_file`` (which binds a separate name
 # into that module's own namespace), means every such import picks up this
 # no-op instead of the real one. Tests that assert on the call args still
 # work: their own ``monkeypatch.setattr(some_module, "launch_file", ...)``
@@ -160,7 +176,7 @@ except ImportError:
 # app goes through audio.Sound(path).safe_play() (worker.py's measurement_/
 # commit_sound, display_cal.py's startup_sound, ui/startup.py's
 # play_startup_sound(), ui/untethered_window.py, ...). All of those call
-# sites do `audio.Sound(...)` module-qualified rather than `from DisplayCAL.audio import Sound`, so replacing the class
+# sites do `audio.Sound(...)` module-qualified rather than `from displaycal.utils.audio import Sound`, so replacing the class
 # attribute here -- before any other DisplayCAL module has a chance to call
 # it -- makes every one of them transparently construct the module's own
 # no-op DummySound instead, silencing beep.wav/camera_shutter.wav/
@@ -191,7 +207,7 @@ def pytest_runtest_protocol(item):
 
 
 # Collect garbage between tests, on the main thread only, like the Qt
-# application does (see DisplayCAL/ui/garbage_collection.py). The tests create
+# application does (see displaycal/ui/garbage_collection.py). The tests create
 # a plain QApplication, so without this a collection on a background thread
 # can destroy the widgets earlier tests left behind, which can corrupt memory
 # and crash the worker in some later, unrelated test (#1140).
@@ -234,7 +250,7 @@ def _no_report_error_dialog(monkeypatch):
 
     The module isn't imported here, so tests that don't need Qt stay without it.
     """
-    module = sys.modules.get("DisplayCAL.ui.measurement_report")
+    module = sys.modules.get("displaycal.ui.measurement_report")
     if module is None:
         yield
         return
@@ -293,17 +309,17 @@ def data_files():
         "*.vrml",
     ]
 
-    displaycal_parent_dir = pathlib.Path(DisplayCAL.__file__).parent
+    package_data_dir = pathlib.Path(displaycal.__file__).parent / "data"
     search_paths = [
-        displaycal_parent_dir,
-        displaycal_parent_dir / "presets",
-        displaycal_parent_dir / "ti1",
-        displaycal_parent_dir.parent / "misc" / "ti3",
-        displaycal_parent_dir.parent / "tests" / "data",
-        displaycal_parent_dir.parent / "tests" / "data" / "sample",
-        displaycal_parent_dir.parent / "tests" / "data" / "sample" / "issue129",
-        displaycal_parent_dir.parent / "tests" / "data" / "sample" / "issue268",
-        displaycal_parent_dir.parent / "tests" / "data" / "icc",
+        package_data_dir,
+        package_data_dir / "presets",
+        package_data_dir / "ti1",
+        ROOT / "misc" / "ti3",
+        ROOT / "tests" / "data",
+        ROOT / "tests" / "data" / "sample",
+        ROOT / "tests" / "data" / "sample" / "issue129",
+        ROOT / "tests" / "data" / "sample" / "issue268",
+        ROOT / "tests" / "data" / "icc",
     ]
     d_files = {}
     for path in search_paths:
@@ -318,8 +334,7 @@ def data_files():
 @pytest.fixture(scope="module")
 def data_path():
     """Return the tests/data folder path."""
-    displaycal_parent_dir = pathlib.Path(DisplayCAL.__file__).parent
-    return displaycal_parent_dir.parent / "tests" / "data"
+    return ROOT / "tests" / "data"
 
 
 # Populated by _setup_argyll_session the first (and only) time it runs, and
@@ -583,7 +598,7 @@ def patch_argyll_util(monkeypatch):
             cls.passed_util_name.append(util_name)
             return "dispwin"
 
-    monkeypatch.setattr("DisplayCAL.real_display_size_mm.argyll", PatchedArgyll)
+    monkeypatch.setattr("displaycal.system.real_display_size_mm.argyll", PatchedArgyll)
 
     yield PatchedArgyll
 

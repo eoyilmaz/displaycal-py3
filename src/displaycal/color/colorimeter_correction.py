@@ -22,19 +22,21 @@ from hashlib import md5
 from time import strftime, strptime, struct_time
 from typing import TYPE_CHECKING
 
-from DisplayCAL import ccmx, colord, config
-from DisplayCAL import localization as lang
-from DisplayCAL.argyll import make_argyll_compatible_path
-from DisplayCAL.argyll_instruments import get_canonical_instrument_name
-from DisplayCAL.cgats import CGATS, CGATSError, CGATSInvalidError
-from DisplayCAL.config import EXE_EXT
-from DisplayCAL.debughelpers import Error, Info, Warn
-from DisplayCAL.util_dict import swap_dict_keys_values
-from DisplayCAL.util_os import get_program_file, getenvu, safe_glob, which
-from DisplayCAL.util_str import ellipsis_
+from displaycal import config
+from displaycal import localization as lang
+from displaycal.argyll.instruments import get_canonical_instrument_name
+from displaycal.argyll.tools import make_argyll_compatible_path
+from displaycal.color import ccmx
+from displaycal.color.cgats import CGATS, CGATSError, CGATSInvalidError
+from displaycal.config import EXE_EXT
+from displaycal.system.linux import colord
+from displaycal.utils.debughelpers import Error, Info, Warn
+from displaycal.utils.dicts import swap_dict_keys_values
+from displaycal.utils.os_util import get_program_file, getenvu, safe_glob, which
+from displaycal.utils.strings import ellipsis_
 
 if TYPE_CHECKING:
-    from DisplayCAL.worker import Worker
+    from displaycal.worker import Worker
 
 #: Hash algorithms accepted for the upload dedup/verification hash. Matches
 #: the wx handler's ``globals()[algo_hash[0]]`` lookup, which in practice only
@@ -198,7 +200,7 @@ def build_web_check_params(worker: Worker) -> dict:
     ("MacBookPro18,1"), which the database has no entries for.
 
     Args:
-        worker: The running :class:`DisplayCAL.worker.Worker`, used to derive
+        worker: The running :class:`displaycal.worker.Worker`, used to derive
             the current display/instrument.
 
     Returns:
@@ -284,7 +286,7 @@ def parse_web_check_entries(
         entries: The parsed JSON list from the web-check response (a list of
             ``dict``, each describing one correction).
         observer_labels: Optional ``observer value -> localized label`` map
-            (see :func:`DisplayCAL.ui.measurement_flow.observer_items`), used
+            (see :func:`displaycal.ui.measurement_flow.observer_items`), used
             for the ``REFERENCE_OBSERVER`` column. Defaults to no lookup
             (raw observer key, or "unknown"/"not_applicable").
 
@@ -456,7 +458,7 @@ def get_argyll_data_files(
     ``worker``, the only instance state it reads).
 
     Args:
-        worker: The running :class:`DisplayCAL.worker.Worker` (only its
+        worker: The running :class:`displaycal.worker.Worker` (only its
             ``argyll_version`` is consulted, for a macOS Argyll 1.9.x quirk).
         scope: A string containing "l" for local system and/or "u" for user.
         wildcard: A wildcard pattern to match files.
@@ -673,7 +675,7 @@ def detect_import_kind(
     ``worker.Worker`` import method.
 
     Args:
-        worker: The running :class:`DisplayCAL.worker.Worker`.
+        worker: The running :class:`displaycal.worker.Worker`.
         result: Result of the import operation so far.
         i1d3: Whether i1D3 corrections were imported.
         i1d3ccss: Whether the ``i1d3ccss`` Argyll utility is available.
@@ -774,7 +776,7 @@ def detect_import_kind(
                 # Assume iColorDisplay DeviceCorrections.txt
                 ccmx_dir = config.get_argyll_data_dir()
                 if not os.path.exists(ccmx_dir):
-                    from DisplayCAL.worker import check_create_dir
+                    from displaycal.worker import check_create_dir
 
                     result = check_create_dir(ccmx_dir)
                     if isinstance(result, Exception):
@@ -984,7 +986,7 @@ def compute_measurement_modes(
     ``worker``; no other instance state was read).
 
     Args:
-        worker: The running :class:`DisplayCAL.worker.Worker`.
+        worker: The running :class:`displaycal.worker.Worker`.
         instrument_name (str): Name of the instrument.
         instrument_type (str): Type of the instrument (e.g., "spect",
             "color"), as returned by :func:`get_instrument_type`.
@@ -1349,7 +1351,7 @@ def resolve_colorimeter_correction_selection(
 
     Args:
         catalog: Persistent scan cache, reused across calls.
-        worker: The running :class:`DisplayCAL.worker.Worker`.
+        worker: The running :class:`displaycal.worker.Worker`.
         current_selection_index: The combo's currently-selected index before
             this call (mirrors ``self.colorimeter_correction_matrix_ctrl
             .Selection``); only used for the "keep whatever is currently

@@ -4,10 +4,12 @@ import os
 import sys
 from time import strftime
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.path.insert(
+    0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src")
+)
 
-from DisplayCAL import colormath
-from DisplayCAL.icc_profile import ICCProfile, XYZType, get_display_profile
+from displaycal.color import colormath
+from displaycal.icc_profile import ICCProfile, XYZType, get_display_profile
 
 
 def prettyprint(iterable, level=1):

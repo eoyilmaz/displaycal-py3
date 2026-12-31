@@ -8,9 +8,9 @@ import operator
 from collections.abc import Callable
 from typing import TYPE_CHECKING, TextIO
 
-from DisplayCAL import colormath
-from DisplayCAL.icc_profile.constants import DEBUG
-from DisplayCAL.icc_profile.tags import (
+from displaycal.color import colormath
+from displaycal.icc_profile.constants import DEBUG
+from displaycal.icc_profile.tags import (
     ChromaticAdaptionTag,
     CurveType,
     LUT16Type,
@@ -18,11 +18,11 @@ from DisplayCAL.icc_profile.tags import (
     TextType,
     XYZType,
 )
-from DisplayCAL.options import TEST_INPUT_CURVE_CLIPPING
+from displaycal.options import TEST_INPUT_CURVE_CLIPPING
 
 if TYPE_CHECKING:
-    from DisplayCAL.icc_profile import ICCProfile
-    from DisplayCAL.worker import Worker, Xicclu
+    from displaycal.icc_profile import ICCProfile
+    from displaycal.worker import Worker, Xicclu
 
 
 def create_RGB_A2B_XYZ(  # noqa: N802
@@ -182,7 +182,7 @@ def create_synthetic_clut_profile(
     Returns:
         ICCProfile: An instance of ICCProfile with the synthetic cLUT profile.
     """
-    from DisplayCAL.icc_profile import ICCProfile
+    from displaycal.icc_profile import ICCProfile
 
     profile = ICCProfile()
     profile.version = 2.2  # Match ArgyllCMS
@@ -599,7 +599,7 @@ def create_synthetic_hdr_clut_profile(
 
     tonemap = eetf(1) != 1
 
-    from DisplayCAL.icc_profile import ICCProfile
+    from displaycal.icc_profile import ICCProfile
 
     profile = ICCProfile()
     profile.version = 2.2  # Match ArgyllCMS
@@ -1020,8 +1020,8 @@ def create_synthetic_hdr_clut_profile(
                     prevperc = perc
 
     if hdr_format == "PQ" and tonemap:
-        from DisplayCAL.icc_profile.tonemap import _mp_hdr_tonemap
-        from DisplayCAL.multiprocess import cpu_count, pool_slice
+        from displaycal.icc_profile.tonemap import _mp_hdr_tonemap
+        from displaycal.utils.multiprocess import cpu_count, pool_slice
 
         num_cpus = cpu_count()
         num_workers = num_cpus
@@ -1080,7 +1080,7 @@ def create_synthetic_hdr_clut_profile(
         logfile.write("\rDoing backward lookup...\n")
         logfile.write(f"\r{perc:.0f}%")
     count = 0
-    from DisplayCAL.worker import Xicclu
+    from displaycal.worker import Xicclu
 
     for _i, (X, Y, Z) in enumerate(HDR_XYZ):  # noqa: N806
         if worker and worker.thread_abort:
@@ -1135,7 +1135,7 @@ def create_synthetic_hdr_clut_profile(
             for row in block:
                 display_RGB.append([v / 65535.0 for v in row])
 
-        from DisplayCAL.worker import Xicclu
+        from displaycal.worker import Xicclu
 
         for i, (R, G, B) in enumerate(display_RGB):  # noqa: N806
             if worker and worker.thread_abort:

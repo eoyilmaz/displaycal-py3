@@ -15,8 +15,8 @@ from unittest import mock
 
 import pytest
 
-from DisplayCAL import config, profile_loader
-from DisplayCAL.profile_loader import ProfileLoader
+from displaycal import config, profile_loader
+from displaycal.profile_loader import ProfileLoader
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QT_API", "pyside6")
@@ -26,12 +26,12 @@ pytest.importorskip("qtpy")
 from qtpy.QtCore import QEvent, QRect, QTimer  # noqa: E402
 from qtpy.QtWidgets import QApplication, QDialog, QMenu, QWidget  # noqa: E402
 
-from DisplayCAL.ui.tools import apply_profiles  # noqa: E402
-from DisplayCAL.ui.tools.apply_profiles import (  # noqa: E402
+from displaycal.ui.tools import apply_profiles  # noqa: E402
+from displaycal.ui.tools.apply_profiles import (  # noqa: E402
     ApplyProfilesTrayIcon,
     QtProfileLoader,
 )
-from DisplayCAL.ui.tools.tray_notification import TrayNotification  # noqa: E402
+from displaycal.ui.tools.tray_notification import TrayNotification  # noqa: E402
 
 
 @pytest.fixture(scope="session")
@@ -228,7 +228,7 @@ def test_status_off_windows_still_uses_show_message(qapp, monkeypatch):
 
 
 def test_tray_notification_fades_out_and_reports_it(qapp, monkeypatch):
-    monkeypatch.setattr("DisplayCAL.ui.tools.tray_notification.FADE_MS", 1)
+    monkeypatch.setattr("displaycal.ui.tools.tray_notification.FADE_MS", 1)
     popup = TrayNotification(None, "Title", "Text", timeout=0)
     dismissed = []
     popup.dismissed.connect(lambda: dismissed.append(True))
@@ -285,7 +285,7 @@ def test_tray_notification_sits_next_to_the_task_bar(
     screen.geometry.return_value = geometry
     screen.availableGeometry.return_value = available
     monkeypatch.setattr(
-        "DisplayCAL.ui.tools.tray_notification.QGuiApplication.screenAt",
+        "displaycal.ui.tools.tray_notification.QGuiApplication.screenAt",
         staticmethod(lambda point: screen),
     )
     popup = TrayNotification(None, "Title", "Text", timeout=0)

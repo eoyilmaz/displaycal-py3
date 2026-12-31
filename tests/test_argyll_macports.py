@@ -2,7 +2,7 @@
 
 import pytest
 
-from DisplayCAL import argyll
+from displaycal.argyll import tools as argyll
 
 
 @pytest.fixture

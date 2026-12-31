@@ -21,9 +21,9 @@ import win32process
 import winerror
 from win32comext.shell import shell as win32com_shell
 
-from DisplayCAL.mscms import WCSManagerProxy
-from DisplayCAL.util_os import quote_args
-from DisplayCAL.win_structs import UNICODE_STRING
+from displaycal.system.windows.mscms import WCSManagerProxy
+from displaycal.system.windows.structs import UNICODE_STRING
+from displaycal.utils.os_util import quote_args
 
 mscms = WCSManagerProxy()
 

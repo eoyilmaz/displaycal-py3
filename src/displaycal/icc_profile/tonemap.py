@@ -5,8 +5,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
-from DisplayCAL import colormath
-from DisplayCAL.icc_profile.codecs import (
+from displaycal.color import colormath
+from displaycal.icc_profile.codecs import (
     legacy_PCSLab_dec_to_uInt16,
     legacy_PCSLab_uInt16_to_dec,
 )
@@ -78,7 +78,7 @@ def _mp_apply(
     Returns:
         list: Processed blocks after applying the function.
     """
-    from DisplayCAL.debughelpers import Info
+    from displaycal.utils.debughelpers import Info
 
     for interp_tuple in (interp, rinterp):
         if interp_tuple:

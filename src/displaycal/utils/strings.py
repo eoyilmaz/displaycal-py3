@@ -23,7 +23,7 @@ if sys.platform == "win32":
 
     env_errors = (*env_errors, pywintypes.error, pywintypes.com_error)
 
-from DisplayCAL.encoding import get_encodings
+from displaycal.utils.encoding import get_encodings
 
 fs_enc = get_encodings()[1]
 

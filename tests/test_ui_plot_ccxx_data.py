@@ -1,10 +1,10 @@
 """Tests for the toolkit-neutral CCMX/CCSS plot data-prep backend.
 
-Exercises ``DisplayCAL.ui.plot.ccxx_data.compute_ccxx_plot_data`` against a
+Exercises ``displaycal.ui.plot.ccxx_data.compute_ccxx_plot_data`` against a
 minimal CCMX (matrix) fixture and the repo's bundled CCSS (spectral) fixture,
 plus the small standalone helpers (``nicenum``, ``comparison_gamut_triangle``).
 No Qt import is needed; this module is pure Python + Argyll (for the CCSS
-``spec2cie`` conversion). See ``DisplayCAL/ui/MAINFRAME_PORT_PLAN.md``
+``spec2cie`` conversion). See ``displaycal/ui/MAINFRAME_PORT_PLAN.md``
 (``CCXXPlot`` visualization).
 """
 
@@ -12,14 +12,14 @@ import os
 
 import pytest
 
-from DisplayCAL.cgats import CGATS
-from DisplayCAL.ui.plot.ccxx_data import (
+from displaycal.color.cgats import CGATS
+from displaycal.ui.plot.ccxx_data import (
     COMPARISON_GAMUTS,
     comparison_gamut_triangle,
     compute_ccxx_plot_data,
     nicenum,
 )
-from DisplayCAL.worker import Worker
+from displaycal.worker import Worker
 
 #: A minimal, fully-parseable CCMX correction (identity-like 3x3 matrix).
 CCMX_TEXT = (

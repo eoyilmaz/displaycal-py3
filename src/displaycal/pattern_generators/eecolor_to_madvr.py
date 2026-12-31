@@ -11,14 +11,14 @@ import os
 import signal
 import sys
 
-from DisplayCAL import config
-from DisplayCAL.icc_profile import (
+from displaycal import config
+from displaycal.icc_profile import (
     ICCProfile,
     LUT16Type,
     TextDescriptionType,
     TextType,
 )
-from DisplayCAL.madvr import icc_device_link_to_madvr
+from displaycal.pattern_generators.madvr import icc_device_link_to_madvr
 
 
 def _sigbreak_handler(sig, frame) -> None:

@@ -1,8 +1,8 @@
-"""Tests for DisplayCAL.util_list."""
+"""Tests for displaycal.utils.lists."""
 
 import pytest
 
-from DisplayCAL.util_list import index_fallback_ignorecase, index_ignorecase
+from displaycal.utils.lists import index_fallback_ignorecase, index_ignorecase
 
 
 def test_index_ignorecase_lowercases_the_value_too():

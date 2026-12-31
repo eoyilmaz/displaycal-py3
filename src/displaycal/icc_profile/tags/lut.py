@@ -9,8 +9,8 @@ import warnings
 from collections.abc import Callable
 from typing import TYPE_CHECKING, BinaryIO, TextIO
 
-from DisplayCAL import colormath, imfile
-from DisplayCAL.icc_profile.codecs import (
+from displaycal.color import colormath, imfile
+from displaycal.icc_profile.codecs import (
     legacy_PCSLab_uInt16_to_dec,
     s15Fixed16Number,
     s15Fixed16Number_tohex,
@@ -19,14 +19,14 @@ from DisplayCAL.icc_profile.codecs import (
     uInt16Number,
     uInt16Number_tohex,
 )
-from DisplayCAL.icc_profile.constants import DEBUG
-from DisplayCAL.icc_profile.tags.base import ICCProfileTag
-from DisplayCAL.util_dict import dict_sort
+from displaycal.icc_profile.constants import DEBUG
+from displaycal.icc_profile.tags.base import ICCProfileTag
+from displaycal.utils.dicts import dict_sort
 
 if TYPE_CHECKING:
     import threading
 
-    from DisplayCAL.icc_profile import ICCProfile
+    from displaycal.icc_profile import ICCProfile
 
 
 class LUT16Type(ICCProfileTag):
@@ -169,8 +169,8 @@ class LUT16Type(ICCProfileTag):
         if [round(v * 32768) for v in bp] != [round(v * 32768) for v in bp_out]:
             D50 = colormath.get_whitepoint("D50")  # noqa: N806
 
-            from DisplayCAL.icc_profile.tonemap import _mp_apply_black
-            from DisplayCAL.multiprocess import pool_slice
+            from displaycal.icc_profile.tonemap import _mp_apply_black
+            from displaycal.utils.multiprocess import pool_slice
 
             num_workers = 1 if len(self.clut[0]) < 33 else None
 

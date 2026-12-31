@@ -1,24 +1,24 @@
 """Profile associations dialog -- Qt port.
 
-Qt counterpart of :class:`DisplayCAL.profile_loader.ProfileAssociationsDialog`:
+Qt counterpart of :class:`displaycal.profile_loader.ProfileAssociationsDialog`:
 lets the user manage the ordered list of ICC profiles Windows Color System
 associates with a display (add/remove/set-default, per-user vs system-wide
 scope via "use my settings"), refreshing live off a 1s timer the same way the
 wx dialog polls the registry.
 
 Windows-only, like its wx counterpart: the underlying WCS/registry APIs this
-dialog drives (:func:`DisplayCAL.icc_profile._winreg_get_display_profiles`,
-:func:`DisplayCAL.util_win.per_user_profiles_isenabled`/
-:func:`~DisplayCAL.util_win.enable_per_user_profiles`) have no cross-platform
+dialog drives (:func:`displaycal.icc_profile._winreg_get_display_profiles`,
+:func:`displaycal.system.windows.util.per_user_profiles_isenabled`/
+:func:`~displaycal.system.windows.util.enable_per_user_profiles`) have no cross-platform
 equivalent -- ``ProfileLoader.monitors`` (the display list this dialog reads)
 is itself only ever populated on ``sys.platform == "win32"``. The Qt tray only
 wires its "Profile associations" menu item up to this dialog on Windows; see
-:mod:`DisplayCAL.ui.tools.apply_profiles`.
+:mod:`displaycal.ui.tools.apply_profiles`.
 
 The "fix profile associations" checkbox mirrors the tray menu item of the
-same name (see :mod:`DisplayCAL.ui.tools.apply_profiles`): both drive
+same name (see :mod:`displaycal.ui.tools.apply_profiles`): both drive
 :meth:`QtProfileLoader._toggle_fix_profile_associations`, which pops up
-:class:`~DisplayCAL.ui.tools.fix_profile_associations.FixProfileAssociationsDialog`
+:class:`~displaycal.ui.tools.fix_profile_associations.FixProfileAssociationsDialog`
 for confirmation. It stays disabled whenever
 ``ProfileLoader._can_fix_profile_associations()`` is False, which in practice
 means always off Windows (no child display devices are ever enumerated
@@ -54,27 +54,27 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
-from DisplayCAL import localization as lang
-from DisplayCAL.config import ICCPROFILES, getcfg
-from DisplayCAL.icc_profile import (
+from displaycal import localization as lang
+from displaycal.config import ICCPROFILES, getcfg
+from displaycal.icc_profile import (
     ICCProfile,
     ICCProfileInvalidError,
     set_display_profile,
     unset_display_profile,
 )
-from DisplayCAL.profile_loader import get_profile_desc
-from DisplayCAL.ui import message_box
-from DisplayCAL.ui.assets import get_theme_pixmap
-from DisplayCAL.util_list import natsort_key_factory
-from DisplayCAL.util_os import is_superuser, safe_glob
+from displaycal.profile_loader import get_profile_desc
+from displaycal.ui import message_box
+from displaycal.ui.assets import get_theme_pixmap
+from displaycal.utils.lists import natsort_key_factory
+from displaycal.utils.os_util import is_superuser, safe_glob
 
 if sys.platform == "win32":
-    from DisplayCAL.icc_profile import _winreg_get_display_profiles
-    from DisplayCAL.icc_profile.display_profile.windows import (
+    from displaycal.icc_profile import _winreg_get_display_profiles
+    from displaycal.icc_profile.display_profile.windows import (
         get_display_profile_associations,
         uses_advanced_color_associations,
     )
-    from DisplayCAL.util_win import (
+    from displaycal.system.windows.util import (
         USE_REGISTRY,
         enable_per_user_profiles,
         get_advanced_color_state,
@@ -83,7 +83,7 @@ if sys.platform == "win32":
     )
 
 if TYPE_CHECKING:
-    from DisplayCAL.ui.tools.apply_profiles import QtProfileLoader
+    from displaycal.ui.tools.apply_profiles import QtProfileLoader
 
 
 class _CheckedEvent:
@@ -567,7 +567,7 @@ class ProfileAssociationsDialog(QDialog):
             )
             return
 
-        from DisplayCAL.ui.tools.profile_info import ProfileInfoWindow
+        from displaycal.ui.tools.profile_info import ProfileInfoWindow
 
         # Owned by the loader, it stays open when this dialog is closed
         if self.pl.profile_info_window is None:

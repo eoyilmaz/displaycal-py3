@@ -10,7 +10,7 @@ measured Lab/XYZ per patch in a table, and lets the user step forward/back,
 auto-advance through unmeasured patches, or finish and write the CTI3.
 
 As with the other interactive ports (see
-``DisplayCAL/ui/display_adjustment_window.py``), the *fancy* presentation is
+``displaycal/ui/display_adjustment_window.py``), the *fancy* presentation is
 dropped: wx's ``CustomGrid`` becomes a plain ``QTableWidget`` with native
 column resizing (no manual scrollbar-width math), and the looping sound
 effects become single best-effort beeps.
@@ -20,7 +20,7 @@ The window is toolkit- and worker-agnostic: instead of calling
 on :attr:`UntetheredWindow.send_requested`. Wiring that to a running
 interactive ``spotread`` (with a thread-safe proxy of this window as the
 worker's ``terminal``/``progress_wnd``) is
-:class:`DisplayCAL.ui.worker_runner.UntetheredController`.
+:class:`displaycal.ui.worker_runner.UntetheredController`.
 """
 
 from __future__ import annotations
@@ -47,18 +47,19 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
-from DisplayCAL import audio, colormath
-from DisplayCAL import localization as lang
-from DisplayCAL.config import get_data_path, getcfg, setcfg, writecfg
-from DisplayCAL.meta import NAME as APPNAME
-from DisplayCAL.ui.assets import get_theme_pixmap
-from DisplayCAL.ui.base_window import BaseWindow
+from displaycal import localization as lang
+from displaycal.color import colormath
+from displaycal.config import get_data_path, getcfg, setcfg, writecfg
+from displaycal.meta import NAME as APPNAME
+from displaycal.ui.assets import get_theme_pixmap
+from displaycal.ui.base_window import BaseWindow
+from displaycal.utils import audio
 
 if TYPE_CHECKING:
     from qtpy.QtGui import QCloseEvent, QKeyEvent
     from qtpy.QtWidgets import QWidget as QtWidget
 
-    from DisplayCAL.cgats import CGATS
+    from displaycal.color.cgats import CGATS
 
 # Colours the wx frame uses verbatim.
 BGCOLOUR = "#333333"

@@ -10,10 +10,10 @@ import math
 import re
 from typing import Any
 
-from DisplayCAL.icc_profile.codecs import uInt32Number, uInt32Number_tohex
-from DisplayCAL.icc_profile.structures import ADict, AODict
-from DisplayCAL.icc_profile.tags.base import ICCProfileTag
-from DisplayCAL.icc_profile.tags.text import MultiLocalizedUnicodeType
+from displaycal.icc_profile.codecs import uInt32Number, uInt32Number_tohex
+from displaycal.icc_profile.structures import ADict, AODict
+from displaycal.icc_profile.tags.base import ICCProfileTag
+from displaycal.icc_profile.tags.text import MultiLocalizedUnicodeType
 
 
 class DictType(ICCProfileTag, AODict):

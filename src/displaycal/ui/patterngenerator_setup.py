@@ -3,25 +3,25 @@
 Qt port of the madVR and Prisma branches of
 ``MainFrame.setup_patterngenerator`` (``display_cal.py:10738-11065``): connects
 to the pattern-generator destination a 3D LUT install-to-device offer needs
-before calling :meth:`DisplayCAL.worker.Worker.install_3dlut`, closing the
+before calling :meth:`displaycal.worker.Worker.install_3dlut`, closing the
 last item on the "MainFrame parity-hardening" remaining-gaps list
-(:meth:`DisplayCAL.ui.main_window.MainWindow._install_3dlut`'s
+(:meth:`displaycal.ui.main_window.MainWindow._install_3dlut`'s
 ``install_via_api`` branch, previously a "not available in this Qt build yet"
 notice).
 
 :func:`connect_patterngenerator` covers the two branches
-:meth:`~DisplayCAL.ui.main_window.MainWindow._install_3dlut` reaches (madVR,
+:meth:`~displaycal.ui.main_window.MainWindow._install_3dlut` reaches (madVR,
 Prisma). :func:`connect_live_patterngenerator` separately ports the Resolve /
 "Web @ localhost" / ``Chromecast *`` branch (``display_cal.py:11042-11089``)
 for the visual whitepoint editor's live patch-streaming flow
-(:mod:`DisplayCAL.ui.tools.visual_whitepoint_editor`) -- unlike the
+(:mod:`displaycal.ui.tools.visual_whitepoint_editor`) -- unlike the
 madVR/Prisma flow this waits for an *incoming* connection from the
 destination rather than dialing out, so it drives ``patterngenerator.wait()``
 on a background thread instead of ``connect()``.
 
 Prisma discovery/connectivity reuses
-:class:`DisplayCAL.patterngenerators.PrismaPatternGeneratorClient` directly
-(plain ``socket``/``threading``, no wx or Qt import) — despite being
+:class:`displaycal.pattern_generators.patterngenerators.PrismaPatternGeneratorClient`
+directly (plain ``socket``/``threading``, no wx or Qt import) — despite being
 described as "mDNS discovery" in earlier porting notes, it is actually a raw
 UDP broadcast/response protocol on ports 7737/7747, not real mDNS/zeroconf.
 
@@ -63,20 +63,22 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
-from DisplayCAL import config
-from DisplayCAL import localization as lang
-from DisplayCAL.config import getcfg, setcfg
-from DisplayCAL.debughelpers import Error, Info
-from DisplayCAL.meta import NAME as APPNAME
-from DisplayCAL.ui import message_box
-from DisplayCAL.ui.call_thread import CallThread
-from DisplayCAL.util_io import LineCache
+from displaycal import config
+from displaycal import localization as lang
+from displaycal.config import getcfg, setcfg
+from displaycal.meta import NAME as APPNAME
+from displaycal.ui import message_box
+from displaycal.ui.call_thread import CallThread
+from displaycal.utils.debughelpers import Error, Info
+from displaycal.utils.streams import LineCache
 
 if TYPE_CHECKING:
     from http.client import HTTPConnection
 
-    from DisplayCAL.patterngenerators import PrismaPatternGeneratorClient
-    from DisplayCAL.worker import Worker
+    from displaycal.pattern_generators.patterngenerators import (
+        PrismaPatternGeneratorClient,
+    )
+    from displaycal.worker import Worker
 
 
 class _PrismaHostCheck:
@@ -494,7 +496,7 @@ def connect_live_patterngenerator(
     Qt port of the Resolve / "Web @ localhost" / ``Chromecast *`` branch of
     ``MainFrame.setup_patterngenerator`` (``display_cal.py:11042-11089``),
     used by the visual whitepoint editor's live patch streaming
-    (:mod:`DisplayCAL.ui.tools.visual_whitepoint_editor`). Unlike
+    (:mod:`displaycal.ui.tools.visual_whitepoint_editor`). Unlike
     :func:`connect_patterngenerator` (madVR/Prisma, which dials out), these
     destinations accept an *incoming* connection, so this instantiates the
     client via :meth:`Worker.setup_patterngenerator` and then waits on a
@@ -573,7 +575,7 @@ class Lut3DAPIInstallController(QObject):
     ``MainFrame.profile_finish_action`` (``display_cal.py:12504-12556``):
     connects via :func:`connect_patterngenerator` (the madVR/Prisma branches
     of ``MainFrame.setup_patterngenerator``), then runs
-    :meth:`DisplayCAL.worker.Worker.install_3dlut` on a background thread.
+    :meth:`displaycal.worker.Worker.install_3dlut` on a background thread.
     """
 
     #: Emitted once the whole flow ends, cancelled or not.

@@ -2,7 +2,7 @@
 
 Qt equivalent of :mod:`DisplayCAL.wx_lut_viewer` (the ``curve-viewer`` tool).
 Loads an ICC profile and shows its tone curves with
-:class:`~DisplayCAL.ui.plot.curve.CurvePlot` in three modes:
+:class:`~displaycal.ui.plot.curve.CurvePlot` in three modes:
 
 * ``vcgt`` — calibration video-card-gamma curves (read from the tag),
 * ``trc`` — the ``*TRC`` tone-response tags (read from the tag),
@@ -18,7 +18,7 @@ display it's dragged onto.
 
 The curve-and-controls view itself lives in :class:`CurvePanel`, a plain
 ``QWidget`` with no window chrome, so other tools (e.g.
-:mod:`DisplayCAL.ui.tools.profile_info`) can embed the same tone-response view
+:mod:`displaycal.ui.tools.profile_info`) can embed the same tone-response view
 without depending on this module's standalone window.
 """
 
@@ -41,9 +41,9 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
-from DisplayCAL import config
-from DisplayCAL import localization as lang
-from DisplayCAL.config import (
+from displaycal import config
+from displaycal import localization as lang
+from displaycal.config import (
     get_argyll_display_number,
     get_data_path,
     get_display_profile,
@@ -52,14 +52,14 @@ from DisplayCAL.config import (
     is_virtual_display,
     setcfg,
 )
-from DisplayCAL.icc_profile import VideoCardGammaType
-from DisplayCAL.meta import NAME as APPNAME
-from DisplayCAL.ui import file_dialog, message_box
-from DisplayCAL.ui.application import Application
-from DisplayCAL.ui.base_window import BaseWindow
-from DisplayCAL.ui.file_drop import FileDropTarget
-from DisplayCAL.ui.plot.curve import CurvePlot
-from DisplayCAL.ui.plot.curve_data import (
+from displaycal.icc_profile import VideoCardGammaType
+from displaycal.meta import NAME as APPNAME
+from displaycal.ui import file_dialog, message_box
+from displaycal.ui.application import Application
+from displaycal.ui.base_window import BaseWindow
+from displaycal.ui.file_drop import FileDropTarget
+from displaycal.ui.plot.curve import CurvePlot
+from displaycal.ui.plot.curve_data import (
     CURVE_MODES,
     DIRECTIONS,
     apply_bpc,
@@ -76,12 +76,12 @@ from DisplayCAL.ui.plot.curve_data import (
     reload_display_vcgt,
     shaper_mode_lang_key,
 )
-from DisplayCAL.worker import Worker
+from displaycal.worker import Worker
 
 if TYPE_CHECKING:
     from qtpy.QtGui import QCloseEvent, QMoveEvent, QShowEvent
 
-    from DisplayCAL.icc_profile import ICCProfile
+    from displaycal.icc_profile import ICCProfile
 
 #: Profile file suffixes accepted for opening / drag-and-drop (``.cal`` is
 #: wrapped in a fake profile).
@@ -205,7 +205,7 @@ class _ActionThread(QThread):
 class CurvePanel(QWidget):
     """Embeddable calibration / tone-response / measured curve view.
 
-    Owns its own :class:`~DisplayCAL.worker.Worker` and background threads, so
+    Owns its own :class:`~displaycal.worker.Worker` and background threads, so
     it can be dropped into any window (standalone or as one view among
     several) without the host needing to know about ``xicclu`` or LUT
     readback.
@@ -214,7 +214,7 @@ class CurvePanel(QWidget):
         parent (QWidget | None): Optional parent widget.
         show_mode_selector (bool): Show the built-in mode (vcgt / [rgb]TRC /
             measured) selector row. Hosts that drive the mode from their own
-            combo (e.g. :mod:`DisplayCAL.ui.tools.profile_info`) pass ``False``
+            combo (e.g. :mod:`displaycal.ui.tools.profile_info`) pass ``False``
             and call :meth:`set_mode`.
     """
 
@@ -617,7 +617,7 @@ class CurvePanel(QWidget):
         """Draw an advanced per-tag shaper curve (already display-scaled).
 
         Args:
-            mode (str): A key from :func:`~DisplayCAL.ui.plot.curve_data.
+            mode (str): A key from :func:`~displaycal.ui.plot.curve_data.
                 available_shaper_modes` (e.g. ``"A2B0.input"``).
         """
         channels, x_max, y_max, x_label, y_label = extract_shaper_curve(
@@ -782,7 +782,7 @@ class CurvePanel(QWidget):
         """Save the displayed vcgt as an Argyll ``.cal`` file."""
         if self._profile is None:
             return
-        from DisplayCAL.argyll_cgats import vcgt_to_cal
+        from displaycal.argyll.cgats import vcgt_to_cal
 
         base = os.path.splitext(
             os.path.basename(self._profile.filename or lang.getstr("unnamed"))

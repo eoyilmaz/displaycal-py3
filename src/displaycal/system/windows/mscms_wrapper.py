@@ -18,7 +18,7 @@ from ctypes import (
 from ctypes.wintypes import BOOL, DWORD, LONG, LPWSTR, UINT
 from typing import Any, Self
 
-from DisplayCAL.mscms_types import (
+from displaycal.system.windows.mscms_types import (
     COLORPROFILESUBTYPE,
     COLORPROFILETYPE,
     WCS_PROF_SCOPE,

@@ -28,7 +28,7 @@ if TYPE_CHECKING:
     from typing import Self
 
 
-from DisplayCAL.encoding import get_encodings
+from displaycal.utils.encoding import get_encodings
 
 if sys.platform == "win32":
     import msvcrt

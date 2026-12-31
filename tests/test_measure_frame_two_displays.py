@@ -48,11 +48,11 @@ CHILD = textwrap.dedent(
 
     app = QApplication([])
 
-    from DisplayCAL import config
-    from DisplayCAL import localization as lang
-    from DisplayCAL.config import getcfg, setcfg
-    from DisplayCAL.ui import main_window as mw
-    from DisplayCAL.worker import Worker
+    from displaycal import config
+    from displaycal import localization as lang
+    from displaycal.config import getcfg, setcfg
+    from displaycal.ui import main_window as mw
+    from displaycal.worker import Worker
 
     DISPLAYS = [
         "MacBookPro17,1 @ 0, 0, 1680x1050 [PRIMARY]",
@@ -74,7 +74,7 @@ CHILD = textwrap.dedent(
     setcfg("display.number", int(sys.argv[1]))
 
     if "--standalone" in sys.argv:
-        from DisplayCAL.ui import measure_frame
+        from displaycal.ui import measure_frame
 
         frames = []
 

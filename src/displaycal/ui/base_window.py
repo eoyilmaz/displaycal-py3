@@ -4,12 +4,12 @@ Successor to the essentials of :class:`DisplayCAL.wx_windows.BaseFrame`. The
 huge wx base class also carried the scripting/IPC socket server and a pile of
 layout workarounds; those are intentionally *not* reproduced here. The IPC
 server is binding-agnostic and will move to its own mixin when a window that
-needs it is ported (see ``DisplayCAL/ui/README.md``).
+needs it is ported (see ``displaycal/ui/README.md``).
 
 What this provides:
 
 * themed window icon loading,
-* optional window position and size persistence via :mod:`DisplayCAL.config`,
+* optional window position and size persistence via :mod:`displaycal.config`,
   matching the legacy ``position.<name>.x`` / ``position.<name>.y`` and
   ``size.<name>.w`` / ``size.<name>.h`` keys,
 * a minimal File menu (with a Quit item except on macOS, where Qt moves it to
@@ -23,10 +23,10 @@ from typing import TYPE_CHECKING
 from qtpy.QtCore import QPoint
 from qtpy.QtWidgets import QApplication, QMainWindow, QWidget
 
-from DisplayCAL import config
-from DisplayCAL import localization as lang
-from DisplayCAL.ui.assets import get_theme_icon
-from DisplayCAL.ui.scripting import ScriptingHostMixin
+from displaycal import config
+from displaycal import localization as lang
+from displaycal.ui.assets import get_theme_icon
+from displaycal.ui.scripting import ScriptingHostMixin
 
 if TYPE_CHECKING:
     from qtpy.QtGui import QCloseEvent
@@ -56,7 +56,7 @@ class BaseWindow(ScriptingHostMixin, QMainWindow):
         # the native style otherwise fills top-level windows with the OS's own
         # (light) window background material instead of our themed palette,
         # which is how the dark scheme ends up visibly lighter than wx's
-        # actual native window background (see ``DisplayCAL.ui.theme``).
+        # actual native window background (see ``displaycal.ui.theme``).
         self.setAutoFillBackground(True)
         if name:
             self.setObjectName(name)

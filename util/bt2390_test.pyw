@@ -21,7 +21,7 @@ from qtpy.QtWidgets import (
     QWidget,
 )
 
-from DisplayCAL import colormath as cm
+from displaycal.color import colormath as cm
 
 
 def get_bt2390_values(min_lum, max_lum, lb, lw, output_offset):

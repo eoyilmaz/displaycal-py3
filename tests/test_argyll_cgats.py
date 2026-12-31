@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import pytest
 
-from DisplayCAL import argyll_cgats
-from DisplayCAL.cgats import CGATS
-from DisplayCAL.debughelpers import Error
-from DisplayCAL.icc_profile import ICCProfile
+from displaycal.argyll import cgats as argyll_cgats
+from displaycal.color.cgats import CGATS
+from displaycal.icc_profile import ICCProfile
+from displaycal.utils.debughelpers import Error
 
 
 def test_quote_nonoption_args_1():

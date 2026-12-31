@@ -6,7 +6,7 @@ conversion process.
 
 import math
 
-from DisplayCAL import colormath
+from displaycal.color import colormath
 
 # from xcolorants.c
 ICX_INK_TABLE = {

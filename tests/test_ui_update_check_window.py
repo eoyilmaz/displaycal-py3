@@ -1,8 +1,8 @@
 """Headless tests for the Qt update-check dialogs/controller.
 
-Exercises ``DisplayCAL.ui.update_check_window``: the "update available"
+Exercises ``displaycal.ui.update_check_window``: the "update available"
 dialog, the "up to date" notice, and ``UpdateCheckController``. Network calls
-go through the toolkit-neutral :mod:`DisplayCAL.update_check`, monkeypatched
+go through the toolkit-neutral :mod:`displaycal.utils.update_check`, monkeypatched
 here so no real network access happens.
 """
 
@@ -17,11 +17,11 @@ os.environ.setdefault("QT_API", "pyside6")
 
 pytest.importorskip("qtpy")
 
-from DisplayCAL import config  # noqa: E402
-from DisplayCAL import localization as lang  # noqa: E402
-from DisplayCAL import update_check as uc  # noqa: E402
-from DisplayCAL.config import getcfg, setcfg  # noqa: E402
-from DisplayCAL.ui import update_check_window as ucw  # noqa: E402
+from displaycal import config  # noqa: E402
+from displaycal import localization as lang  # noqa: E402
+from displaycal.config import getcfg, setcfg  # noqa: E402
+from displaycal.ui import update_check_window as ucw  # noqa: E402
+from displaycal.utils import update_check as uc  # noqa: E402
 
 
 @pytest.fixture(scope="session")

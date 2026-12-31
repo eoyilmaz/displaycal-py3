@@ -6,7 +6,7 @@ routes here through the thin root `setup.py`, which adds the `data_files`
 
 The macOS application bundles are built with `python native_build.py py2app`,
 which ends up here too. The Windows executables are built by
-`DisplayCAL/freeze.py` (py2exe) instead.
+`_native_build/freeze.py` (py2exe) instead.
 """
 
 # Standard Library Imports
@@ -25,7 +25,16 @@ from typing import TYPE_CHECKING
 
 from setuptools import setup
 
-from DisplayCAL.meta import (
+from _native_build.layout import (
+    DATA_DIR,
+    ICONS_DIR,
+    PACKAGE_DIR,
+    PACKAGE_NAME,
+    SOURCE_DIR,
+    SRC_DIR,
+    to_package_patterns,
+)
+from displaycal.meta import (
     APPSTREAM_ID,
     AUTHOR,
     AUTHOR_ASCII,
@@ -37,16 +46,12 @@ from DisplayCAL.meta import (
     VERSION_TUPLE,
     script2pywname,
 )
-from DisplayCAL.util_os import safe_glob
+from displaycal.utils.os_util import safe_glob
 
 if TYPE_CHECKING:
     from modulegraph.modulegraph import Package
 
 appname = NAME
-
-pypath = os.path.abspath(__file__)
-pydir = os.path.dirname(pypath)
-source_dir = os.path.dirname(pydir)
 
 config = {
     "data": ["tests/*.icc"],
@@ -218,7 +223,7 @@ def create_app_symlinks(dist_dir: str, scripts: list[tuple[str, str]]) -> None:
                         continue
                     if subentry == f"{NAME}.icns":
                         shutil.copy(
-                            os.path.join(pydir, "theme", "icons", f"{script}.icns"),
+                            os.path.join(ICONS_DIR, f"{script}.icns"),
                             os.path.join(tool_contents, entry, f"{script}.icns"),
                         )
                         continue
@@ -310,11 +315,9 @@ def get_data(
             data files.
     """
     files = config[key]
-    src_dir = source_dir
+    src_dir = SOURCE_DIR
     if pkgname:
         files = files[pkgname]
-        # modifying the src_dir is not working with py2app, so disabling it.
-        # src_dir = os.path.join(src_dir, pkgname)
     data = []
     for pth in files:
         if not [exclude for exclude in excludes or [] if fnmatch(pth, exclude)]:
@@ -326,10 +329,10 @@ def get_data(
                 for p in safe_glob(os.path.join(src_dir, pth))
             ]
             if pkgname:
-                # try looking for the "{src_dir}/{pkgname}/{pth}" too
                 safe_path += [
                     os.path.relpath(p, src_dir)
-                    for p in safe_glob(os.path.join(src_dir, pkgname, pth))
+                    for pattern in to_package_patterns(pth)
+                    for p in safe_glob(os.path.join(PACKAGE_DIR, pattern))
                 ]
             data.append((normalized_path, safe_path))
     return data
@@ -348,7 +351,7 @@ def get_scripts(excludes: None | list[str] = None) -> list[tuple[str, str]]:
     """
     # It is required that each script has an accompanying .desktop file
     scripts_with_desc = []
-    scripts = safe_glob(os.path.join(pydir, "..", "scripts", f"{appname.lower()}*"))
+    scripts = safe_glob(os.path.join(SOURCE_DIR, "scripts", f"{appname.lower()}*"))
 
     def sortbyname(a: str, b: str) -> int:
         """Sort two script names by their base names."""
@@ -366,7 +369,7 @@ def get_scripts(excludes: None | list[str] = None) -> list[tuple[str, str]]:
         script = os.path.basename(script)
         if script == f"{appname.lower()}-apply-profiles-launcher":
             continue
-        desktop_file = os.path.join(pydir, "..", "misc", f"{script}.desktop")
+        desktop_file = os.path.join(SOURCE_DIR, "misc", f"{script}.desktop")
         if os.path.isfile(desktop_file):
             cfg = ConfigParser()
             cfg.read(desktop_file)
@@ -411,20 +414,21 @@ def _collect_data_files(
 
         cacert = certifi.where()
         if cacert:
-            shutil.copyfile(cacert, os.path.join(pydir, "cacert.pem"))
+            shutil.copyfile(cacert, os.path.join(DATA_DIR, "cacert.pem"))
             config["package_data"][NAME].append("cacert.pem")
         else:
             print("WARNING: cacert.pem from certifi project not found!")
 
     # Data files live in the package dir on every platform, only the .app bundle
     # wants them as data files instead
-    package_data = {NAME: [] if do_py2app else config["package_data"][NAME]}
+    patterns = [] if do_py2app else list(config["package_data"][NAME])
     if sdist and sys.platform in ("darwin", "win32"):
-        package_data[NAME].extend(
-            ["theme/icons/22x22/*.png", "theme/icons/24x24/*.png"]
-        )
+        patterns.extend(["theme/icons/22x22/*.png", "theme/icons/24x24/*.png"])
     if sys.platform == "win32":
-        package_data[NAME].append("theme/icons/*.ico")
+        patterns.append("theme/icons/*.ico")
+    package_data = {
+        PACKAGE_NAME: [p for pattern in patterns for p in to_package_patterns(pattern)]
+    }
     # Scripts
     if sys.platform == "darwin":
         scripts = get_scripts(excludes=[appname.lower() + "-apply-profiles"])
@@ -432,17 +436,17 @@ def _collect_data_files(
         scripts = get_scripts()
     # Doc files
     data_files = get_data(doc, "doc", excludes=["LICENSE.txt"])
-    data_files.append((doc, [os.path.join(pydir, "..", "dist", "copyright")]))
+    data_files.append((doc, [os.path.join(SOURCE_DIR, "dist", "copyright")]))
     data_files.append(
         (
             os.path.join(os.path.dirname(data), "doc-base"),
-            [os.path.join(pydir, "..", "misc", appname.lower() + "-readme")],
+            [os.path.join(SOURCE_DIR, "misc", appname.lower() + "-readme")],
         )
     )
     data_files.append(
         (
             doc,
-            [os.path.relpath(os.path.join(pydir, "..", "LICENSE.txt"), source_dir)],
+            [os.path.relpath(os.path.join(SOURCE_DIR, "LICENSE.txt"), SOURCE_DIR)],
         )
     )
 
@@ -453,9 +457,9 @@ def _collect_data_files(
             [
                 os.path.relpath(
                     os.path.normpath(
-                        os.path.join(pydir, "..", "dist", f"{APPSTREAM_ID}.appdata.xml")
+                        os.path.join(SOURCE_DIR, "dist", f"{APPSTREAM_ID}.appdata.xml")
                     ),
-                    source_dir,
+                    SOURCE_DIR,
                 )
             ],
         )
@@ -476,10 +480,10 @@ def _collect_data_files(
                 (
                     os.path.join(os.path.dirname(data), "applications"),
                     [
-                        os.path.join(pydir, "..", "misc", f"{NAME.lower()}.desktop"),
+                        os.path.join(SOURCE_DIR, "misc", f"{NAME.lower()}.desktop"),
                         *safe_glob(
                             os.path.join(
-                                pydir, "..", "misc", f"{NAME.lower()}-*.desktop"
+                                SOURCE_DIR, "misc", f"{NAME.lower()}-*.desktop"
                             )
                         ),
                     ],
@@ -492,8 +496,7 @@ def _collect_data_files(
                     os.path.join("etc", "xdg", "autostart"),
                     [
                         os.path.join(
-                            pydir,
-                            "..",
+                            SOURCE_DIR,
                             "misc",
                             f"z-{NAME.lower()}-apply-profiles.desktop",
                         )
@@ -503,7 +506,7 @@ def _collect_data_files(
             data_files.append(
                 (
                     os.path.join(os.path.dirname(data), "man", "man1"),
-                    safe_glob(os.path.join(pydir, "..", "man", "*.1")),
+                    safe_glob(os.path.join(SOURCE_DIR, "man", "*.1")),
                 )
             )
         for dname in (
@@ -536,9 +539,7 @@ def _collect_data_files(
                 largest_iconbundle_icon_size = "128x128"
             else:
                 largest_iconbundle_icon_size = "256x256"
-            for iconpath in safe_glob(
-                os.path.join(pydir, "theme", "icons", dname, "*.png")
-            ):
+            for iconpath in safe_glob(os.path.join(ICONS_DIR, dname, "*.png")):
                 if not os.path.basename(iconpath).startswith(NAME.lower()) or (
                     sys.platform in ("darwin", "win32")
                     and dname
@@ -569,8 +570,7 @@ def _collect_data_files(
                 os.path.join(data, "scripts"),
                 [
                     os.path.join(
-                        pydir,
-                        "..",
+                        SOURCE_DIR,
                         "scripts",
                         f"{NAME.lower()}-eecolor-to-madvr-converter",
                     )
@@ -603,9 +603,9 @@ def _build_base_attrs(
         "data_files": data_files,
         "download_url": f"{DEVELOPMENT_HOME_PAGE}/releases/download/"
         f"{VERSION_STRING}/{NAME}-{VERSION_STRING}.tar.gz",
-        "packages": [NAME],
+        "packages": [PACKAGE_NAME],
         "package_data": package_data,
-        "package_dir": {NAME: NAME},
+        "package_dir": {"": "src"},
         "scripts": [],
         "url": f"https://{DOMAIN}/",
         "version": VERSION_STRING,
@@ -634,13 +634,12 @@ def _configure_py2app(attrs: dict) -> str:
     Returns:
         str: The directory the application bundles are written to.
     """
-    mainpy = os.path.join(source_dir, "main.py")
+    mainpy = os.path.join(SOURCE_DIR, "main.py")
     if not os.path.exists(mainpy):
-        shutil.copy(os.path.join(source_dir, "scripts", NAME.lower()), mainpy)
+        shutil.copy(os.path.join(SOURCE_DIR, "scripts", NAME.lower()), mainpy)
     attrs["app"] = [mainpy]
     dist_dir = os.path.join(
-        pydir,
-        "..",
+        SOURCE_DIR,
         "dist",
         f"py2app.{get_platform()}-py{sys.version_info[0]}.{sys.version_info[1]}",
         f"{NAME}-{VERSION_STRING}",
@@ -683,7 +682,7 @@ def _configure_py2app(attrs: dict) -> str:
             target_dir (str): The target directory to copy data to.
         """
         # Skip package data which is already included as data files
-        if package.identifier.split(".")[0] != NAME:
+        if package.identifier.split(".")[0] != PACKAGE_NAME:
             self._copy_package_data(package, target_dir)
 
     py2app_cls.copy_package_data = copy_package_data
@@ -694,7 +693,7 @@ def _configure_py2app(attrs: dict) -> str:
             "argv_emulation": False,
             "dist_dir": dist_dir,
             "excludes": config["excludes"],
-            "iconfile": os.path.join(pydir, "theme", "icons", f"{NAME}.icns"),
+            "iconfile": os.path.join(ICONS_DIR, f"{NAME}.icns"),
             "no_strip": True,
             "optimize": 0,
             "plist": plist_dict,
@@ -720,7 +719,7 @@ def _write_manifest_in(attrs: dict) -> None:
     manifest_in.extend(
         [
             "include LICENSE.txt",
-            "include DisplayCAL/VERSION",
+            "include src/displaycal/VERSION",
             "include MANIFEST.in",
             "include README.html",
             "include CHANGELOG.md",
@@ -735,29 +734,17 @@ def _write_manifest_in(attrs: dict) -> None:
     for _datadir, datafiles in attrs.get("data_files", []):
         manifest_in.extend(
             "include {}".format(
-                os.path.relpath(os.path.sep.join(datafile.split("/")), source_dir)
+                os.path.relpath(os.path.sep.join(datafile.split("/")), SOURCE_DIR)
                 or datafile
             )
             for datafile in datafiles
         )
-    for pkg in attrs.get("packages", []):
-        pkg = os.path.join(*pkg.split("."))
-        pkgdir = os.path.sep.join(attrs.get("package_dir", {}).get(pkg, pkg).split("/"))
-        manifest_in.append("include " + os.path.join(pkgdir, "*.py"))
-        # manifest_in.append("include " + os.path.join(pkgdir, "*.pyd"))
-        # manifest_in.append("include " + os.path.join(pkgdir, "*.so"))
-        manifest_in.extend(
-            f"include {os.path.sep.join([pkgdir, *obj.split('/')])}"
-            for obj in attrs.get("package_data", {}).get(pkg, [])
-        )
-    manifest_in.append(
-        "include {}".format(os.path.join(NAME, "theme", "theme-info.txt"))
-    )
-    manifest_in.append(
-        "recursive-include {} {} {}".format(
-            os.path.join(NAME, "theme", "icons"), "*.icns", "*.ico"
-        )
-    )
+    for pkg, patterns in attrs.get("package_data", {}).items():
+        manifest_in.append(f"recursive-include src/{pkg} *.py")
+        manifest_in.extend(f"include src/{pkg}/{pattern}" for pattern in patterns)
+    icons_dir = os.path.relpath(ICONS_DIR, SOURCE_DIR)
+    manifest_in.append(f"include {os.path.dirname(icons_dir)}/theme-info.txt")
+    manifest_in.append(f"recursive-include {icons_dir} *.icns *.ico")
     manifest_in.append("include {}".format(os.path.join("man", "*.1")))
     manifest_in.append("recursive-include misc *")
     manifest_in.extend(
@@ -856,7 +843,7 @@ def main() -> None:
         return
 
     dist_dir = _configure_py2app(attrs)
-    sys.path.insert(1, pydir)
+    sys.path.insert(1, SRC_DIR)
     i = sys.argv.index("py2app")
     if "build_ext" not in sys.argv[1:i]:
         sys.argv.insert(i, "build_ext")

@@ -27,7 +27,7 @@ def strip_non_linux_sections(markdown: str) -> str:
 
 def generate(pydir: Path, lastmod_time) -> None:
     """Generate dist/<APPSTREAM_ID>.appdata.xml from misc/<APPSTREAM_ID>.appdata.xml."""
-    from DisplayCAL.changelog import (
+    from displaycal.utils.changelog import (
         CHANGELOG_FILENAME,
         get_latest_entry,
         markdown_to_html,
@@ -38,8 +38,8 @@ def generate(pydir: Path, lastmod_time) -> None:
             strip_non_linux_sections(get_latest_entry(f.read()) or "")
         )
 
-    from DisplayCAL import localization as lang
-    from DisplayCAL._setup import get_scripts
+    from _native_build.setuptools_build import get_scripts
+    from displaycal import localization as lang
 
     scripts = get_scripts()
     provides = [f"<python3>{meta.NAME}</python3>"]

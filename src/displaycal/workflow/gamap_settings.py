@@ -5,16 +5,16 @@ small standalone window opened from ``MainFrame``'s Profiling tab (the
 ``gamap_btn``) that configures CIECAM02 gamut mapping and B2A ("perceptual" /
 "saturation" table) profile quality. This module holds the pure
 item lists and enable/disable predicates so both the wx
-window and the Qt :class:`~DisplayCAL.ui.gamap_window.GamapWindow` can share
-them, and so :class:`~DisplayCAL.ui.main_window.MainWindow` can compute the
+window and the Qt :class:`~displaycal.ui.gamap_window.GamapWindow` can share
+them, and so :class:`~displaycal.ui.main_window.MainWindow` can compute the
 black-point-compensation checkbox's enabled state (``MainFrame.update_bpc``)
 without reading gamut-mapping widget state directly.
 """
 
 from __future__ import annotations
 
-from DisplayCAL import config
-from DisplayCAL.argyll_names import INTENTS, VIEWCONDS
+from displaycal import config
+from displaycal.argyll.names import INTENTS, VIEWCONDS
 
 #: Profile types whose gamut can be usefully remapped. Mirrors wx's
 #: ``enable_gamap = getcfg("profile.type") in ("l", "x", "X")``, repeated

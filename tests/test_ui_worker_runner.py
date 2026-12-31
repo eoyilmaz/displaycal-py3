@@ -1,10 +1,10 @@
-"""Tests for the Qt worker execution layer ``DisplayCAL.ui.worker_runner``.
+"""Tests for the Qt worker execution layer ``displaycal.ui.worker_runner``.
 
 ``parse_progress`` (extracted from ``Worker.progress_handler``) is a pure
 function tested without a display. The ``_ProducerThread`` / ``ProgressAdapter``
 / ``WorkerRunController`` driver is exercised headless via the shared offscreen
 ``QApplication``, with a fake worker so no Argyll / hardware is needed. See
-``DisplayCAL/ui/MAINFRAME_PORT_PLAN.md`` (Stage 5, sub-slices 5b-i / 5b-ii).
+``displaycal/ui/MAINFRAME_PORT_PLAN.md`` (Stage 5, sub-slices 5b-i / 5b-ii).
 """
 
 import os
@@ -17,7 +17,7 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QT_API", "pyside6")
 
-from DisplayCAL.ui.worker_runner import parse_progress  # noqa: E402
+from displaycal.ui.worker_runner import parse_progress  # noqa: E402
 
 
 def test_percent_download_progress():
@@ -85,8 +85,8 @@ def test_percentage_is_clamped():
 
 pytest.importorskip("qtpy")
 
-from DisplayCAL.ui import progress_dialog as pd  # noqa: E402
-from DisplayCAL.ui import worker_runner as wr  # noqa: E402
+from displaycal.ui import progress_dialog as pd  # noqa: E402
+from displaycal.ui import worker_runner as wr  # noqa: E402
 
 
 def _new_progress_dialog(**kwargs) -> pd.ProgressDialog:

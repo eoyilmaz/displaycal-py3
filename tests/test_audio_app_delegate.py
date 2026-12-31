@@ -21,7 +21,8 @@ CHILD = textwrap.dedent(
     """
     from qtpy.QtWidgets import QApplication
 
-    from DisplayCAL import audio, util_mac
+    from displaycal.utils import audio
+    from displaycal.system.macos import util as util_mac
 
     app = QApplication([])
     before = util_mac.app_delegate_class()

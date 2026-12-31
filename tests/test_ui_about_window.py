@@ -1,9 +1,9 @@
 """Headless tests for the Qt "About DisplayCAL" dialog.
 
-Exercises ``DisplayCAL.ui.about_window.AboutWindow`` under the shared
+Exercises ``displaycal.ui.about_window.AboutWindow`` under the shared
 offscreen ``QApplication``: the credit-line assembly (``_body_lines``, a pure
 helper independent of any live worker/display) and basic window construction.
-See ``DisplayCAL/ui/MAINFRAME_PORT_PLAN.md`` (Stage 3, Help menu).
+See ``displaycal/ui/MAINFRAME_PORT_PLAN.md`` (Stage 3, Help menu).
 """
 
 import os
@@ -17,8 +17,8 @@ os.environ.setdefault("QT_API", "pyside6")
 
 pytest.importorskip("qtpy")
 
-from DisplayCAL import localization as lang  # noqa: E402
-from DisplayCAL.ui import about_window as aw  # noqa: E402
+from displaycal import localization as lang  # noqa: E402
+from displaycal.ui import about_window as aw  # noqa: E402
 
 
 @pytest.fixture(scope="session")

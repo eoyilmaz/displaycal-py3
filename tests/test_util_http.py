@@ -4,7 +4,7 @@ from email import policy
 from email.parser import BytesParser
 from uuid import UUID
 
-from DisplayCAL import util_http
+from displaycal.utils import http_util as util_http
 
 
 def test_multipart_boundary_uses_header_safe_bytes(monkeypatch):

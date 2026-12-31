@@ -14,9 +14,9 @@ import os
 
 import pytest
 
-from DisplayCAL import config
-from DisplayCAL import localization as lang
-from DisplayCAL.config import getcfg, setcfg
+from displaycal import config
+from displaycal import localization as lang
+from displaycal.config import getcfg, setcfg
 
 # Run headless: pick the offscreen platform before any Qt import.
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -24,8 +24,8 @@ os.environ.setdefault("QT_API", "pyside6")
 
 pytest.importorskip("qtpy")
 
-from DisplayCAL.cgats import CGATS  # noqa: E402
-from DisplayCAL.ui.tools import testchart_editor as te  # noqa: E402
+from displaycal.color.cgats import CGATS  # noqa: E402
+from displaycal.ui.tools import testchart_editor as te  # noqa: E402
 
 _TI1 = b"""CTI1
 

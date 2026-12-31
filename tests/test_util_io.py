@@ -1,6 +1,6 @@
 from io import StringIO
 
-from DisplayCAL.util_io import EncodedWriter
+from displaycal.utils.streams import EncodedWriter
 
 
 def test_encoded_writer_write_bytes_with_file_encoding_only():

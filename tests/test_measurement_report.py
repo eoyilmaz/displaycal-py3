@@ -1,7 +1,7 @@
 """Tests for the toolkit-neutral measurement report helpers.
 
 Covers the pure pieces extracted from ``MainFrame.measurement_report_handler`` /
-``measurement_report_consumer`` in ``DisplayCAL/measurement_report.py``. No
+``measurement_report_consumer`` in ``displaycal/workflow/measurement_report.py``. No
 display or QApplication is needed.
 """
 
@@ -11,10 +11,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from DisplayCAL import measurement_report as mr
-from DisplayCAL.cgats import CGATS
-from DisplayCAL.config import get_data_path, setcfg
-from DisplayCAL.icc_profile import DictType, ICCProfile
+from displaycal.color.cgats import CGATS
+from displaycal.config import get_data_path, setcfg
+from displaycal.icc_profile import DictType, ICCProfile
+from displaycal.workflow import measurement_report as mr
 
 #: Real dispread/colprof output fixture set (matching .ti1/.ti3/.icc/.cal),
 #: reused across the pipeline tests so ``finalize_measurement_report`` runs
@@ -956,7 +956,7 @@ class TestLoadMeasurementFile:
 
 class TestBuildRegeneratedProfileTagData:
     def test_round_trips_through_text_type(self, ti3_path):
-        from DisplayCAL.icc_profile import TextType
+        from displaycal.icc_profile import TextType
 
         ti3 = CGATS(ti3_path, True)[0]
 

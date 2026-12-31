@@ -1,9 +1,9 @@
 """Headless tests for the Qt measurement-report window.
 
-Exercise ``DisplayCAL.ui.measurement_report.ReportWindow`` under the shared
+Exercise ``displaycal.ui.measurement_report.ReportWindow`` under the shared
 offscreen ``QApplication``: the config-driven TRC controls, the slider/spin
 sync, the fields chooser, and the deferred-action signals. No display, Argyll or
-instrument is needed. See ``DisplayCAL/ui/MAINFRAME_PORT_PLAN.md`` (Stage 5+,
+instrument is needed. See ``displaycal/ui/MAINFRAME_PORT_PLAN.md`` (Stage 5+,
 measurement-report window).
 """
 
@@ -17,12 +17,11 @@ os.environ.setdefault("QT_API", "pyside6")
 
 pytest.importorskip("qtpy")
 
-from DisplayCAL import config  # noqa: E402
-from DisplayCAL import localization as lang  # noqa: E402
-
 # Imported here for the ``_no_report_error_dialog`` fixture in ``conftest.py``,
 # which only guards the module if it's imported before the first test
-import DisplayCAL.ui.measurement_report  # noqa: E402, F401
+import displaycal.ui.measurement_report  # noqa: E402, F401
+from displaycal import config  # noqa: E402
+from displaycal import localization as lang  # noqa: E402
 
 
 @pytest.fixture(scope="session")
@@ -46,7 +45,7 @@ def _no_real_display_profile_probe(monkeypatch):
     ``config.get_display_profile()`` whenever "calibration.file" isn't set
     (the default in a fresh test config). On macOS that shells out to a real
     `osascript` call querying the "Image Events" scripting bridge for the
-    display's ICC profile (DisplayCAL/icc_profile.py's
+    display's ICC profile (displaycal/icc_profile.py's
     get_display_profile_macos()), which has no real display to query on a
     headless CI runner and hangs indefinitely rather than failing fast (see
     the identical fix in test_ui_main_window.py's stub_worker fixture).
@@ -65,8 +64,8 @@ def window(qapp, monkeypatch):
     ``config.CFG``; snapshot and restore it so these tests don't leak state into
     the rest of the suite (e.g. ``test_worker``).
     """
-    from DisplayCAL.ui.measurement_report import ReportWindow
-    from DisplayCAL.worker import Worker
+    from displaycal.ui.measurement_report import ReportWindow
+    from displaycal.worker import Worker
 
     # ReportPanel.__init__() (built with no worker passed here) constructs
     # its own Worker() and unconditionally calls set_argyll_version("xicclu"),
@@ -237,7 +236,7 @@ class TestEmbeddedPanel:
     """
 
     def test_show_measure_button_false_omits_button(self, qapp):
-        from DisplayCAL.ui.measurement_report import ReportPanel
+        from displaycal.ui.measurement_report import ReportPanel
 
         saved = dict(config.CFG["Default"])
         panel = ReportPanel(show_measure_button=False)
@@ -247,7 +246,7 @@ class TestEmbeddedPanel:
             config.CFG["Default"] = saved
 
     def test_can_measure_reflects_settings_validity(self, qapp):
-        from DisplayCAL.ui.measurement_report import ReportPanel
+        from displaycal.ui.measurement_report import ReportPanel
 
         saved = dict(config.CFG["Default"])
         panel = ReportPanel(show_measure_button=False)
@@ -272,8 +271,8 @@ class TestEmbeddedPanel:
             config.CFG["Default"] = saved
 
     def test_worker_param_is_adopted_without_reprobing(self, qapp):
-        from DisplayCAL.ui.measurement_report import ReportPanel
-        from DisplayCAL.worker import Worker
+        from displaycal.ui.measurement_report import ReportPanel
+        from displaycal.worker import Worker
 
         saved = dict(config.CFG["Default"])
         shared_worker = Worker()
@@ -289,7 +288,7 @@ class TestDevlinkProfileMissingHint:
 
     @pytest.fixture
     def sim_window(self, window):
-        from DisplayCAL.icc_profile import ICCProfile
+        from displaycal.icc_profile import ICCProfile
 
         # Set on the panel, ReportWindow only forwards attribute reads to it
         window.panel.simulation_profile = ICCProfile(
@@ -332,7 +331,7 @@ class TestDevlinkProfileMissingHint:
         assert self._hint_shown(sim_window) is False
 
     def test_hidden_when_madvr_applies_the_3dlut(self, sim_window, monkeypatch):
-        from DisplayCAL.ui import measurement_report
+        from displaycal.ui import measurement_report
 
         monkeypatch.setattr(
             measurement_report.config, "get_display_name", lambda *a, **k: "madVR"
@@ -420,7 +419,7 @@ class TestCheckboxClicks:
         ],
     )
     def test_untick_and_tick(self, window, name):
-        from DisplayCAL.icc_profile import ICCProfile
+        from displaycal.icc_profile import ICCProfile
 
         panel = window.panel
         panel.simulation_profile = ICCProfile(config.get_data_path("ref/Rec709.icm"))
@@ -456,7 +455,7 @@ class TestBlackpointLookup:
     @pytest.fixture
     def display_profile(self, monkeypatch):
         """Use a real profile as the current one, and record error dialogs."""
-        from DisplayCAL.icc_profile import ICCProfile
+        from displaycal.icc_profile import ICCProfile
 
         profile = ICCProfile(
             os.path.join(
@@ -474,7 +473,7 @@ class TestBlackpointLookup:
         """Record the error dialogs."""
         errors = []
         monkeypatch.setattr(
-            DisplayCAL.ui.measurement_report.ReportPanel,
+            displaycal.ui.measurement_report.ReportPanel,
             "_error",
             lambda self, message: errors.append(message),
         )
@@ -487,7 +486,7 @@ class TestBlackpointLookup:
     def test_construction_logs_the_error(
         self, monkeypatch, capsys, display_profile, errors, request
     ):
-        from DisplayCAL.worker import Worker
+        from displaycal.worker import Worker
 
         monkeypatch.setattr(Worker, "xicclu", self._missing)
         window = request.getfixturevalue("window")
@@ -499,7 +498,7 @@ class TestBlackpointLookup:
     def test_user_choice_shows_the_error(
         self, window, monkeypatch, display_profile, errors, odata
     ):
-        from DisplayCAL.worker import Worker
+        from displaycal.worker import Worker
 
         monkeypatch.setattr(
             Worker,
@@ -513,7 +512,7 @@ class TestBlackpointLookup:
     def test_refresh_looks_it_up_again(
         self, window, monkeypatch, display_profile, errors
     ):
-        from DisplayCAL.worker import Worker
+        from displaycal.worker import Worker
 
         monkeypatch.setattr(Worker, "xicclu", self._missing)
         window.panel.output_profile = None

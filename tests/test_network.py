@@ -1,4 +1,4 @@
-from DisplayCAL import network
+from displaycal.utils import network
 
 
 def test_get_network_addr():

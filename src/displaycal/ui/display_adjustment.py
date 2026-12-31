@@ -19,7 +19,7 @@ holds an :class:`AdjustmentContext`, feeds each ``dispcal`` chunk through
 :func:`parse_adjustment`, and renders the returned :class:`AdjustmentReadings`
 onto its gauges / labels; wiring it into the worker calibrate path is 5c-iii.
 
-See ``DisplayCAL/ui/MAINFRAME_PORT_PLAN.md`` (Stage 5, sub-slice 5c).
+See ``displaycal/ui/MAINFRAME_PORT_PLAN.md`` (Stage 5, sub-slice 5c).
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from DisplayCAL import localization as lang
+from displaycal import localization as lang
 
 # Unicode bits the wx labels use verbatim.
 CD_M2 = "cd/m²"

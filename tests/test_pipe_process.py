@@ -9,10 +9,10 @@ import time
 
 import pytest
 
-from DisplayCAL import worker as worker_module
-from DisplayCAL.pipe_process import EOF, TIMEOUT, PipeProcess
-from DisplayCAL.util_str import split_command_line
-from DisplayCAL.worker import ProgressFilter, Sudo, Worker
+from displaycal import worker as worker_module
+from displaycal.utils.pipe_process import EOF, TIMEOUT, PipeProcess
+from displaycal.utils.strings import split_command_line
+from displaycal.worker import ProgressFilter, Sudo, Worker
 
 
 class _Log:

@@ -1,8 +1,8 @@
-from DisplayCAL import localization
+from displaycal import localization
 
 
 def test_init_1():
-    """Test DisplayCAL.localization.init() function."""
+    """Test displaycal.localization.init() function."""
     localization.init()
     assert localization.LDICT != {}
 

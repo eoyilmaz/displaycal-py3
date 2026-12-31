@@ -7,13 +7,13 @@ import sys
 import warnings
 from typing import TYPE_CHECKING
 
-from DisplayCAL.config import DEFAULTS, getcfg
+from displaycal.config import DEFAULTS, getcfg
 
 if TYPE_CHECKING:
     from qtpy.QtGui import QGuiApplication
 
 try:
-    from DisplayCAL import real_display_size_mm
+    from displaycal.system import real_display_size_mm
 except ImportError as exception:
     real_display_size_mm = None
     warnings.warn(str(exception), Warning, stacklevel=2)
@@ -94,7 +94,7 @@ def get_measureframe_base_size() -> float:
         float: The measure frame's default (scale 1.0) edge length.
     """
     if _get_qt_app() is not None:
-        from DisplayCAL.ui.measure_frame import default_measureframe_size_for_display
+        from displaycal.ui.measure_frame import default_measureframe_size_for_display
 
         return default_measureframe_size_for_display(getcfg("display.number") - 1)
     return float(DEFAULTS["size.measureframe"])

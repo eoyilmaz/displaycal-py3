@@ -16,8 +16,8 @@ from unittest.mock import patch
 import pytest
 
 # Local Imports
-import DisplayCAL.mscms as mscms_module
-from DisplayCAL.mscms import WCSManagerProxy, WCSManagerShutdownError
+import displaycal.system.windows.mscms as mscms_module
+from displaycal.system.windows.mscms import WCSManagerProxy, WCSManagerShutdownError
 
 # Tests including mocks and multiprocess do not work under Windows due to spawn != fork, so this is why some tests are ugly
 
@@ -371,7 +371,7 @@ def test_method_call_with_args(wcs_manager):
 
 
 def test_call_after_shutdown_raises_error():
-    import DisplayCAL.mscms as mscms_module
+    import displaycal.system.windows.mscms as mscms_module
 
     original_worker = mscms_module._wcs_worker_process
     mscms_module._wcs_worker_process = _mock_wcs_worker_process
@@ -426,7 +426,7 @@ def test_wcs_proxy_lazy_init(clean_wcs_proxy):
 
     assert WCSManagerProxy._instance is None
 
-    with patch("DisplayCAL.mscms.WCSManager") as MockManager:
+    with patch("displaycal.system.windows.mscms.WCSManager") as MockManager:
         mock_instance = MockManager.return_value
         mock_instance.get_calibration_management_state.return_value = True
 
@@ -443,7 +443,7 @@ def test_wcs_proxy_singleton(clean_wcs_proxy):
     proxy = WCSManagerProxy()
     proxy2 = WCSManagerProxy()
 
-    with patch("DisplayCAL.mscms.WCSManager") as MockManager:
+    with patch("displaycal.system.windows.mscms.WCSManager") as MockManager:
         mock_instance = MockManager.return_value
         mock_instance.get_calibration_management_state.return_value = True
 
@@ -512,7 +512,7 @@ def test_display_color_profile_apis_available(monkeypatch, exported, expected):
     """The Advanced Color APIs count as available only if all are exported (#1119)."""
     from types import SimpleNamespace
 
-    from DisplayCAL import mscms_wrapper
+    from displaycal.system.windows import mscms_wrapper
 
     fake_windll = SimpleNamespace(mscms=SimpleNamespace(**dict.fromkeys(exported)))
     monkeypatch.setattr(mscms_wrapper.ctypes, "windll", fake_windll)

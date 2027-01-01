@@ -1,0 +1,167 @@
+name: Temporary src layout builds
+
+on:
+  push:
+    branches:
+      - tmp-src-layout-builds
+
+permissions:
+  contents: read
+
+jobs:
+
+  macOS:
+    name: Build on macOS (${{ matrix.os }} ${{ matrix.architecture }})
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.13']
+        architecture: [arm64]
+        include:
+          - architecture: arm64
+            os: macos-15
+    runs-on: >-
+      ${{ github.event_name == 'push' && matrix.architecture == 'arm64'
+      && vars.MACOS_BUILD_RUNNER || matrix.os }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python ${{ matrix.python-version }}
+        if: runner.environment == 'github-hosted'
+        uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+          architecture: ${{ matrix.architecture }} # Use matrix value
+
+      # `setup-python` needs sudo on macOS, which the self-hosted runner lacks. It
+      # installs python.org's Python on GitHub's runners, so use the same one here.
+      # The apps wouldn't start on older macOS versions with Homebrew's Python.
+      - name: Create a virtual environment (self-hosted)
+        if: runner.environment == 'self-hosted'
+        run: |
+          python="/Library/Frameworks/Python.framework/Versions/${{ matrix.python-version }}/bin/python${{ matrix.python-version }}"
+          if [ ! -x "$python" ]; then
+            echo "::error::Python ${{ matrix.python-version }} from python.org is not installed"
+            exit 1
+          fi
+          "$python" -m venv --clear "$RUNNER_TEMP/venv"
+          echo "VIRTUAL_ENV=$RUNNER_TEMP/venv" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+
+      # Same as passing `--system`, which would ignore the virtual environment
+      - name: Let uv use the system Python
+        if: runner.environment == 'github-hosted'
+        run: echo "UV_SYSTEM_PYTHON=1" >> "$GITHUB_ENV"
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: ${{ runner.environment == 'github-hosted' }}
+
+      - name: Install wheel helper
+        run: uv pip install wheel
+
+      - name: Install Python dependencies
+        run: |
+          # Explicitly target the current architecture to prevent mix-and-match
+          uv pip install --compile-bytecode -r requirements.txt -r requirements-dev.txt
+          # Pre-install build-system.requires so uv build --no-build-isolation
+          # doesn't need to hit the network a second time (avoids transient
+          # PyPI timeouts seen on the Intel runner). Needs a floor too, not just
+          # the <82 ceiling: the macOS python.org build bundles a much older
+          # setuptools that already satisfies "<82" on its own, so an upper-bound
+          # only constraint leaves that ancient version in place instead of
+          # upgrading it, and it predates SPDX-string `project.license` support.
+          uv pip install "setuptools>=75,<82"
+
+      # - name: Patch Version String
+      #   run: |
+      #     VERSION=$(cat VERSION)
+      #     # Result: 3.9.18.nightly
+      #     echo "${VERSION}.nightly" > VERSION
+      #     echo "Building version: $(cat VERSION)"
+
+      - name: Build DisplayCAL
+        run: |
+          uv build --no-build-isolation;
+          version=$(cat src/displaycal/VERSION)
+          uv pip install ./dist/displaycal-${version}-*.whl --force-reinstall;
+
+      - name: Build macOS APP
+        env:
+          # This forces setuptools to target ARM64 and a modern macOS version
+          MACOSX_DEPLOYMENT_TARGET: "11.0"
+          # Map x64 matrix to x86_64 for compiler flags
+          ARCHFLAGS: "-arch ${{ matrix.architecture == 'x64' && 'x86_64' || 'arm64' }}"
+        run: |
+          # Use x86_64 for Intel or arm64 for Apple Silicon
+          TARGET_ARCH="${{ matrix.architecture == 'x64' && 'x86_64' || 'arm64' }}"
+          python native_build.py py2app --arch=$TARGET_ARCH
+
+      - name: Check the bundled CA file
+        run: |
+          # HTTPS fails without it, and `setup.py` only warns if it's missing
+          for app in dist/py2app.*/DisplayCAL-*/DisplayCAL.app; do
+            grep -q "BEGIN CERTIFICATE" "$app"/Contents/Resources/lib/python3.*/displaycal/data/cacert.pem
+          done
+
+      - name: Force Ad-Hoc Signing
+        run: misc/sign_macos_apps.sh dist/py2app.*/DisplayCAL-* misc/entitlements.plist
+
+      - name: Build macOS DMG
+        run: |
+          version=$(cat src/displaycal/VERSION)
+          build_folder=$(ls dist | grep -i py2app.macosx)
+          TARGET_ARCH="${{ matrix.architecture == 'x64' && 'x86_64' || 'arm64' }}"
+
+          # Prepare staging directory for DMG creation
+          STAGING_DIR="dist/dmg_staging"
+          mkdir -p "$STAGING_DIR"
+
+          # Move the build output to a 'DisplayCAL' subfolder
+          mv "dist/${build_folder}/DisplayCAL-${version}" "$STAGING_DIR/DisplayCAL"
+
+          # Clean attributes from the apps
+          xattr -cr "$STAGING_DIR/DisplayCAL"
+
+          ln -s /Applications "$STAGING_DIR/Applications"
+
+          misc/build_macos_dmg.sh "DisplayCAL-${version}" "dist/DisplayCAL-macOS-${TARGET_ARCH}.dmg" "$STAGING_DIR"
+
+      - name: Start the app from the DMG
+        env:
+          QT_QPA_PLATFORM: offscreen
+          HOME: ${{ runner.temp }}/home
+        run: |
+          mkdir -p "$HOME"
+          mkdir mnt; hdiutil attach dist/DisplayCAL-macOS-*.dmg -nobrowse -mountpoint "$PWD/mnt"
+          ls mnt/DisplayCAL
+          cp -R mnt/DisplayCAL/DisplayCAL.app app-under-test.app
+          hdiutil detach mnt
+          codesign --verify --deep --strict app-under-test.app
+          python misc/tmp_check_data.py app-under-test.app/Contents/Resources flat
+          bash misc/tmp_smoke.sh ./app-under-test.app/Contents/MacOS/DisplayCAL
+
+      - name: Generate a B2A table in the app
+        env:
+          T_OUT: ${{ github.workspace }}/b2a.txt
+          T_ARGYLL: ${{ github.workspace }}/argyll/bin
+          T_PROFILE: '${{ github.workspace }}/tests/data/icc/Monitor 1 #1 2022-03-09 16-13 D6500 2.2 F-S XYZLUT+MTX.icc'
+          QT_QPA_PLATFORM: offscreen
+          HOME: ${{ runner.temp }}/home
+        run: |
+          mkdir -p "$HOME"
+          curl -fsSL "https://github.com/eoyilmaz/argyllcms-binaries/releases/download/3.5.0/Argyll_V3.5.0_${{ matrix.architecture == 'x64' && 'osx10.6_x86_64' || 'macOS11_arm64' }}_bin.tgz" -o argyll.tgz
+          mkdir argyll; tar -xzf argyll.tgz -C argyll --strip-components=1
+          find argyll/bin -type f -exec codesign -f -s - {} \; || true
+          ls app-under-test.app/Contents/Resources/*.py
+          test -f app-under-test.app/Contents/Resources/main.py
+          cp misc/tmp_b2a.py app-under-test.app/Contents/Resources/main.py
+          codesign --force --sign - --entitlements misc/entitlements.plist app-under-test.app
+          perl -e 'alarm 400; exec @ARGV' ./app-under-test.app/Contents/MacOS/DisplayCAL > run.log 2>&1 || true
+          cat b2a.txt; tail -20 run.log
+          grep -q "RESULT True" b2a.txt

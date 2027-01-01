@@ -283,7 +283,9 @@ jobs:
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
-        python -m pytest --verbose -n auto -W ignore --color=yes -m "not network" --durations=50
+        # The pyglet tests need an active screen, so turn the display on and keep
+        # it on (the one of the self-hosted runner may be asleep)
+        caffeinate -d -u python -m pytest --verbose -n auto -W ignore --color=yes -m "not network" --durations=50
 
     - name: Dump thread stacks (diagnostic, see conftest.py)
       if: always()

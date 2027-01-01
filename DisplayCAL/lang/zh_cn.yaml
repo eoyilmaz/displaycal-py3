@@ -1762,6 +1762,12 @@
 
 "estimated_measurement_time": |-
   测量时间预计 %s 小时 %s 分钟
+"estimated_measurement_time.calibration": |-
+  校准测量时间：%s 小时 %s 分钟
+"estimated_measurement_time.profiling": |-
+  特性分析测量时间：%s 小时 %s 分钟
+"estimated_measurement_time.total": |-
+  总测量时间：%s 小时 %s 分钟
 
 "exceptions": |-
   例外...

@@ -680,10 +680,10 @@ class MeasurementTimeEstimate:
     hours: int | None
     minutes: int | None
 
-    def label(self) -> str:
+    def label(self, key: str = "estimated_measurement_time") -> str:
         """Return the localized ``"~Hh Mm"``-style label."""
         return lang.getstr(
-            "estimated_measurement_time",
+            key,
             (
                 self.hours if self.hours is not None else "--",
                 self.minutes if self.minutes is not None else "--",

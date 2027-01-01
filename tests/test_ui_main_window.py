@@ -868,6 +868,66 @@ def test_action_buttons_enabled(window):
     assert window.profile_btn.isHidden() is True
 
 
+def test_measurement_time_for_selected_action(window, monkeypatch):
+    estimate = mw.profile_name_mod.MeasurementTimeEstimate
+    times = {"cal": estimate(1, 24), "testchart": estimate(0, 37)}
+    monkeypatch.setattr(
+        mw.profile_name_mod,
+        "estimate_measurement_time",
+        lambda worker, patches, which="testchart": times[which],
+    )
+    monkeypatch.setattr(config, "is_profile", lambda *args, **kwargs: True)
+    window._select_tab("calibration")
+    window.calibration_update_cb.setChecked(False)
+    window.interactive_adjustment_cb.setChecked(True)
+    window.trc_ctrl.setCurrentIndex(6)
+    window._update_cal_meas_time()
+    window._update_testchart_meas_time()
+
+    def label(process, hours, minutes):
+        return lang.getstr(f"estimated_measurement_time.{process}", (hours, minutes))
+
+    total = window.total_meas_time
+    assert not total.isHidden()
+    assert window.cal_meas_time.text() == label("calibration", 1, 24)
+    assert window.testchart_meas_time.text() == label("profiling", 0, 37)
+    assert total.text() == label("total", 2, 1)
+    times["cal"] = estimate(3, 24)
+    window._update_cal_meas_time()
+    assert total.text() == label("total", 4, 1)
+    assert "#F07F00" in total.styleSheet()
+    times["testchart"] = estimate(4, 37)
+    window._update_testchart_meas_time()
+    assert total.text() == label("total", 8, 1)
+    assert "#FF3300" in total.styleSheet()
+
+    window.calibration_update_cb.setChecked(True)
+    assert total.text() == label("total", 3, 24)
+    assert total.styleSheet() == ""
+    times["testchart"] = estimate(None, None)
+    window._update_testchart_meas_time()
+    assert total.text() == label("total", 3, 24)
+    window.calibration_update_cb.setChecked(False)
+    assert total.text() == label("total", "--", "--")
+
+    window.interactive_adjustment_cb.setChecked(False)
+    window.trc_ctrl.setCurrentIndex(0)
+    times["testchart"] = estimate(0, 37)
+    window._update_testchart_meas_time()
+    times["cal"] = estimate(None, None)
+    window._update_cal_meas_time()
+    assert total.text() == label("total", 0, 37)
+    window.calibration_update_cb.setChecked(True)
+    assert total.isHidden()
+
+    window.calibration_update_cb.setChecked(False)
+    setcfg("3dlut.create", 0)
+    window._select_tab("lut3d")
+    assert total.isHidden()
+    window._select_tab("verification")
+    assert total.isHidden()
+
+
 def test_action_buttons_mutually_exclusive_calibrate_only(window):
     # Disabling interactive adjustment and picking the "as measured" TRC
     # disables ``enable_cal``, so only "Profile only" remains.

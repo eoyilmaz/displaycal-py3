@@ -1767,6 +1767,12 @@
 
 "estimated_measurement_time": |-
   預算測量時間約 %s 小時 %s 分鐘
+"estimated_measurement_time.calibration": |-
+  校準測量時間：%s 小時 %s 分鐘
+"estimated_measurement_time.profiling": |-
+  特性分析測量時間：%s 小時 %s 分鐘
+"estimated_measurement_time.total": |-
+  總測量時間：%s 小時 %s 分鐘
 
 "exceptions": |-
   例外...

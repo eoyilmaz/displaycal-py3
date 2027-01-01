@@ -1759,6 +1759,12 @@
 
 "estimated_measurement_time": |-
   Ориентировочное время измерения примерно %s часа(ов) %s минут
+"estimated_measurement_time.calibration": |-
+  Измерения для калибровки: %s часа(ов) %s минут
+"estimated_measurement_time.profiling": |-
+  Измерения для профилирования: %s часа(ов) %s минут
+"estimated_measurement_time.total": |-
+  Общее время измерений: %s часа(ов) %s минут
 
 "exceptions": |-
   Исключения...

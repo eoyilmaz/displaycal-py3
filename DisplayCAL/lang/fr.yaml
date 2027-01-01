@@ -1761,6 +1761,12 @@
 
 "estimated_measurement_time": |-
   Temps de mesure approximatif: %s heure(s) %s minutes
+"estimated_measurement_time.calibration": |-
+  Mesures de calibrage : %s heure(s) %s minutes
+"estimated_measurement_time.profiling": |-
+  Mesures de caractérisation : %s heure(s) %s minutes
+"estimated_measurement_time.total": |-
+  Durée totale des mesures : %s heure(s) %s minutes
 
 "exceptions": |-
   Exceptions…

@@ -1760,6 +1760,12 @@
 
 "estimated_measurement_time": |-
   Geschätzte Messzeit ungefähr %s Stunde(n) %s Minuten
+"estimated_measurement_time.calibration": |-
+  Kalibrierungsmessungen: %s Stunde(n) %s Minuten
+"estimated_measurement_time.profiling": |-
+  Profilierungsmessungen: %s Stunde(n) %s Minuten
+"estimated_measurement_time.total": |-
+  Gesamte Messzeit: %s Stunde(n) %s Minuten
 
 "exceptions": |-
   Ausnahmen...

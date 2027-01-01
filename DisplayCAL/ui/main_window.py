@@ -1288,6 +1288,8 @@ class MainWindow(BaseWindow):
             title=f"{APPNAME} {VERSION_STRING}",
             icon_name=APPNAME.lower(),
         )
+        self._cal_estimate = profile_name_mod.MeasurementTimeEstimate(None, None)
+        self._profile_estimate = profile_name_mod.MeasurementTimeEstimate(None, None)
         adopted_worker = worker is not None
         self.worker = worker if worker is not None else Worker()
         self.worker.log_interaction = True
@@ -5051,6 +5053,8 @@ class MainWindow(BaseWindow):
             button.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
             button.setStyleSheet(self._ACTION_BUTTON_STYLE)
             row.addWidget(button)
+        self.total_meas_time = QLabel()
+        row.addWidget(self.total_meas_time)
         row.addStretch(1)
         return bar
 
@@ -5185,6 +5189,7 @@ class MainWindow(BaseWindow):
             config.is_profile()
             and getcfg("calibration.file", False) not in self.presets
         )
+        self._update_total_meas_time()
         self.measurement_report_btn.setVisible(mr_btn_show)
         self._update_measurement_report_btn_enabled()
 
@@ -7442,8 +7447,36 @@ class MainWindow(BaseWindow):
         estimate = profile_name_mod.estimate_measurement_time(
             self.worker, patches, which="cal"
         )
-        self.cal_meas_time.setText(estimate.label())
-        self.cal_meas_time.setStyleSheet(
+        self._cal_estimate = estimate
+        self._set_meas_time_label(self.cal_meas_time, estimate, "calibration")
+        self._update_total_meas_time()
+
+    def _update_total_meas_time(self) -> None:
+        combined = not self.calibrate_and_profile_btn.isHidden()
+        required = []
+        if combined or not self.calibrate_btn.isHidden():
+            required.append(self._cal_estimate)
+        if combined or not self.profile_btn.isHidden():
+            required.append(self._profile_estimate)
+        self.total_meas_time.setVisible(bool(required))
+        if not required:
+            return
+        minutes = 0
+        for estimate in required:
+            if estimate.hours is None or estimate.minutes is None:
+                total = profile_name_mod.MeasurementTimeEstimate(None, None)
+                break
+            minutes += estimate.hours * 60 + estimate.minutes
+        else:
+            total = profile_name_mod.MeasurementTimeEstimate(*divmod(minutes, 60))
+        self._set_meas_time_label(self.total_meas_time, total, "total")
+
+    @staticmethod
+    def _set_meas_time_label(
+        label: QLabel, estimate: profile_name_mod.MeasurementTimeEstimate, process: str
+    ) -> None:
+        label.setText(estimate.label(f"estimated_measurement_time.{process}"))
+        label.setStyleSheet(
             "color: #FF3300;"
             if estimate.hours is not None and estimate.hours > 7
             else "color: #F07F00;"
@@ -8799,14 +8832,9 @@ class MainWindow(BaseWindow):
         """Refresh the estimated-measurement-time label, per wx's coloring rule."""
         patches = int(self.testchart_patches_amount.text() or 0)
         estimate = profile_name_mod.estimate_measurement_time(self.worker, patches)
-        self.testchart_meas_time.setText(estimate.label())
-        self.testchart_meas_time.setStyleSheet(
-            "color: #FF3300;"
-            if estimate.hours is not None and estimate.hours > 7
-            else "color: #F07F00;"
-            if estimate.is_long()
-            else ""
-        )
+        self._profile_estimate = estimate
+        self._set_meas_time_label(self.testchart_meas_time, estimate, "profiling")
+        self._update_total_meas_time()
 
     def _profile_name_info_btn_handler(self) -> None:
         """Show the profile-name placeholder legend."""

@@ -6241,25 +6241,6 @@ END_DATA
                                         f"{APPNAME.lower()}-eecolor-to-madvr-converter"
                                     )
                                 )
-                    elif ISAPP:
-                        cmd = os.path.join(EXEDIR, "python")
-                        interp_args.extend(
-                            [
-                                "-c",
-                                "import sys;sys.path.insert(0, {});execfile({})".format(
-                                    os.path.join(
-                                        PYDIR.encode(FS_ENC),
-                                        "lib",
-                                        "python{}{}".format(*sys.version_info[:2]),
-                                        "site-packages.zip",
-                                    ),
-                                    os.path.join(
-                                        PYDIR.encode(FS_ENC),
-                                        f"{APPNAME.lower()}-eecolor-to-madvr-converter",
-                                    ),
-                                ),
-                            ]
-                        )
                     else:
                         cmd = os.path.join(
                             PYDIR, f"{APPNAME}-eeColor-to-madVR-converter{EXE_EXT}"

@@ -1407,8 +1407,10 @@ def get_bundled_relpath(path: str) -> None | str:
     Args:
         path (str): An absolute path to a file of this or another installation
             (``DisplayCAL/ref/sRGB.icm`` up to 3.x,
-            ``displaycal/data/ref/sRGB.icm`` since 4.0), or a relative path. The
-            file doesn't need to exist.
+            ``displaycal/data/ref/sRGB.icm`` since 4.0,
+            ``Contents/Resources/ref/sRGB.icm`` in the macOS app) or of ArgyllCMS
+            (``Argyll_V3.5.0/ref/sRGB.icm``), or a relative path. The file
+            doesn't need to exist.
 
     Returns:
         None | str: The relative path like ``ref/sRGB.icm``, None if this is not
@@ -1420,7 +1422,8 @@ def get_bundled_relpath(path: str) -> None | str:
     if (
         os.path.isabs(path)
         and parts[-3:-2] != [APPNAME]
-        and parts[-4:-2] != ["displaycal", "data"]
+        and parts[-4:-2] not in (["displaycal", "data"], ["Contents", "Resources"])
+        and not (parts[-2] == "ref" and parts[-3].lower().startswith("argyll"))
     ):
         return None
     return os.path.join(*parts[-2:])
@@ -1448,15 +1451,25 @@ def resolve_bundled_paths(cfg: configparser.ConfigParser = CFG) -> None:
 def make_bundled_path_portable(name: str, value: str) -> str:
     """Return the value to save for an option, relative if it's a bundled file.
 
+    Only done for the ``*.file`` options. 3.10.x can't find the other ones by a
+    relative path, and would silently fall back to the default if the user goes
+    back to it. `resolve_bundled_paths()` needs no relative path for them.
+
     Args:
         name (str): Configuration option name.
         value (str): Configuration option value.
 
     Returns:
-        str: The relative path like ``ref/sRGB.icm`` if the option has the path of
-            a file bundled with this installation, else the unchanged value.
+        str: The relative path like ``presets/video.icc`` if a ``*.file`` option
+            has the path of a file bundled with this installation, else the
+            unchanged value.
     """
-    if name not in BUNDLED_PATH_OPTIONS or not value or not os.path.isabs(value):
+    if (
+        name not in BUNDLED_PATH_OPTIONS
+        or not name.endswith(".file")
+        or not value
+        or not os.path.isabs(value)
+    ):
         return value
     parts = os.path.normpath(value).split(os.path.sep)
     relpath = "/".join(parts[-2:])

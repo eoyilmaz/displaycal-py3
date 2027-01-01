@@ -757,6 +757,9 @@ BUNDLED = "ref/ACES.icm"
     [
         "/opt/displaycal/venv/lib/python3.13/site-packages/DisplayCAL/ref/ACES.icm",
         "/tmp/.mount_abc/site-packages/displaycal/data/ref/ACES.icm",
+        "/Users/me/Downloads/DisplayCAL.app/Contents/Resources/ref/ACES.icm",
+        "/home/me/.local/share/DisplayCAL/dl/Argyll_V3.5.0/ref/ACES.icm",
+        "/usr/share/color/argyll/ref/ACES.icm",
         BUNDLED,
     ],
 )
@@ -766,16 +769,6 @@ def test_bundled_path_of_another_install_is_resolved(
     """A bundled file is found even if another version or package saved it."""
     cfg, _ini = _load_ini(monkeypatch, tmp_path, f"{option} = {saved}")
     assert config.getcfg(option, cfg=cfg) == config.get_data_path(BUNDLED)
-
-
-def test_bundled_path_is_saved_relative_to_the_data_folder(monkeypatch, tmp_path):
-    """The file has the relative path, the running application the absolute one."""
-    path = config.get_data_path(BUNDLED)
-    cfg, ini = _load_ini(monkeypatch, tmp_path, "3dlut.input.profile = ")
-    config.setcfg("3dlut.input.profile", path, cfg=cfg)
-    assert config.writecfg(cfg=cfg)
-    assert f"3dlut.input.profile = {BUNDLED}" in ini.read_text().splitlines()
-    assert config.getcfg("3dlut.input.profile", cfg=cfg) == path
 
 
 def test_user_files_in_a_ref_folder_keep_their_path(monkeypatch, tmp_path):
@@ -792,3 +785,29 @@ def test_user_files_in_a_ref_folder_keep_their_path(monkeypatch, tmp_path):
     user_file.unlink()
     cfg, _ini = _load_ini(monkeypatch, tmp_path, line)
     assert config.getcfg("3dlut.input.profile", cfg=cfg) == str(user_file)
+
+
+@pytest.mark.parametrize(
+    "option, relpath, saved_relative",
+    [
+        ("calibration.file", "presets/video.icc", True),
+        ("3dlut.input.profile", BUNDLED, False),
+        ("measurement_report.simulation_profile", BUNDLED, False),
+        ("measurement_report.chart", "ref/verify_extended.ti1", False),
+    ],
+)
+def test_bundled_path_is_saved_in_a_form_3_10_understands(
+    monkeypatch, tmp_path, option, relpath, saved_relative
+):
+    """3.10.x only finds a relative path if the option name ends with ".file".
+
+    It silently falls back to the default otherwise, for example to another
+    source colorspace for the 3D LUT, if the user goes back to it from 4.0.
+    """
+    path = config.get_data_path(relpath)
+    cfg, ini = _load_ini(monkeypatch, tmp_path, f"{option} = ")
+    config.setcfg(option, path, cfg=cfg)
+    assert config.writecfg(cfg=cfg)
+    saved = relpath if saved_relative else path
+    assert f"{option} = {saved}" in ini.read_text().splitlines()
+    assert config.getcfg(option, cfg=cfg) == path

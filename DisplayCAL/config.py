@@ -2074,6 +2074,27 @@ TESTCHART_DEFAULTS = {
 }
 
 
+BUNDLED_PATH_OPTIONS = tuple(
+    name + suffix
+    for name in (
+        "3dlut.input.profile",
+        "calibration.file",
+        "calibration.file.previous",
+        "gamap_profile",
+        "measurement_report.chart",
+        "measurement_report.output_profile",
+        "measurement_report.simulation_profile",
+        "testchart.file",
+    )
+    for suffix in ("", ".backup")
+    if name + suffix in DEFAULTS
+)
+"""tuple[str]: Options which can have the path of a file we bundle.
+
+See `resolve_bundled_paths`.
+"""
+
+
 def _init_testcharts() -> None:
     RES_FILES.extend(
         os.path.join("ti1", chart)
@@ -2179,6 +2200,53 @@ def get_config_value(
     return value
 
 
+def get_bundled_relpath(path: str) -> None | str:
+    """Return the path of a bundled file relative to the data folder.
+
+    Args:
+        path (str): An absolute path to a file of this or another installation
+            (``DisplayCAL/ref/sRGB.icm`` up to 3.x,
+            ``displaycal/data/ref/sRGB.icm`` since 4.0,
+            ``Contents/Resources/ref/sRGB.icm`` in the macOS app) or of ArgyllCMS
+            (``Argyll_V3.5.0/ref/sRGB.icm``), or a relative path. The file
+            doesn't need to exist.
+
+    Returns:
+        None | str: The relative path like ``ref/sRGB.icm``, None if this is not
+            the path of a bundled file.
+    """
+    parts = os.path.normpath(path).split(os.path.sep)
+    if parts[-2:-1] not in (["presets"], ["ref"], ["ti1"]):
+        return None
+    if (
+        os.path.isabs(path)
+        and parts[-3:-2] != [APPNAME]
+        and parts[-4:-2] not in (["displaycal", "data"], ["Contents", "Resources"])
+        and not (parts[-2] == "ref" and parts[-3].lower().startswith("argyll"))
+    ):
+        return None
+    return os.path.join(*parts[-2:])
+
+
+def resolve_bundled_paths(cfg: configparser.ConfigParser = CFG) -> None:
+    """Point the options with a path to a bundled file to this installation.
+
+    The bundled files are not in the same place in every version and package, so
+    a path which was saved by another one might not exist.
+
+    Args:
+        cfg (configparser.ConfigParser): Configuration instance.
+    """
+    for name in BUNDLED_PATH_OPTIONS:
+        value = cfg.get(configparser.DEFAULTSECT, name, fallback=None)
+        if not value or (os.path.isabs(value) and os.path.exists(value)):
+            continue
+        relpath = get_bundled_relpath(value)
+        path = relpath and get_data_path(relpath)
+        if path:
+            setcfg(name, path, cfg=cfg)
+
+
 def get_corrected_colorimeter_path(
     name: str = "colorimeter_correction_matrix_file",
     value: str | None = None,
@@ -2205,14 +2273,8 @@ def get_corrected_colorimeter_path(
     # Normalize path (important, this turns altsep into sep under Windows)
     value = os.path.normpath(value)
     # Check if this is a relative path covered by data_dirs
-    splits = value.split(os.path.sep)
-    if (splits[-3:-2] == [APPNAME] or not os.path.isabs(value)) and (
-        splits[-2:-1] == ["presets"]
-        or splits[-2:-1] == ["ref"]
-        or splits[-2:-1] == ["ti1"]
-    ):
-        value = os.path.join(*splits[-2:])
-        value = get_data_path(value)
+    if relpath := get_bundled_relpath(value):
+        value = get_data_path(relpath)
     elif has_default:
         value = None
     if not value and has_default:
@@ -2894,6 +2956,7 @@ def initcfg(
             )
         )
     finally:
+        resolve_bundled_paths(cfg)
         if not module:
             if getcfg("lang", fallback=False, cfg=cfg) is None:
                 setcfg("lang", DEFAULTS["lang"], cfg=cfg)

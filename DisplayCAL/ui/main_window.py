@@ -5626,8 +5626,15 @@ class MainWindow(BaseWindow):
             if path not in self.input_profiles.values():
                 self.input_profiles[self._lut3d_profile_description(profile)] = path
         self.input_profiles = dict_sort(self.input_profiles)
-        self.lut3d_input_profile_ctrl.clear()
-        self.lut3d_input_profile_ctrl.addItems(list(self.input_profiles.keys()))
+        # Filling the combo selects its first entry, which must not be saved as
+        # the choice of the user
+        was_updating = self._updating
+        self._updating = True
+        try:
+            self.lut3d_input_profile_ctrl.clear()
+            self.lut3d_input_profile_ctrl.addItems(list(self.input_profiles.keys()))
+        finally:
+            self._updating = was_updating
 
     def _sync_lut3d_format_ctrl(self) -> None:
         """Select the format combo row matching stored config, then cascade."""

@@ -861,3 +861,72 @@ def test_is_first_run_with_corrupted_config_file(monkeypatch, user_config_file):
     config.initcfg()
     assert not user_config_file.exists()
     assert not config.is_first_run()
+
+
+# Settings with the path of a bundled file (#1302)
+
+
+BUNDLED = "ref/ACES.icm"
+
+
+def _load_ini(monkeypatch, tmp_path, *lines):
+    """Load a DisplayCAL.ini with the given lines into a new configuration."""
+    ini = tmp_path / f"{config.APPBASENAME}.ini"
+    ini.write_text("\n".join(("[Default]", *lines)) + "\n")
+    monkeypatch.setattr(config, "CONFIG_HOME", str(tmp_path))
+    monkeypatch.setattr(config, "CONFIG_SYS", str(tmp_path))
+    cfg = config.CaseSensitiveConfigParser()
+    config.initcfg(cfg=cfg, force_load=True)
+    return cfg, ini
+
+
+@pytest.mark.parametrize(
+    "option",
+    [
+        "3dlut.input.profile",
+        "calibration.file",
+        "gamap_profile",
+        "measurement_report.simulation_profile",
+    ],
+)
+@pytest.mark.parametrize(
+    "saved",
+    [
+        "/opt/displaycal/venv/lib/python3.13/site-packages/DisplayCAL/ref/ACES.icm",
+        "/tmp/.mount_abc/site-packages/displaycal/data/ref/ACES.icm",
+        "/Users/me/Downloads/DisplayCAL.app/Contents/Resources/ref/ACES.icm",
+        "/home/me/.local/share/DisplayCAL/dl/Argyll_V3.5.0/ref/ACES.icm",
+        "/usr/share/color/argyll/ref/ACES.icm",
+        BUNDLED,
+    ],
+)
+def test_bundled_path_of_another_install_is_resolved(
+    monkeypatch, tmp_path, option, saved
+):
+    """A bundled file is found even if another version or package saved it."""
+    cfg, _ini = _load_ini(monkeypatch, tmp_path, f"{option} = {saved}")
+    assert config.getcfg(option, cfg=cfg) == config.get_data_path(BUNDLED)
+
+
+def test_bundled_chart_of_4_0_is_resolved(monkeypatch, tmp_path):
+    """The charts are found too, not only the profiles."""
+    chart = "ref/verify_extended.ti1"
+    saved = f"/usr/lib/python3/dist-packages/displaycal/data/{chart}"
+    cfg, _ini = _load_ini(monkeypatch, tmp_path, f"measurement_report.chart = {saved}")
+    assert config.getcfg("measurement_report.chart", cfg=cfg) == config.get_data_path(
+        chart
+    )
+
+
+def test_user_files_in_a_ref_folder_keep_their_path(monkeypatch, tmp_path):
+    """A bundled file isn't used in place of a file of the user."""
+    user_file = tmp_path / "ref" / "ACES.icm"
+    user_file.parent.mkdir()
+    user_file.touch()
+    line = f"3dlut.input.profile = {user_file}"
+    cfg, _ini = _load_ini(monkeypatch, tmp_path, line)
+    assert config.getcfg("3dlut.input.profile", cfg=cfg) == str(user_file)
+
+    user_file.unlink()
+    cfg, _ini = _load_ini(monkeypatch, tmp_path, line)
+    assert config.getcfg("3dlut.input.profile", cfg=cfg) == str(user_file)

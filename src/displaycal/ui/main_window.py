@@ -328,7 +328,7 @@ _PROFILE_QUALITY_LABELS = {"l": "low", "m": "medium", "h": "high", "u": "ultra"}
 #: wx's ``update_profile_type_ctrl_items`` order. ``ProfileType`` (see
 #: :mod:`displaycal.workflow.profile_name`) is the source of truth; re-exported here
 #: under its established name for this module's combo-building code and
-#: ``tests/test_ui_main_window.py``.
+#: ``tests/ui/test_main_window.py``.
 PROFILE_TYPES = profile_name_mod.PROFILE_TYPES
 ProfileType = profile_name_mod.ProfileType
 

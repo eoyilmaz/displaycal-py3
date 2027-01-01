@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+from tests import ROOT
+
 CODE = """
 import sys
 sys.argv = ["DisplayCAL", "--debug-localization"]
@@ -26,7 +28,7 @@ print("usage:", lang.usage_path)
 def test_usage_is_written_and_accumulated(tmp_path: Path, runs: int) -> None:
     """Starting with the option works and the counts are kept between runs."""
     env = dict(os.environ)
-    root = str(Path(__file__).parent.parent / "src")
+    root = str(ROOT / "src")
     env["PYTHONPATH"] = os.pathsep.join([root, env.get("PYTHONPATH", "")])
     for key in ("HOME", "XDG_CONFIG_HOME"):
         env[key] = str(tmp_path)

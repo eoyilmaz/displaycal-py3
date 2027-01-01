@@ -141,8 +141,8 @@ from displaycal.utils import os_util as util_os
 from displaycal.utils.debughelpers import DownloadError
 from displaycal.utils.os_util import which
 from displaycal.worker import Worker
+from tests import DATA_DIR, ROOT
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 # Never let a test pop a real browser tab or hand a URL/file to the OS's
 # default-app opener. Help-menu / update-check / donate handlers across both
@@ -334,7 +334,7 @@ def data_files():
 @pytest.fixture(scope="module")
 def data_path():
     """Return the tests/data folder path."""
-    return ROOT / "tests" / "data"
+    return DATA_DIR
 
 
 # Populated by _setup_argyll_session the first (and only) time it runs, and

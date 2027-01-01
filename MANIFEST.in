@@ -113,7 +113,7 @@ exclude misc/*.rules
 exclude misc/*.usermap
 include screenshots/*.png
 include scripts/*
-include tests/*
+recursive-include tests *.py
 recursive-include theme *
 recursive-include util *.cmd *.py *.sh
 global-exclude *~

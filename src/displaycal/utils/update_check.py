@@ -58,7 +58,7 @@ from displaycal.meta import (
 )
 from displaycal.meta import NAME as APPNAME
 from displaycal.utils.changelog import markdown_to_html
-from displaycal.worker import http_request
+from displaycal.utils.http_util import http_request
 
 #: ArgyllCMS's own project site, used as the "go to website" fallback since
 #: Argyll releases aren't hosted on the DisplayCAL GitHub repo.

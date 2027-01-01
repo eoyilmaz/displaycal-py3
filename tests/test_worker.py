@@ -16,12 +16,17 @@ import pytest
 
 from displaycal import config
 from displaycal import localization as lang
+from displaycal.argyll.cgats import extract_device_gray_primaries
+from displaycal.argyll.options import get_options_from_profile
+from displaycal.argyll.ti3 import add_keywords_to_cgats, check_ti3_criteria1
 from displaycal.argyll.tools import (
     get_argyll_latest_version,
     get_argyll_util,
+    get_argyll_version_string,
     make_argyll_compatible_path,
 )
 from displaycal.color.cgats import CGATS
+from displaycal.color.shaper_curves import create_shaper_curves
 from displaycal.config import getcfg, initcfg, setcfg
 from displaycal.dev.mocks import check_call_str
 from displaycal.icc_profile import (
@@ -31,28 +36,21 @@ from displaycal.icc_profile import (
     MakeAndModelType,
 )
 from displaycal.meta import DOMAIN
+from displaycal.system.sudo import Sudo
 from displaycal.utils.debughelpers import Error, Info, UnloggedError
-from displaycal.utils.rect import Rect
-from displaycal.worker import (
-    Sudo,
-    Worker,
-    add_keywords_to_cgats,
+from displaycal.utils.file_checks import (
     check_cal_isfile,
     check_create_dir,
     check_file_isfile,
     check_profile_isfile,
-    check_ti3_criteria1,
-    create_shaper_curves,
-    extract_device_gray_primaries,
-    get_argyll_version_string,
-    get_options_from_profile,
-    get_pattern_geometry,
 )
+from displaycal.utils.rect import Rect
+from displaycal.worker import Worker, get_pattern_geometry
 from tests.data.display_data import DisplayData
 
 
 def test_get_options_from_profile_1(data_files):
-    """Test ``displaycal.worker.get_options_from_profile()`` function"""
+    """Test ``displaycal.argyll.options.get_options_from_profile()`` function"""
     profile_path = data_files[
         "UP2516D #1 2022-03-23 16-06 D6500 2.2 F-S XYZLUT+MTX.icc"
     ].absolute()
@@ -74,7 +72,7 @@ def test_get_options_from_profile_1(data_files):
 
 
 def test_get_options_from_profile_2(data_files):
-    """Test ``displaycal.worker.get_options_from_profile()`` function, for #69"""
+    """Test ``displaycal.argyll.options.get_options_from_profile()`` function, for #69"""
     profile_path = data_files["SW271 PM PenalNative_KB1_160_2022-03-17.icc"].absolute()
     options = get_options_from_profile(profile=profile_path)
     assert options == ([], [])  # no options on that profile
@@ -837,7 +835,7 @@ class _FakeSudoProcess:
 
 def test_sudo_authenticate_uses_prompt_seam(monkeypatch):
     """Sudo.authenticate() calls a given prompt callable to ask for the password."""
-    from displaycal import worker as worker_module
+    from displaycal.system import sudo as sudo_module
     from displaycal.utils.pipe_process import EOF
 
     sudo = Sudo()
@@ -852,7 +850,7 @@ def test_sudo_authenticate_uses_prompt_seam(monkeypatch):
         ]
     )
     monkeypatch.setattr(
-        worker_module, "PipeProcess", lambda *args, **kwargs: fake_process
+        sudo_module, "PipeProcess", lambda *args, **kwargs: fake_process
     )
 
     prompts = []
@@ -871,7 +869,7 @@ def test_sudo_authenticate_uses_prompt_seam(monkeypatch):
 
 def test_sudo_authenticate_prompt_cancel_returns_false(monkeypatch):
     """Cancelling the prompt (returning None) aborts authentication."""
-    from displaycal import worker as worker_module
+    from displaycal.system import sudo as sudo_module
 
     sudo = Sudo()
     sudo.sudo = "/usr/bin/sudo"
@@ -880,7 +878,7 @@ def test_sudo_authenticate_prompt_cancel_returns_false(monkeypatch):
 
     fake_process = _FakeSudoProcess([("Password:", "", None, True)])
     monkeypatch.setattr(
-        worker_module, "PipeProcess", lambda *args, **kwargs: fake_process
+        sudo_module, "PipeProcess", lambda *args, **kwargs: fake_process
     )
 
     result, pwd = sudo.authenticate(["true"], prompt=lambda msg: None)
@@ -892,7 +890,7 @@ def test_sudo_authenticate_prompt_cancel_returns_false(monkeypatch):
 
 def test_sudo_authenticate_prompt_retries_on_rejected_password(monkeypatch):
     """A rejected password re-prompts with the sudo error prepended."""
-    from displaycal import worker as worker_module
+    from displaycal.system import sudo as sudo_module
     from displaycal.utils.pipe_process import EOF
 
     sudo = Sudo()
@@ -908,7 +906,7 @@ def test_sudo_authenticate_prompt_retries_on_rejected_password(monkeypatch):
         ]
     )
     monkeypatch.setattr(
-        worker_module, "PipeProcess", lambda *args, **kwargs: fake_process
+        sudo_module, "PipeProcess", lambda *args, **kwargs: fake_process
     )
 
     prompts = []
@@ -1972,11 +1970,11 @@ def test_install_profile_gcm_logs_colord_query_errors(monkeypatch, error_name, l
 
 def test_sudo_authenticate_without_prompt_fails(monkeypatch):
     """Sudo.authenticate() fails without starting sudo if there is no prompt."""
-    from displaycal import worker as worker_module
+    from displaycal.system import sudo as sudo_module
 
     sudo = Sudo()
     monkeypatch.setattr(
-        worker_module, "PipeProcess",
+        sudo_module, "PipeProcess",
         lambda *args, **kwargs: pytest.fail("sudo must not be started"),
     )
     result, pwd = sudo.authenticate(["true"], None)

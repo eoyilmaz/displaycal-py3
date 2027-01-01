@@ -19,11 +19,11 @@ from typing import TYPE_CHECKING
 from displaycal import config
 from displaycal import localization as lang
 from displaycal.argyll.instruments import get_canonical_instrument_name
+from displaycal.argyll.tools import get_argyll_util
 from displaycal.color import colormath
 from displaycal.color.cgats import CGATS
 from displaycal.icc_profile import CRInterpolation
 from displaycal.utils.strings import make_filename_safe
-from displaycal.worker_base import get_argyll_util
 
 if TYPE_CHECKING:
     from displaycal.worker import Worker

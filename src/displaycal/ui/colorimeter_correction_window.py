@@ -82,6 +82,7 @@ from qtpy.QtWidgets import (
 from displaycal import localization as lang
 from displaycal.argyll import instruments as argyll_instruments
 from displaycal.argyll.instruments import get_canonical_instrument_name
+from displaycal.argyll.options import get_options_from_ti3
 from displaycal.color import colorimeter_correction as ccxx_helpers
 from displaycal.color import colormath
 from displaycal.color.cgats import CGATS, CGATSError
@@ -95,8 +96,9 @@ from displaycal.ui.base_window import BaseWindow
 from displaycal.ui.file_drop import FileDropTarget
 from displaycal.ui.measurement_flow import observer_items
 from displaycal.ui.tooltip_window import TooltipWindow, info_text_html
+from displaycal.utils.file_checks import check_create_dir
 from displaycal.utils.strings import safe_str
-from displaycal.worker import Worker, check_create_dir, get_options_from_ti3
+from displaycal.worker import Worker
 
 if TYPE_CHECKING:
     from qtpy.QtGui import QCloseEvent

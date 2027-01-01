@@ -84,6 +84,7 @@ from displaycal.icc_profile import (
     LUT16Type,
     XYZType,
 )
+from displaycal.icc_profile.display_profile.current import get_current_profile_path
 from displaycal.meta import NAME as APPNAME
 from displaycal.ui import file_dialog, message_box
 from displaycal.ui.application import Application
@@ -92,7 +93,7 @@ from displaycal.ui.base_window import BaseWindow
 from displaycal.ui.file_drop import FileDropTarget
 from displaycal.ui.tooltip_window import info_text_html
 from displaycal.utils.lists import natsort_key_factory
-from displaycal.worker import Worker, get_current_profile_path
+from displaycal.worker import Worker
 
 if TYPE_CHECKING:
     from collections.abc import Callable

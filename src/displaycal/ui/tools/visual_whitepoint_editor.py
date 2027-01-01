@@ -69,6 +69,7 @@ from qtpy.QtWidgets import (
 
 from displaycal import config
 from displaycal import localization as lang
+from displaycal.argyll.tools import get_argyll_util
 from displaycal.config import (
     DEFAULTS,
     FS_ENC,
@@ -92,7 +93,7 @@ from displaycal.ui.application import Application
 from displaycal.ui.assets import get_theme_pixmap
 from displaycal.ui.base_window import BaseWindow
 from displaycal.utils.strings import safe_asciize
-from displaycal.worker import Worker, get_argyll_util
+from displaycal.worker import Worker
 
 if TYPE_CHECKING:
     from qtpy.QtGui import (

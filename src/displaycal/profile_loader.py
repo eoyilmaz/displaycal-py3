@@ -289,10 +289,11 @@ class ProfileLoader:
         """
         from displaycal.argyll.tools import (
             MIN_ARGYLL_VERSION,
+            get_argyll_util,
             get_outdated_argyll_version,
         )
         from displaycal.utils.os_util import dlopen, which
-        from displaycal.worker import Worker, get_argyll_util
+        from displaycal.worker import Worker
 
         if self._tray_active:
             self.lock.acquire()
@@ -503,7 +504,7 @@ class ProfileLoader:
         display's VideoLUT (issue #824), since Argyll's dispwin always
         restores its own captured baseline gamma table on exit, and it is
         that restore-then-exit sequence that the OS mishandles. See
-        :func:`displaycal.worker.get_macos_videolut_maxima`.
+        :func:`displaycal.system.macos.videolut.get_macos_videolut_maxima`.
 
         Args:
             worker (Worker): Worker with an up-to-date ``displays`` list.
@@ -513,7 +514,7 @@ class ProfileLoader:
         Returns:
             list[int]: Zero-based indices of clobbered displays.
         """
-        from displaycal.worker import get_macos_videolut_maxima
+        from displaycal.system.macos.videolut import get_macos_videolut_maxima
 
         threshold = float(
             config.getcfg("profile_loader.macos_videolut_black_threshold")
@@ -540,7 +541,7 @@ class ProfileLoader:
         """Reload calibration for every clobbered display, all in one process.
 
         Re-loads every clobbered display's calibration
-        (see :func:`displaycal.worker.reload_macos_calibration`),
+        (see :func:`displaycal.system.macos.videolut.reload_macos_calibration`),
         back-to-back from this single still-running process. Re-loading one
         display's calibration by running (and exiting) a dispwin process is
         exactly the event that triggers macOS to clobber a *different*
@@ -566,7 +567,7 @@ class ProfileLoader:
                 ran out, False if some display was still clobbered when it
                 gave up.
         """
-        from displaycal.worker import reload_macos_calibration
+        from displaycal.system.macos.videolut import reload_macos_calibration
 
         if max_passes is None:
             max_passes = int(
@@ -635,7 +636,8 @@ class ProfileLoader:
 
         This blocks until ``self._shutdown`` is set, keeping the process alive.
         """
-        from displaycal.worker import Worker, get_argyll_util
+        from displaycal.argyll.tools import get_argyll_util
+        from displaycal.worker import Worker
 
         dispwin = get_argyll_util("dispwin")
         if not dispwin:

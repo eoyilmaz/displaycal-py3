@@ -71,6 +71,7 @@ from displaycal.icc_profile import (
     LUT16Type,
     VideoCardGammaType,
 )
+from displaycal.icc_profile.display_profile.current import get_current_profile_path
 from displaycal.meta import NAME as APPNAME
 from displaycal.ui import file_dialog, message_box
 from displaycal.ui.application import Application
@@ -79,7 +80,7 @@ from displaycal.ui.base_window import BaseWindow
 from displaycal.ui.file_drop import FileDropTarget
 from displaycal.utils.decimals import stripzeros
 from displaycal.utils.os_util import waccess
-from displaycal.worker import Worker, get_current_profile_path
+from displaycal.worker import Worker
 
 #: File suffixes accepted for the profile controls / drag-and-drop.
 PROFILE_SUFFIXES = (".icc", ".icm")

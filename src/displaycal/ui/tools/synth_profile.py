@@ -86,12 +86,8 @@ from displaycal.utils.debughelpers import Error
 from displaycal.utils.decimals import stripzeros
 from displaycal.utils.dicts import dict_sort
 from displaycal.utils.os_util import waccess
-from displaycal.utils.streams import Files
-from displaycal.worker import (
-    FilteredStream,
-    LineBufferedStream,
-    Worker,
-)
+from displaycal.utils.streams import Files, LineBufferedStream
+from displaycal.worker import FilteredStream, Worker
 
 if TYPE_CHECKING:
     from collections.abc import Iterable

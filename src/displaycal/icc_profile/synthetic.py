@@ -21,8 +21,9 @@ from displaycal.icc_profile.tags import (
 from displaycal.options import TEST_INPUT_CURVE_CLIPPING
 
 if TYPE_CHECKING:
+    from displaycal.argyll.xicclu import Xicclu
     from displaycal.icc_profile import ICCProfile
-    from displaycal.worker import Worker, Xicclu
+    from displaycal.worker import Worker
 
 
 def create_RGB_A2B_XYZ(  # noqa: N802
@@ -1080,7 +1081,7 @@ def create_synthetic_hdr_clut_profile(
         logfile.write("\rDoing backward lookup...\n")
         logfile.write(f"\r{perc:.0f}%")
     count = 0
-    from displaycal.worker import Xicclu
+    from displaycal.argyll.xicclu import Xicclu
 
     for _i, (X, Y, Z) in enumerate(HDR_XYZ):  # noqa: N806
         if worker and worker.thread_abort:
@@ -1135,7 +1136,7 @@ def create_synthetic_hdr_clut_profile(
             for row in block:
                 display_RGB.append([v / 65535.0 for v in row])
 
-        from displaycal.worker import Xicclu
+        from displaycal.argyll.xicclu import Xicclu
 
         for i, (R, G, B) in enumerate(display_RGB):  # noqa: N806
             if worker and worker.thread_abort:

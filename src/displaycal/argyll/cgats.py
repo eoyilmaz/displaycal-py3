@@ -495,7 +495,7 @@ def extract_fix_copy_cal(
         None | list[str] | Exception: Returns a list of CAL lines if found and
             None if not and Exception if any exception is raised.
     """
-    from displaycal.worker import get_options_from_profile
+    from displaycal.argyll.options import get_options_from_profile
 
     try:
         profile = ICCProfile(source_filename)

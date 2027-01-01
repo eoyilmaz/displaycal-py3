@@ -43,6 +43,13 @@ from typing import TYPE_CHECKING
 from displaycal import config
 from displaycal import localization as lang
 from displaycal.argyll.cgats import extract_cal_from_profile, verify_ti1_rgb_xyz
+from displaycal.argyll.options import (
+    get_arg,
+    get_cfg_option_from_args,
+    get_options_from_profile,
+    parse_argument_string,
+)
+from displaycal.argyll.ti3 import check_ti3, check_ti3_criteria1, check_ti3_criteria2
 from displaycal.argyll.tools import get_argyll_util, make_argyll_compatible_path
 from displaycal.color import colormath
 from displaycal.color.cgats import (
@@ -64,19 +71,10 @@ from displaycal.icc_profile import (
     VideoCardGammaType,
     XYZType,
 )
+from displaycal.icc_profile.display_profile.current import _applycal_bug_workaround
 from displaycal.utils.decimals import float2dec
 from displaycal.utils.os_util import launch_file
 from displaycal.utils.strings import ellipsis_, make_filename_safe
-from displaycal.worker import (
-    _applycal_bug_workaround,
-    check_ti3,
-    check_ti3_criteria1,
-    check_ti3_criteria2,
-    get_arg,
-    get_cfg_option_from_args,
-    get_options_from_profile,
-    parse_argument_string,
-)
 from displaycal.workflow import report
 
 if TYPE_CHECKING:

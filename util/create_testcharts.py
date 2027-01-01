@@ -7,8 +7,9 @@ sys.path.append(os.path.join(root, "src"))
 
 from displaycal import config
 from displaycal import localization as lang
+from displaycal.argyll.tools import check_argyll_bin, get_argyll_util
 from displaycal.icc_profile import ICCProfile
-from displaycal.worker import Worker, check_argyll_bin, get_argyll_util
+from displaycal.worker import Worker
 
 
 def create_testcharts(overwrite=False):

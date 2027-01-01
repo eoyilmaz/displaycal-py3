@@ -9,10 +9,13 @@ sys.path.insert(
 
 from displaycal import config
 from displaycal.argyll import cgats as argyll_cgats
+from displaycal.argyll.tools import get_argyll_util
+from displaycal.argyll.xicclu import Xicclu
 from displaycal.color import colormath as cm
 from displaycal.color.cgats import CGATS
 from displaycal.icc_profile import ICCProfile
-from displaycal.worker import Worker, Xicclu, _applycal_bug_workaround, get_argyll_util
+from displaycal.icc_profile.display_profile.current import _applycal_bug_workaround
+from displaycal.worker import Worker
 
 cgats_header = """CAL
 ORIGINATOR "Argyll dispcal"

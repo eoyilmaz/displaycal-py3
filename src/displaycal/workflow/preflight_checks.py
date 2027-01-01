@@ -21,12 +21,16 @@ import os
 import platform
 import sys
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from displaycal import config
+from displaycal.argyll.options import get_options_from_profile
 from displaycal.config import get_data_path, getcfg
 from displaycal.icc_profile import ICCProfile, ICCProfileInvalidError
 from displaycal.utils.lists import intlist
-from displaycal.worker import Worker, get_options_from_profile
+
+if TYPE_CHECKING:
+    from displaycal.worker import Worker
 
 
 def resolve_overwrite_path(ext: str = "", filename: str | None = None) -> str:

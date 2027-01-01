@@ -1,6 +1,6 @@
 import multiprocessing.synchronize
 
-from displaycal import worker_base
+from displaycal.argyll import xicclu
 from displaycal.utils.multiprocess import pool_slice
 
 
@@ -19,7 +19,7 @@ def test_worker_does_not_use_named_semaphores(monkeypatch):
         raise AssertionError("a semaphore was created")
 
     monkeypatch.setattr(multiprocessing.synchronize.SemLock, "__init__", fail)
-    worker = worker_base.WorkerBase()
+    worker = xicclu.WorkerBase()
     assert not worker.thread_abort
     worker.thread_abort = True
     assert worker.thread_abort
@@ -29,7 +29,7 @@ def test_worker_does_not_use_named_semaphores(monkeypatch):
 
 def test_thread_abort_reaches_pool_workers():
     """An abort that was requested before the pool started is seen by it."""
-    worker = worker_base.WorkerBase()
+    worker = xicclu.WorkerBase()
     event = worker.thread_abort.event
     worker.thread_abort = True
     assert pool_slice(
@@ -41,7 +41,7 @@ def test_thread_abort_reaches_pool_workers():
 
 def test_thread_abort_is_set_by_pool_workers():
     """An event set in a worker process is still set after the pool is gone."""
-    worker = worker_base.WorkerBase()
+    worker = xicclu.WorkerBase()
     event = worker.thread_abort.event
     pool_slice(_report_abort, [1, 2], num_workers=2, thread_abort=worker.thread_abort)
     assert worker.thread_abort.event is event
@@ -49,7 +49,7 @@ def test_thread_abort_is_set_by_pool_workers():
 
 
 def test_printcmdline_1():
-    """Test worker_base.printcmdline() function for issue #73"""
+    """Test xicclu.printcmdline() function for issue #73"""
     # Command line:
     cmd = "/home/eoyilmaz/.local/bin/Argyll_V2.3.0/bin/colprof"
     args = [
@@ -67,4 +67,4 @@ def test_printcmdline_1():
     ]
     # fn = "<bound method WorkerBase.log of <displaycal.worker.Worker object at 0x7f7b941bb6a0>>"
     cwd = "/tmp/DisplayCAL-i91d9z8_"
-    worker_base.printcmdline(cmd=cmd, args=args, cwd=cwd)
+    xicclu.printcmdline(cmd=cmd, args=args, cwd=cwd)

@@ -76,7 +76,9 @@ from displaycal.ui.base_window import BaseWindow
 from displaycal.ui.call_thread import CallThread
 from displaycal.ui.measurement_flow import observer_items
 from displaycal.ui.worker_runner import PasswordPromptAdapter
-from displaycal.worker import Worker, check_create_dir, http_request
+from displaycal.utils.file_checks import check_create_dir
+from displaycal.utils.http_util import http_request
+from displaycal.worker import Worker
 
 if TYPE_CHECKING:
     from qtpy.QtGui import QCloseEvent

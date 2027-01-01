@@ -33,7 +33,7 @@ if sys.platform == "win32":
     import win32api
 
 from displaycal import localization as lang
-from displaycal import worker_base
+from displaycal.argyll.xicclu import WorkerBase, XiccluMP
 from displaycal.color import colormath
 from displaycal.color import cubeiterator as ci
 from displaycal.color.imfile import tiff_get_header
@@ -312,9 +312,9 @@ def fill_madvr_3dlut_with_icc_device_link(
     else:
         link = ICCProfile(icc_device_link_filename)
         # Need a worker for abort event handling
-        worker = worker_base.WorkerBase()
+        worker = WorkerBase()
         # icclu verbose=0 gives a speed increase
-        xicclu = worker_base.XiccluMP(
+        xicclu = XiccluMP(
             link,
             scale=clutmax,
             use_icclu=True,

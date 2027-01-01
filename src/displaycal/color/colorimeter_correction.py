@@ -776,7 +776,7 @@ def detect_import_kind(
                 # Assume iColorDisplay DeviceCorrections.txt
                 ccmx_dir = config.get_argyll_data_dir()
                 if not os.path.exists(ccmx_dir):
-                    from displaycal.worker import check_create_dir
+                    from displaycal.utils.file_checks import check_create_dir
 
                     result = check_create_dir(ccmx_dir)
                     if isinstance(result, Exception):

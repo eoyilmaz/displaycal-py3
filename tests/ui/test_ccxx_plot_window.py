@@ -20,13 +20,13 @@ os.environ.setdefault("QT_API", "pyside6")
 
 pytest.importorskip("qtpy")
 
-from tests import DATA_DIR  # noqa: E402
 from displaycal import config  # noqa: E402
 from displaycal import localization as lang  # noqa: E402
+from displaycal.argyll.tools import get_argyll_util  # noqa: E402
 from displaycal.color.cgats import CGATS  # noqa: E402
 from displaycal.config import setcfg  # noqa: E402
 from displaycal.worker import Worker  # noqa: E402
-from displaycal.worker_base import get_argyll_util  # noqa: E402
+from tests import DATA_DIR  # noqa: E402
 
 CCMX_TEXT = (
     "CCMX\n\n"

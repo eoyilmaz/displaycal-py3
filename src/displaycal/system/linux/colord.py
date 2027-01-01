@@ -634,7 +634,7 @@ def import_profile(
     logfn(lang.getstr("commandline"))
     args = [cmd, "import-profile", safe_str(profile.filename)]
 
-    from displaycal.worker import printcmdline
+    from displaycal.argyll.xicclu import printcmdline
 
     printcmdline(args[0], args[1:], fn=logfn)
     logfn("")
@@ -799,7 +799,7 @@ def add_profile_to_device(
         CDError: If there is an error running the command or if the command
             fails.
     """
-    from displaycal.worker import printcmdline
+    from displaycal.argyll.xicclu import printcmdline
 
     logfn("-" * 80)
     logfn(lang.getstr("commandline"))
@@ -840,7 +840,7 @@ def make_profile_default_for_device(
         CDError: If there is an error running the command or if the command
             fails.
     """
-    from displaycal.worker import printcmdline
+    from displaycal.argyll.xicclu import printcmdline
 
     logfn("")
     logfn(lang.getstr("commandline"))

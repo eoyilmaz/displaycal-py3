@@ -101,19 +101,17 @@ from displaycal.icc_profile import (
     ICCProfileInvalidError,
     NamedColor2Type,
 )
+from displaycal.icc_profile.display_profile.current import get_current_profile_path
 from displaycal.meta import NAME as APPNAME
 from displaycal.ui import file_dialog, message_box
 from displaycal.ui.application import Application
 from displaycal.ui.base_window import BaseWindow
 from displaycal.ui.file_drop import FileDropTarget
+from displaycal.utils.debughelpers import Error
 from displaycal.utils.dicts import swap_dict_keys_values
+from displaycal.utils.file_checks import check_file_isfile
 from displaycal.utils.os_util import launch_file, waccess
-from displaycal.worker import (
-    Error,
-    Worker,
-    check_file_isfile,
-    get_current_profile_path,
-)
+from displaycal.worker import Worker
 
 if TYPE_CHECKING:
     from qtpy.QtGui import QCloseEvent, QKeyEvent

@@ -4,7 +4,7 @@ Qt equivalent of wx's ``MeasurementFileCheckSanityDialog``
 (``display_cal.py``): lets the user review, edit or discard patches
 ``displaycal.workflow.measurement_report.resolve_sanity_check`` flagged as suspicious
 before a measured TI3 is used to build a profile or measurement report. All
-the delta-E math is toolkit-neutral (``displaycal.worker.check_ti3_criteria1``
+the delta-E math is toolkit-neutral (``displaycal.argyll.ti3.check_ti3_criteria1``
 / ``check_ti3_criteria2``, via
 ``displaycal.workflow.measurement_report.recompute_sanity_row``); this module only
 owns the table widget and its edit/selection interactions.

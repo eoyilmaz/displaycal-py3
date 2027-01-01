@@ -27,11 +27,15 @@ from dataclasses import dataclass, field
 from io import BytesIO
 
 from displaycal import localization as lang
+from displaycal.argyll.options import (
+    get_arg,
+    get_options_from_profile,
+    get_options_from_ti3,
+)
 from displaycal.argyll.tools import get_argyll_util
 from displaycal.color.cgats import CGATS
 from displaycal.config import DEFAULTS
 from displaycal.icc_profile import ICCProfile, ICCProfileInvalidError
-from displaycal.worker import get_arg, get_options_from_profile, get_options_from_ti3
 
 
 class CreateProfileError(Exception):

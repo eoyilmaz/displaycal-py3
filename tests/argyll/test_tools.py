@@ -40,9 +40,9 @@ def setup_debug_level(request):
 
 # todo: deactivated test temporarily
 # def test_xicclu_is_working_properly(data_files):
-#     """testing if ``displaycal.worker_base.Xicclu`` is working properly"""
+#     """testing if ``displaycal.argyll.xicclu.Xicclu`` is working properly"""
 #     from displaycal.icc_profile import ICCProfile
-#     from displaycal.worker_base import Xicclu
+#     from displaycal.argyll.xicclu import Xicclu
 #
 #     profile = ICCProfile(profile=data_files["default.icc"].absolute())
 #     xicclu = Xicclu(profile, "r", "a", pcs="X", scale=100)

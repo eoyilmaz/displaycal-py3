@@ -1,6 +1,6 @@
 """Audio wrapper module.
 
-Can use SDL, pyglet or pyo.
+Can use SDL (3, 2 or 1.2), pyglet or pyo.
 pyglet or SDL will be used by default if available.
 pyglet can only be used if version >= 1.2.2 is available.
 pyo is still buggy under Linux and has a few quirks under Windows.
@@ -22,10 +22,15 @@ import time
 from ctypes import (
     POINTER,
     Structure,
+    c_bool,
+    c_char_p,
+    c_float,
     c_int,
+    c_int64,
     c_uint8,
     c_uint16,
     c_uint32,
+    c_void_p,
 )
 from typing import TYPE_CHECKING, ClassVar
 
@@ -77,6 +82,7 @@ _CH = {}
 _INITIALIZED = False
 _LIB = None
 _LIB_VERSION = None
+_MIXER = None  # SDL3 only, the mixer opened on the default audio device
 _SERVER = None
 _SND = {}
 _SOUNDS = {}
@@ -87,6 +93,7 @@ sdl = None
 SDL_INIT_AUDIO = 16
 AUDIO_S16LSB = 0x8010
 AUDIO_S16MSB = 0x9010
+SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK = 0xFFFFFFFF
 MIX_DEFAULT_FORMAT = AUDIO_S16LSB if sys.byteorder == "little" else AUDIO_S16MSB
 
 
@@ -152,6 +159,18 @@ def init(
     return _SERVER
 
 
+def _keep_signal_handlers(sdl: ctypes.CDLL) -> None:
+    """Keep SDL 2 or 3 from handling SIGTERM, call this before initializing it.
+
+    SDL only turns the signal into a quit event. Nobody reads SDL's events
+    here, so DisplayCAL would ignore being asked to end, at logout for example.
+
+    Args:
+        sdl (ctypes.CDLL): The SDL library.
+    """
+    sdl.SDL_SetHint(b"SDL_NO_SIGNAL_HANDLERS", b"1")
+
+
 def _load_audio_dll(
     sdl: None | sdl.Mixer | sdl2.Mixer,
     samplerate: int,
@@ -202,6 +221,8 @@ def _load_audio_dll(
         if _INITIALIZED:
             _SERVER.Mix_Quit()
             sdl.SDL_Quit()
+        if libname.startswith("SDL2"):
+            _keep_signal_handlers(sdl)
         sdl.SDL_Init(SDL_INIT_AUDIO)
         _SERVER.Mix_OpenAudio(samplerate, MIX_DEFAULT_FORMAT, channels, buffersize)
         _LIB = "SDL"
@@ -282,6 +303,76 @@ def _init_sdl_macos(samplerate: int, channels: int, buffersize: int) -> None:
             break
 
 
+def _declare_sdl3_functions(sdl3: ctypes.CDLL, mixer: ctypes.CDLL) -> None:
+    """Declare the signatures of the SDL3 and SDL3_mixer functions we use.
+
+    Args:
+        sdl3 (ctypes.CDLL): The SDL3 library.
+        mixer (ctypes.CDLL): The SDL3_mixer library.
+    """
+    for lib, name, restype, argtypes in (
+        (sdl3, "SDL_GetVersion", c_int, []),
+        (sdl3, "SDL_SetHint", c_bool, [c_char_p, c_char_p]),
+        (sdl3, "SDL_GetError", c_char_p, []),
+        (mixer, "MIX_Init", c_bool, []),
+        (mixer, "MIX_Quit", None, []),
+        (mixer, "MIX_CreateMixerDevice", c_void_p, [c_uint32, c_void_p]),
+        (mixer, "MIX_LoadAudio", c_void_p, [c_void_p, c_char_p, c_bool]),
+        (mixer, "MIX_CreateTrack", c_void_p, [c_void_p]),
+        (mixer, "MIX_SetTrackAudio", c_bool, [c_void_p, c_void_p]),
+        (mixer, "MIX_PlayTrack", c_bool, [c_void_p, c_uint32]),
+        (mixer, "MIX_SetTrackLoops", c_bool, [c_void_p, c_int]),
+        (mixer, "MIX_StopTrack", c_bool, [c_void_p, c_int64]),
+        (mixer, "MIX_TrackPlaying", c_bool, [c_void_p]),
+        (mixer, "MIX_SetTrackGain", c_bool, [c_void_p, c_float]),
+        (mixer, "MIX_GetTrackGain", c_float, [c_void_p]),
+    ):
+        function = getattr(lib, name)
+        function.restype = restype
+        function.argtypes = argtypes
+
+
+def _init_sdl3() -> bool:
+    """Initialize SDL3 and SDL3_mixer on Linux.
+
+    SDL3_mixer converts the sounds to the format of the audio device, so there
+    is no sample rate, channel count or buffer size to choose.
+
+    Returns:
+        bool: True if SDL3 can be used, False if it isn't installed or there is
+            no audio device it can open.
+    """
+    global _SERVER, _LIB, _LIB_VERSION, _MIXER, sdl
+    sdl3 = dlopen("libSDL3.so.0")
+    mixer = dlopen("libSDL3_mixer.so.0")
+    if not sdl3 or not mixer:
+        return False
+    _declare_sdl3_functions(sdl3, mixer)
+    if _MIXER:
+        # Frees the mixer and everything loaded into it, so forget the sounds
+        mixer.MIX_Quit()
+        _MIXER = None
+        _CH.clear()
+        _SND.clear()
+    _keep_signal_handlers(sdl3)
+    if not mixer.MIX_Init():
+        print("SDL3_mixer:", sdl3.SDL_GetError().decode("UTF-8", "replace"))
+        return False
+    _MIXER = mixer.MIX_CreateMixerDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, None)
+    if not _MIXER:
+        print("SDL3_mixer:", sdl3.SDL_GetError().decode("UTF-8", "replace"))
+        mixer.MIX_Quit()
+        return False
+    print("SDL3: libSDL3.so.0")
+    print("SDL3_mixer: libSDL3_mixer.so.0")
+    version = sdl3.SDL_GetVersion()
+    sdl = sdl3
+    _SERVER = mixer
+    _LIB = "SDL3"
+    _LIB_VERSION = f"{version // 1000000}.{version // 1000 % 1000}.{version % 1000}"
+    return True
+
+
 def _init_sdl_linux(samplerate: int, channels: int, buffersize: int) -> None:
     """Initialize SDL on Linux.
 
@@ -291,6 +382,8 @@ def _init_sdl_linux(samplerate: int, channels: int, buffersize: int) -> None:
         buffersize (int): The size of the audio buffer.
     """
     global _SERVER, sdl
+    if _init_sdl3():
+        return
     sdl = None
     for libname in ("SDL2", "SDL2_mixer", "SDL", "SDL_mixer"):
         handle = None
@@ -628,6 +721,14 @@ class Sound:
             # ctypes passes str as wchar_t*, SDL expects UTF-8 encoded char*
             rw = sdl.SDL_RWFromFile(self._filename.encode("UTF-8"), b"rb")
             self._snd = self._server.Mix_LoadWAV_RW(rw, 1)
+        elif self._lib == "SDL3":
+            snd = self._server.MIX_LoadAudio(
+                _MIXER, self._filename.encode("UTF-8"), True
+            )
+            if snd:
+                self._ch = self._server.MIX_CreateTrack(_MIXER)
+                self._server.MIX_SetTrackAudio(self._ch, snd)
+                self._snd = snd
 
     @property
     def _ch(self) -> None | int | pyglet.media.Player:
@@ -689,6 +790,8 @@ class Sound:
                 volume = self._ch.volume
             elif self._lib == "SDL":
                 volume = float(self._server.Mix_VolumeChunk(self._snd, -1)) / 128
+            elif self._lib == "SDL3":
+                volume = self._server.MIX_GetTrackGain(self._ch)
         return volume
 
     @volume.setter
@@ -706,6 +809,8 @@ class Sound:
             self._ch.volume = volume
         elif self._lib == "SDL":
             self._server.Mix_VolumeChunk(self._snd, round(volume * 128))
+        elif self._lib == "SDL3":
+            self._server.MIX_SetTrackGain(self._ch, volume)
 
     @property
     def _snd(self) -> None | Sound:
@@ -773,6 +878,8 @@ class Sound:
             )
         if self._lib == "SDL":
             return bool(self._ch is not None and self._server.Mix_Playing(self._ch))
+        if self._lib == "SDL3":
+            return bool(self._snd and self._server.MIX_TrackPlaying(self._ch))
         return False
 
     def _play_pyglet(self, fade_ms: int = 0, stop_already_playing: bool = True) -> bool:
@@ -877,6 +984,31 @@ class Sound:
             self.fade(fade_ms, True)
         return True
 
+    def _play_sdl3(self, fade_ms: int = 0) -> bool:
+        """Play the sound using SDL3.
+
+        A sound has a single track, so it starts over if it is already playing.
+
+        Args:
+            fade_ms (int): Fade in duration in milliseconds.
+
+        Returns:
+            bool: True if the sound was played, False otherwise.
+        """
+        if not self._snd:
+            return False
+        if fade_ms and self.volume == 1:
+            self.volume = 0
+        self._play_timestamp = time.time()
+        if not self._server.MIX_PlayTrack(self._ch, 0):
+            return False
+        # Starting a track resets its loop count, so set it afterwards
+        self._server.MIX_SetTrackLoops(self._ch, -1 if self._loop else 0)
+        self._play_count += 1
+        if fade_ms:
+            self.fade(fade_ms, True)
+        return True
+
     def play(self, fade_ms: int = 0, stop_already_playing: bool = True) -> bool:
         """Play the sound.
 
@@ -896,6 +1028,8 @@ class Sound:
             return self._play_pyo(fade_ms, stop_already_playing)
         if self._lib == "SDL":
             return self._play_sdl(fade_ms, stop_already_playing)
+        if self._lib == "SDL3":
+            return self._play_sdl3(fade_ms)
         return True
 
     @property
@@ -977,6 +1111,8 @@ class Sound:
                 self._ch.pause()
             elif self._lib == "SDL":
                 self._server.Mix_HaltChannel(self._ch)
+            elif self._lib == "SDL3":
+                self._server.MIX_StopTrack(self._ch, 0)
             else:
                 self._snd.stop()
             return True

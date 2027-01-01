@@ -17,9 +17,9 @@ import time
 
 import pytest
 
-from displaycal.worker import process as worker_module
 from displaycal.utils.pipe_process import EOF, TIMEOUT
 from displaycal.worker import Worker
+from displaycal.worker import process as worker_module
 
 KEYHIT_PROMPT = " or Q to "
 

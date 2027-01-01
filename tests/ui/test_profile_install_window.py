@@ -200,7 +200,7 @@ def test_install_with_elevated_scope_runs_worker(qapp, window, monkeypatch):
     # serviced by the window's PasswordPromptAdapter -- no longer a
     # not-yet-available stub. install_profile() itself is mocked here since
     # exercising the real sudo/authenticate round-trip is worker.py's own
-    # test coverage (test_worker.py's Sudo.authenticate() prompt-seam tests).
+    # test coverage (test_sudo.py's Sudo.authenticate() prompt-seam tests).
     window._load_path(_VALID_PROFILE)
     window._scope_buttons["l"].setChecked(True)
     monkeypatch.setattr(piw, "check_set_argyll_bin", lambda: True)

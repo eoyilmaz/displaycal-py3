@@ -1,15 +1,18 @@
 import os
 import sys
 from unittest.mock import patch
+from urllib.error import URLError
 
 import pytest
 
 from displaycal import config
 from displaycal.argyll.tools import (
     debug_print,
+    get_argyll_latest_version,
     get_argyll_util,
     get_argyll_version,
     get_argyll_version_string,
+    make_argyll_compatible_path,
     verbose_print,
 )
 from displaycal.dev.mocks import check_call_str
@@ -194,3 +197,96 @@ def test_debug_print_debug_with_an_if_statement(
     assert capsys.readouterr().out == (
         " ".join(cond1_value if test_value else cond2_value) + "\n"
     )
+
+
+def test_make_argyll_compatible_path_1():
+    """make_argyll_compatible_path is working properly with bytes input."""
+    test_value = "C:\\Program Files\\some path\\executable.exe"
+    result = make_argyll_compatible_path(test_value)
+    if sys.platform == "win32":
+        expected_result = "C:\\Program Files\\some path\\executable.exe"
+    else:
+        expected_result = "C_Program Files_some path_executable.exe"
+    assert result == expected_result
+
+
+def test_make_argyll_compatible_path_2():
+    """make_argyll_compatible_path is working properly with bytes input."""
+    test_value = b"C:\\Program Files\\some path\\executable.exe"
+    result = make_argyll_compatible_path(test_value)
+    if sys.platform == "win32":
+        expected_result = b"C:\\Program Files\\some path\\executable.exe"
+    else:
+        expected_result = b"C_Program Files_some path_executable.exe"
+    assert result == expected_result
+
+
+def test_make_argyll_compatible_path_is_name_strips_path_separators():
+    """A profile name/description containing '/' must not be able to smuggle
+    a path separator into the sanitized filename (#819)."""
+    test_value = "My Display / Profile"
+    result = make_argyll_compatible_path(test_value, is_name=True)
+    assert "/" not in result
+    assert os.path.sep not in result
+    assert result == "My Display _ Profile"
+
+
+def test_make_argyll_compatible_path_is_name_strips_path_separators_bytes():
+    """Same as above but for bytes input."""
+    test_value = b"My Display / Profile"
+    result = make_argyll_compatible_path(test_value, is_name=True)
+    assert b"/" not in result
+    assert result == b"My Display _ Profile"
+
+
+def test_make_argyll_compatible_path_is_name_strips_all_invalid_chars():
+    """is_name=True should strip the full set of filename-invalid characters,
+    not just path separators."""
+    test_value = 'a\\b/c:d;e*f?g"h<i>j|k'
+    result = make_argyll_compatible_path(test_value, is_name=True)
+    for char in '\\/:;*?"<>|':
+        assert char not in result
+
+
+@pytest.mark.skipif(
+    os.getenv("GITHUB_ACTIONS") == "true",
+    reason="Not working properly on GitHub.",
+)
+def test_get_argyll_version_string_returns_a_proper_value():
+    """get_argyll_version_string() returns a proper value."""
+    config.initcfg()
+
+    assert get_argyll_version_string(name="ccxxmake", silent=False) != "0.0.0"
+
+
+def test_get_argyll_latest_version_returns_str():
+    """get_argyll_latest_version() returns a str."""
+    result = get_argyll_latest_version()
+    assert isinstance(result, str)
+
+
+@pytest.mark.skipif(
+    os.getenv("GITHUB_ACTIONS") == "true",
+    reason="Test is randomly failing on CI machines.",
+)
+def test_get_argyll_latest_version_returns_latest_argyll_cms_version():
+    """get_argyll_latest_version() returns the latest argyll cms version."""
+    result = get_argyll_latest_version()
+    assert result == "3.5.0"
+
+
+def test_get_argyll_latest_version_returns_the_default_version_if_no_internet_connect(
+    monkeypatch,
+):
+    """get_argyll_latest_version() returns the default argyll cms version if no internet connection."""
+
+    def patched_urlopen(*args, **kwargs):
+        raise URLError(
+            "<urlopen error [Errno 8] nodename nor servname provided, or not known>"
+        )
+
+    monkeypatch.setattr("displaycal.argyll.tools.urllib.request.urlopen", patched_urlopen)
+    monkeypatch.setattr("displaycal.argyll.tools.time.sleep", lambda _: None)
+    get_argyll_latest_version.cache_clear()
+    result = get_argyll_latest_version()
+    assert result == config.DEFAULTS.get("argyll.version")

@@ -78,7 +78,7 @@ def _init_config():
     otherwise assume a fresh ``Worker()`` sees "no Argyll" by default) but,
     unlike the others, its *original* value is saved and put back on
     teardown instead of leaving "0.0.0" behind: on a machine with a real
-    ArgyllCMS install, ``tests/test_worker.py``'s session-scoped
+    ArgyllCMS install, ``tests/conftest.py``'s session-scoped
     ``setup_argyll`` fixture sets it once to the real detected version for
     the whole run, and pytest-xdist may interleave that file's tests with
     this one in the same worker, so this file must not leak its own

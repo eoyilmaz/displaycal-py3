@@ -63,7 +63,7 @@ def window(qapp, monkeypatch):
 
     Constructing the window and exercising its handlers writes to the global
     ``config.CFG``; snapshot and restore it so these tests don't leak state into
-    the rest of the suite (e.g. ``test_worker``).
+    the rest of the suite (e.g. ``tests/worker``).
     """
     from displaycal.ui.measurement_report import ReportWindow
     from displaycal.worker import Worker

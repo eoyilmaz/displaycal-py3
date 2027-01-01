@@ -751,7 +751,15 @@ def test_video_lut_turned_off_by_the_user_is_kept(monkeypatch, tmp_path):
 BUNDLED = "ref/ACES.icm"
 
 
-@pytest.mark.parametrize("option", ["3dlut.input.profile", "calibration.file"])
+@pytest.mark.parametrize(
+    "option",
+    [
+        "3dlut.input.profile",
+        "calibration.file",
+        "gamap_profile",
+        "measurement_report.simulation_profile",
+    ],
+)
 @pytest.mark.parametrize(
     "saved",
     [
@@ -769,6 +777,16 @@ def test_bundled_path_of_another_install_is_resolved(
     """A bundled file is found even if another version or package saved it."""
     cfg, _ini = _load_ini(monkeypatch, tmp_path, f"{option} = {saved}")
     assert config.getcfg(option, cfg=cfg) == config.get_data_path(BUNDLED)
+
+
+def test_bundled_chart_is_resolved(monkeypatch, tmp_path):
+    """The charts are found too, not only the profiles."""
+    chart = "ref/verify_extended.ti1"
+    saved = f"/usr/lib/python3/dist-packages/DisplayCAL/{chart}"
+    cfg, _ini = _load_ini(monkeypatch, tmp_path, f"measurement_report.chart = {saved}")
+    assert config.getcfg("measurement_report.chart", cfg=cfg) == config.get_data_path(
+        chart
+    )
 
 
 def test_user_files_in_a_ref_folder_keep_their_path(monkeypatch, tmp_path):

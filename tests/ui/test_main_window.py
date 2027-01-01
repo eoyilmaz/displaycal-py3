@@ -2916,6 +2916,9 @@ def test_lut3d_format_change_rebuilds_encoding_combo(window):
 
 
 def test_lut3d_visibility_trc_gamma_hidden_without_advanced_options(window):
+    # Start from another state, selecting the current entry again does nothing
+    setcfg("show_advanced_options", 1)
+    window.lut3d_trc_ctrl.setCurrentIndex(0)
     setcfg("show_advanced_options", 0)
     window.lut3d_trc_ctrl.setCurrentIndex(1)  # BT.1886
     assert window.lut3d_trc_gamma_ctrl.isHidden() is True
@@ -2941,6 +2944,26 @@ def test_lut3d_visibility_hdr_display_only_for_smpte2084_madvr(qapp, stub_worker
 
         win.lut3d_trc_ctrl.setCurrentIndex(4)  # HLG
         assert win.lut3d_hdr_display_ctrl.isHidden() is True
+    finally:
+        win.close()
+
+
+def test_lut3d_settings_are_kept_when_the_window_opens(qapp, stub_worker):
+    """Filling the source colorspace combo doesn't save its first entry (#1302)."""
+    lang.init()
+    saved = {
+        "3dlut.input.profile": config.get_data_path("ref/SMPTE431_P3_D65.icm"),
+        "3dlut.trc": "bt1886",
+        "3dlut.trc_gamma": 2.4,
+    }
+    for name, value in saved.items():
+        setcfg(name, value)
+    win = mw.MainWindow()
+    try:
+        assert {name: getcfg(name) for name in saved} == saved
+        paths = list(win.input_profiles.values())
+        selected = paths[win.lut3d_input_profile_ctrl.currentIndex()]
+        assert selected == saved["3dlut.input.profile"]
     finally:
         win.close()
 

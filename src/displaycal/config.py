@@ -1292,7 +1292,7 @@ BUNDLED_PATH_OPTIONS = tuple(
 )
 """tuple[str]: Options which can have the path of a file we bundle.
 
-These are saved relative to the data folder, see `make_bundled_path_portable`.
+See `resolve_bundled_paths` and `make_bundled_path_portable`.
 """
 
 

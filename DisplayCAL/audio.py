@@ -171,6 +171,18 @@ def _init_wx() -> None:
         _LIB_VERSION = wx.__version__
 
 
+def _keep_signal_handlers(sdl: ctypes.CDLL) -> None:
+    """Keep SDL 2 from handling SIGTERM, call this before initializing it.
+
+    SDL only turns the signal into a quit event. Nobody reads SDL's events
+    here, so DisplayCAL would ignore being asked to end.
+
+    Args:
+        sdl (ctypes.CDLL): The SDL library.
+    """
+    sdl.SDL_SetHint(b"SDL_NO_SIGNAL_HANDLERS", b"1")
+
+
 def _load_audio_dll(
     sdl: None | sdl.Mixer | sdl2.Mixer,
     samplerate: int,
@@ -221,6 +233,8 @@ def _load_audio_dll(
         if _INITIALIZED:
             _SERVER.Mix_Quit()
             sdl.SDL_Quit()
+        if libname.startswith("SDL2"):
+            _keep_signal_handlers(sdl)
         sdl.SDL_Init(SDL_INIT_AUDIO)
         _SERVER.Mix_OpenAudio(samplerate, MIX_DEFAULT_FORMAT, channels, buffersize)
         _LIB = "SDL"

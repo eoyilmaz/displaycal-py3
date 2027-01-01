@@ -6,6 +6,7 @@ import os
 import sys
 import threading
 import time
+from pathlib import Path
 
 import pytest
 
@@ -295,6 +296,18 @@ def test_sudo_gives_up_after_too_many_wrong_passwords(sudo):
 
 
 def test_sudo_is_ended_if_the_user_cancels(sudo):
+    assert sudo.authenticate(["thing"], lambda message: None)[0] is False
+    assert not sudo.subprocess.isalive()
+
+
+def test_sudo_is_ended_if_it_exits_after_closing_its_output(sudo):
+    exe = Path(sudo.sudo)
+    exe.write_text(
+        exe.read_text().replace(
+            'sys.exit("sudo: no password was provided")',
+            "import os, time; os.close(1); os.close(2); time.sleep(0.5); os._exit(1)",
+        )
+    )
     assert sudo.authenticate(["thing"], lambda message: None)[0] is False
     assert not sudo.subprocess.isalive()
 

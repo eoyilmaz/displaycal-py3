@@ -98,10 +98,13 @@ class Sudo:
         """Wait until sudo asks for the password, exits, or 10 seconds passed."""
         self.subprocess.expect(["Password:", EOF, TIMEOUT], timeout=10)
         if self.subprocess.after is EOF:
-            # It closed its output, but may need a moment to exit
-            ts = time()
-            while self.subprocess.isalive() and time() - ts < 10:
-                sleep(0.01)
+            self._wait_for_exit()
+
+    def _wait_for_exit(self):
+        """Wait until sudo exits after it closed its output, or 10 seconds passed."""
+        ts = time()
+        while self.subprocess.isalive() and time() - ts < 10:
+            sleep(0.01)
 
     def _terminate(self):
         """Terminate running sudo subprocess."""
@@ -114,6 +117,7 @@ class Sudo:
                 print("Warning: Couldn't terminate timed-out sudo subprocess")
         else:
             print(self.subprocess.before.strip())
+            self._wait_for_exit()
 
     def authenticate(self, args, prompt):
         """Authenticate for a given command.

@@ -276,7 +276,8 @@ from displaycal.utils.dicts import dict_sort
 from displaycal.utils.file_checks import check_file_isfile
 from displaycal.utils.os_util import get_program_file, launch_file, waccess, which
 from displaycal.utils.update_check import resolve_argyll_download_url
-from displaycal.worker import FilteredStream, Worker
+from displaycal.worker import Worker
+from displaycal.worker.output import FilteredStream
 from displaycal.workflow import (
     calibration_file,
     create_profile,

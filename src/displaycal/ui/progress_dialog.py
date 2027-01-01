@@ -396,7 +396,7 @@ class ProgressDialog(QDialog):
         This only flips the shared config flag and the button icon: the
         actual per-patch ``commit_sound`` / ``measurement_sound`` playback
         lives in the toolkit-neutral ``Worker.audio_visual_feedback``
-        (``displaycal/worker.py``), which reads this same config value fresh
+        (``displaycal/worker/process.py``), which reads this same config value fresh
         on every patch read.
         """
         config.setcfg(

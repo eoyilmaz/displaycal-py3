@@ -45,7 +45,8 @@ from displaycal.utils.file_checks import (
     check_profile_isfile,
 )
 from displaycal.utils.rect import Rect
-from displaycal.worker import Worker, get_pattern_geometry
+from displaycal.pattern_generators.control import get_pattern_geometry
+from displaycal.worker import Worker
 from tests.data.display_data import DisplayData
 
 
@@ -165,7 +166,7 @@ def test_write_frame_insertion_logs_float_config_values(monkeypatch, tmp_path):
     }
     worker = Worker()
     monkeypatch.setattr(
-        "displaycal.worker.getcfg",
+        "displaycal.worker.process.getcfg",
         lambda name, *args, **kwargs: (
             cfg[name] if name in cfg else getcfg(name, *args, **kwargs)
         ),
@@ -300,7 +301,7 @@ def test_add_measurement_features_measureframe(monkeypatch, native_wayland, expe
         return f"{x},{y},4.711"
 
     monkeypatch.setattr(
-        "displaycal.worker.get_argyll_measureframe_dimensions", fake_convert
+        "displaycal.worker.instruments.get_argyll_measureframe_dimensions", fake_convert
     )
     measureframe = getcfg("dimensions.measureframe")
     setcfg("dimensions.measureframe", "0.1,0.9,2.5")
@@ -327,7 +328,7 @@ def test_add_measurement_features_chromecast_skips_measureframe_conversion(
         config, "get_measureframe_dimensions", lambda dimensions, percent: "0.5,0.5,2.0"
     )
     monkeypatch.setattr(
-        "displaycal.worker.get_argyll_measureframe_dimensions",
+        "displaycal.worker.instruments.get_argyll_measureframe_dimensions",
         lambda dimensions: pytest.fail("Chromecast dimensions must not be converted"),
     )
     args = ["-v", "-dcc"]
@@ -671,15 +672,13 @@ def test_abort_subprocess_confirm_uses_progress_wnd_confirm():
 
 def test_abort_subprocess_confirm_true_proceeds_past_guard(monkeypatch):
     """Confirming via progress_wnd.confirm() proceeds to the actual abort."""
-    import displaycal.worker as worker_module
-
     started = []
 
     def _fake_thread(*args, **kwargs):
         started.append((args, kwargs))
         return MagicMock()
 
-    monkeypatch.setattr(worker_module.threading, "Thread", _fake_thread)
+    monkeypatch.setattr("threading.Thread", _fake_thread)
 
     worker = Worker()
     worker.use_patterngenerator = False
@@ -719,12 +718,10 @@ def test_worker_authenticate_threads_password_prompt(monkeypatch):
     assert worker.pwd == "s3cr3t"
 
 
-def test_update_profile_1(random_icc_profile):
+def test_update_profile_1(monkeypatch, random_icc_profile):
     """Testing Worker.update_profile() method."""
-    from displaycal import worker
-
-    worker.dbus_session = None
-    worker.dbus_system = None
+    monkeypatch.setattr("displaycal.worker.process.dbus_session", None, raising=False)
+    monkeypatch.setattr("displaycal.worker.profiling.dbus_session", None, raising=False)
     initcfg()
     worker = Worker()
 
@@ -735,17 +732,17 @@ def test_update_profile_1(random_icc_profile):
         worker.update_profile(icc_profile_path, tags=True)
 
 
-def test_update_profile_custom_mmod_tag_sets_device_header(random_icc_profile):
+def test_update_profile_custom_mmod_tag_sets_device_header(
+    monkeypatch, random_icc_profile
+):
     """Worker.update_profile() copies a preserved mmod tag to the header.
 
     "Create profile from measurement data" with a profile source preserves its
     mmod tag. Indexing the tag's 2-byte manufacturer/model values gave ints and
     crashed with "can't concat int to bytes" (issue 972).
     """
-    from displaycal import worker
-
-    worker.dbus_session = None
-    worker.dbus_system = None
+    monkeypatch.setattr("displaycal.worker.process.dbus_session", None, raising=False)
+    monkeypatch.setattr("displaycal.worker.profiling.dbus_session", None, raising=False)
     initcfg()
 
     icc_profile, icc_profile_path = random_icc_profile
@@ -1167,17 +1164,18 @@ def test_prepare_colprof_for_271(monkeypatch, data_path):
         }
         return cfg[key]
 
-    monkeypatch.setattr("displaycal.worker.getcfg", patched_getcfg)
+    for module in ("worker", "worker.process", "worker.profiling"):
+        monkeypatch.setattr(f"displaycal.{module}.getcfg", patched_getcfg)
 
     def patched_os_path_exists(filepath):
         return True
 
-    monkeypatch.setattr("displaycal.worker.os.path.exists", patched_os_path_exists)
+    monkeypatch.setattr("os.path.exists", patched_os_path_exists)
 
     def patched_os_path_isfile(filepath):
         return True
 
-    monkeypatch.setattr("displaycal.worker.os.path.isfile", patched_os_path_isfile)
+    monkeypatch.setattr("os.path.isfile", patched_os_path_isfile)
 
     worker = Worker()
     in_out_file = pathlib.Path(worker.setup_inout("test_profile")).with_suffix(".ti3")
@@ -1218,7 +1216,7 @@ def test_prepare_dispcal_1(monkeypatch: pytest.MonkeyPatch):
     # The -P scale is converted to Argyll units where there is an X screen to
     # ask; not relevant for this test, keep the pass-through behavior
     monkeypatch.setattr(
-        "displaycal.worker.get_argyll_measureframe_dimensions", lambda dims: dims
+        "displaycal.worker.instruments.get_argyll_measureframe_dimensions", lambda dims: dims
     )
     try:
         worker = Worker()
@@ -1306,7 +1304,7 @@ def test_get_technology_strings_returns_dict(setup_argyll):
 
 def test_get_technology_strings_without_argyll(monkeypatch):
     """Test get_technology_strings() if ArgyllCMS isn't installed."""
-    monkeypatch.setattr("displaycal.worker.get_argyll_util", lambda name: None)
+    monkeypatch.setattr("displaycal.worker.instruments.get_argyll_util", lambda name: None)
     assert Worker().get_technology_strings() == {}
 
 
@@ -1613,8 +1611,8 @@ def test_enumerate_displays_migrates_cie2012_observer_names_for_argyll_34(
         _config.CFG.set(configparser.DEFAULTSECT, key, old_value)
 
     worker = Worker()
-    monkeypatch.setattr("displaycal.worker.check_argyll_bin", lambda: True)
-    monkeypatch.setattr("displaycal.worker.writecfg", lambda *a, **kw: None)
+    monkeypatch.setattr("displaycal.worker.displays.check_argyll_bin", lambda: True)
+    monkeypatch.setattr("displaycal.worker.displays.writecfg", lambda *a, **kw: None)
 
     def fake_exec_cmd(*args, **kwargs):
         worker.output = ["dispcal  - Display calibration  Version 3.4.0"]
@@ -1920,13 +1918,14 @@ def test_get_device_id_decodes_xrandr_name_fallback(
     worker = Worker()
     worker.displays = ["Monitor 1 @ 0, 0, 1920x1080"]
     worker.display_edid = [{}]
-    monkeypatch.setattr("displaycal.worker.config.is_virtual_display", lambda: False)
+    monkeypatch.setattr("displaycal.config.is_virtual_display", lambda: False)
     monkeypatch.setattr(
-        "displaycal.worker.getcfg", lambda key: 1 if key == "display.number" else None
+        "displaycal.worker.displays.getcfg",
+        lambda key: 1 if key == "display.number" else None,
     )
     # worker only imports real_display_size_mm on Linux, stub it everywhere
     monkeypatch.setattr(
-        "displaycal.worker.real_display_size_mm",
+        "displaycal.worker.displays.real_display_size_mm",
         SimpleNamespace(get_display=lambda n: {"xrandr_name": xrandr_name}),
     )
 
@@ -1941,7 +1940,7 @@ def test_install_profile_gcm_logs_colord_query_errors(monkeypatch, error_name, l
     """Only a profile missing in colord is silently ignored before gcm-import."""
     from types import SimpleNamespace
 
-    from displaycal import worker as worker_module
+    from displaycal.worker import profile_install as worker_module
 
     error = getattr(worker_module.colord, error_name)("message")
     log = []
@@ -2004,7 +2003,7 @@ def test_check_display_conf_oy_compat(rects, display_no, expected):
 @pytest.mark.parametrize("log_interaction", [False, True])
 def test_clear_cmd_output_interact_logger(monkeypatch, log_interaction):
     """The interaction is only logged to a file if log_interaction is set."""
-    from displaycal import worker as worker_module
+    from displaycal.worker import process as worker_module
 
     names = []
 
@@ -2053,7 +2052,7 @@ def test_measure_ti1_does_not_quote_the_arguments(monkeypatch, tmp_path, platfor
     Quoted under Windows, dispread failed with "Unable to open file
     '"C:\\Program Files\\DisplayCAL\\linear.cal"' for reading".
     """
-    from displaycal import worker as worker_module
+    from displaycal.worker import measurement as worker_module
 
     initcfg()
     worker = Worker()

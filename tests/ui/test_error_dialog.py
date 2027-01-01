@@ -16,7 +16,8 @@ pytest.importorskip("qtpy")
 from qtpy.QtCore import QEventLoop, Qt, QTimer  # noqa: E402
 from qtpy.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
-from displaycal import worker as worker_module  # noqa: E402
+from displaycal.worker import Worker  # noqa: E402
+from displaycal.worker import process as worker_module  # noqa: E402
 from displaycal.ui import error_dialog, message_box  # noqa: E402
 from displaycal.ui.application import Application  # noqa: E402
 from displaycal.utils import debughelpers  # noqa: E402
@@ -270,8 +271,8 @@ def test_other_threads_do_not_wait_for_the_dialog(qapp, monkeypatch):
 def stuck_worker(monkeypatch):
     """A worker with a subprocess that can't be terminated."""
     monkeypatch.setattr(worker_module, "ABORT_TIMEOUT", 0)
-    monkeypatch.setattr(worker_module.Worker, "_wait_for_exit", lambda *args: None)
-    worker = worker_module.Worker()
+    monkeypatch.setattr(Worker, "_wait_for_exit", lambda *args: None)
+    worker = Worker()
     worker.cmd = "spotread"
     worker.measure_cmd = False
     worker.subprocess = SimpleNamespace(

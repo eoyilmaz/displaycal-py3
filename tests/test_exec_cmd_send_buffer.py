@@ -17,7 +17,7 @@ import time
 
 import pytest
 
-from displaycal import worker as worker_module
+from displaycal.worker import process as worker_module
 from displaycal.utils.pipe_process import EOF, TIMEOUT
 from displaycal.worker import Worker
 

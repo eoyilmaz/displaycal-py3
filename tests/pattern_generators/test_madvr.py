@@ -12,7 +12,7 @@ import pytest
 
 from tests import DATA_DIR
 from displaycal import config
-from displaycal import worker as worker_module
+from displaycal.worker import measurement, process
 from displaycal.pattern_generators import madvr
 from displaycal.utils.debughelpers import UnloggedInfo
 from displaycal.worker import Worker
@@ -146,9 +146,10 @@ def test_worker_madtpg_measurement_setup(
     config.setcfg("patterngenerator.ffp_insertion", 0)
     monkeypatch.setattr(config, "get_display_name", lambda *args: "madVR")
     # Resolve Argyll utility names without an installed Argyll on PATH.
-    monkeypatch.setattr(
-        worker_module, "get_argyll_utilname", lambda name, paths=None: name
-    )
+    for module in (measurement, process):
+        monkeypatch.setattr(
+            module, "get_argyll_utilname", lambda name, paths=None: name
+        )
     peer = MagicMock()
     peer.__class__ = madvr.MadTPGNet if network else madvr.MadTPG
     peer.get_version.return_value = madvr.MIN_VERSION

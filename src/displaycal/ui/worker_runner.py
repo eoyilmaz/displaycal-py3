@@ -189,7 +189,7 @@ class _PasswordRequest:
 class PasswordPromptAdapter(QObject):
     """Thread-safe stand-in for the wx sudo-password ``ConfirmDialog``.
 
-    ``Sudo.authenticate`` (``displaycal/worker.py``) calls this in place of
+    ``Sudo.authenticate`` (``displaycal/system/sudo.py``) calls this in place of
     building its wx password dialog inline when ``Worker.password_prompt`` is
     set, reproducing the blocking ``ShowModal()`` round-trip: the request is
     marshalled to the GUI thread (which owns the dialog) and the calling
@@ -336,7 +336,7 @@ class _ProducerThread(BackgroundThread):
 class _AnimBmpProxy:
     """Thread-safe stand-in for ``ProgressDialog.animbmp.frame`` assignment.
 
-    ``Worker.audio_visual_feedback`` (``displaycal/worker.py``) is
+    ``Worker.audio_visual_feedback`` (``displaycal/worker/process.py``) is
     toolkit-neutral and, when there is no wx ``App`` running, is called
     directly on the measurement thread (see ``FilteredStream._write``). On
     every "Patch N of M" line it does ``self.progress_wnd.animbmp.frame = 0``
@@ -742,7 +742,7 @@ class WorkerRunController(QObject):
 
     def _on_poll(self) -> None:
         """Read the worker buffers and advance the dialog (GUI thread)."""
-        from displaycal.worker import FilteredStream
+        from displaycal.worker.output import FilteredStream
 
         self._dialog.set_progress_type(
             _resolve_progress_type(self._worker, self._pauseable)
@@ -1165,7 +1165,7 @@ class AdjustmentController(QObject):
         recovers once ``dispcal``'s interactive menu re-shows the adjustment
         window on top of it (issue #967).
         """
-        from displaycal.worker import FilteredStream
+        from displaycal.worker.output import FilteredStream
 
         # See WorkerRunController._on_poll: this is what actually applies the
         # dialog's pause button state to the running subprocess. A no-op

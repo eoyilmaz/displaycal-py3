@@ -80,7 +80,7 @@ def prepared_worker(tmp_path, monkeypatch):
     monkeypatch.setattr(worker, "create_tempdir", lambda: str(work_dir))
     monkeypatch.setattr(worker, "get_instrument_features", lambda: {})
     monkeypatch.setattr(
-        "displaycal.worker.get_argyll_util",
+        "displaycal.worker.measurement.get_argyll_util",
         lambda name: f"/fake/bin/{name}",
     )
     monkeypatch.setattr(
@@ -104,7 +104,7 @@ def test_prepare_dispread_writes_ti1_from_icc_profile(
     profile_file.write_bytes(b"fake icc")
     config.setcfg("testchart.file", str(profile_file))
     monkeypatch.setattr(
-        "displaycal.worker.ICCProfile",
+        "displaycal.worker.measurement.ICCProfile",
         lambda _path: _FakeProfile({tag_name: MINIMAL_TI3}),
     )
 
@@ -127,7 +127,7 @@ def test_prepare_dispread_rejects_icc_profile_without_cti3(
     profile_file.write_bytes(b"fake icc")
     config.setcfg("testchart.file", str(profile_file))
     monkeypatch.setattr(
-        "displaycal.worker.ICCProfile",
+        "displaycal.worker.measurement.ICCProfile",
         lambda _path: _FakeProfile({}),
     )
 

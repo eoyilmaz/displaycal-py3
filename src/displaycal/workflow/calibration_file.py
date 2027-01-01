@@ -693,7 +693,7 @@ _LUT3D_CONFIG_MAPPER = {
     "SMOOTH_B2A_SIZE": "profile.b2a.hires.size",
     "HIRES_B2A_SIZE": "profile.b2a.hires.size",
     # NOTE profile black point correction is not the same as calibration
-    # black point correction! See Worker.create_profile in worker.py
+    # black point correction! See Worker.create_profile in worker/profiling.py
     "BLACK_POINT_CORRECTION": "profile.black_point_correction",
     "MIN_DISPLAY_UPDATE_DELAY_MS": "measure.min_display_update_delay_ms",
     "DISPLAY_SETTLE_TIME_MULT": "measure.display_settle_time_mult",

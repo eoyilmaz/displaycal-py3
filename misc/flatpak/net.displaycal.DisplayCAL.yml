@@ -9,7 +9,7 @@ command: displaycal
 
 # Argyll CMS is not bundled here: DisplayCAL already offers to download and
 # install matching Argyll binaries into its per-user config dir on first run
-# (see src/displaycal/worker.py process_argyll_download), so `--share=network`
+# (see src/displaycal/ui/main_window.py _download_and_install_argyll), so `--share=network`
 # and a writable config dir (both granted by default under the app's own
 # `~/.var/app/net.displaycal.DisplayCAL` home) are enough to get there.
 finish-args:

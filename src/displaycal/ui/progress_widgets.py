@@ -5,7 +5,7 @@ dropped as "not load-bearing": the animated shutter/patch throbber
 (``DisplayCAL.wx_windows.AnimatedBitmap`` + ``ProgressDialog.get_bitmaps``)
 and the thin colour-cycling gauge (``DisplayCAL.wx_windows.BetterPyGauge``).
 Sound playback itself is not implemented here -- ``Worker.audio_visual_feedback``
-(``displaycal/worker.py``) already plays it directly through the
+(``displaycal/worker/process.py``) already plays it directly through the
 toolkit-neutral ``displaycal.utils.audio.Sound``; see
 :class:`displaycal.ui.worker_runner.ProgressAdapter` for the ``animbmp`` /
 ``sound_on_off_btn`` duck-typing that lets it find this dialog. Windows

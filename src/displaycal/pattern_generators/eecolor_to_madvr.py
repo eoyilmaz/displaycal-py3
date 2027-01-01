@@ -72,7 +72,8 @@ def eecolor_to_icc_devicelink(eecolor_3dlut_filename: str, unity: bool = False) 
         link.connectionColorSpace = b"RGB"
         link.profileClass = b"link"
         link.tags.desc = TextDescriptionType()
-        link.tags.desc.ASCII = os.path.basename(filename)
+        link.tags.desc.ASCII = os.path.basename(filename).encode("ascii", "asciize")
+        link.tags.desc.Unicode = os.path.basename(filename)
         link.tags.cprt = TextType(b"text\0\0\0\0No copyright", b"cprt")
         link.tags.A2B0 = LUT16Type()
         link.tags.A2B0.input = link.tags.A2B0.output = [[0, 65535]] * 3
@@ -125,6 +126,9 @@ def eecolor_to_madvr(
 def main() -> None:
     """Entry point for the eeColor to madVR 3D LUT converter CLI."""
     mp.freeze_support()
+    if mp.current_process().name != "MainProcess":
+        # The worker processes run the launcher script again when they start
+        return
     # SIGBREAK is Windows only. Use SIGINT as fallback
     signal.signal(getattr(signal, "SIGBREAK", signal.SIGINT), _sigbreak_handler)
 
@@ -164,8 +168,9 @@ def main() -> None:
                     append_linear_cal="--append-linear-cal" in sys.argv[1:],
                 )
             except Exception as exception:
-                print(exception)
-                result = exception
+                print("Error:", exception)
+                result = False
+                break
         if result is None:
             print("No filename given.")
     else:

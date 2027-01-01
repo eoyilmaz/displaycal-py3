@@ -149,18 +149,28 @@ class Cube3D:
             < self._len + self._start
         )
 
-    def __getitem__(self, i: int) -> tuple[int, int, int]:
-        """Return the item at the specified index.
+    def __getitem__(self, i: int | slice) -> tuple[int, int, int] | Cube3D:
+        """Return the item at the specified index, or a part of the cube.
 
         Args:
-            i (int): The index of the item to return.
+            i (int | slice): The index of the item to return, or the range of
+                items. A slice can't have a step.
 
         Raises:
             IndexError: If the index is out of range.
+            ValueError: If a slice has a step.
 
         Returns:
-            tuple[int, int, int]: The item at the specified index.
+            tuple[int, int, int] | Cube3D: The item at the specified index, or
+                a cube that only iterates over the items in the slice.
         """
+        if isinstance(i, slice):
+            start, stop, step = i.indices(self._len)
+            if step != 1:
+                raise ValueError("slices with a step are not supported")
+            return Cube3D(
+                self._size, self._start + start, self._start + max(start, stop)
+            )
         oi = i
         if i < 0:
             i = self._len + i

@@ -25,7 +25,7 @@ New Qt User Interface
 =====================
 
 The user interface is built with Qt. The classic wxPython one was removed in
-DisplayCAL 4.0.0, 3.11.x is the last version that has it.
+DisplayCAL 4.0.0, 3.10.x is the last version that has it.
 
 If something looks or behaves differently from the wxPython UI, please
 [open a bug report](https://github.com/eoyilmaz/displaycal-py3/issues/new?template=bug_report.yml).

@@ -48,8 +48,13 @@ If you still use the wxPython UI, please try the Qt one now, and [report](https:
 - Fixed the Qt profile loader not noticing displays being connected, removed or changed while it's running. ([#1272](https://github.com/eoyilmaz/displaycal-py3/pull/1272) by @eoyilmaz)
 - Fixed the flags of the language menu and the `PhotoPrintRGB_Lstar.icc` profile missing in the Windows builds. ([#1294](https://github.com/eoyilmaz/displaycal-py3/pull/1294) by @eoyilmaz)
 
+#### 🍎 macOS
+
+- Fixed DisplayCAL not starting again after switching between the wxPython and the Qt UI, it only closed. ([#1312](https://github.com/eoyilmaz/displaycal-py3/pull/1312) by @eoyilmaz)
+
 #### 🐧 Linux
 
+- Fixed the AppImage not starting again after switching between the wxPython and the Qt UI, it only closed. ([#1314](https://github.com/eoyilmaz/displaycal-py3/pull/1314) by @eoyilmaz)
 - Fixed DisplayCAL ignoring `SIGTERM` when SDL2 is used for the sounds. ([#1296](https://github.com/eoyilmaz/displaycal-py3/pull/1296) by @eoyilmaz)
 
 ### 🛠️ Packaging and Development

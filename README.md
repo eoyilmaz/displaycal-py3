@@ -28,8 +28,10 @@ DisplayCAL 3.10 comes with a new user interface built with Qt, next to the class
 wxPython one. The plan is:
 
 - **3.10.x**: wxPython stays the default, the Qt UI is opt-in.
-- **3.11.x**: the Qt UI becomes the default, wxPython is still available.
-- **4.0.0**: Qt only.
+- **4.0.0**: Qt only, the wxPython UI is removed. There will be a public beta before it.
+
+There won't be a 3.11.x release, so please try the Qt UI now and report the problems you
+find, so that they can be fixed before 4.0.0.
 
 To try it, accept the offer DisplayCAL shows on startup, or enable
 **Options > Advanced > Use Qt user interface (experimental)** and restart DisplayCAL.

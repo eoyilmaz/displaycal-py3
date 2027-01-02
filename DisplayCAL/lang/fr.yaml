@@ -3696,9 +3696,9 @@
   Le kit d'outils de l'interface utilisateur changera au prochain démarrage de DisplayCAL. Voulez-vous redémarrer DisplayCAL maintenant ?
 
 "ui.use_qt.offer": |-
-  DisplayCAL dispose désormais d'une nouvelle interface utilisateur basée sur Qt. Elle deviendra l'interface par défaut dans DisplayCAL 3.11 et remplacera l'actuelle dans DisplayCAL 4.0. Essayez-la et signalez-nous sur GitHub les problèmes que vous rencontrez.
+  DisplayCAL dispose d'une nouvelle interface utilisateur basée sur Qt. Dans DisplayCAL 4.0, elle sera la seule disponible et l'interface actuelle sera supprimée. Essayez-la dès maintenant et signalez-nous sur GitHub les problèmes que vous rencontrez, afin qu'ils puissent être corrigés d'ici là.
 
-  Vous pouvez revenir à l'ancienne à tout moment via « %s » → « %s » → « %s ».
+  D'ici là, vous pouvez revenir à l'ancienne à tout moment via « %s » → « %s » → « %s ».
 
 "ui.use_qt.offer.header": |-
   Essayer la nouvelle interface utilisateur

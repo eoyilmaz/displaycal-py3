@@ -3700,9 +3700,9 @@
   Das Benutzeroberflächen-Toolkit wird erst beim nächsten Start von DisplayCAL geändert. Möchten Sie DisplayCAL jetzt neu starten?
 
 "ui.use_qt.offer": |-
-  DisplayCAL enthält jetzt eine neue, mit Qt erstellte Benutzeroberfläche. Sie wird in DisplayCAL 3.11 zum Standard und ersetzt in DisplayCAL 4.0 die bisherige. Bitte probieren Sie sie aus und melden Sie auftretende Probleme auf GitHub.
+  DisplayCAL enthält eine neue, mit Qt erstellte Benutzeroberfläche. In DisplayCAL 4.0 wird sie die einzige sein, die bisherige Benutzeroberfläche wird entfernt. Bitte probieren Sie sie jetzt aus und melden Sie auftretende Probleme auf GitHub, damit sie bis dahin behoben werden können.
 
-  Sie können jederzeit über „%s“ → „%s“ → „%s“ zurückwechseln.
+  Bis dahin können Sie jederzeit über „%s“ → „%s“ → „%s“ zurückwechseln.
 
 "ui.use_qt.offer.header": |-
   Neue Benutzeroberfläche ausprobieren

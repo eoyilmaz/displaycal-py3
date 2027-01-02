@@ -3717,9 +3717,9 @@
   用户界面工具包将在 DisplayCAL 下次启动时更改。是否立即重新启动 DisplayCAL?
 
 "ui.use_qt.offer": |-
-  DisplayCAL 现已提供基于 Qt 的全新用户界面。它将在 DisplayCAL 3.11 中成为默认界面，并在 DisplayCAL 4.0 中取代当前界面。欢迎试用，如遇到任何问题，请在 GitHub 上反馈。
+  DisplayCAL 提供了基于 Qt 的全新用户界面。在 DisplayCAL 4.0 中，它将成为唯一的界面，当前界面将被移除。请现在就试用，如遇到任何问题，请在 GitHub 上反馈，以便我们在此之前修复。
 
-  您可以随时通过“%s”→“%s”→“%s”切换回原界面。
+  在此之前，您可以随时通过“%s”→“%s”→“%s”切换回原界面。
 
 "ui.use_qt.offer.header": |-
   试用全新用户界面

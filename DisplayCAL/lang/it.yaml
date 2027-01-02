@@ -2500,9 +2500,9 @@
 "ui.use_qt.confirm_restart": |-
   Il toolkit dell'interfaccia utente cambierà al prossimo avvio di DisplayCAL. Vuoi riavviare DisplayCAL ora?
 "ui.use_qt.offer": |-
-  DisplayCAL include ora una nuova interfaccia utente realizzata con Qt. Diventerà quella predefinita in DisplayCAL 3.11 e sostituirà quella attuale in DisplayCAL 4.0. Provala e segnala su GitHub qualsiasi problema riscontri.
+  DisplayCAL include una nuova interfaccia utente realizzata con Qt. In DisplayCAL 4.0 sarà l'unica disponibile e l'interfaccia attuale verrà rimossa. Provala ora e segnala su GitHub qualsiasi problema riscontri, così potrà essere risolto prima di allora.
 
-  Puoi tornare indietro in qualsiasi momento da “%s” → “%s” → “%s”.
+  Fino ad allora, puoi tornare indietro in qualsiasi momento da “%s” → “%s” → “%s”.
 "ui.use_qt.offer.header": |-
   Prova la nuova interfaccia utente
 "ui.use_qt.offer.switch": |-

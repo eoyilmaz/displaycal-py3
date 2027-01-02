@@ -666,7 +666,9 @@ def test_should_offer_qt_ui_skipped_without_qt(monkeypatch):
 
 def test_restart_application_reexecs_process(monkeypatch):
     """restart_application() re-execs via os.execv, stripping --qt/--wx flags."""
-    monkeypatch.setattr(sys, "argv", ["DisplayCAL", "--qt", "--verbose"])
+    monkeypatch.setattr(
+        sys, "orig_argv", ["python3", "DisplayCAL", "--qt", "--verbose"]
+    )
     monkeypatch.setattr(sys, "executable", "/usr/bin/python3")
     monkeypatch.delattr(sys, "frozen", raising=False)
     calls = []
@@ -677,6 +679,22 @@ def test_restart_application_reexecs_process(monkeypatch):
     assert calls == [
         ("/usr/bin/python3", ["/usr/bin/python3", "DisplayCAL", "--verbose"])
     ]
+
+
+def test_restart_application_keeps_the_code_of_the_appimage(monkeypatch):
+    """The AppImage runs "python3 -c <code>", sys.argv only has the "-c"."""
+    python = "/tmp/.mount_DisplayCAL/usr/bin/python3"
+    code = "import sys; from DisplayCAL.main import main; sys.exit(main())"
+    monkeypatch.setattr(sys, "argv", ["-c", "--wx"])
+    monkeypatch.setattr(sys, "orig_argv", [python, "-c", code, "--wx"])
+    monkeypatch.setattr(sys, "executable", python)
+    monkeypatch.delattr(sys, "frozen", raising=False)
+    calls = []
+    monkeypatch.setattr(config.os, "execv", lambda *args: calls.append(args))
+
+    config.restart_application()
+
+    assert calls == [(python, [python, "-c", code])]
 
 
 def test_restart_application_frozen_omits_script_arg(monkeypatch):

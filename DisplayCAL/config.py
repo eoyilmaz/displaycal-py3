@@ -2761,18 +2761,19 @@ def restart_application() -> None:
     the relaunched argv so the just-persisted preference (not a stale flag)
     determines which toolkit the new process picks up.
     """
-    args = [arg for arg in sys.argv[1:] if arg not in ("--qt", "--wx")]
+    executable = sys.executable
     if getattr(sys, "frozen", False):
-        executable = sys.executable
+        args = sys.argv[1:]
         if sys.frozen == "macosx_app":
             # In a py2app bundle sys.executable is the plain Python interpreter next
             # to the app's own executable, it would exit without starting DisplayCAL
             executable = os.environ.get("EXECUTABLEPATH", executable)
-        os.execv(executable, [executable, *args])  # noqa: S606, relaunch self
     else:
-        os.execv(  # noqa: S606, relaunch self
-            sys.executable, [sys.executable, sys.argv[0], *args]
-        )
+        # The AppImage starts DisplayCAL with "python3 -c <code>", sys.argv only has
+        # the "-c" of it
+        args = sys.orig_argv[1:]
+    args = [arg for arg in args if arg not in ("--qt", "--wx")]
+    os.execv(executable, [executable, *args])  # noqa: S606, relaunch self
 
 
 def is_ccxx_testchart(testchart: None | str = None) -> bool:

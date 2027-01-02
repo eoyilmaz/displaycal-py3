@@ -1182,6 +1182,12 @@
   No errors found.
 "estimated_measurement_time": |-
   Estimated measurement time approximately %s hour(s) %s minutes
+"estimated_measurement_time.calibration": |-
+  Calibration measurements: %s hour(s) %s minutes
+"estimated_measurement_time.profiling": |-
+  Profiling measurements: %s hour(s) %s minutes
+"estimated_measurement_time.total": |-
+  Total measurement time: %s hour(s) %s minutes
 "exceptions": |-
   Exceptions...
 "executable": |-

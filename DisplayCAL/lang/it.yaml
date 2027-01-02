@@ -1176,6 +1176,12 @@
   Nessun errore trovato.
 "estimated_measurement_time": |-
   Tempo di misura stimato circa %s ora/e %s minuti
+"estimated_measurement_time.calibration": |-
+  Misurazioni di calibrazione: %s ora/e %s minuti
+"estimated_measurement_time.profiling": |-
+  Misurazioni di profilazione: %s ora/e %s minuti
+"estimated_measurement_time.total": |-
+  Tempo totale di misurazione: %s ora/e %s minuti
 "exceptions": |-
   Eccezioni...
 "executable": |-

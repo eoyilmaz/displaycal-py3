@@ -1758,6 +1758,12 @@
 
 "estimated_measurement_time": |-
   예상 측정 소요시간은 약 %s 시간 %s 분 입니다
+"estimated_measurement_time.calibration": |-
+  캘리브레이션 측정 시간: %s시간 %s분
+"estimated_measurement_time.profiling": |-
+  프로파일링 측정 시간: %s시간 %s분
+"estimated_measurement_time.total": |-
+  총 측정 시간: %s시간 %s분
 
 "exceptions": |-
   예외...

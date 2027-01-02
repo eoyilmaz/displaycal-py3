@@ -248,6 +248,12 @@ def _get_qt_import_error_message(error: ImportError) -> str:
 def initialize_qt_module() -> None:
     """Initialize Qt module (qtpy + PySide6)."""
     try:
+        # qtpy >= 2.5 tries PyQt5 and PySide2 if PySide6 can't be imported, which
+        # hides the real error, or even continues with a binding we don't support.
+        if os.environ.get("QT_API", "pyside6").lower() == "pyside6":
+            from PySide6 import __version__  # noqa: F401
+            from PySide6.QtCore import qVersion  # noqa: F401
+
         # Import displaycal.ui first: it pins QT_API=pyside6 before qtpy is
         # imported anywhere, guaranteeing a consistent binding process-wide.
         import displaycal.ui  # noqa: F401, I001

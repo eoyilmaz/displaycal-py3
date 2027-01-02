@@ -42,6 +42,34 @@ initialize_qt_module()
     assert "pip install" not in result.stderr
 
 
+def test_other_bindings_are_not_used_if_pyside6_is_broken(tmp_path):
+    """qtpy >= 2.5 would continue with PyQt5 if it's installed."""
+    package = tmp_path / "PyQt5"
+    package.mkdir()
+    (package / "__init__.py").touch()
+    (package / "QtCore.py").write_text(
+        "PYQT_VERSION_STR = QT_VERSION_STR = __version__ = '5.15.2'\n"
+    )
+    script = f"""
+import sys
+
+class Finder:
+    def find_spec(self, name, path=None, target=None):
+        if name == "PySide6.QtCore":
+            raise ImportError({OLD_MACOS_ERROR!r})
+
+sys.meta_path.insert(0, Finder())
+sys.path.insert(0, {str(tmp_path)!r})
+from displaycal.main import initialize_qt_module
+initialize_qt_module()
+"""
+    result = sp.run(
+        [sys.executable, "-c", script], capture_output=True, text=True, timeout=120
+    )
+    assert result.returncode == 1
+    assert OLD_MACOS_ERROR in result.stderr
+
+
 @pytest.mark.parametrize(
     "error, hint",
     [

@@ -2919,6 +2919,7 @@ def test_lut3d_visibility_trc_gamma_hidden_without_advanced_options(window):
     # Start from another state, selecting the current entry again does nothing
     setcfg("show_advanced_options", 1)
     window.lut3d_trc_ctrl.setCurrentIndex(0)
+    assert window.lut3d_trc_gamma_ctrl.isHidden() is False
     setcfg("show_advanced_options", 0)
     window.lut3d_trc_ctrl.setCurrentIndex(1)  # BT.1886
     assert window.lut3d_trc_gamma_ctrl.isHidden() is True

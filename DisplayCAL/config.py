@@ -2763,7 +2763,12 @@ def restart_application() -> None:
     """
     args = [arg for arg in sys.argv[1:] if arg not in ("--qt", "--wx")]
     if getattr(sys, "frozen", False):
-        os.execv(sys.executable, [sys.executable, *args])  # noqa: S606, relaunch self
+        executable = sys.executable
+        if sys.frozen == "macosx_app":
+            # In a py2app bundle sys.executable is the plain Python interpreter next
+            # to the app's own executable, it would exit without starting DisplayCAL
+            executable = os.environ.get("EXECUTABLEPATH", executable)
+        os.execv(executable, [executable, *args])  # noqa: S606, relaunch self
     else:
         os.execv(  # noqa: S606, relaunch self
             sys.executable, [sys.executable, sys.argv[0], *args]

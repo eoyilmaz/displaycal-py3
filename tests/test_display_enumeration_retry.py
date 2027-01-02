@@ -22,7 +22,7 @@ class FakeDisplayDevice:
 
 def test_get_display_devices_no_retry_by_default(monkeypatch):
     """get_display_devices should not retry by default (max_retries=1)."""
-    from DisplayCAL import util_win
+    from displaycal.system.windows import util as util_win
 
     attempts = 0
 
@@ -41,7 +41,7 @@ def test_get_display_devices_no_retry_by_default(monkeypatch):
 
 def test_get_display_devices_retries_regardless_of_error_code(monkeypatch):
     """get_display_devices should retry index 0 regardless of stale GetLastError."""
-    from DisplayCAL import util_win
+    from displaycal.system.windows import util as util_win
 
     attempts = 0
     fake_device = FakeDisplayDevice()
@@ -70,7 +70,7 @@ def test_get_display_devices_retries_regardless_of_error_code(monkeypatch):
 
 def test_get_display_devices_exhausts_retries_gracefully(monkeypatch):
     """get_display_devices should return empty list when retries are exhausted."""
-    from DisplayCAL import util_win
+    from displaycal.system.windows import util as util_win
 
     attempts = 0
 
@@ -91,7 +91,7 @@ def test_get_display_devices_exhausts_retries_gracefully(monkeypatch):
 
 def test_get_first_display_device_retries_and_succeeds(monkeypatch):
     """get_first_display_device should retry when max_retries > 1."""
-    from DisplayCAL import util_win
+    from displaycal.system.windows import util as util_win
 
     attempts = 0
     fake_device = FakeDisplayDevice()
@@ -115,7 +115,7 @@ def test_get_first_display_device_retries_and_succeeds(monkeypatch):
 
 def test_get_active_display_device_forwards_retries(monkeypatch):
     """get_active_display_device should pass max_retries to get_display_devices."""
-    from DisplayCAL import util_win
+    from displaycal.system.windows import util as util_win
 
     attempts = 0
     fake_device = FakeDisplayDevice(flags=util_win.DISPLAY_DEVICE_ACTIVE)
@@ -141,7 +141,7 @@ def test_get_active_display_device_forwards_retries(monkeypatch):
 
 def _make_loader_stub(monitors, active_displays=None):
     """Create a minimal ProfileLoader instance without starting wx."""
-    from DisplayCAL.profile_loader import ProfileLoader
+    from displaycal.profile_loader import ProfileLoader
 
     loader = object.__new__(ProfileLoader)
     loader.monitors = list(monitors)
@@ -159,7 +159,7 @@ def _make_loader_stub(monitors, active_displays=None):
 
 def test_check_display_changed_recovers_unresolved_device(monkeypatch):
     """_check_display_changed should re-enumerate when a monitor has device=None."""
-    from DisplayCAL import profile_loader
+    from displaycal import profile_loader
 
     fake_device = FakeDisplayDevice()
     loader = _make_loader_stub(
@@ -208,7 +208,7 @@ def test_check_display_changed_recovers_unresolved_device(monkeypatch):
 
 def test_check_display_changed_stops_retrying_after_limit(monkeypatch):
     """_check_display_changed should stop retrying permanently unresolved displays."""
-    from DisplayCAL import profile_loader
+    from displaycal import profile_loader
 
     active_device = FakeDisplayDevice()
     loader = _make_loader_stub(
@@ -257,7 +257,7 @@ def test_check_display_changed_stops_retrying_after_limit(monkeypatch):
 
 def test_check_display_changed_ignores_unknown_in_display_name(monkeypatch):
     """Retry logic must key on device is None, not on 'Unknown' in display name."""
-    from DisplayCAL import profile_loader
+    from displaycal import profile_loader
 
     fake_device = FakeDisplayDevice()
     loader = _make_loader_stub(

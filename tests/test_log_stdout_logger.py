@@ -1,4 +1,4 @@
-"""Tests for DisplayCAL.log.StdoutLogger (issue #986).
+"""Tests for displaycal.log.StdoutLogger (issue #986).
 
 print() output has to reach the log file even when sys.stdout is discarded,
 like it is in a frozen windowed executable.
@@ -11,7 +11,7 @@ import threading
 
 import pytest
 
-from DisplayCAL import log
+from displaycal import log
 
 
 @pytest.fixture
@@ -171,3 +171,16 @@ def test_setup_logging_writes_print_output_to_log_file(tmp_path, monkeypatch):
             if handler not in handlers:
                 handler.close()
                 root.removeHandler(handler)
+
+
+def test_only_the_last_state_of_a_progress_line_is_logged(logged: list[str]) -> None:
+    """A line updated in place with carriage returns is logged once."""
+    stream = io.StringIO()
+    out = log.StdoutLogger(stream)
+
+    for i in (1, 50, 100):
+        print(f"\r{i}%", end="" if i < 100 else "\n", file=out)
+    print("Windows line ending\r\n", end="", file=out)
+
+    assert logged == ["100%", "Windows line ending"]
+    assert stream.getvalue() == "\r1%\r50%\r100%\nWindows line ending\r\n"

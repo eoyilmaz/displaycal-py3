@@ -3,14 +3,17 @@ import os
 import sys
 from copy import deepcopy
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(
+    0,
+    os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"),
+)
 
-from DisplayCAL.colormath import (
+from displaycal.color.colormath import (
     RGB2XYZ,
     get_rgb_space,
     get_whitepoint,
 )
-from DisplayCAL.icc_profile import (
+from displaycal.icc_profile import (
     ICCProfile,
     LUT16Type,
     XYZType,

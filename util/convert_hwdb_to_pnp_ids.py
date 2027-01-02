@@ -22,7 +22,7 @@ def convert_hwdb_to_pnp_ids(hwdb_filename):
             pnpidcache[pnpid] = name
     if pnpidcache:
         with codecs.open(
-            os.path.join(os.path.dirname(__file__), "..", "DisplayCAL", "pnp.ids"),
+            os.path.join(os.path.dirname(__file__), "..", "src", "displaycal", "data", "pnp.ids"),
             "w",
             "UTF-8",
             "replace",

@@ -1,0 +1,859 @@
+"""Assemble what the declarative `pyproject.toml` can't express and run setuptools.
+
+A plain `pip install .`/`python -m build` in the root directory of the source
+routes here through the thin root `setup.py`, which adds the `data_files`
+(desktop entries, icons, man pages, ...) to the build.
+
+The macOS application bundles are built with `python native_build.py py2app`,
+which ends up here too. The Windows executables are built by
+`_native_build/freeze.py` (py2exe) instead.
+"""
+
+# Standard Library Imports
+from __future__ import annotations
+
+import os
+import re
+import shutil
+import subprocess
+import sys
+from configparser import ConfigParser
+from fnmatch import fnmatch
+from sysconfig import get_platform
+from time import strftime
+from typing import TYPE_CHECKING
+
+from setuptools import setup
+
+from _native_build.layout import (
+    DATA_DIR,
+    ICONS_DIR,
+    PACKAGE_DIR,
+    PACKAGE_NAME,
+    SOURCE_DIR,
+    SRC_DIR,
+    to_package_patterns,
+)
+from displaycal.meta import (
+    APPSTREAM_ID,
+    AUTHOR,
+    AUTHOR_ASCII,
+    AUTHOR_EMAIL,
+    DEVELOPMENT_HOME_PAGE,
+    DOMAIN,
+    NAME,
+    VERSION_STRING,
+    VERSION_TUPLE,
+    script2pywname,
+)
+from displaycal.utils.os_util import safe_glob
+
+if TYPE_CHECKING:
+    from modulegraph.modulegraph import Package
+
+appname = NAME
+
+config = {
+    "data": ["tests/*.icc"],
+    "doc": [
+        "CHANGELOG.md",
+        "CHANGELOG-legacy.html",
+        "LICENSE.txt",
+        "README.html",
+        "screenshots/*.png",
+        "theme/*.png",
+        "theme/*.css",
+        "theme/*.js",
+        "theme/*.svg",
+        "theme/icons/favicon.ico",
+        "theme/slimbox2/*.css",
+        "theme/slimbox2/*.js",
+    ],
+    # Excludes for .app builds
+    # numpy.lib.utils imports pydoc, which imports Tkinter, but
+    # numpy.lib.utils is not even used by DisplayCAL, so omit all
+    # Tk stuff
+    # Use pyglet with OpenAL as audio backend. pyglet 2.x media import paths
+    # pull in additional submodules dynamically, so don't exclude pyglet.*
+    "excludes": [
+        "Tkconstants",
+        "Tkinter",
+        "pygame",
+        "pyo",
+        "setuptools",
+        "tcl",
+        "test",
+        "yaml",
+        "gdbm",
+    ],
+    "package_data": {
+        NAME: [
+            "beep.wav",
+            "camera_shutter.wav",
+            "ColorLookupTable.fx",
+            "lang/*.yaml",
+            "linear.cal",
+            "pnp.ids",
+            "presets/*.icc",
+            "ref/*.cie",
+            "ref/*.gam",
+            "ref/*.icc",
+            "ref/*.icm",
+            "ref/*.ti1",
+            "report/*.css",
+            "report/*.html",
+            "report/*.js",
+            "test.cal",
+            "theme/*.png",
+            "theme/*.wav",
+            "theme/icons/10x10/*.png",
+            "theme/icons/16x16/*.png",
+            "theme/icons/32x32/*.png",
+            "theme/icons/48x48/*.png",
+            "theme/icons/72x72/*.png",
+            "theme/icons/128x128/*.png",
+            "theme/icons/256x256/*.png",
+            "theme/icons/512x512/*.png",
+            "theme/icons/flags/*.png",
+            "theme/jet_anim/*.png",
+            "theme/patch_anim/*.png",
+            "theme/splash_anim/*.png",
+            "theme/shutter_anim/*.png",
+            "ti1/*.ti1",
+            "x3d-viewer/*.css",
+            "x3d-viewer/*.html",
+            "x3d-viewer/*.js",
+            "VERSION",
+        ]
+    },
+}
+
+plist_dict = {
+    "CFBundleDevelopmentRegion": "English",
+    "CFBundleExecutable": NAME,
+    "CFBundleGetInfoString": VERSION_STRING,
+    "CFBundleIdentifier": ".".join(reversed(DOMAIN.split("."))) + "." + NAME,
+    "CFBundleInfoDictionaryVersion": "6.0",
+    "CFBundleLongVersionString": VERSION_STRING,
+    "CFBundleName": NAME,
+    "CFBundlePackageType": "APPL",
+    "CFBundleShortVersionString": VERSION_STRING,
+    "CFBundleSignature": "????",
+    "CFBundleVersion": ".".join(map(str, VERSION_TUPLE)),
+    "NSHumanReadableCopyright": f"© {strftime('%Y')} {AUTHOR}",
+    "LSMinimumSystemVersion": "11.0",  # Required for native ARM64 support
+    "com.apple.security.cs.disable-library-validation": True,  # Critical fix
+    "com.apple.security.cs.allow-unsigned-executable-memory": True,
+}
+
+
+def create_app_symlinks(dist_dir: str, scripts: list[tuple[str, str]]) -> None:
+    """Create symlinks for the app bundle and standalone tools.
+
+    Args:
+        dist_dir (str): The distribution directory.
+        scripts (list[tuple[str, str]]): List of tuples containing script names
+            and their descriptions.
+    """
+    main_contents_rel = os.path.join(f"{NAME}.app", "Contents")
+    # Create ref, ReadMe and license symlinks in directory
+    # containing the app bundle
+    for src, tgt in [
+        ("ref", "Reference"),
+        ("CHANGELOG.md", "CHANGELOG.md"),
+        ("README.html", "README.html"),
+        ("LICENSE.txt", "LICENSE.txt"),
+    ]:
+        tgt = os.path.join(dist_dir, tgt)
+        if os.path.islink(tgt):
+            os.unlink(tgt)
+        os.symlink(os.path.join(main_contents_rel, "Resources", src), tgt)
+    # Create standalone tools app bundles by symlinking to the main bundle
+    scripts = [(script2pywname(script), desc) for script, desc in scripts]
+    tool_scripts = [
+        script for script in [script for script, desc in scripts] if script != NAME
+    ]
+    for script, desc in scripts:
+        if script in (
+            NAME,
+            f"{NAME}-apply-profiles",
+            f"{NAME}-eeColor-to-madVR-converter",
+        ) or script.endswith("-console"):
+            continue
+        tool_name = desc.replace(NAME, "").strip()
+        tool_app = os.path.join(dist_dir, f"{tool_name}.app")
+        if os.path.isdir(tool_app):
+            if (
+                input(
+                    f'WARNING: The output directory "{tool_app}" and ALL ITS '
+                    "CONTENTS will be REMOVED! Continue? (y/n)"
+                ).lower()
+                == "y"
+            ):
+                print("Removing dir", tool_app)
+                shutil.rmtree(tool_app)
+            else:
+                raise SystemExit("User aborted")
+        tool_script = os.path.join(dist_dir, main_contents_rel, "MacOS", script)
+        has_tool_script = os.path.exists(tool_script)
+        tool_contents = os.path.join(tool_app, "Contents")
+        os.makedirs(tool_contents)
+        # Always include MacOS so the tool binary lives inside the tool app's
+        # own bundle — py2app resolves Resources relative to the executable's
+        # physical location, so placing it in the main app's MacOS would make
+        # it load the main app's Resources instead of the tool's.
+        subdirs = ["Frameworks", "Resources", "MacOS"]
+        for entry in os.listdir(os.path.join(dist_dir, main_contents_rel)):
+            if entry in subdirs:
+                os.makedirs(os.path.join(tool_contents, entry))
+                for subentry in os.listdir(
+                    os.path.join(dist_dir, main_contents_rel, entry)
+                ):
+                    src = os.path.join(dist_dir, main_contents_rel, entry, subentry)
+                    tgt = os.path.join(tool_contents, entry, subentry)
+                    if subentry == "main.py":
+                        # py2app
+                        with open(src) as main_in:
+                            py = main_in.read()
+                        py = py.replace("main()", f"main({script[len(NAME) + 1 :]!r})")
+                        with open(tgt, "wb") as main_out:
+                            main_out.write(py.encode())
+                        continue
+                    if subentry in ("__boot__.py", "site.py", "site.pyc"):
+                        shutil.copy(src, tgt)
+                        continue
+                    if subentry == f"{NAME}.icns":
+                        shutil.copy(
+                            os.path.join(ICONS_DIR, f"{script}.icns"),
+                            os.path.join(tool_contents, entry, f"{script}.icns"),
+                        )
+                        continue
+                    if (
+                        entry == "MacOS"
+                        and not has_tool_script
+                        and subentry != appname
+                        and not os.path.islink(src)
+                    ):
+                        # py2app: the bundled Python interpreter in
+                        # Contents/MacOS (named "python") must be a real file,
+                        # not a symlink. The py2app launcher only sets
+                        # PYTHONHOME to the bundle's Resources when
+                        # Contents/MacOS/python is NOT a symlink (see lstat /
+                        # S_IFLNK check in py2app's main.c). A symlinked
+                        # interpreter makes the tool app fall back to the system
+                        # Python framework and fail to find its stdlib
+                        # ("No module named 'encodings'").
+                        shutil.copy(src, tgt)
+                    elif subentry not in tool_scripts:
+                        os.symlink(
+                            os.path.join(
+                                "..", "..", "..", main_contents_rel, entry, subentry
+                            ),
+                            tgt,
+                        )
+                if entry == "MacOS" and not has_tool_script:
+                    # py2app: the main app only has one launcher binary (appname).
+                    # Copy it into the tool app's own MacOS directory under the
+                    # tool's name so py2app resolves Resources from the tool app's
+                    # bundle, not the main app's.
+                    shutil.copy(
+                        os.path.join(dist_dir, main_contents_rel, "MacOS", appname),
+                        os.path.join(tool_contents, "MacOS", script),
+                    )
+            elif entry == "Info.plist":
+                with open(
+                    os.path.join(dist_dir, main_contents_rel, entry),
+                    encoding="utf-8",
+                ) as info_in:
+                    info_xml = info_in.read()
+                # TODO: use an XML library to manipulate the data!
+                # CFBundleName / CFBundleDisplayName
+                info_xml = re.sub(
+                    rf"(Name</key>\s*<string>){NAME}",
+                    lambda match, toolname=tool_name: match.group(1) + toolname,
+                    info_xml,
+                )
+                # CFBundleIdentifier
+                info_xml = info_xml.replace(f".{NAME}</string>", f".{script}</string>")
+                # CFBundleIconFile
+                info_xml = info_xml.replace(
+                    f"{NAME}.icns</string>", f"{script}.icns</string>"
+                )
+                # CFBundleExecutable
+                info_xml = re.sub(
+                    rf"(Executable</key>\s*<string>){NAME}",
+                    lambda match, script=script: match.group(1) + script,
+                    info_xml,
+                )
+                with open(
+                    os.path.join(tool_contents, entry), "w", encoding="utf-8"
+                ) as info_out:
+                    info_out.write(info_xml)
+            else:
+                os.symlink(
+                    os.path.join("..", "..", main_contents_rel, entry),
+                    os.path.join(tool_contents, entry),
+                )
+
+
+def get_data(
+    tgt_dir: str,
+    key: str,
+    pkgname: None | str = None,
+    excludes: None | list[str] = None,
+) -> list[tuple[str, list[str]]]:
+    """Return configured data files.
+
+    Args:
+        tgt_dir (str): The target directory.
+        key (str): The config key.
+        pkgname (None | str): Name of the package. Default is None.
+        excludes (None | list[str]): List of files to exclude. Default is None.
+
+    Returns:
+        list[tuple[str, list[str]]]: A list of tuples which contains the
+            normalized path of the data files and the list of paths of the
+            data files.
+    """
+    files = config[key]
+    src_dir = SOURCE_DIR
+    if pkgname:
+        files = files[pkgname]
+    data = []
+    for pth in files:
+        if not [exclude for exclude in excludes or [] if fnmatch(pth, exclude)]:
+            normalized_path = os.path.normpath(
+                os.path.join(tgt_dir, os.path.dirname(pth))
+            )
+            safe_path = [
+                os.path.relpath(p, src_dir)
+                for p in safe_glob(os.path.join(src_dir, pth))
+            ]
+            if pkgname:
+                safe_path += [
+                    os.path.relpath(p, src_dir)
+                    for pattern in to_package_patterns(pth)
+                    for p in safe_glob(os.path.join(PACKAGE_DIR, pattern))
+                ]
+            data.append((normalized_path, safe_path))
+    return data
+
+
+def get_scripts(excludes: None | list[str] = None) -> list[tuple[str, str]]:
+    """Return a list of scripts with their descriptions.
+
+    Args:
+        excludes (None | list[str]): List of scripts to exclude. Default is
+            None.
+
+    Returns:
+        list[tuple[str, str]]: List of tuples containing script names and their
+            descriptions.
+    """
+    # It is required that each script has an accompanying .desktop file
+    scripts_with_desc = []
+    scripts = safe_glob(os.path.join(SOURCE_DIR, "scripts", f"{appname.lower()}*"))
+
+    def sortbyname(a: str, b: str) -> int:
+        """Sort two script names by their base names."""
+        a, b = [os.path.splitext(v)[0] for v in (a, b)]
+        if a > b:
+            return 1
+        if a < b:
+            return -1
+        return 0
+
+    import functools
+
+    scripts = sorted(scripts, key=functools.cmp_to_key(sortbyname))
+    for script in scripts:
+        script = os.path.basename(script)
+        if script == f"{appname.lower()}-apply-profiles-launcher":
+            continue
+        desktop_file = os.path.join(SOURCE_DIR, "misc", f"{script}.desktop")
+        if os.path.isfile(desktop_file):
+            cfg = ConfigParser()
+            cfg.read(desktop_file)
+            script = cfg.get("Desktop Entry", "Exec").split()[0]
+            desc = cfg.get("Desktop Entry", "Name")
+        else:
+            desc = ""
+        if not [exclude for exclude in excludes or [] if fnmatch(script, exclude)]:
+            scripts_with_desc.append((script, desc))
+    return scripts_with_desc
+
+
+def _collect_data_files(
+    do_py2app: bool, sdist: bool, doc_layout: str
+) -> tuple[dict, list[tuple[str, str]], list]:
+    """Assemble package_data, scripts and data_files.
+
+    Args:
+        do_py2app (bool): True if a macOS application bundle is being built.
+        sdist (bool): True if a source distribution is being built.
+        doc_layout (str): "deb" to use the unversioned doc directory Debian
+            based distributions expect.
+
+    Returns:
+        tuple[dict, list[tuple[str, str]], list]: The ``package_data`` dict,
+            the ``scripts`` list, and the ``data_files`` list.
+    """
+    if sys.platform in ("darwin", "win32"):
+        doc = data = "." if do_py2app else NAME
+    else:
+        # Linux/Unix
+        data = os.path.join("share", NAME)
+        doc = os.path.join(
+            "share",
+            "doc",
+            NAME.lower() if doc_layout == "deb" else f"{NAME}-{VERSION_STRING}",
+        )
+
+    # Use CA file from certifi project
+    if do_py2app:
+        import certifi
+
+        cacert = certifi.where()
+        if cacert:
+            shutil.copyfile(cacert, os.path.join(DATA_DIR, "cacert.pem"))
+            config["package_data"][NAME].append("cacert.pem")
+        else:
+            print("WARNING: cacert.pem from certifi project not found!")
+
+    # Data files live in the package dir on every platform, only the .app bundle
+    # wants them as data files instead
+    patterns = [] if do_py2app else list(config["package_data"][NAME])
+    if sdist and sys.platform in ("darwin", "win32"):
+        patterns.extend(["theme/icons/22x22/*.png", "theme/icons/24x24/*.png"])
+    if sys.platform == "win32":
+        patterns.append("theme/icons/*.ico")
+    package_data = {
+        PACKAGE_NAME: [p for pattern in patterns for p in to_package_patterns(pattern)]
+    }
+    # Scripts
+    if sys.platform == "darwin":
+        scripts = get_scripts(excludes=[appname.lower() + "-apply-profiles"])
+    else:
+        scripts = get_scripts()
+    # Doc files
+    data_files = get_data(doc, "doc", excludes=["LICENSE.txt"])
+    data_files.append((doc, [os.path.join(SOURCE_DIR, "dist", "copyright")]))
+    data_files.append(
+        (
+            os.path.join(os.path.dirname(data), "doc-base"),
+            [os.path.join(SOURCE_DIR, "misc", appname.lower() + "-readme")],
+        )
+    )
+    data_files.append(
+        (
+            doc,
+            [os.path.relpath(os.path.join(SOURCE_DIR, "LICENSE.txt"), SOURCE_DIR)],
+        )
+    )
+
+    # metainfo / appdata.xml
+    data_files.append(
+        (
+            os.path.join(os.path.dirname(data), "metainfo"),
+            [
+                os.path.relpath(
+                    os.path.normpath(
+                        os.path.join(SOURCE_DIR, "dist", f"{APPSTREAM_ID}.appdata.xml")
+                    ),
+                    SOURCE_DIR,
+                )
+            ],
+        )
+    )
+
+    if sys.platform not in ("darwin", "win32") or do_py2app:
+        # Linux/Unix or py2app
+        if do_py2app:
+            # Under Linux these are only installed as package data, a second copy
+            # in share/DisplayCAL would be redundant (#1175)
+            data_files += get_data(
+                data, "package_data", NAME, excludes=["theme/icons/*"]
+            )
+            data_files += get_data(data, "data")
+        else:
+            # Linux
+            data_files.append(
+                (
+                    os.path.join(os.path.dirname(data), "applications"),
+                    [
+                        os.path.join(SOURCE_DIR, "misc", f"{NAME.lower()}.desktop"),
+                        *safe_glob(
+                            os.path.join(
+                                SOURCE_DIR, "misc", f"{NAME.lower()}-*.desktop"
+                            )
+                        ),
+                    ],
+                )
+            )
+            # A wheel is built once and installed elsewhere, so the target must not
+            # depend on the user or the environment of the build (#1282).
+            data_files.append(
+                (
+                    os.path.join("etc", "xdg", "autostart"),
+                    [
+                        os.path.join(
+                            SOURCE_DIR,
+                            "misc",
+                            f"z-{NAME.lower()}-apply-profiles.desktop",
+                        )
+                    ],
+                )
+            )
+            data_files.append(
+                (
+                    os.path.join(os.path.dirname(data), "man", "man1"),
+                    safe_glob(os.path.join(SOURCE_DIR, "man", "*.1")),
+                )
+            )
+        for dname in (
+            "10x10",
+            "16x16",
+            "22x22",
+            "24x24",
+            "32x32",
+            "48x48",
+            "64x64",
+            "72x72",
+            "128x128",
+            "256x256",
+            "512x512",
+        ):
+            # Get all the icons needed, depending on platform
+            # Only the icon sizes 10, 16, 32, 72, 256 and 512 include icons
+            # that are used exclusively for UI elements.
+            # These should be installed in an app-specific location, under Linux
+            # that is the package dir, which already has them as package data
+            # The app icon sizes 16, 32, 48 and 256 (128 under Mac OS X),
+            # which are used for taskbar icons and the like, as well as the
+            # other sizes can be installed in a generic location, e.g.
+            # under Linux $XDG_DATA_DIRS/icons/hicolor/<size>/apps/
+            # Generally, icon filenames starting with the lowercase app name
+            # should be installed in the generic location.
+            icons = []
+            desktopicons = []
+            if sys.platform == "darwin":
+                largest_iconbundle_icon_size = "128x128"
+            else:
+                largest_iconbundle_icon_size = "256x256"
+            for iconpath in safe_glob(os.path.join(ICONS_DIR, dname, "*.png")):
+                if not os.path.basename(iconpath).startswith(NAME.lower()) or (
+                    sys.platform in ("darwin", "win32")
+                    and dname
+                    in ("16x16", "32x32", "48x48", largest_iconbundle_icon_size)
+                ):
+                    # In addition to UI element icons, we also need all the app
+                    # icons the windows use under macOS/Windows,
+                    # otherwise they wouldn't be included (under Linux, these
+                    # are included for installation to the system-wide icon
+                    # theme location instead)
+                    icons.append(iconpath)
+                elif sys.platform not in ("darwin", "win32"):
+                    desktopicons.append(iconpath)
+            if icons and do_py2app:
+                data_files.append((os.path.join(data, "theme", "icons", dname), icons))
+            if desktopicons:
+                data_files.append(
+                    (
+                        os.path.join(
+                            os.path.dirname(data), "icons", "hicolor", dname, "apps"
+                        ),
+                        desktopicons,
+                    )
+                )
+    if do_py2app:
+        data_files.append(
+            (
+                os.path.join(data, "scripts"),
+                [
+                    os.path.join(
+                        SOURCE_DIR,
+                        "scripts",
+                        f"{NAME.lower()}-eecolor-to-madvr-converter",
+                    )
+                ],
+            )
+        )
+
+    return package_data, scripts, data_files
+
+
+def _build_base_attrs(
+    do_py2app: bool,
+    scripts: list[tuple[str, str]],
+    package_data: dict,
+    data_files: list,
+) -> dict:
+    """Assemble the base setuptools ``attrs`` dict.
+
+    Returns:
+        dict: The ``attrs`` dict to be passed to ``setup(**attrs)``.
+    """
+    # name/version/description/license/classifiers/readme/entry_points
+    # (gui_scripts) live in pyproject.toml's [project] table, which always
+    # wins over the corresponding keys here (setuptools applies it on top of
+    # whatever `setuptools.setup(**attrs)` is given, confirmed empirically via
+    # sdist/wheel METADATA), so they are not duplicated in this dict.
+    attrs = {
+        "author": AUTHOR_ASCII,
+        "author_email": AUTHOR_EMAIL,
+        "data_files": data_files,
+        "download_url": f"{DEVELOPMENT_HOME_PAGE}/releases/download/"
+        f"{VERSION_STRING}/{NAME}-{VERSION_STRING}.tar.gz",
+        "packages": [PACKAGE_NAME],
+        "package_data": package_data,
+        "package_dir": {"": "src"},
+        "scripts": [],
+        "url": f"https://{DOMAIN}/",
+        "version": VERSION_STRING,
+    }
+
+    if do_py2app:
+        attrs["include_package_data"] = False
+        attrs["zip_safe"] = False
+    else:
+        # setuptools generates a launcher for every entry in pyproject.toml's
+        # [project.gui-scripts], so only install the one script that has no
+        # entry there. Installing both copies of a launcher makes strict wheel
+        # installers fail with FileExistsError.
+        attrs["scripts"].extend(
+            os.path.join("scripts", script)
+            for script, _desc in scripts
+            if script == f"{NAME.lower()}-apply-profiles" and sys.platform != "darwin"
+        )
+
+    return attrs
+
+
+def _configure_py2app(attrs: dict) -> str:
+    """Populate the py2app-specific entries of ``attrs`` in place.
+
+    Returns:
+        str: The directory the application bundles are written to.
+    """
+    mainpy = os.path.join(SOURCE_DIR, "main.py")
+    if not os.path.exists(mainpy):
+        shutil.copy(os.path.join(SOURCE_DIR, "scripts", NAME.lower()), mainpy)
+    attrs["app"] = [mainpy]
+    dist_dir = os.path.join(
+        SOURCE_DIR,
+        "dist",
+        f"py2app.{get_platform()}-py{sys.version_info[0]}.{sys.version_info[1]}",
+        f"{NAME}-{VERSION_STRING}",
+    )
+    import py2app.build_app as py2app_build_app
+    from py2app import util as py2app_util
+    from py2app.build_app import py2app as py2app_cls
+
+    def _skip_codesign_adhoc(bundle: str) -> None:
+        print(f"Skipping ad-hoc codesign for bundle: {bundle}")
+
+    py2app_util.codesign_adhoc = _skip_codesign_adhoc
+    py2app_build_app.codesign_adhoc = _skip_codesign_adhoc
+
+    class DisplayCALPy2App(py2app_cls):
+        """py2app wrapper that tolerates PEP 621 dependencies metadata."""
+
+        def finalize_options(self) -> None:
+            # py2app 0.28+ errors out when install_requires is populated.
+            # Under setuptools+pyproject, install_requires can be injected
+            # from project.dependencies even if setup.py does not set it.
+            self.distribution.install_requires = []
+            if hasattr(self.distribution.metadata, "requires_dist"):
+                self.distribution.metadata.requires_dist = []
+            super().finalize_options()
+
+    py2app_cls._copy_package_data = py2app_cls.copy_package_data
+
+    def copy_package_data(self: py2app_cls, package: Package, target_dir: str) -> None:
+        """Override copy_package_data to skip package data from other packages.
+
+        Copy any package data in a python package into the target_dir.
+
+        This is a bit of a hack, it would be better to identify python eggs
+        and copy those in whole.
+
+        Args:
+            self (py2app_cls): The py2app class instance.
+            package (Package): The package to copy data from.
+            target_dir (str): The target directory to copy data to.
+        """
+        # Skip package data which is already included as data files
+        if package.identifier.split(".")[0] != PACKAGE_NAME:
+            self._copy_package_data(package, target_dir)
+
+    py2app_cls.copy_package_data = copy_package_data
+    attrs.setdefault("cmdclass", {})
+    attrs["cmdclass"]["py2app"] = DisplayCALPy2App
+    attrs["options"] = {
+        "py2app": {
+            "argv_emulation": False,
+            "dist_dir": dist_dir,
+            "excludes": config["excludes"],
+            "iconfile": os.path.join(ICONS_DIR, f"{NAME}.icns"),
+            "no_strip": True,
+            "optimize": 0,
+            "plist": plist_dict,
+            # py2app's pyside6 recipe only copies Qt's plugin binaries
+            # (e.g. platforms/libqcocoa.dylib, needed for QApplication to
+            # start at all) when this is set; it defaults to empty and
+            # silently bundles none of them otherwise.
+            "qt_plugins": [
+                "iconengines/*",
+                "imageformats/*",
+                "platforms/*",
+                "styles/*",
+            ],
+        }
+    }
+
+    return dist_dir
+
+
+def _write_manifest_in(attrs: dict) -> None:
+    """Write MANIFEST.in, its contents depend on ``attrs``."""
+    manifest_in = ["# Regenerate via `python native_build.py manifest`, do not edit"]
+    manifest_in.extend(
+        [
+            "include LICENSE.txt",
+            "include src/displaycal/VERSION",
+            "include MANIFEST.in",
+            "include README.html",
+            "include CHANGELOG.md",
+            "include CHANGELOG-legacy.html",
+            f"include {NAME}*.pyw",
+            f"include {NAME}-*.pyw",
+            f"include {NAME}-*.py",
+            "include native_build.py",
+            "recursive-include _native_build *.py",
+        ]
+    )
+    for _datadir, datafiles in attrs.get("data_files", []):
+        manifest_in.extend(
+            "include {}".format(
+                os.path.relpath(os.path.sep.join(datafile.split("/")), SOURCE_DIR)
+                or datafile
+            )
+            for datafile in datafiles
+        )
+    for pkg, patterns in attrs.get("package_data", {}).items():
+        manifest_in.append(f"recursive-include src/{pkg} *.py")
+        manifest_in.extend(f"include src/{pkg}/{pattern}" for pattern in patterns)
+    icons_dir = os.path.relpath(ICONS_DIR, SOURCE_DIR)
+    manifest_in.append(f"include {os.path.dirname(icons_dir)}/theme-info.txt")
+    manifest_in.append(f"recursive-include {icons_dir} *.icns *.ico")
+    manifest_in.append("include {}".format(os.path.join("man", "*.1")))
+    manifest_in.append("recursive-include misc *")
+    manifest_in.extend(
+        [
+            "exclude misc/Argyll",
+            "exclude misc/*.rules",
+            "exclude misc/*.usermap",
+        ]
+    )
+    manifest_in.append("include {}".format(os.path.join("screenshots", "*.png")))
+    manifest_in.append("include {}".format(os.path.join("scripts", "*")))
+    manifest_in.append("include {}".format(os.path.join("tests", "*")))
+    manifest_in.append("recursive-include theme *")
+    manifest_in.append("recursive-include util *.cmd *.py *.sh")
+    manifest_in.append("global-exclude *~")
+    manifest_in.append("global-exclude *.backup")
+    manifest_in.append("global-exclude */__pycache__/*")
+    manifest_in.append("global-exclude *.bak")
+    with open("MANIFEST.in", "w") as manifest:
+        manifest.write("\n".join(manifest_in))
+
+
+def _finish_py2app(dist_dir: str, scripts: list[tuple[str, str]]) -> None:
+    """Fix up the application bundle and create the ones of the tools.
+
+    Args:
+        dist_dir (str): The directory the application bundle is in.
+        scripts (list[tuple[str, str]]): List of tuples containing script names
+            and their descriptions.
+    """
+    frameworks_dir = os.path.join(dist_dir, f"{NAME}.app", "Contents", "Frameworks")
+    lib_dynload_dir = os.path.join(
+        dist_dir,
+        f"{NAME}.app",
+        "Contents",
+        "Resources",
+        "lib",
+        "python{}.{}".format(*sys.version_info[:2]),
+        "lib-dynload",
+    )
+    # Fix Pillow (PIL) dylibs not being included
+    pil_dylibs = os.path.join(lib_dynload_dir, "PIL", ".dylibs")
+    if not os.path.isdir(pil_dylibs):
+        import PIL
+
+        pil_installed_dylibs = os.path.join(os.path.dirname(PIL.__file__), ".dylibs")
+        print("Copying", pil_installed_dylibs, "->", pil_dylibs)
+        shutil.copytree(pil_installed_dylibs, pil_dylibs)
+        # Remove existing signatures so the later deep-sign works properly
+        for root, _dirs, files in os.walk(pil_dylibs):
+            for file in files:
+                if file.endswith(".dylib"):
+                    subprocess.run(
+                        [  # noqa: S607
+                            "codesign",
+                            "--remove-signature",
+                            os.path.join(root, file),
+                        ],
+                        check=False,
+                    )
+        for entry in os.listdir(pil_dylibs):
+            print(os.path.join(pil_dylibs, entry))
+        # Remove wrongly included frameworks
+        dylibs_entries = os.listdir(pil_installed_dylibs)
+        for entry in os.listdir(frameworks_dir):
+            if entry in dylibs_entries:
+                dylib = os.path.join(frameworks_dir, entry)
+                print("Removing", dylib)
+                os.remove(dylib)
+    create_app_symlinks(dist_dir, scripts)
+
+
+def main() -> None:
+    """Assemble `attrs` and run the real setuptools setup()."""
+    print("***", os.path.abspath(sys.argv[0]), " ".join(sys.argv[1:]))
+
+    args = sys.argv[1:]
+    do_py2app = "py2app" in args
+    dry_run = "-n" in args or "--dry-run" in args
+    print_help = "-h" in args or any(arg.startswith("--help") for arg in args)
+
+    package_data, scripts, data_files = _collect_data_files(
+        do_py2app,
+        sdist="sdist" in args,
+        doc_layout="deb" if os.path.exists("/etc/debian_version") else "",
+    )
+    attrs = _build_base_attrs(do_py2app, scripts, package_data, data_files)
+
+    if "generate_manifest_in" in args:
+        if not dry_run:
+            _write_manifest_in(attrs)
+        return
+
+    if not do_py2app:
+        setup(**attrs)
+        return
+
+    dist_dir = _configure_py2app(attrs)
+    sys.path.insert(1, SRC_DIR)
+    i = sys.argv.index("py2app")
+    if "build_ext" not in sys.argv[1:i]:
+        sys.argv.insert(i, "build_ext")
+
+    setup(**attrs)
+
+    if not dry_run and not print_help:
+        _finish_py2app(dist_dir, scripts)
+
+
+if __name__ == "__main__":
+    main()

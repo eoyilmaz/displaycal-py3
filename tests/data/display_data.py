@@ -304,7 +304,6 @@ usage: dispwin [options] [calfile]
         return {
             "3dlut.tab.enable": 0,
             "3dlut.tab.enable.backup": 0,
-            "app.dpi": 72.0 if sys.platform == "darwin" else 96.0,
             "argyll.dir": None,
             "argyll.version": "0.0.0",
             "calibration.use_video_lut.backup": 1,
@@ -524,8 +523,8 @@ usage: dispwin [options] [calfile]
 
     @property
     def Geometry(self):
-        """Return a wx Rect as display geometry."""
-        from wx import Rect
+        """Return the display geometry."""
+        from DisplayCAL.rect import Rect
 
         return Rect(
             self.DISPLAY_DATA_1["pos"][0],

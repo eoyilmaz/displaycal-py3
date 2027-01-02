@@ -6,7 +6,7 @@ from PIL import Image
 
 def find_iCCP_pngs():
     for dirpath, _dirnames, filenames in os.walk(
-        os.path.join(os.path.dirname(__file__), "..", "DisplayCAL")
+        os.path.join(os.path.dirname(__file__), "..", "src", "displaycal")
     ):
         for filename in filenames:
             if filename.lower().endswith(".png"):

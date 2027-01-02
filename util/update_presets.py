@@ -2,10 +2,14 @@
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(
+    0,
+    os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"),
+)
 
-from DisplayCAL import colormath, config, worker
-from DisplayCAL.icc_profile import ICCProfile, TextType
+from displaycal import config, worker
+from displaycal.color import colormath
+from displaycal.icc_profile import ICCProfile, TextType
 
 config.initcfg()
 srgb = config.get_data_path("ref/sRGB.icm")

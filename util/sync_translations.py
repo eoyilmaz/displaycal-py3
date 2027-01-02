@@ -5,11 +5,11 @@ import sys
 from io import BytesIO
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, root)
+sys.path.insert(0, os.path.join(root, "src"))
 
-from DisplayCAL import lazydict
-from DisplayCAL.util_list import natsort
-from DisplayCAL.util_os import listdir_re
+from displaycal.utils import lazydict
+from displaycal.utils.lists import natsort
+from displaycal.utils.os_util import listdir_re
 
 USE_INLINE = False
 
@@ -158,12 +158,12 @@ if __name__ == "__main__":
         print("Synchronizes translations to en.yaml")
     else:
         for langfile in listdir_re(
-            os.path.join(root, "DisplayCAL", "lang"), r"^\w+\.yaml$"
+            os.path.join(root, "src", "displaycal", "data", "lang"), r"^\w+\.yaml$"
         ):
             if langfile != "template.yaml":
                 langmerge(
                     os.path.join("lang", langfile),
                     os.path.join("lang", "en.yaml"),
-                    os.path.join(root, "DisplayCAL", "lang", langfile),
+                    os.path.join(root, "src", "displaycal", "data", "lang", langfile),
                 )
                 print("")

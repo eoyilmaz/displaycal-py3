@@ -298,7 +298,7 @@
 			WITHOUT ANY WARRANTY; without even the implied warranty of 
 			MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the <a href="LICENSE.txt">GNU General Public License</a> for more details.</p>
 
-			<p>${APPNAME} is written in <a href="https://python.org/">Python</a> and uses the 3rd-party packages <a href="https://www.numpy.org/">NumPy</a>, <a href="https://wxpython.org/">wxPython</a> (<abbr title="Graphical User Interface">GUI<sup><a href="#definition_GUI">[4]</a></sup></abbr> toolkit), <a href="https://pypi.org/project/certifi/">Certifi</a>, <a href="https://pypi.org/project/PyGObject/">PyGObject</a> or <a href="https://pypi.org/project/dbus-python/">dbus-python</a> for Linux (required for Wayland support with colord), as well as <a href="https://pypi.org/project/pywin32/">Python extensions for Windows</a>, <a href="https://pypi.org/project/comtypes/">comtypes</a> and the <a href="https://pypi.org/project/WMI/">Python WMI module</a> to provide Windows-specific functionality. Other minor dependencies include <a href="https://pypi.org/project/faulthandler/">faulthandler</a>, <a href="https://pypi.org/project/psutil/">psutil</a>, <a href="https://pypi.org/project/PyChromecast/">PyChromecast</a> and <a href="https://pypi.org/project/pyglet/">pyglet</a> (macOS/Windows) or libSDL2 (Linux). It makes extensive use of and depends on functionality provided by <a href="https://www.argyllcms.com/">ArgyllCMS</a>. The build system to create standalone executables additionally uses <a href="https://pypi.org/project/py2app/">py2app</a> on Mac OS X or <a href="https://pypi.org/project/py2exe/">py2exe</a> on Windows. All of these software packages are © by their respective authors.</p>
+			<p>${APPNAME} is written in <a href="https://python.org/">Python</a> and uses the 3rd-party packages <a href="https://www.numpy.org/">NumPy</a>, <a href="https://doc.qt.io/qtforpython/">Qt for Python</a> (<abbr title="Graphical User Interface">GUI<sup><a href="#definition_GUI">[4]</a></sup></abbr> toolkit), <a href="https://pypi.org/project/certifi/">Certifi</a>, <a href="https://pypi.org/project/PyGObject/">PyGObject</a> or <a href="https://pypi.org/project/dbus-python/">dbus-python</a> for Linux (required for Wayland support with colord), as well as <a href="https://pypi.org/project/pywin32/">Python extensions for Windows</a>, <a href="https://pypi.org/project/comtypes/">comtypes</a> and the <a href="https://pypi.org/project/WMI/">Python WMI module</a> to provide Windows-specific functionality. Other minor dependencies include <a href="https://pypi.org/project/faulthandler/">faulthandler</a>, <a href="https://pypi.org/project/psutil/">psutil</a>, <a href="https://pypi.org/project/PyChromecast/">PyChromecast</a> and <a href="https://pypi.org/project/pyglet/">pyglet</a> (macOS/Windows) or SDL3 or SDL2 (Linux). It makes extensive use of and depends on functionality provided by <a href="https://www.argyllcms.com/">ArgyllCMS</a>. The build system to create standalone executables additionally uses <a href="https://pypi.org/project/py2app/">py2app</a> on Mac OS X or <a href="https://pypi.org/project/py2exe/">py2exe</a> on Windows. All of these software packages are © by their respective authors.</p>
 		</div>
 
 		<div id="download">
@@ -498,7 +498,7 @@
 			<div id="argyll">
 				<h3>ArgyllCMS</h3>
 
-				<p>To use ${APPNAME}, you need to download and install <a href="https://www.argyllcms.com">ArgyllCMS</a> (1.0 or newer).</p>
+				<p>To use ${APPNAME}, you need to download and install <a href="https://www.argyllcms.com">ArgyllCMS</a> (3.2.0 or newer).</p>
 			</div>
 
 			<div id="instruments">
@@ -585,12 +585,11 @@
 
 						<h4>All platforms:</h4>
 						<ul>
-							<li><a href="https://python.org/">Python</a> &gt;= v2.6 &lt;= v2.7.x (2.7.x is the recommended version. Mac OS X users: If you want to compile ${APPNAME}'s C extension module, it is advisable to <strong>first</strong> install XCode and <strong>then</strong> the official python.org Python)</li>
+							<li><a href="https://python.org/">Python</a> &gt;= 3.11</li>
 							<li><a href="https://www.numpy.org/">NumPy</a></li>
-							<li><a href="https://wxpython.org/">wxPython</a> <abbr title="Graphical User Interface">GUI<sup><a href="#definition_GUI">[4]</a></sup></abbr> toolkit</li>
+							<li><a href="https://doc.qt.io/qtforpython/">Qt for Python</a> <abbr title="Graphical User Interface">GUI<sup><a href="#definition_GUI">[4]</a></sup></abbr> toolkit</li>
 							<li><a href="https://pypi.org/project/certifi/">Certifi</a></li>
 							<li><a href="https://pypi.org/project/psutil/">psutil</a> (optional but recommended)</li>
-							<li><a href="https://pypi.org/project/faulthandler/">faulthandler</a> (optional)</li>
 							<li><a href="https://pypi.org/project/PyChromecast/">PyChromecast</a> (if you want to use a Chromecast device)</li>
 						</ul>
 
@@ -614,41 +613,10 @@
 					</div>
 				</div>
 
-				<div id="requirements-source-compile">
-					<h3>Additional requirements for compiling the C extension module</h3>
-
-					<div>
-						<p>Normally you can <a href="#install">skip</a> this section as the source code contains pre-compiled versions of the C extension module that ${APPNAME} uses.</p>
-
-						<h4>Linux:</h4>
-						<ul>
-							<li>GCC and development headers for Python + X11 + Xrandr + Xinerama + Xxf86vm if not already installed, they should be available through your distribution's packaging system</li>
-						</ul>
-
-						<h4>Mac OS X:</h4>
-						<ul>
-							<li><a href="https://developer.apple.com/xcode/">XCode</a></li>
-							<li><a href="https://pypi.org/project/py2app/">py2app</a> if you want to build a standalone executable. On Mac OS X before 10.5, install setuptools first: <code>sudo python util/ez_setup.py setuptools</code></li>
-						</ul>
-
-						<h4>Windows:</h4>
-						<ul>
-							<li>a C-compiler (e.g. <a href="https://www.visualstudio.com/vs/visual-studio-express/">MS Visual C++ Express</a> or <a href="http://www.mingw.org/">MinGW</a>. If you're using the official python.org Python 2.6 or later I'd recommend Visual C++ Express as it works out of the box)</li>
-							<li><a href="https://pypi.org/project/py2exe/">py2exe</a> if you want to build a standalone executable</li>
-						</ul>
-					</div>
-				</div>
-
 				<div id="requirements-source-run">
 					<h3 id="runsource">Running directly from source</h3>
 					<div>
-						<p>After satisfying all <a href="#requirements-source">additional requirements for using the source code</a>, you can simply run any of the included <code>.pyw</code> files from a terminal, e.g. <code>python2 ${APPNAME}.pyw</code>, or install the software so you can access it via your desktop's application menu with <code>python2 setup.py install</code>. Run <code>python2 setup.py --help</code> to view available options.</p>
-
-						<p>One-time setup instructions for source code checked out from SVN:</p>
-
-						<p>Run <code>python2 setup.py</code> to create the version file so you don't see the update popup at launch.</p>
-					
-						<p>If the pre-compiled extension module that is included in the sources does not work for you (in that case you'll notice that the movable measurement window's size does not closely match the size of the borderless window generated by ArgyllCMS during display measurements) or you want to re-build it unconditionally, run <code>python2 setup.py build_ext -i</code> to re-build it from scratch (you need to satisfy the <a href="#requirements-source-compile">requirements for compiling the C extension module</a> first).</p>
+						<p>After satisfying all <a href="#requirements-source">additional requirements for using the source code</a>, you can run ${APPNAME} directly from a terminal, in the source directory, with <code>python -m DisplayCAL</code>. The standalone tools can be run with the included <code>.pyw</code> files, e.g. <code>python DisplayCAL-profile-info.pyw</code>.</p>
 					</div>
 				</div>
 			</div>
@@ -743,60 +711,39 @@
 				<div>
 					<p>See the “Prerequisites” section to <a href="#runsource">run directly from source</a>.</p>
 
-					<p>Starting with ${APPNAME} 0.2.5b, you can use standard distutils/setuptools commands with setup.py to build, install, and create packages. <code>sudo python setup.py install</code> will compile the extension modules and do a standard installation. Run <code>python setup.py --help</code> or <code>python setup.py --help-commands</code> for more information. A few additional commands and options which are not part of distutils or setuptools (and thus do not appear in the help) are also available:</p>
+					<p>To install ${APPNAME} from the source code, run <code>pip install .</code> in the source directory. To create the source archive and the wheel package, run <code>python -m build</code> (needs the <a href="https://pypi.org/project/build/">build</a> package). The files are placed in the <code>dist</code> directory.</p>
 
-					<h4>Additional setup commands</h4>
+					<p>Use <code>native_build.py</code> to create the other files and packages, e.g. <code>python native_build.py py2app</code>.</p>
+
+					<h4>Commands</h4>
 					<div class="info">
 						<dl>
-							<dt><code>0install</code></dt>
-								<dd>Create/update 0install feeds and create Mac OS X application bundles to run those feeds.</dd>
 							<dt><code>appdata</code></dt>
-								<dd>Create/update <a href="https://people.freedesktop.org/~hughsient/appdata/">AppData</a> file.</dd>
-							<dt><code>bdist_appdmg</code> (Mac OS X only)</dt>
-								<dd>Creates a DMG of previously created (by the py2app or bdist_standalone commands) application bundles, or if used together with the <code>0install</code> command.</dd>
-							<dt><code>bdist_pkg</code> (Mac OS X only)</dt>
-								<dd>Creates an Installer Package (.pkg) of previously created (by the py2app or bdist_standalone commands) application bundles.</dd>
-							<dt><code>bdist_deb</code> (Linux/Debian-based)</dt>
-								<dd>Create an installable Debian (.deb) package, much like the standard distutils command bdist_rpm for RPM packages. Prerequisites:
-								You first need to install alien and rpmdb, create a dummy RPM database via <code>sudo rpmdb --initdb</code>, then edit (or create from scratch) the setup.cfg (you can have a look at misc/setup.ubuntu9.cfg for a working example). Under Ubuntu, running utils/dist_ubuntu.sh will automatically use the correct setup.cfg. If you are using Ubuntu 11.04 or any other debian-based distribution which has Python 2.7 as default, you need to edit /usr/lib/python2.7/distutils/command/bdist_rpm.py, and change the line <code>install_cmd = ('%s install <span style="color: #c00">-O1</span> --root=$RPM_BUILD_ROOT '</code> to <code>install_cmd = ('%s install --root=$RPM_BUILD_ROOT '</code> by removing the <code><span style="color: #c00">-O1</span></code> flag. Also, you need to change /usr/lib/rpm/brp-compress to do nothing (e.g. change the file contents to <code>exit 0</code>, but don't forget to create a backup copy first) otherwise you will get errors when building.</dd>
-							<dt><code>bdist_pyi</code></dt>
-								<dd>An alternative to <code>bdist_standalone</code>, which uses <a href="http://www.pyinstaller.org/">PyInstaller</a> instead of bbfreeze/py2app/py2exe.</dd>
-							<dt><code>bdist_standalone</code></dt>
-								<dd>Creates a standalone application that does not require a Python installation. Uses bbfreeze on Linux, py2app on Mac OS X and py2exe on Windows. setup.py will try and automatically download/install these packages for you if they are not yet installed and if not using the --use-distutils switch. Note: On Mac OS X, older versions of py2app (before 0.4) are not able to access files inside python “egg” files (which are basically ZIP-compressed folders). Setuptools, which is needed by py2app, will normally be installed in “egg” form, thus preventing those older py2app versions from accessing its contents. To fix this, you need to remove any installed setuptools-&lt;version&gt;-py&lt;python-version&gt;.egg files from your Python installation's site-packages directory (normally found under <code>/Library/Frameworks/Python.framework/Versions/Current/lib</code>). Then, run <code>sudo python util/ez_setup.py -Z setuptools</code> which will install setuptools unpacked, thus allowing py2app to acces all its files. This is no longer an issue with py2app 0.4 and later.</dd>
-							<dt><code>buildservice</code></dt>
-								<dd>Creates control files for openSUSE Build Service (also happens implicitly when invoking <code>sdist</code>).</dd>
-							<dt><code>finalize_msi</code> (Windows only)</dt>
-								<dd>Adds icons and start menu shortcuts to the MSI installer previously created with <code>bdist_msi</code>. Successful MSI creation needs a <a href="https://bugs.python.org/file15898/msilib_make_short.diff">patched msilib</a> (<a href="https://bugs.python.org/issue1128">additional</a> <a href="https://bugs.python.org/issue7639">information</a>).</dd>
+							<dd>Create/update the <a href="https://people.freedesktop.org/~hughsient/appdata/">AppData</a> file.</dd>
 							<dt><code>inno</code> (Windows only)</dt>
-								<dd>Creates <a href="http://www.jrsoftware.org/isinfo.php">Inno Setup</a> scripts which can be used to compile setup executables for standalone applications generated by the <code>py2exe</code> or <code>bdist_standalone</code> commands and for 0install.</dd>
+							<dd>Create the Inno Setup scripts which are used to build the Windows installer.</dd>
+							<dt><code>manifest</code></dt>
+							<dd>Create/update the <code>MANIFEST.in</code> file.</dd>
+							<dt><code>py2app</code> (macOS only)</dt>
+							<dd>Create the standalone application bundles (needs the <a href="https://pypi.org/project/py2app/">py2app</a> package).</dd>
 							<dt><code>purge</code></dt>
-								<dd>Removes the <code>build</code> and <code>${APPNAME}.egg-info</code> directories including their contents.</dd>
+							<dd>Remove the <code>build</code> and <code>DisplayCAL.egg-info</code> directories and their contents.</dd>
 							<dt><code>purge_dist</code></dt>
-								<dd>Removes the <code>dist</code> directory and its contents.</dd>
+							<dd>Remove the <code>dist</code> directory and its contents.</dd>
 							<dt><code>readme</code></dt>
-								<dd>Creates README.html by parsing misc/README.template.html and substituting placeholders like date and version numbers.</dd>
-							<dt><code>uninstall</code></dt>
-								<dd>Uninstalls the package. You can specify the same options as for the <code>install</code> command.</dd>
+							<dd>Create/update <code>README.html</code> by parsing <code>misc/README.template.html</code> and substituting placeholders like date and version number.</dd>
 						</dl>
 					</div>
 
-					<h4>Additional setup options</h4>
+					<h4>Options</h4>
 					<div class="info">
 						<dl>
-							<dt><code>--cfg=&lt;name&gt;</code></dt>
-								<dd>Use an alternate setup.cfg, e.g. tailored for a given Linux distribution. The original setup.cfg is backed up and restored afterwards. The alternate file must exist as misc/setup.&lt;name&gt;.cfg</dd>
 							<dt><code>-n</code>, <code>--dry-run</code></dt>
-								<dd>Don't actually do anything. Useful in combination with the uninstall command to see which files would be removed.</dd>
-							<dt><code>--skip-instrument-configuration-files</code></dt>
-								<dd>Skip installation of udev rules and hotplug scripts.</dd>
-							<dt><code>--skip-postinstall</code></dt>
-								<dd>Skip post-installation on Linux (an entry in the desktop menu will still be created, but may not become visible until logging out and back in or rebooting) and Windows (no shortcuts in the start menu will be created at all).</dd>
-							<dt><code>--stability=stable | testing | developer | buggy | insecure</code></dt>
-								<dd>Set the stability for the readme and/or implementation that is added/updated via the <code>0install</code> command.</dd>
-							<dt><code>--use-distutils</code></dt>
-								<dd>Force setup to use distutils (default) instead of setuptools. This is useful in combination with the bdist* commands, because it will avoid an artificial dependency on setuptools. This is actually a switch, use it once and the choice is remembered until you specify the <code>--use-setuptools</code> switch (see next paragraph).</dd>
-							<dt><code>--use-setuptools</code></dt>
-								<dd>Force setup to try and use setuptools instead of distutils. This is actually a switch, use it once and the choice is remembered until you specify the <code>--use-distutils</code> switch (see above).</dd>
+							<dd>Only show what would be done, don’t change any files.</dd>
+							<dt><code>--force-arch=…</code></dt>
+							<dd>Set the processor architecture for the <code>inno</code> command.</dd>
+							<dt><code>--stability=stable | testing</code></dt>
+							<dd>Set the stability for the <code>readme</code> command.</dd>
 						</dl>
 					</div>
 				</div>
@@ -1743,7 +1690,7 @@ On Microsoft Windows or Mac OS X, if the vendors software has been installed on 
 						<dd>Shows/hides the curve viewer, which graphs calibration and profile tone response curves and also shows the percentage and amount of tone values for calibration curves.</dd>
 
 					<dt>Show actual calibration curves from video card</dt>
-						<dd>When this is enabled in the curve viewer window, it will show the actual calibration curves from the video card gamma table instead of showing the curves of the currently active profile. (only available if using ArgyllCMS 1.1.0 or newer)</dd>
+						<dd>When this is enabled in the curve viewer window, it will show the actual calibration curves from the video card gamma table instead of showing the curves of the currently active profile.</dd>
 
 					<dt>Show log window</dt>
 						<dd>Shows/hides the informational log window.</dd>

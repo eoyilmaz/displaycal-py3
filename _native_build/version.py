@@ -2,11 +2,11 @@ from pathlib import Path
 
 
 def generate_version_file(pydir: Path) -> None:
-    """Generate VERSION file from DisplayCAL/VERSION if it exists.
+    """Generate VERSION file from src/displaycal/VERSION if it exists.
 
     otherwise use "0.0.0" as version.
     """
-    version_base_file_path = Path(pydir, "DisplayCAL", "VERSION")
+    version_base_file_path = Path(pydir, "src", "displaycal", "VERSION")
     version_base = "0.0.0"
 
     if version_base_file_path.is_file():

@@ -3,12 +3,13 @@ import os
 import sys
 
 root = os.path.dirname(os.path.dirname(__file__))
-sys.path.append(root)
+sys.path.append(os.path.join(root, "src"))
 
-from DisplayCAL import config, meta
-from DisplayCAL import localization as lang
-from DisplayCAL.icc_profile import ICCProfile
-from DisplayCAL.worker import Worker, check_argyll_bin, get_argyll_util
+from displaycal import config
+from displaycal import localization as lang
+from displaycal.argyll.tools import check_argyll_bin, get_argyll_util
+from displaycal.icc_profile import ICCProfile
+from displaycal.worker import Worker
 
 
 def create_testcharts(overwrite=False):
@@ -30,7 +31,7 @@ def create_testcharts(overwrite=False):
         )
         for name in precond:
             filename, demphasis = precond[name]
-            cwd = os.path.join(root, meta.NAME, "ti1")
+            cwd = os.path.join(root, "src", "displaycal", "data", "ti1")
             outname = "d3-e4-s%i-g%i-m0-f%i-c%s" % (
                 single_channel,
                 gray_channel,

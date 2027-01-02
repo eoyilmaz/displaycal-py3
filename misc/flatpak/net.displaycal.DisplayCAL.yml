@@ -9,7 +9,7 @@ command: displaycal
 
 # Argyll CMS is not bundled here: DisplayCAL already offers to download and
 # install matching Argyll binaries into its per-user config dir on first run
-# (see DisplayCAL/worker.py process_argyll_download), so `--share=network`
+# (see src/displaycal/ui/main_window.py _download_and_install_argyll), so `--share=network`
 # and a writable config dir (both granted by default under the app's own
 # `~/.var/app/net.displaycal.DisplayCAL` home) are enough to get there.
 finish-args:
@@ -30,97 +30,6 @@ cleanup:
   - /share/man
 
 modules:
-  # The Jammy .debs below are fetched from the Launchpad librarian rather
-  # than archive.ubuntu.com's pool: the pool drops a package version as soon
-  # as a security update supersedes it (which 404'd libtiff5 0ubuntu0.13,
-  # issue #1106), while Launchpad keeps every published build forever under
-  # the same URL, so the pinned version and sha256 stay valid.
-  - name: libjpeg8
-    sources:
-      - type: file
-        url: https://launchpad.net/ubuntu/+archive/primary/+files/libjpeg-turbo8_2.1.2-0ubuntu1_amd64.deb
-        sha256: bb9538fa94f06bf6b7907105439f0a0a30e3ec27030832820a6c2cc2dc6578a8
-    buildsystem: simple
-    build-commands:
-      - |
-        ar -x libjpeg-turbo8_2.1.2-0ubuntu1_amd64.deb
-        tar -xf data.tar.*
-        install -D usr/lib/x86_64-linux-gnu/libjpeg.so.8.2.2 /app/lib/libjpeg.so.8
-
-  - name: libtiff5
-    sources:
-      - type: file
-        url: https://launchpad.net/ubuntu/+archive/primary/+files/libtiff5_4.3.0-6ubuntu0.13_amd64.deb
-        sha256: 298a778a6a579a556f6bb4e32512cd76e0483b57b4a379ee85397f62fe21f225
-    buildsystem: simple
-    build-commands:
-      - |
-        ar -x libtiff5_4.3.0-6ubuntu0.13_amd64.deb
-        tar -xf data.tar.*
-        install -D usr/lib/x86_64-linux-gnu/libtiff.so.5.7.0 /app/lib/libtiff.so.5
-
-  - name: libjbig0
-    sources:
-      - type: file
-        url: https://launchpad.net/ubuntu/+archive/primary/+files/libjbig0_2.1-3.1ubuntu0.22.04.1_amd64.deb
-        sha256: 4666c37d8620b6d17a2d4acf2cb1459f071e74881dc490a159e90244d7a98cc6
-    buildsystem: simple
-    build-commands:
-      - |
-        ar -x libjbig0_2.1-3.1ubuntu0.22.04.1_amd64.deb
-        tar -xf data.tar.*
-        install -D usr/lib/x86_64-linux-gnu/libjbig.so.0 /app/lib/libjbig.so.0
-
-  # libtiff5 4.3.0 links against libdeflate for its DEFLATE compression
-  # codec, which the freedesktop runtime doesn't ship, so wxPython fails to
-  # import with "libdeflate.so.0: cannot open shared object file" otherwise.
-  - name: libdeflate0
-    sources:
-      - type: file
-        url: https://launchpad.net/ubuntu/+archive/primary/+files/libdeflate0_1.10-2_amd64.deb
-        sha256: a64f7f93a487e57e1a01404d378a8ef1428b1c6b0ecf24fc484c89b681a051c9
-    buildsystem: simple
-    build-commands:
-      - |
-        ar -x libdeflate0_1.10-2_amd64.deb
-        tar -xf data.tar.*
-        install -D usr/lib/x86_64-linux-gnu/libdeflate.so.0 /app/lib/libdeflate.so.0
-
-  - name: python-wxPython
-    buildsystem: simple
-    build-options:
-      build-args:
-        - --share=network
-    build-commands:
-      # wxPython has no PyPI wheel for Linux, so a plain `pip install
-      # wxPython` builds it from source, which is what made this module the
-      # slowest part of the build by far (and outright fails on Python 3.13,
-      # which is what org.freedesktop.Sdk 25.08 ships: wxPython 4.2.2's
-      # bundled build.py monkey-patches distutils.copy_file() with a
-      # signature that no longer matches modern setuptools). Point pip at
-      # the same extras.wxpython.org index our pytest.yml CI uses instead.
-      # Pinned to the exact version in requirements.txt (rather than letting
-      # pip resolve the newest compatible one) so this can't silently pick a
-      # release extras.wxpython.org hasn't built a wheel for yet and fall
-      # through to that broken from-source path; --only-binary makes that
-      # failure mode a fast, clear pip error instead.
-      #
-      # The ubuntu-22.04 wheel is deliberate, not a stale leftover from an
-      # older CI image: this build runs sandboxed inside org.freedesktop.
-      # Platform//25.08 (see runtime-version above), not the raw Ubuntu CI
-      # host, so there's no "match the wheel to the runner's Ubuntu version"
-      # fix to make here, whichever Ubuntu the runner itself is. The 22.04
-      # wheel needs old-ABI libs the Freedesktop runtime doesn't ship
-      # (libjpeg.so.8/libtiff.so.5/libjbig.so.0/libdeflate.so.0, see the
-      # libjpeg8/libtiff5/libjbig0/libdeflate0 modules below), extracted by
-      # hand from Jammy .debs after several rounds of "cannot open shared
-      # object file" failures (issue #232). Switching to the ubuntu-24.04
-      # wheel would link against different SONAMEs (Noble dropped libtiff5
-      # for libtiff6 entirely, see build-appimage.sh) and would need those
-      # shim modules reworked and re-verified on real Linux hardware, not
-      # just re-pointing this URL.
-      - pip3 install --prefix=/app --find-links https://extras.wxpython.org/wxPython4/extras/linux/gtk3/ubuntu-22.04/ --only-binary wxpython wxPython==4.2.5
-
   - name: python-dbus
     buildsystem: simple
     build-options:
@@ -139,12 +48,11 @@ modules:
       - python3 -m build --wheel --no-isolation --outdir dist .
       - pip3 install --prefix=/app --no-build-isolation dist/displaycal-*.whl
       # displaycal-apply-profiles has no pip console-script entry point (it's
-      # dispatched via argv[0] sniffing in DisplayCAL/main.py, wired up only
-      # by the legacy setup.py packaging path), so it's skipped here rather
-      # than shipping a desktop entry with a dangling Exec=. Likewise,
-      # eeColor-to-madVR-converter has no misc/*.desktop file at all (setup.py
-      # excludes it the same way, see its Zeroinstall entry-point generation),
-      # so there's nothing under /app/share/applications to rename for it.
+      # dispatched via argv[0] sniffing in src/displaycal/main.py), so it's
+      # skipped here rather than shipping a desktop entry with a dangling
+      # Exec=. Likewise, eeColor-to-madVR-converter has no misc/*.desktop file
+      # at all, so there's nothing under /app/share/applications to rename for
+      # it.
       - >-
         for pair in
         displaycal-vrml-to-x3d-converter:vrml-to-x3d-converter

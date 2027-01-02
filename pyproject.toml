@@ -37,16 +37,16 @@ readme = "README.md"
 requires-python = ">= 3.11"
 
 [project.gui-scripts]
-    displaycal = "DisplayCAL.main:main"
-    displaycal-3dlut-maker = "DisplayCAL.main:main_3dlut_maker"
-    displaycal-curve-viewer = "DisplayCAL.main:main_curve_viewer"
-    displaycal-eecolor-to-madvr-converter = "DisplayCAL.main:main_eecolor_to_madvr_converter"
-    displaycal-profile-info = "DisplayCAL.main:main_profile_info"
-    displaycal-scripting-client = "DisplayCAL.main:main_scripting_client"
-    displaycal-synthprofile = "DisplayCAL.main:main_synthprofile"
-    displaycal-testchart-editor = "DisplayCAL.main:main_testchart_editor"
-    displaycal-vrml-to-x3d-converter = "DisplayCAL.main:main_vrml_to_x3d_converter"
-    displaycal-vrml-to-x3d-converter-console = "DisplayCAL.main:main_vrml_to_x3d_converter_console"
+    displaycal = "displaycal.main:main"
+    displaycal-3dlut-maker = "displaycal.main:main_3dlut_maker"
+    displaycal-curve-viewer = "displaycal.main:main_curve_viewer"
+    displaycal-eecolor-to-madvr-converter = "displaycal.main:main_eecolor_to_madvr_converter"
+    displaycal-profile-info = "displaycal.main:main_profile_info"
+    displaycal-scripting-client = "displaycal.main:main_scripting_client"
+    displaycal-synthprofile = "displaycal.main:main_synthprofile"
+    displaycal-testchart-editor = "displaycal.main:main_testchart_editor"
+    displaycal-vrml-to-x3d-converter = "displaycal.main:main_vrml_to_x3d_converter"
+    displaycal-vrml-to-x3d-converter-console = "displaycal.main:main_vrml_to_x3d_converter_console"
 
 [project.urls]
 "Home Page" = "https://displaycal.net/"
@@ -54,80 +54,26 @@ GitHub = "https://github.com/eoyilmaz/displaycal-py3"
 Repository = "https://github.com/eoyilmaz/displaycal-py3.git"
 Download = "https://github.com/eoyilmaz/displaycal-py3/releases/"
 
-[tool.distutils.bdist_rpm]
-doc-files = "LICENSE.txt README.html screenshots/ theme/"
-fix-python = 1
-packager = "Erkan Ozgur Yilmaz <eoyilmaz@gmail.com>"
-post-install = "util/rpm_postinstall.sh"
-post-uninstall = "util/rpm_postuninstall.sh"
-release = 1
-# keep_temp = 1
-
-[tool.distutils.bdist_wheel]
-universal = 0
-
-[tool.distutils.install]
-record = "INSTALLED_FILES"
-
-[tool.bdist_wininst]
-bitmap = "misc/media/install-py.bmp"
-install_script = "util/DisplayCAL_postinstall.py"
-
 [tool.setuptools]
 include-package-data = false
 
 [tool.setuptools.packages.find]
-where = ["./"]
+where = ["src"]
 # Whitelist instead of blacklisting, namespace discovery otherwise picks up
 # every top-level directory, e.g. Debian's `debian/` build tree (#993).
-include = ["DisplayCAL", "DisplayCAL.*"]
+include = ["displaycal", "displaycal.*"]
 
 [tool.setuptools.package-data]
-DisplayCAL = [
-    "beep.wav",
-    "cacert.pem",
-    "camera_shutter.wav",
-    "ColorLookupTable.fx",
-    "dev/**",
-    "DisplayCAL.iss",
-    "lang/**",
-    "lib/**",
-    "LICENSE.txt",
-    "linear.cal",
-    "misc/**",
-    "pnp.ids",
-    "presets/**",
-    "py.typed",
-    "README.html",
-    "README.md",
-    "ref/**",
-    "report/**",
-    "screenshots/**",
-    "test.cal",
-    "theme/**",
-    "ti1/**",
-    "util/**",
-    "DisplayCAL/VERSION",
+displaycal = [
+    "data/**",
+    "ui/resources/**",
     "VERSION",
-    "x3d-viewer/**",
-    "xrc/**",
-]
-
-[tool.setuptools.exclude-package-data]
-DisplayCAL = [
-    "docs",
-    "man",
-    "misc",
-    "test_dir",
-    "tests",
-    "theme",
-    "util"
 ]
 
 [tool.setuptools.dynamic]
 dependencies = { file = ["requirements.txt"] }
 optional-dependencies.test = { file = ["requirements-dev.txt"] }
-version = { file = ["DisplayCAL/VERSION"] }
+version = { file = ["src/displaycal/VERSION"] }
 
 [tool.black]
 line-length = 88
@@ -145,10 +91,9 @@ exclude = [
     "build",
     "cacert.pem",
     "DisplayCAL.egg-info",
-    "DisplayCAL/ref",
+    "src/displaycal/data/ref",
     "dist",
     "docs",
-    "INSTALLED_FILES",
     "MANIFEST.in",
     "misc",
     "screenshots",
@@ -163,9 +108,6 @@ extend-select = ["B950"]
 ignore = ["D107", "E203", "E501", "E701", "SC200", "W503"]
 max-complexity = 12
 max-line-length = 80
-per-file-ignores = [
-    "DisplayCAL/lib/agw/fmresources.py: B950"
-]
 
 [tool.ruff.lint]
 select = [
@@ -238,32 +180,32 @@ extend-ignore = [
 # Synthetic-ICC tool is color-math heavy: CIE XYZ / RGB names are the correct
 # domain notation (uppercase), and create_profile mirrors the branch-heavy wx
 # backend it ports.
-"DisplayCAL/ui/tools/synth_profile.py" = ["N802", "N803", "N806", "C901"]
+"src/displaycal/ui/tools/synth_profile.py" = ["N802", "N803", "N806", "C901"]
 # 3D-LUT maker is color-math heavy (CIE XYZ / xyY naming) and reimplements the
 # branch-heavy wx LUT3DMixin handlers it ports.
-"DisplayCAL/ui/tools/lut3d.py" = ["N806", "C901"]
+"src/displaycal/ui/tools/lut3d.py" = ["N806", "C901"]
 # Interactive-adjustment parser: ``dE`` is the standard Delta-E notation and the
 # ``*_xy_dE`` names mirror the wx ``parse_txt`` locals this ports verbatim; the
 # single dispatch function is branch-heavy for the same reason ``parse_txt`` is.
-"DisplayCAL/ui/display_adjustment.py" = ["N806", "C901"]
+"src/displaycal/ui/display_adjustment.py" = ["N806", "C901"]
 # Measurement-report window: ``XYZbp*`` uses CIE XYZ notation and the branch-heavy
 # ``set_profile`` / ``chart_ctrl_handler`` / ``update_estimated_measurement_time``
 # mirror the wx ``ReportFrame`` handlers they port verbatim.
-"DisplayCAL/ui/measurement_report.py" = ["N803", "N806", "C901"]
+"src/displaycal/ui/measurement_report.py" = ["N803", "N806", "C901"]
 # Colorimeter-correction import: ``detect_import_kind`` / ``discover_auto_
 # import_paths`` / ``get_argyll_data_files`` mirror the branch-heavy wx
 # ``MainFrame.import_colorimeter_correction`` / ``..._producer`` /
 # ``get_argyll_data_files`` they port verbatim.
-"DisplayCAL/colorimeter_correction.py" = ["C901"]
+"src/displaycal/color/colorimeter_correction.py" = ["C901"]
 # Same import pipeline, driven from the Qt side: ``_do_import`` mirrors the wx
 # producer's body (auto-discovery, per-path dispatch, OEM-package download
 # fallback).
-"DisplayCAL/ui/colorimeter_correction_io.py" = ["C901"]
+"src/displaycal/ui/colorimeter_correction_io.py" = ["C901"]
 # Toolkit-neutral measurement-report pipeline: ``resolve_report_context`` and
 # ``finalize_measurement_report`` mirror the branch-heavy wx
 # ``measurement_report_handler`` / ``measurement_report_consumer`` bodies they
 # port verbatim.
-"DisplayCAL/measurement_report.py" = ["C901"]
+"src/displaycal/workflow/measurement_report.py" = ["C901"]
 
 [tool.ruff.lint.flake8-type-checking]
 # ``collections.abc`` is always imported by the interpreter, so a
@@ -279,6 +221,7 @@ convention = "google"
 
 [tool.pytest.ini_options]
 pythonpath = [
+    "src",
     ".",
 ]
 

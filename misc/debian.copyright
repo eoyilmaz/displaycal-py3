@@ -6,98 +6,63 @@ Source: ${URL}
 Copyright: 2008-${YEAR}, Florian Höch <${AUTHOR_EMAIL}>
 License: GPL-3+
 
-Files: ${APPNAME}/lang/es.yaml
+Files: src/displaycal/data/lang/es.yaml
 Copyright: 2008-${YEAR}, Roberto Quintero <betoven@ya.com>
 License: GPL-3+
 
-Files: ${APPNAME}/lang/fr.yaml
+Files: src/displaycal/data/lang/fr.yaml
 Copyright: 2008-${YEAR}, Loïc Guégant <loic.guegant@free.fr>
            2015-${YEAR}, François Leclerc
            2016-${YEAR}, Jean-Luc Coulon
 License: GPL-3+
 
-Files: ${APPNAME}/lang/it.yaml
+Files: src/displaycal/data/lang/it.yaml
 Copyright: 2008-${YEAR}, Tommaso Schiavinotto <mynos_main@yahoo.it>
 License: GPL-3+
 
-Files: ${APPNAME}/lang/ko.yaml
+Files: src/displaycal/data/lang/ko.yaml
 Copyright: 2017-${YEAR}, 김환(Howard Kim)
 License: GPL-3+
 
-Files: ${APPNAME}/lang/pt_br.yaml
+Files: src/displaycal/data/lang/pt_br.yaml
 Copyright: 2026-${YEAR}, Cleber Tavano
 License: GPL-3+
 
-Files: ${APPNAME}/lang/ru.yaml
+Files: src/displaycal/data/lang/ru.yaml
 Copyright: 2019-${YEAR}, Alex Sikorsky
 License: GPL-3+
 
-Files: ${APPNAME}/lang/ukr.yaml
+Files: src/displaycal/data/lang/ukr.yaml
 Copyright: 2019-${YEAR}, Alex Sikorsky
 License: GPL-3+
 
-Files: ${APPNAME}/lang/zh_cn.yaml
+Files: src/displaycal/data/lang/zh_cn.yaml
 Copyright: 2017-${YEAR}, 林泽帆(Xpesir)
 License: GPL-3+
 
-Files: ${APPNAME}/lang/zh_hk.yaml
+Files: src/displaycal/data/lang/zh_hk.yaml
 Copyright: 2016-${YEAR}, 楊添明
 License: GPL-3+
 
-Files: ${APPNAME}/lib/agw/*
-Copyright: 2006-${YEAR}, Andrea Gavana <andrea.gavana@gmail.com>
-License: wxWindows
-
-Files: ${APPNAME}/theme/icons/16x16/3D.png
+Files: src/displaycal/ui/resources/theme/icons/16x16/3D.png
 Copyright: 2007-${YEAR}, Daniel Foré <daniel@elementaryos.org>
 License: GPL-3+
 
-Files: ${APPNAME}/theme/icons/16x16/applications-system.png ${APPNAME}/theme/icons/16x16/document-open.png ${APPNAME}/theme/icons/16x16/document-save-as.png ${APPNAME}/theme/icons/16x16/edit-delete.png ${APPNAME}/theme/icons/16x16/image-x-generic.png ${APPNAME}/theme/icons/16x16/info.png ${APPNAME}/theme/icons/16x16/install.png ${APPNAME}/theme/icons/16x16/list-add.png ${APPNAME}/theme/icons/16x16/package-x-generic.png ${APPNAME}/theme/icons/16x16/stock_lock.png ${APPNAME}/theme/icons/16x16/stock_lock-open.png ${APPNAME}/theme/icons/16x16/web.png ${APPNAME}/theme/icons/16x16/window-center.png ${APPNAME}/theme/icons/16x16/window-center-outline.png ${APPNAME}/theme/icons/16x16/zoom-original.png ${APPNAME}/theme/icons/16x16/zoom-original-outline.png
+Files: src/displaycal/ui/resources/theme/icons/16x16/applications-system.png src/displaycal/ui/resources/theme/icons/16x16/document-open.png src/displaycal/ui/resources/theme/icons/16x16/document-save-as.png src/displaycal/ui/resources/theme/icons/16x16/edit-delete.png src/displaycal/ui/resources/theme/icons/16x16/image-x-generic.png src/displaycal/ui/resources/theme/icons/16x16/info.png src/displaycal/ui/resources/theme/icons/16x16/install.png src/displaycal/ui/resources/theme/icons/16x16/list-add.png src/displaycal/ui/resources/theme/icons/16x16/package-x-generic.png src/displaycal/ui/resources/theme/icons/16x16/stock_lock.png src/displaycal/ui/resources/theme/icons/16x16/stock_lock-open.png src/displaycal/ui/resources/theme/icons/16x16/web.png src/displaycal/ui/resources/theme/icons/16x16/window-center.png src/displaycal/ui/resources/theme/icons/16x16/window-center-outline.png src/displaycal/ui/resources/theme/icons/16x16/zoom-original.png src/displaycal/ui/resources/theme/icons/16x16/zoom-original-outline.png
 Copyright: 2016-${YEAR}, Apricity OS Team
 License: GPL-3+
 
-Files: ${APPNAME}/theme/icons/16x16/color.png ${APPNAME}/theme/icons/16x16/stock_3d-color-picker.png
+Files: src/displaycal/ui/resources/theme/icons/16x16/color.png src/displaycal/ui/resources/theme/icons/16x16/stock_3d-color-picker.png
 Copyright: 2009-${YEAR}, GNOME Project <https://www.gnome.org/>
 License: CC-BY-SA-3
 
-Files: ${APPNAME}/theme/icons/16x16/checkmark.png ${APPNAME}/theme/icons/16x16/dialog-information.png ${APPNAME}/theme/icons/16x16/dialog-warning.png ${APPNAME}/theme/icons/16x16/rgbsquares.png ${APPNAME}/theme/icons/16x16/x.png ${APPNAME}/theme/icons/32x32/clock.png ${APPNAME}/theme/icons/32x32/dialog-error.png ${APPNAME}/theme/icons/32x32/dialog-information.png ${APPNAME}/theme/icons/32x32/dialog-ok.png ${APPNAME}/theme/icons/32x32/dialog-question.png ${APPNAME}/theme/icons/32x32/dialog-warning.png ${APPNAME}/theme/icons/32x32/lock.png
+Files: src/displaycal/ui/resources/theme/icons/16x16/checkmark.png src/displaycal/ui/resources/theme/icons/16x16/dialog-information.png src/displaycal/ui/resources/theme/icons/16x16/dialog-warning.png src/displaycal/ui/resources/theme/icons/16x16/rgbsquares.png src/displaycal/ui/resources/theme/icons/16x16/x.png src/displaycal/ui/resources/theme/icons/32x32/clock.png src/displaycal/ui/resources/theme/icons/32x32/dialog-error.png src/displaycal/ui/resources/theme/icons/32x32/dialog-information.png src/displaycal/ui/resources/theme/icons/32x32/dialog-ok.png src/displaycal/ui/resources/theme/icons/32x32/dialog-question.png src/displaycal/ui/resources/theme/icons/32x32/dialog-warning.png src/displaycal/ui/resources/theme/icons/32x32/lock.png
 Copyright: 2017-${YEAR}, Sam Hewitt
 License: GPL-3+
 
-Files: ${APPNAME}/cacert.pem
+Files: src/displaycal/data/cacert.pem
 Copyright: Kenneth Reitz me@kennethreitz.com
 License: MPL-2
-
-Files: ${APPNAME}/embeddedimage.py
-Copyright: 2006-${YEAR}, Anthony Tuininga
-License: wxWindows
-
-Files: ${APPNAME}/floatspin.py
-Copyright: 2005-${YEAR}, Andrea Gavana <andrea.gavana@gmail.com>
-License: wxWindows
-
-Files: ${APPNAME}/jspacker.py
-Copyright: 2004-2005, Dean Edwards <dean.edwards@gmail.com>
-           2006-${YEAR}, Florian Schulze <florian.proff.schulze@gmx.net>
-           2010-${YEAR}, Florian Höch <${AUTHOR_EMAIL}>
-License: LGPL-2.1
-
-Files: ${APPNAME}/wexpect.py
-Copyright: 2008-${YEAR}, Noah Spurrier <noah@noah.org>
-           2008-${YEAR}, Chris Gorecki <chris.k.gorecki@gmail.com>
-           2010-${YEAR}, Florian Höch <${AUTHOR_EMAIL}>
-License: MIT-style
-
-Files: ${APPNAME}/win_knownpaths.py
-Copyright: 2014-${YEAR}, Michael Kropat
-License: MIT-style or GPL-3+
-
-Files: ${APPNAME}/wx_enhanced_plot.py
-Copyright: 2003-2004, Gordon Williams <g_will@cyberus.ca>
-           2003, Jeff Grimmett <grimmtooth@softhome.net>
-           2009-${YEAR}, Florian Höch <${AUTHOR_EMAIL}>
-License:
- Use as you wish.
 
 Files: theme/jquery.js
 Copyright: 2010-${YEAR}, jQuery Foundation and other contributors
@@ -163,25 +128,6 @@ License: GPL-3+
  License version 3 can be found in the file
  `/usr/share/common-licenses/GPL-3'.
 
-License: LGPL-2.1
- This library is free software; you can redistribute it and/or
- modify it under the terms of the GNU Lesser General Public
- License as published by the Free Software Foundation; either
- version 2.1 of the License, or (at your option) any later version.
- .
- This library is distributed in the hope that it will be useful,
- but WITHOUT ANY WARRANTY; without even the implied warranty of
- MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
- Lesser General Public License for more details.
- .
- You should have received a copy of the GNU Lesser General Public
- License along with this library; if not, write to the Free Software
- Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
- .
- On Debian systems, the full text of the GNU Lesser General Public
- License version 2.1 can be found in the file
- `/usr/share/common-licenses/LGPL-2.1'.
-
 License: LGPL-3+
  This library is free software: you can redistribute it and/or modify
  it under the terms of the GNU Lesser General Public License as published by
@@ -218,55 +164,6 @@ License: MIT-style
  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  SOFTWARE.
-
-License: wxWindows
- Everyone is permitted to copy and distribute verbatim copies
- of this licence document, but changing it is not allowed.
- .
- WXWINDOWS LIBRARY LICENCE
- .
- TERMS AND CONDITIONS FOR COPYING, DISTRIBUTION AND MODIFICATION
- .
- This library is free software; you can redistribute it and/or modify it
- under the terms of the GNU Library General Public Licence as published by
- the Free Software Foundation; either version 2 of the Licence, or (at
- your option) any later version.
- .
- This library is distributed in the hope that it will be useful, but
- WITHOUT ANY WARRANTY; without even the implied warranty of
- MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Library
- General Public Licence for more details.
- .
- You should have received a copy of the GNU Library General Public Licence
- along with this software, usually in a file named COPYING.LIB. If not,
- write to the  Free Software Foundation, Inc., 51 Franklin St, Fifth Floor, 
- Boston, MA 02110-1301, USA.
- .
- EXCEPTION NOTICE
- .
- 1. As a special exception, the copyright holders of this library give
- permission for additional uses of the text contained in this release of
- the library as licenced under the wxWindows Library Licence, applying
- either version 3 of the Licence, or (at your option) any later version of
- the Licence as published by the copyright holders of version 3 of the
- Licence document.
- .
- 2. The exception is that you may use, copy, link, modify and distribute
- under the user's own terms, binary object code versions of works based
- on the Library.
- .
- 3. If you copy code from files distributed under the terms of the GNU
- General Public Licence or the GNU Library General Public Licence into a
- copy of this library, as this licence permits, the exception does not
- apply to the code that you add in this way. To avoid misleading anyone as
- to the status of such modified files, you must delete this exception
- notice from such code and/or adjust the licensing conditions notice
- accordingly.
- .
- 4. If you write modifications of your own for this library, it is your
- choice whether to permit this exception to apply to your modifications.
- If you do not wish that, you must delete the exception notice from such
- code and/or adjust the licensing conditions notice accordingly.
 
 License: MPL-2
  Mozilla Public License Version 2.0

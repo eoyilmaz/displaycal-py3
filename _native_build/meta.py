@@ -1,4 +1,4 @@
-"""Package/build metadata, populated from `DisplayCAL.meta` by `load()`.
+"""Package/build metadata, populated from `displaycal.meta` by `load()`.
 
 Read as module attributes (`meta.NAME`, `meta.DOMAIN`, ...) rather than
 imported by name, so `templates.replace_placeholders()`'s in-place
@@ -21,23 +21,22 @@ VERSION_MAC = None
 VERSION_SRC = None
 VERSION_TUPLE = None
 VERSION_WIN = None
-WX_MINVERSION = None
 APPSTREAM_ID = None
 
 
 def load() -> None:
-    """Populate this module's attributes from `DisplayCAL.meta`."""
+    """Populate this module's attributes from `displaycal.meta`."""
     global NAME, NAME_HTML, AUTHOR, AUTHOR_EMAIL, DESCRIPTION, LONG_DESCRIPTION
     global DOMAIN, PY_MAXVERSION, PY_MINVERSION
     global VERSION_STRING, VERSION_LIN, VERSION_MAC
     global VERSION_SRC, VERSION_TUPLE, VERSION_WIN
-    global WX_MINVERSION, APPSTREAM_ID
+    global APPSTREAM_ID
 
     from textwrap import fill
 
     # Do not remove the following seemingly unused variable,
     # I know that it seems silly, but for now we need it
-    from DisplayCAL.meta import (
+    from displaycal.meta import (
         APPSTREAM_ID,
         AUTHOR,
         AUTHOR_EMAIL,
@@ -54,7 +53,6 @@ def load() -> None:
         VERSION_STRING,
         VERSION_TUPLE,
         VERSION_WIN,
-        WX_MINVERSION,
     )
 
     LONG_DESCRIPTION = fill(LONG_DESCRIPTION)

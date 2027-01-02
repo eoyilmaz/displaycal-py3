@@ -26,7 +26,7 @@ jobs:
         include:
           - architecture: x64
             os: windows-latest
-            python-version: '3.11'
+            python-version: '3.13'
           - architecture: arm64
             os: windows-11-arm
             python-version: '3.13'
@@ -97,7 +97,7 @@ jobs:
 
       - name: Run freeze.py
         run: |
-          python DisplayCAL\freeze.py
+          python _native_build\freeze.py
           $build_folder = Get-ChildItem dist\py2exe.*
 
       - name: Create INNO script
@@ -128,7 +128,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ['3.11']
+        python-version: ['3.13']
         architecture: [arm64, x64]
         include:
           - architecture: arm64
@@ -205,7 +205,7 @@ jobs:
       - name: Build DisplayCAL
         run: |
           uv build --no-build-isolation;
-          version=$(cat DisplayCAL/VERSION)
+          version=$(cat src/displaycal/VERSION)
           uv pip install ./dist/displaycal-${version}-*.whl --force-reinstall;
 
       - name: Build macOS APP
@@ -223,7 +223,7 @@ jobs:
         run: |
           # HTTPS fails without it, and `setup.py` only warns if it's missing
           for app in dist/py2app.*/DisplayCAL-*/DisplayCAL.app; do
-            grep -q "BEGIN CERTIFICATE" "$app"/Contents/Resources/lib/python3.*/DisplayCAL/cacert.pem
+            grep -q "BEGIN CERTIFICATE" "$app"/Contents/Resources/lib/python3.*/displaycal/data/cacert.pem
           done
 
       - name: Force Ad-Hoc Signing
@@ -231,7 +231,7 @@ jobs:
 
       - name: Build macOS DMG
         run: |
-          version=$(cat DisplayCAL/VERSION)
+          version=$(cat src/displaycal/VERSION)
           build_folder=$(ls dist | grep -i py2app.macosx)
           TARGET_ARCH="${{ matrix.architecture == 'x64' && 'x86_64' || 'arm64' }}"
 
@@ -287,7 +287,7 @@ jobs:
       - name: Build DisplayCAL wheel
         run: |
           uv build
-          VERSION=$(cat DisplayCAL/VERSION)
+          VERSION=$(cat src/displaycal/VERSION)
           echo "VERSION=${VERSION}" >> $GITHUB_ENV
 
       - name: Create package staging directory
@@ -320,7 +320,7 @@ jobs:
           cp misc/displaycal*.desktop "${STAGING}/usr/share/applications/"
 
           # App icons across all available sizes
-          for size_dir in DisplayCAL/theme/icons/*/; do
+          for size_dir in src/displaycal/ui/resources/theme/icons/*/; do
             size=$(basename "${size_dir}")
             for icon in "${size_dir}"displaycal*.png; do
               [ -f "${icon}" ] || continue
@@ -356,7 +356,6 @@ jobs:
             --category graphics \
             --depends "python3 (>= 3.11)" \
             --depends "python3-venv" \
-            --depends "python3-wxgtk4.0" \
             --depends "python3-dbus" \
             --depends "libegl1" \
             --depends "libgl1" \
@@ -383,10 +382,10 @@ jobs:
           # RPM version must not contain hyphens or + signs
           RPM_VERSION=$(echo "${VERSION}" | tr '-' '_' | tr '+' '.')
           # Fedora and openSUSE name their packages differently, so depend on
-          # sonames for the libraries and on "or" deps for wxPython and
-          # dbus-python (Fedora first, openSUSE second). openSUSE only gives
+          # sonames for the libraries and on an "or" dep for dbus-python
+          # (Fedora first, openSUSE second). openSUSE only gives
           # its python3-* provides to the flavor /usr/bin/python3 belongs to,
-          # so the venv's Python always matches the one they're built for (#1022)
+          # so the venv's Python always matches the one it's built for (#1022)
           fpm \
             -s dir \
             -t rpm \
@@ -400,11 +399,12 @@ jobs:
             --rpm-summary "Display calibration and profiling" \
             --category "Applications/Multimedia" \
             --depends "python3 >= 3.11" \
-            --depends "(python3-wxpython4 or python3-wxPython)" \
             --depends "(python3-dbus or python3-dbus-python)" \
             --depends "libEGL.so.1()(64bit)" \
             --depends "libGL.so.1()(64bit)" \
             --depends "libfontconfig.so.1()(64bit)" \
+            --depends "libICE.so.6()(64bit)" \
+            --depends "libSM.so.6()(64bit)" \
             --depends "libgthread-2.0.so.0()(64bit)" \
             --depends "libxkbcommon.so.0()(64bit)" \
             --depends "libxkbcommon-x11.so.0()(64bit)" \
@@ -443,10 +443,8 @@ jobs:
 
   linux-appimage:
     name: Build Linux AppImage
-    # Pinned rather than ubuntu-latest: build-appimage.sh picks the
-    # extras.wxpython.org wheel directory from the runner's Ubuntu version,
-    # which has no ubuntu-26.04 builds yet, and the AppImage's glibc
-    # baseline should not silently jump with the runner image (issue #1106).
+    # Pinned rather than ubuntu-latest, the AppImage's glibc baseline should
+    # not silently jump with the runner image (issue #1106).
     runs-on: ubuntu-24.04
 
     steps:
@@ -455,27 +453,22 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Set up Python 3.11
+      - name: Set up Python 3.13
         uses: actions/setup-python@v6
         with:
-          python-version: '3.11'
+          python-version: '3.13'
 
       - name: Setup uv
         uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
 
-      - name: Install runtime libraries needed by wxPython, dbus-python build deps, and Qt's xcb/OpenGL plugins
+      - name: Install dbus-python build deps and the libraries of Qt's xcb/OpenGL plugins
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y libgtk-3-0 libnotify4 libsdl2-2.0-0 libwebkit2gtk-4.1-0 libdbus-1-dev libglib2.0-dev gdk-pixbuf2.0-dev librsvg2-common shared-mime-info \
+          sudo apt-get install -y libdbus-1-dev libglib2.0-dev \
             libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libxkbcommon-x11-0 libsm6 \
-            libegl1 libgl1 libglx0 libopengl0 libxkbcommon0
-
-      - name: Update GTK icon and pixbuf caches
-        run: |
-          sudo gtk-update-icon-cache /usr/share/icons/hicolor || true
-          sudo /usr/lib/x86_64-linux-gnu/gdk-pixbuf-2.0/gdk-pixbuf-query-loaders --update-cache || true
+            libegl1 libfontconfig1 libgl1 libglx0 libopengl0 libxkbcommon0
 
       - name: Install Python build dependencies
         run: uv pip install --system wheel
@@ -483,7 +476,7 @@ jobs:
       - name: Build DisplayCAL wheel
         run: |
           uv build
-          VERSION=$(cat DisplayCAL/VERSION)
+          VERSION=$(cat src/displaycal/VERSION)
           echo "VERSION=${VERSION}" >> $GITHUB_ENV
 
       - name: Build AppImage

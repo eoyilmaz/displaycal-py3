@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from DisplayCAL import profile_loader
+from displaycal import profile_loader
 
 OUTPUT = r"\\.\DISPLAY1"
 FIRST = r"\Registry\Machine\System\Class\{guid}\0001"

@@ -1,4 +1,4 @@
 #!/usr/bin/env python3
-from DisplayCAL.main import main
+from displaycal.main import main
 
 main()

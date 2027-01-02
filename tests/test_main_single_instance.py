@@ -1,4 +1,4 @@
-"""Tests for the "already running" check of DisplayCAL.main on Windows.
+"""Tests for the "already running" check of displaycal.main on Windows.
 
 Started through the ``displaycal.exe`` launcher that pip/uv create for the
 gui-script entry point, DisplayCAL runs in a child of a process that is itself
@@ -19,7 +19,7 @@ pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="Windows only")
 def test_get_ancestor_pids_contains_parent_of_child_process():
     """A child process sees the test process among its ancestors."""
     code = (
-        "from DisplayCAL.util_win import get_ancestor_pids; "
+        "from displaycal.system.windows.util import get_ancestor_pids; "
         "import json; print(json.dumps(sorted(get_ancestor_pids())))"
     )
     output = subprocess.run(
@@ -36,7 +36,7 @@ def test_get_ancestor_pids_contains_parent_of_child_process():
 
 def test_get_ancestor_pids_excludes_own_pid():
     """The process itself isn't one of its ancestors."""
-    from DisplayCAL.util_win import get_ancestor_pids
+    from displaycal.system.windows.util import get_ancestor_pids
 
     assert os.getpid() not in get_ancestor_pids()
 
@@ -45,7 +45,8 @@ def _run_check(monkeypatch, processes, ancestors):
     """Run terminate_conflicting_instance with a fake process list."""
     import win32ts
 
-    from DisplayCAL import main, util_win
+    from displaycal import main
+    from displaycal.system.windows import util as util_win
 
     monkeypatch.setattr(win32ts, "WTSEnumerateProcesses", lambda: processes)
     monkeypatch.setattr(win32ts, "ProcessIdToSessionId", lambda pid: 1)
@@ -75,7 +76,7 @@ def test_other_instance_in_same_session_is_still_detected(monkeypatch):
 def test_a_reused_pid_of_a_dead_ancestor_is_not_an_ancestor(monkeypatch):
     """The launcher (PID 50) exited and PID 20 now belongs to a process created
     after it, e.g. another DisplayCAL: that one isn't ours."""
-    from DisplayCAL import util_win
+    from displaycal.system.windows import util as util_win
 
     monkeypatch.setattr(util_win, "_get_parent_pids", lambda: {100: 50, 50: 20, 20: 4})
     created = {100: 10.0, 50: 5.0, 20: 30.0, 4: 1.0}
@@ -87,7 +88,7 @@ def test_a_reused_pid_of_a_dead_ancestor_is_not_an_ancestor(monkeypatch):
 def test_ancestors_with_unknown_creation_time_end_the_walk(monkeypatch):
     """A parent whose creation time can't be read ends the walk, as it can't be
     told apart from a process that reused the PID of a dead ancestor."""
-    from DisplayCAL import util_win
+    from displaycal.system.windows import util as util_win
 
     monkeypatch.setattr(util_win, "_get_parent_pids", lambda: {100: 50, 50: 20})
     created = {100: 10.0, 50: None}

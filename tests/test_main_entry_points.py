@@ -1,6 +1,6 @@
 """Regression tests for the console/gui-script entry points in pyproject.toml.
 
-See issue #797: several entry points pointed at DisplayCAL.main:main_*
+See issue #797: several entry points pointed at displaycal.main:main_*
 functions that did not exist, so the installed console scripts raised
 AttributeError/ModuleNotFoundError on launch.
 """

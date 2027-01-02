@@ -5,13 +5,15 @@ import sys
 # Work-around 'Invalid handle' error on Windows when writing to stdout
 sys.stdout = sys.stderr
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(
+    0,
+    os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"),
+)
 
-from DisplayCAL import colormath as cm
-from DisplayCAL import config, worker
-from DisplayCAL import localization as lang
-from DisplayCAL.icc_profile import ICCProfile, get_display_profile
-from DisplayCAL.wx_windows import BaseApp, wx
+from displaycal import config, worker
+from displaycal import localization as lang
+from displaycal.color import colormath as cm
+from displaycal.icc_profile import ICCProfile, get_display_profile
 
 # Environment sets defaults
 CAL_ONLY = int(os.getenv("CHANGE_DISPLAY_PROFILE_WTPT_CAL_ONLY", 0))
@@ -87,18 +89,9 @@ def main(*args, **kwargs):
     fn = w.change_display_profile_cal_whitepoint
     args = profile, xy[0], xy[1], outfilename, cal_only, USE_COLLINK
     # Process
-    if CAL_ONLY:
-        fn(*args)
-    else:
-        app = BaseApp(0)
-        app.TopWindow = wx.Frame(None)
-        w.start(
-            lambda result: app.ExitMainLoop(),
-            fn,
-            wargs=args,
-            progress_msg=lang.getstr("create_profile"),
-        )
-        app.MainLoop()
+    result = fn(*args)
+    if isinstance(result, Exception):
+        raise result
 
 
 class Invalid(ValueError):

@@ -9,6 +9,8 @@ measurement instrument and take the actual readings, it is not bundled with the
 installer or any of the install methods described below and needs to be obtained
 separately.
 
+DisplayCAL needs ArgyllCMS 3.2.0 or newer, an older version is treated like a missing one.
+
 You don't have to grab it upfront though. The first time you launch DisplayCAL and it
 can't find a working ArgyllCMS installation, it will offer to either **download** a
 matching build for you automatically (from
@@ -84,11 +86,6 @@ environment again before calling `python -m DisplayCAL`:
 ```shell
 %USERPROFILE%\venv-displaycal\Scripts\activate
 ```
-
-> [!WARNING]
-> Under Windows don't run DisplayCAL inside the IDE (Vscode, Pycharm etc.) terminal as
-> most of the IDE's are creating virtual terminals and it is not possible to capture the
-> command outputs with Wexpect.
 
 Build From Source
 -----------------
@@ -191,11 +188,11 @@ To build the installer for your own use you can follow these steps:
    [Build From Source](#build-from-source) to build DisplayCAL from
    its source.
 
-2- Use the `DisplayCAL\freeze.py` script to generate the frozen executables. Under the
+2- Use the `_native_build\freeze.py` script to generate the frozen executables. Under the
    `displaycal-py3` folder run the following:
 
    ```shell
-   python DisplayCAL\freeze.py
+   python _native_build\freeze.py
    ```
 
    This should generate a folder under the `dist` folder with a name similar to

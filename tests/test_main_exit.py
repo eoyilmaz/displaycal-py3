@@ -1,8 +1,7 @@
 """DisplayCAL's exit handler runs when the Qt UI quits.
 
 It takes this instance's port out of the lock file (the next start would try
-it first), ends child processes and waits for threads. It was registered
-with wx's BaseApp only, which never runs with the Qt UI.
+it first), ends child processes and waits for threads.
 """
 
 import os
@@ -14,8 +13,8 @@ import pytest
 
 pytest.importorskip("qtpy")
 
-from DisplayCAL import main  # noqa: E402
-from DisplayCAL.ui.application import Application  # noqa: E402
+from displaycal import main  # noqa: E402
+from displaycal.ui.application import Application  # noqa: E402
 
 
 @pytest.fixture
@@ -27,7 +26,6 @@ def lock_file(tmp_path):
 
 
 def test_quitting_the_qt_ui_takes_our_port_out_of_the_lock_file(lock_file, monkeypatch):
-    monkeypatch.setattr(main, "get_ui_toolkit", lambda: "qt")
     monkeypatch.setattr(main, "initialize_qt_module", lambda: None)
     # The Qt app quitting: Application runs its exit handlers on aboutToQuit
     monkeypatch.setattr(main, "_get_qt_main", lambda module: Application._run_exitfuncs)

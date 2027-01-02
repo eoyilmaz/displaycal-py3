@@ -11,6 +11,11 @@ measurement instrument and take the actual readings, it is not bundled with any 
 the packages/installers or install methods described below and needs to be obtained
 separately.
 
+DisplayCAL needs ArgyllCMS 3.2.0 or newer, an older version is treated like a missing
+one. Some distros ship an older version (Ubuntu 24.04 has 3.1.0 and Debian 12 has
+2.3.1), in that case let DisplayCAL download the current one, the package of the distro
+can stay installed.
+
 You don't have to grab it upfront though. The first time you launch DisplayCAL and it
 can't find a working ArgyllCMS installation, it will offer to either **download** a
 matching build for you automatically (from
@@ -50,10 +55,10 @@ code). Pick whichever matches your distro/preference:
   ```
 
   Both the DEB and the RPM need Python 3.11 to 3.14 and glibc 2.34 or newer (Debian
-  12, Ubuntu 24.04, Fedora, openSUSE Tumbleweed / Leap 16 or later). wxPython and
-  dbus-python are installed from your distro's own repositories, every other Python
-  dependency is bundled in the package itself, so installing it doesn't download
-  anything from PyPI or compile anything.
+  12, Ubuntu 24.04, Fedora, openSUSE Tumbleweed / Leap 16 or later). dbus-python is
+  installed from your distro's own repositories, every other Python dependency is
+  bundled in the package itself, so installing it doesn't download anything from PyPI
+  or compile anything.
 
   openSUSE Leap 15 ships Python 3.6 as its `python3`, so it can't use the RPM, please
   use the Flatpak or AppImage there.
@@ -88,10 +93,9 @@ it from source. Currently we support Python 3.11 to Python 3.14.
 To install DisplayCAL there are some prerequisites:
 
 * Assorted C/C++ builder tools
-* dbus
-* glib 2.0 or glibc
-* gtk-3
-* libXxf86vm
+* dbus and its development files
+* glib 2.0 development files
+* libxcb-cursor (Qt needs it under X11 and XWayland)
 * pkg-config
 * python3-devel
 
@@ -99,10 +103,10 @@ Please install these from your package manager.
 
 ```shell
 # Debian installs
-apt-get install build-essential dbus libglib2.0-dev pkg-config libgtk-3-dev libxxf86vm-dev python3-dev python3-venv
+apt-get install build-essential dbus libdbus-1-dev libglib2.0-dev pkg-config libxcb-cursor0 python3-dev python3-venv
 
 # Fedora core installs
-dnf install gcc glibc-devel dbus pkgconf gtk3-devel libXxf86vm-devel python3-devel python3-virtualenv
+dnf install gcc glibc-devel dbus dbus-devel glib2-devel pkgconf xcb-util-cursor python3-devel python3-virtualenv
 ```
 
 > [!NOTE]

@@ -5,12 +5,12 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from DisplayCAL import config
+from displaycal import config
 
 
 def test_default_values_1():
     """Test default values of module level variables."""
-    from DisplayCAL import config
+    from displaycal import config
 
     config.initcfg()
 
@@ -47,7 +47,7 @@ def test_default_values_1():
         "/var/lib",
     ] == config.XDG_DATA_DIRS
 
-    from DisplayCAL.meta import VERSION_STRING
+    from displaycal.meta import VERSION_STRING
 
     expected_data_dirs = [
         os.path.expanduser("~/.local/share/DisplayCAL"),
@@ -102,103 +102,6 @@ def test_default_values_1():
         "/var/lib/icons/hicolor",
     ]
     assert sorted(config.DATA_DIRS) == sorted(expected_data_dirs)
-
-
-# get_hidpi_scaling_factor
-@pytest.mark.parametrize(
-    "platform,expected",
-    [
-        ("darwin", 1.0),
-        ("win32", 1.0),
-    ],
-)
-def test_get_hidpi_scaling_factor_mac_win(monkeypatch, platform, expected):
-    monkeypatch.setattr(sys, "platform", platform)
-    assert config.get_hidpi_scaling_factor() == expected
-
-
-def test_get_hidpi_scaling_factor_xrdb(monkeypatch):
-    # Simulate Linux, xrdb present, Xft.dpi found
-    monkeypatch.setattr(sys, "platform", "linux")
-    # Patch which to return True for "xrdb"
-    monkeypatch.setattr("DisplayCAL.util_os.which", lambda name: name == "xrdb")
-    # Patch get_default_dpi to return 96
-    monkeypatch.setattr(config, "get_default_dpi", lambda: 96)
-
-    # Patch subprocess.Popen to simulate xrdb output
-    class DummyPopen:
-        def __init__(self, *a, **k):
-            pass
-
-        def communicate(self):
-            return (b"Xft.dpi:        192\n", b"")
-
-    monkeypatch.setattr("subprocess.Popen", DummyPopen)
-    assert config.get_hidpi_scaling_factor() == 2.0
-
-
-def test_get_hidpi_scaling_factor_xrdb_invalid(monkeypatch):
-    # Simulate Linux, xrdb present, Xft.dpi invalid
-    monkeypatch.setattr(sys, "platform", "linux")
-    monkeypatch.setattr("DisplayCAL.util_os.which", lambda name: name == "xrdb")
-    monkeypatch.setattr(config, "get_default_dpi", lambda: 96)
-
-    class DummyPopen:
-        def __init__(self, *a, **k):
-            pass
-
-        def communicate(self):
-            return (b"Xft.dpi:        notanumber\n", b"")
-
-    monkeypatch.setattr("subprocess.Popen", DummyPopen)
-    # Should fall through and return None
-    assert config.get_hidpi_scaling_factor() is None
-
-
-def test_get_hidpi_scaling_factor_kde(monkeypatch):
-    # Simulate Linux, no xrdb, KDE desktop, QT_SCREEN_SCALE_FACTORS set
-    monkeypatch.setattr(sys, "platform", "linux")
-    monkeypatch.setattr("DisplayCAL.util_os.which", lambda name: False)
-    monkeypatch.setenv("XDG_CURRENT_DESKTOP", "KDE")
-    monkeypatch.setenv("QT_SCREEN_SCALE_FACTORS", "1.5;2.0")
-
-    # Patch wx and real_display_size_mm to avoid wx dependency
-    class DummyWx:
-        @staticmethod
-        def GetApp():
-            return None
-
-    monkeypatch.setitem(
-        sys.modules, "DisplayCAL.wx_addons", type("mod", (), {"wx": DummyWx})
-    )
-    # Should use first factor
-    assert config.get_hidpi_scaling_factor() == 1.5
-
-
-def test_get_hidpi_scaling_factor_gnome(monkeypatch):
-    # Simulate Linux, no xrdb, not KDE, gsettings present
-    monkeypatch.setattr(sys, "platform", "linux")
-    monkeypatch.setattr("DisplayCAL.util_os.which", lambda name: name == "gsettings")
-    monkeypatch.setenv("XDG_CURRENT_DESKTOP", "GNOME")
-
-    # Patch subprocess.Popen to simulate gsettings output
-    class DummyPopen:
-        def __init__(self, *a, **k):
-            pass
-
-        def communicate(self):
-            return (b"uint32 2", b"")
-
-    monkeypatch.setattr("subprocess.Popen", DummyPopen)
-    assert config.get_hidpi_scaling_factor() == 2.0
-
-
-def test_get_hidpi_scaling_factor_none(monkeypatch):
-    # Simulate Linux, no xrdb, not KDE, no gsettings
-    monkeypatch.setattr(sys, "platform", "linux")
-    monkeypatch.setattr("DisplayCAL.util_os.which", lambda name: False)
-    monkeypatch.setenv("XDG_CURRENT_DESKTOP", "XFCE")
-    assert config.get_hidpi_scaling_factor() is None
 
 
 # getcfg debug_print fix (#698)
@@ -460,81 +363,23 @@ def test_fetch_config_files_loads_normal_sized_file(monkeypatch, tmp_path):
     assert cfgfile.exists()
 
 
-def test_get_ui_toolkit_reads_persisted_preference(monkeypatch):
-    """Without an override flag/env var, the persisted ui.toolkit config wins."""
-    monkeypatch.setattr(sys, "argv", ["DisplayCAL"])
-    monkeypatch.delenv("DISPLAYCAL_UI", raising=False)
-    monkeypatch.setattr(
-        config, "getcfg", lambda name: "qt" if name == "ui.toolkit" else None
-    )
-
-    assert config.get_ui_toolkit() == "qt"
-
-
-def test_get_ui_toolkit_defaults_to_wx(monkeypatch):
-    """With no flag, env var, or persisted preference, wx is the default."""
-    monkeypatch.setattr(sys, "argv", ["DisplayCAL"])
-    monkeypatch.delenv("DISPLAYCAL_UI", raising=False)
-    monkeypatch.setattr(
-        config, "getcfg", lambda name: "wx" if name == "ui.toolkit" else None
-    )
-
-    assert config.get_ui_toolkit() == "wx"
-
-
-def test_get_ui_toolkit_qt_flag_overrides_persisted_wx(monkeypatch):
-    """The --qt flag forces Qt for this process regardless of the saved pref."""
-    monkeypatch.setattr(sys, "argv", ["DisplayCAL", "--qt"])
-    monkeypatch.delenv("DISPLAYCAL_UI", raising=False)
-    monkeypatch.setattr(
-        config, "getcfg", lambda name: "wx" if name == "ui.toolkit" else None
-    )
-
-    assert config.get_ui_toolkit() == "qt"
-
-
-def test_get_ui_toolkit_wx_flag_overrides_persisted_qt(monkeypatch):
-    """The --wx flag forces wx for this process regardless of the saved pref."""
-    monkeypatch.setattr(sys, "argv", ["DisplayCAL", "--wx"])
-    monkeypatch.delenv("DISPLAYCAL_UI", raising=False)
-    monkeypatch.setattr(
-        config, "getcfg", lambda name: "qt" if name == "ui.toolkit" else None
-    )
-
-    assert config.get_ui_toolkit() == "wx"
-
-
-def test_get_ui_toolkit_env_var_overrides_persisted_preference(monkeypatch):
-    """DISPLAYCAL_UI takes precedence over the persisted ui.toolkit config."""
-    monkeypatch.setattr(sys, "argv", ["DisplayCAL"])
-    monkeypatch.setenv("DISPLAYCAL_UI", "qt")
-    monkeypatch.setattr(
-        config, "getcfg", lambda name: "wx" if name == "ui.toolkit" else None
-    )
-
-    assert config.get_ui_toolkit() == "qt"
-
-
 @pytest.mark.parametrize(
-    "session, display, gdk_backend, qpa_platform, expected",
+    "session, display, qpa_platform, expected",
     [
-        ("wayland", ":0", None, None, ("x11", "xcb")),
-        ("wayland", ":0", "wayland", "wayland", ("wayland", "wayland")),
-        ("wayland", None, None, None, (None, None)),
-        ("x11", ":0", None, None, (None, None)),
+        ("wayland", ":0", None, "xcb"),
+        ("wayland", ":0", "wayland", "wayland"),
+        ("wayland", None, None, None),
+        ("x11", ":0", None, None),
     ],
 )
-def test_use_xwayland_for_ui(
-    monkeypatch, session, display, gdk_backend, qpa_platform, expected
-):
+def test_use_xwayland_for_ui(monkeypatch, session, display, qpa_platform, expected):
     """The UI is moved to XWayland only in a Wayland session that has XWayland.
 
-    Backends the user has set themselves are kept.
+    A platform the user has set themselves is kept.
     """
     for name, value in (
         ("XDG_SESSION_TYPE", session),
         ("DISPLAY", display),
-        ("GDK_BACKEND", gdk_backend),
         ("QT_QPA_PLATFORM", qpa_platform),
     ):
         if value is None:
@@ -544,28 +389,28 @@ def test_use_xwayland_for_ui(
 
     config.use_xwayland_for_ui()
 
-    assert (os.getenv("GDK_BACKEND"), os.getenv("QT_QPA_PLATFORM")) == expected
+    assert os.getenv("QT_QPA_PLATFORM") == expected
 
 
 @pytest.mark.parametrize(
-    "session, gdk_backend, expected",
+    "session, qpa_platform, expected",
     [
         ("wayland", None, True),
-        ("wayland", "wayland,x11", True),
-        ("wayland", "*", True),
-        ("wayland", "x11", False),
-        ("wayland", "x11,wayland", False),
+        ("wayland", "wayland;xcb", True),
+        ("wayland", "wayland-egl", True),
+        ("wayland", "xcb", False),
+        ("wayland", "xcb;wayland", False),
         ("x11", None, False),
     ],
 )
-def test_is_ui_native_wayland_wx(monkeypatch, session, gdk_backend, expected):
-    """Without a Qt application, the GDK backend decides."""
+def test_is_ui_native_wayland_no_app(monkeypatch, session, qpa_platform, expected):
+    """Without a Qt application, the platform the environment asks for decides."""
     monkeypatch.delitem(sys.modules, "qtpy", raising=False)
     monkeypatch.setenv("XDG_SESSION_TYPE", session)
-    if gdk_backend is None:
-        monkeypatch.delenv("GDK_BACKEND", raising=False)
+    if qpa_platform is None:
+        monkeypatch.delenv("QT_QPA_PLATFORM", raising=False)
     else:
-        monkeypatch.setenv("GDK_BACKEND", gdk_backend)
+        monkeypatch.setenv("QT_QPA_PLATFORM", qpa_platform)
 
     assert config.is_ui_native_wayland() is expected
 
@@ -589,84 +434,14 @@ def test_is_ui_native_wayland_qt(monkeypatch, session, platform_name, expected):
     monkeypatch.setitem(sys.modules, "qtpy.QtGui", qtgui)
     monkeypatch.setenv("XDG_SESSION_TYPE", session)
     # GDK's choice must not matter for a Qt UI
-    monkeypatch.setenv("GDK_BACKEND", "x11" if expected else "wayland")
+    monkeypatch.setenv("QT_QPA_PLATFORM", "xcb" if expected else "wayland")
 
     assert config.is_ui_native_wayland() is expected
 
 
-def _offer_qt_cfg(monkeypatch, offer_qt=1, toolkit="wx"):
-    """Patch getcfg for should_offer_qt_ui() and clear any toolkit override."""
-    monkeypatch.setattr(sys, "argv", ["DisplayCAL"])
-    monkeypatch.delenv("DISPLAYCAL_UI", raising=False)
-    values = {"ui.offer_qt": offer_qt, "ui.toolkit": toolkit}
-    monkeypatch.setattr(config, "getcfg", lambda name: values.get(name))
-
-
-@pytest.mark.parametrize(
-    "argv, env, expected",
-    [
-        (["DisplayCAL"], None, None),
-        (["DisplayCAL", "--qt"], None, "qt"),
-        (["DisplayCAL", "--wx"], "qt", "wx"),
-        (["DisplayCAL"], "WX", "wx"),
-        (["DisplayCAL"], "gtk", None),
-    ],
-)
-def test_get_ui_toolkit_override(monkeypatch, argv, env, expected):
-    """Only the --qt/--wx flags and DISPLAYCAL_UI force a toolkit."""
-    monkeypatch.setattr(sys, "argv", argv)
-    if env is None:
-        monkeypatch.delenv("DISPLAYCAL_UI", raising=False)
-    else:
-        monkeypatch.setenv("DISPLAYCAL_UI", env)
-
-    assert config.get_ui_toolkit_override() == expected
-
-
-def test_should_offer_qt_ui_on_wx_by_preference(monkeypatch):
-    """A wx user who hasn't opted out gets the Qt offer."""
-    _offer_qt_cfg(monkeypatch)
-    monkeypatch.setattr(config.importlib.util, "find_spec", lambda name: object())
-
-    assert config.should_offer_qt_ui() is True
-
-
-@pytest.mark.parametrize(
-    "offer_qt, toolkit, argv, env",
-    [
-        (0, "wx", ["DisplayCAL"], None),
-        (1, "qt", ["DisplayCAL"], None),
-        (1, "wx", ["DisplayCAL", "--wx"], None),
-        (1, "wx", ["DisplayCAL"], "wx"),
-    ],
-    ids=("opted out", "already on Qt", "--wx flag", "DISPLAYCAL_UI=wx"),
-)
-def test_should_offer_qt_ui_skipped(monkeypatch, offer_qt, toolkit, argv, env):
-    """No offer after opting out, on Qt, or when wx is forced for the process."""
-    _offer_qt_cfg(monkeypatch, offer_qt, toolkit)
-    monkeypatch.setattr(sys, "argv", argv)
-    if env:
-        monkeypatch.setenv("DISPLAYCAL_UI", env)
-    monkeypatch.setattr(config.importlib.util, "find_spec", lambda name: object())
-
-    assert config.should_offer_qt_ui() is False
-
-
-def test_should_offer_qt_ui_skipped_without_qt(monkeypatch):
-    """No offer when PySide6 isn't installed."""
-    _offer_qt_cfg(monkeypatch)
-    monkeypatch.setattr(
-        config.importlib.util,
-        "find_spec",
-        lambda name: None if name == "PySide6" else object(),
-    )
-
-    assert config.should_offer_qt_ui() is False
-
-
 def test_restart_application_reexecs_process(monkeypatch):
-    """restart_application() re-execs via os.execv, stripping --qt/--wx flags."""
-    monkeypatch.setattr(sys, "argv", ["DisplayCAL", "--qt", "--verbose"])
+    """restart_application() re-execs via os.execv, with the same arguments."""
+    monkeypatch.setattr(sys, "argv", ["DisplayCAL", "--verbose"])
     monkeypatch.setattr(sys, "executable", "/usr/bin/python3")
     monkeypatch.delattr(sys, "frozen", raising=False)
     calls = []
@@ -681,7 +456,7 @@ def test_restart_application_reexecs_process(monkeypatch):
 
 def test_restart_application_frozen_omits_script_arg(monkeypatch):
     """A frozen (py2exe/PyInstaller) build re-execs its own exe, not a script."""
-    monkeypatch.setattr(sys, "argv", ["/Applications/DisplayCAL.app", "--wx"])
+    monkeypatch.setattr(sys, "argv", ["/Applications/DisplayCAL.app"])
     monkeypatch.setattr(sys, "executable", "/Applications/DisplayCAL.app")
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     calls = []
@@ -863,10 +638,7 @@ def test_is_first_run_with_corrupted_config_file(monkeypatch, user_config_file):
     assert not config.is_first_run()
 
 
-# Settings with the path of a bundled file (#1302)
-
-
-BUNDLED = "ref/ACES.icm"
+# Migrating the configuration files of the wx UI, which 4.0.0 removed (#1121)
 
 
 def _load_ini(monkeypatch, tmp_path, *lines):
@@ -876,8 +648,107 @@ def _load_ini(monkeypatch, tmp_path, *lines):
     monkeypatch.setattr(config, "CONFIG_HOME", str(tmp_path))
     monkeypatch.setattr(config, "CONFIG_SYS", str(tmp_path))
     cfg = config.CaseSensitiveConfigParser()
-    config.initcfg(cfg=cfg, force_load=True)
+    config.initcfg(cfg=cfg)
     return cfg, ini
+
+
+def _options(cfg):
+    return dict(cfg.items(configparser.DEFAULTSECT))
+
+
+def test_wx_only_options_are_removed_from_the_file(monkeypatch, tmp_path):
+    """The options only the wx UI used are gone after writing the file."""
+    wx_only = (
+        "app.dpi = 96",
+        "lut_viewer.show = 1",
+        "size.profile_info.w = 432",
+        "splash.simple = 1",
+        "tc.show = 1",
+        "tc_export_repeat_patch_max = 2",
+        "trc.backup = 2.2",
+        "ui.offer_qt = 0",
+        "ui.toolkit = wx",
+        "use_fancy_progress = 0",
+    )
+    cfg, ini = _load_ini(
+        monkeypatch, tmp_path, "size.profile_info.split.w = 900", "trc = 2.4", *wx_only
+    )
+
+    assert config.writecfg(cfg=cfg) is True
+
+    names = {line.split(" = ")[0] for line in ini.read_text().splitlines()}
+    assert names.isdisjoint(line.split(" = ")[0] for line in wx_only)
+    assert {"size.profile_info.split.w", "trc"} <= names
+
+
+def test_auto_mode_backups_are_restored(monkeypatch, tmp_path):
+    """The settings wx cleared for the "Auto" measurement mode come back."""
+    cfg, _ini = _load_ini(
+        monkeypatch,
+        tmp_path,
+        "calibration.black_luminance.backup = 0.2",
+        "calibration.interactive_display_adjustment = 0",
+        "calibration.interactive_display_adjustment.backup = 1",
+        "calibration.luminance.backup = 140.0",
+        "whitepoint.x.backup = 0.31",
+        "whitepoint.y.backup = 0.33",
+    )
+
+    options = _options(cfg)
+    assert options["calibration.black_luminance"] == "0.2"
+    assert options["calibration.interactive_display_adjustment"] == "1"
+    assert options["calibration.luminance"] == "140.0"
+    assert options["whitepoint.x"] == "0.31"
+    assert options["whitepoint.y"] == "0.33"
+    assert "whitepoint.colortemp" not in options
+    assert not [name for name in options if name.endswith(".backup")]
+
+
+def test_auto_mode_backups_do_not_overwrite_newer_settings(monkeypatch, tmp_path):
+    """A whitepoint chosen in the Qt UI since then is kept as a whole."""
+    cfg, _ini = _load_ini(
+        monkeypatch,
+        tmp_path,
+        "calibration.luminance = 100.0",
+        "calibration.luminance.backup = 140.0",
+        "whitepoint.colortemp = 5000",
+        "whitepoint.x.backup = 0.31",
+        "whitepoint.y.backup = 0.33",
+    )
+
+    options = _options(cfg)
+    assert options["calibration.luminance"] == "100.0"
+    assert options["whitepoint.colortemp"] == "5000"
+    assert "whitepoint.x" not in options
+    assert not [name for name in options if name.endswith(".backup")]
+
+
+@pytest.mark.parametrize("value", ["0", "1"])
+def test_use_video_lut_backup_is_left_to_the_main_window(monkeypatch, tmp_path, value):
+    """The backup is needed for as long as a pattern generator is selected."""
+    cfg, _ini = _load_ini(
+        monkeypatch,
+        tmp_path,
+        f"calibration.use_video_lut = {value}",
+        "calibration.use_video_lut.backup = 1",
+    )
+
+    options = _options(cfg)
+    assert options["calibration.use_video_lut"] == value
+    assert options["calibration.use_video_lut.backup"] == "1"
+
+
+def test_video_lut_turned_off_by_the_user_is_kept(monkeypatch, tmp_path):
+    """Without a backup, the option was turned off on purpose."""
+    cfg, _ini = _load_ini(monkeypatch, tmp_path, "calibration.use_video_lut = 0")
+
+    assert _options(cfg)["calibration.use_video_lut"] == "0"
+
+
+# Saved paths of the bundled files, these moved in 4.0.0 (#1121)
+
+
+BUNDLED = "ref/ACES.icm"
 
 
 @pytest.mark.parametrize(
@@ -908,10 +779,10 @@ def test_bundled_path_of_another_install_is_resolved(
     assert config.getcfg(option, cfg=cfg) == config.get_data_path(BUNDLED)
 
 
-def test_bundled_chart_of_4_0_is_resolved(monkeypatch, tmp_path):
+def test_bundled_chart_is_resolved(monkeypatch, tmp_path):
     """The charts are found too, not only the profiles."""
     chart = "ref/verify_extended.ti1"
-    saved = f"/usr/lib/python3/dist-packages/displaycal/data/{chart}"
+    saved = f"/usr/lib/python3/dist-packages/DisplayCAL/{chart}"
     cfg, _ini = _load_ini(monkeypatch, tmp_path, f"measurement_report.chart = {saved}")
     assert config.getcfg("measurement_report.chart", cfg=cfg) == config.get_data_path(
         chart
@@ -919,14 +790,42 @@ def test_bundled_chart_of_4_0_is_resolved(monkeypatch, tmp_path):
 
 
 def test_user_files_in_a_ref_folder_keep_their_path(monkeypatch, tmp_path):
-    """A bundled file isn't used in place of a file of the user."""
+    """Only our own files are saved with a relative path."""
     user_file = tmp_path / "ref" / "ACES.icm"
     user_file.parent.mkdir()
     user_file.touch()
     line = f"3dlut.input.profile = {user_file}"
-    cfg, _ini = _load_ini(monkeypatch, tmp_path, line)
-    assert config.getcfg("3dlut.input.profile", cfg=cfg) == str(user_file)
+    cfg, ini = _load_ini(monkeypatch, tmp_path, line)
+    assert config.writecfg(cfg=cfg)
+    assert line in ini.read_text().splitlines()
 
+    # Not one of ours, so a bundled file with the same name isn't used instead
     user_file.unlink()
     cfg, _ini = _load_ini(monkeypatch, tmp_path, line)
     assert config.getcfg("3dlut.input.profile", cfg=cfg) == str(user_file)
+
+
+@pytest.mark.parametrize(
+    "option, relpath, saved_relative",
+    [
+        ("calibration.file", "presets/video.icc", True),
+        ("3dlut.input.profile", BUNDLED, False),
+        ("measurement_report.simulation_profile", BUNDLED, False),
+        ("measurement_report.chart", "ref/verify_extended.ti1", False),
+    ],
+)
+def test_bundled_path_is_saved_in_a_form_3_10_understands(
+    monkeypatch, tmp_path, option, relpath, saved_relative
+):
+    """3.10.x only finds a relative path if the option name ends with ".file".
+
+    It silently falls back to the default otherwise, for example to another
+    source colorspace for the 3D LUT, if the user goes back to it from 4.0.
+    """
+    path = config.get_data_path(relpath)
+    cfg, ini = _load_ini(monkeypatch, tmp_path, f"{option} = ")
+    config.setcfg(option, path, cfg=cfg)
+    assert config.writecfg(cfg=cfg)
+    saved = relpath if saved_relative else path
+    assert f"{option} = {saved}" in ini.read_text().splitlines()
+    assert config.getcfg(option, cfg=cfg) == path

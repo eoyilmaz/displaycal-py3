@@ -1,13 +1,8 @@
 #!/bin/bash
 # Build a self-contained AppImage for the `displaycal` GUI.
 #
-# Must run on the same Ubuntu release/Python it's invoked with, since:
-#  - wxPython has no PyPI wheel for Linux; we pull the prebuilt wheel that
-#    matches this distro+Python from extras.wxpython.org instead of building
-#    it from source.
-#  - GTK3/X11/etc. are assumed to already be present on the machine that
-#    later runs the AppImage (they are not bundled), same as any other
-#    GTK-based AppImage.
+# Bundles the Python it is invoked with. The glibc of the machine it runs on
+# is the oldest one the AppImage works with.
 #
 # Usage: build-appimage.sh <wheel-path> <version> <output-path>
 set -euo pipefail
@@ -56,20 +51,10 @@ cp -a "$SYS_PYTHON_INCLUDE" "$APPDIR/usr/include/python${PYVER}"
 LIBPYTHON="$(ldd "$(command -v "python${PYVER}")" | awk '/libpython/{print $3}')"
 [ -n "$LIBPYTHON" ] && cp -L "$LIBPYTHON" "$APPDIR/usr/lib/"
 
-# 2. Install DisplayCAL and its dependencies straight into that prefix,
-#    including the Ubuntu-matched wxPython wheel.
+# 2. Install DisplayCAL and its dependencies straight into that prefix.
 "$APPDIR/usr/bin/python3" -m ensurepip --upgrade
-# --only-binary wxpython: this script only installs runtime libraries (see
-# top-of-file note), not the gtk+-3.0/libcurl dev headers a from-source
-# wxPython build needs. Without this flag, a wxPython release that has no
-# prebuilt wheel here yet (upstream published, extras.wxpython.org hasn't
-# caught up) silently falls through to a slow from-source build that then
-# fails on missing headers; this instead fails fast with a clear
-# "no matching distribution" error.
 "$APPDIR/usr/bin/python3" -m pip install --upgrade \
   --prefix "$APPDIR/usr" \
-  --find-links "https://extras.wxpython.org/wxPython4/extras/linux/gtk3/ubuntu-${UBUNTU_RELEASE}/" \
-  --only-binary wxpython \
   "$WHEEL_PATH"
 
 # 2b. Prune Qt subsystems DisplayCAL/pyqtgraph/qtpy never import (verified via
@@ -158,8 +143,8 @@ if [ -d "$QT_DIR" ]; then
 
   # Same idea for the plugin tree: keep only the plugin kinds our own Qt
   # bundling config for the frozen Windows/macOS builds also keeps (see
-  # DisplayCAL/setup.py's py2app qt_plugins option and
-  # DisplayCAL/freeze.py's copy_qt_plugins()), plus a few small always-safe
+  # _native_build/setuptools_build.py's py2app qt_plugins option and
+  # _native_build/freeze.py's copy_qt_plugins()), plus a few small always-safe
   # ones. NOT sqldrivers: DisplayCAL never uses QtSql (already pruned
   # above), and libqsqlodbc.so still depends on the system's ODBC driver
   # manager:
@@ -227,7 +212,7 @@ fi
 cp "$REPO_ROOT/misc/displaycal.desktop" "$APPDIR/displaycal.desktop"
 cp "$REPO_ROOT/misc/net.displaycal.DisplayCAL.appdata.xml" \
   "$APPDIR/usr/share/metainfo/net.displaycal.DisplayCAL.appdata.xml"
-ICON_FILE="$REPO_ROOT/DisplayCAL/theme/icons/256x256/displaycal.png"
+ICON_FILE="$REPO_ROOT/src/displaycal/ui/resources/theme/icons/256x256/displaycal.png"
 
 # 4. AppRun: invoke the bundled interpreter directly (rather than through a
 #    pip-generated console-script, whose shebang hardcodes this build's
@@ -238,7 +223,7 @@ cat > "$APPDIR/AppRun" <<'APPRUN'
 HERE="$(dirname "$(readlink -f "$0")")"
 export PYTHONHOME="$HERE/usr"
 export LD_LIBRARY_PATH="$HERE/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-exec "$HERE/usr/bin/python3" -c "import sys; from DisplayCAL.main import main; sys.exit(main())" "$@"
+exec "$HERE/usr/bin/python3" -c "import sys; from displaycal.main import main; sys.exit(main())" "$@"
 APPRUN
 chmod +x "$APPDIR/AppRun"
 

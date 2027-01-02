@@ -16,8 +16,6 @@ ls -l -G -h --color=always --group-directories-first -R $HOME/.local/lib*/python
 
 ls -l -G -h --color=always $HOME/.local/share/applications/DisplayCAL*.desktop 2>/dev/null && echo
 
-ls -l -G -h --color=always $HOME/.local/share/applications/zeroinstall-displaycal.desktop 2>/dev/null && echo
-
 ls -l -G -h --color=always --group-directories-first -R $HOME/.local/share/man/man1/displaycal* 2>/dev/null && echo
 
 ls -l -G -h --color=always --group-directories-first -R $HOME/.local/share/pyshared/DisplayCAL 2>/dev/null && echo
@@ -64,8 +62,6 @@ ls -l -G -h --color=always --group-directories-first -R /usr/local/lib*/python*/
 
 ls -l -G -h --color=always /usr/local/share/applications/DisplayCAL*.desktop 2>/dev/null && echo
 
-ls -l -G -h --color=always /usr/local/share/applications/zeroinstall-displaycal.desktop 2>/dev/null && echo
-
 ls -l -G -h --color=always --group-directories-first -R /usr/local/share/man/man1/displaycal* 2>/dev/null && echo
 
 ls -l -G -h --color=always --group-directories-first -R /usr/local/share/pyshared/DisplayCAL 2>/dev/null && echo
@@ -93,8 +89,6 @@ ls -l -G -h --color=always /usr/bin/displaycal* 2>/dev/null && echo
 ls -l -G -h --color=always --group-directories-first -R /usr/lib*/python*/*-packages/DisplayCAL* 2>/dev/null && echo
 
 ls -l -G -h --color=always /usr/share/applications/DisplayCAL*.desktop 2>/dev/null && echo
-
-ls -l -G -h --color=always /usr/share/applications/zeroinstall-displaycal 2>/dev/null && echo
 
 ls -l -G -h --color=always --group-directories-first -R /usr/share/man/man1/displaycal* 2>/dev/null && echo
 

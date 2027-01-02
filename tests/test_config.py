@@ -692,6 +692,21 @@ def test_restart_application_frozen_omits_script_arg(monkeypatch):
     assert calls == [("/Applications/DisplayCAL.app", ["/Applications/DisplayCAL.app"])]
 
 
+def test_restart_application_starts_the_app_in_a_macos_bundle(monkeypatch):
+    """In a py2app bundle sys.executable is a plain Python, not DisplayCAL."""
+    macos = "/Applications/DisplayCAL/DisplayCAL.app/Contents/MacOS"
+    monkeypatch.setattr(sys, "argv", ["__boot__.py", "--wx"])
+    monkeypatch.setattr(sys, "executable", f"{macos}/python")
+    monkeypatch.setattr(sys, "frozen", "macosx_app", raising=False)
+    monkeypatch.setenv("EXECUTABLEPATH", f"{macos}/DisplayCAL")
+    calls = []
+    monkeypatch.setattr(config.os, "execv", lambda *args: calls.append(args))
+
+    config.restart_application()
+
+    assert calls == [(f"{macos}/DisplayCAL", [f"{macos}/DisplayCAL"])]
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="symlinks need privileges")
 def test_get_data_path_follows_symlinked_argyll_tools(tmp_path, monkeypatch):
     """Homebrew links Argyll's tools into /opt/homebrew/bin; its ref folder
